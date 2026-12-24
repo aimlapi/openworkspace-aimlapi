@@ -112,6 +112,13 @@ fn make(tour: &mut Tour, name: &str, asks: bool) {
     agree(tour);
     tour.wait("compose");
 }
+/// Looks for a group: a list draws only what is in sight, and other walks left theirs.
+fn find(tour: &mut Tour, name: &str) {
+    tour.wait("search");
+    tour.click("search");
+    tour.write(name);
+    tour.wait(&format!("record {name}"));
+}
 fn write(tour: &mut Tour, subject: &str) {
     tour.click("compose");
     tour.wait("subject");
@@ -133,6 +140,7 @@ fn views(look: Look) {
     let name = format!("Harbor {}", own(look.1));
     make(&mut tour, &name, false);
     tour.click("view my_groups");
+    find(&mut tour, &name);
     step(&mut tour, &format!("menu {name}"), "favorite", "menu");
     tour.keys("escape");
     step(
@@ -269,7 +277,7 @@ fn asks(look: Look) {
     let name = format!("Lighthouse {}", own(look.1));
     gated(&manager, &name);
     tour.click("view all");
-    tour.wait(&format!("record {name}"));
+    find(&mut tour, &name);
     later(&mut tour, "all");
     tour.click(&format!("record {name}"));
     tour.wait("join");
