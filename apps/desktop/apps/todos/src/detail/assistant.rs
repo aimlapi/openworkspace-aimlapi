@@ -22,8 +22,8 @@ use ows_api::{
     },
 };
 use ows_ui::{
-    Calls, Named, Route, When, Words, Workspace, open,
-    parts::{Ask, button, column, quiet, row, small_button, symbol},
+    Calls, Named, Paints, Route, When, Words, Workspace, open,
+    parts::{Ask, column, quiet, row, small_button, symbol},
     people::{Face, agent},
 };
 
@@ -249,7 +249,7 @@ impl Detail {
                 Some("failed") => "blocked",
                 _ => "idle",
             };
-            agent(&one.id, one.name.clone(), Some(face), state, 28.)
+            agent(&one.id, one.name.clone(), Some(face), state, 24.)
         });
         let name = self.agent.as_ref().map(|agent| agent.name.clone().into());
         let offer = rule.and_then(|rule| self.draw_offer(rule, cx));
@@ -257,7 +257,10 @@ impl Detail {
         Some(
             column()
                 .relative()
-                .gap(px(8.))
+                .p(px(12.))
+                .gap(px(10.))
+                .rounded(px(8.))
+                .bg(cx.paint().surface_container)
                 .child(
                     row().gap(px(8.)).children(face).child(
                         div()
@@ -379,7 +382,7 @@ impl Detail {
         let known = ["queued", "working", "in_review", "accepted", "failed"];
         let state = known.iter().find(|state| **state == work.state)?;
         let file = work.file.clone().map(|file| {
-            button("open-draft")
+            small_button("open-draft")
                 .label(cx.text("todos.openDraft"))
                 .on_click(move |_, window, cx| open(Route::of(["file", &file]), window, cx))
                 .named("open-draft")
@@ -388,7 +391,7 @@ impl Detail {
             row()
                 .gap(px(8.))
                 .child(
-                    button("revise")
+                    small_button("revise")
                         .label(cx.text("todos.revise"))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.ask_draft(true, window, cx);
@@ -396,7 +399,7 @@ impl Detail {
                         .named("revise"),
                 )
                 .child(
-                    button("accept")
+                    small_button("accept")
                         .primary()
                         .label(cx.text("todos.accept"))
                         .on_click(cx.listener(|this, _, window, cx| {

@@ -1,20 +1,15 @@
 //! One to-do in full, beside the list. What the person changes is saved as they leave a field or choose something.
 
 mod assistant;
+mod draw;
 
-use crate::filter::{due_text, here};
+use crate::filter::here;
 use assistant::Offer;
-use gpui::{
-    AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, IntoElement, Render,
-    ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px,
-};
+use gpui::{App, AppContext, Context, Entity, EventEmitter, ScrollHandle, Subscription, Window};
 use gpui_component::{
-    Disableable,
     calendar::Date as Picked,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{InputEvent, InputState, Textarea, TextareaState},
-    menu::{DropdownMenu, PopupMenuItem},
-    scroll::ScrollableElement,
+    date_picker::{DatePickerEvent, DatePickerState},
+    input::{InputEvent, InputState, TextareaState},
 };
 use jiff::{
     SignedDuration,
@@ -27,13 +22,13 @@ use ows_api::todos::{
     ItemUnscheduleInput, ItemUpdate, ItemUpdateInput, item_list::Item, list_list::List,
 };
 use ows_ui::{
-    Answer, Calls, Named, Off, Paints, Route, When, Words, Workspace, open,
-    parts::{
-        button, column, confirm, field, glyph, icon_button, input, main_head, menu_item, quiet,
-        row, switch, symbol, toast, toast_problem,
-    },
-    pick::{Chosen, People, Someone, time_button},
+    Answer, Calls, Route, When, Words, Workspace,
+    parts::{confirm, toast, toast_problem},
+    pick::{Chosen, People, Someone},
 };
+
+/// How wide it is.
+pub const WIDE: f32 = 380.;
 
 /// What the list has to know.
 pub enum Changed {
@@ -92,7 +87,7 @@ impl Detail {
         });
         let notes = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .auto_grow(3, 12)
+                .auto_grow(1, 12)
                 .placeholder(say_notes)
                 .default_value(item.notes.clone().unwrap_or_default())
         });
@@ -441,200 +436,6 @@ impl Detail {
         ]
     }
 
-    fn draw_repeat(&self, date: Date, cx: &mut Context<Self>) -> Div {
-        let rule = self.item.repeat.as_ref().map(|repeat| repeat.rule.clone());
-        let rules = Self::repeats(date);
-        let label = match &rule {
-            None => cx.text("todos.repeat.none"),
-            Some(rule) => match rules.iter().find(|(_, known)| known == rule) {
-                Some((id, _)) => cx.text(&format!("todos.repeat.{id}")),
-                None => cx.text("todos.repeat.other"),
-            },
-        };
-        let this = cx.entity();
-        div().relative().named("repeat").child(
-            button("repeat")
-                .icon(glyph("repeat"))
-                .label(label)
-                .disabled(!self.may_edit())
-                .dropdown_menu(move |menu, _, cx| {
-                    let none = [("none", None)];
-                    let some = rules.iter().map(|(id, rule)| (*id, Some(rule.clone())));
-                    none.into_iter()
-                        .chain(some)
-                        .fold(menu, |menu, (id, choice)| {
-                            let this = this.clone();
-                            menu.item(
-                                PopupMenuItem::new(cx.text(&format!("todos.repeat.{id}")))
-                                    .checked(choice == rule)
-                                    .on_click(move |_, window, cx| {
-                                        this.update(cx, |this, cx| {
-                                            let changes = ItemUpdateInput {
-                                                repeat: Some(choice.clone()),
-                                                ..this.changes()
-                                            };
-                                            this.update(changes, window, cx);
-                                        });
-                                    }),
-                            )
-                        })
-                }),
-        )
-    }
-
-    fn draw_due(&self, cx: &mut Context<Self>) -> Div {
-        let this = cx.entity();
-        let edit = self.may_edit();
-        let date = self.due_date();
-        if !edit {
-            let text = due_text(&self.item, cx);
-            return div().child(text.unwrap_or_else(|| cx.text("todos.noDate").into()));
-        }
-        column()
-            .gap(px(8.))
-            .child(
-                row()
-                    .gap(px(8.))
-                    .child(
-                        div().relative().flex_1().named("due").child(
-                            DatePicker::new(&self.due)
-                                .cleanable(true)
-                                .placeholder(cx.text("todos.noDate")),
-                        ),
-                    )
-                    .children(date.map(|date| {
-                        time_button(
-                            "due-time",
-                            self.due_time(),
-                            Some(cx.text("todos.noTime")),
-                            move |time, window, cx| {
-                                this.update(cx, |this, cx| {
-                                    this.save_due(Some(date), time, window, cx);
-                                });
-                            },
-                        )
-                    })),
-            )
-            .children(date.map(|date| row().child(self.draw_repeat(date, cx))))
-    }
-
-    fn draw_plan(&self, cx: &mut Context<Self>) -> Div {
-        let block = self.block(cx);
-        if !self.may_edit() {
-            let text = block.map(|(start, end)| {
-                let day = cx.clock().date_of(start.date());
-                format!(
-                    "{day} {}\u{2013}{}",
-                    start.strftime("%H:%M"),
-                    end.strftime("%H:%M")
-                )
-            });
-            return div().child(text.unwrap_or_else(|| cx.text("todos.notPlanned").into()));
-        }
-        let (first, second) = (cx.entity(), cx.entity());
-        let times = block.map(|(start, end)| {
-            row()
-                .gap(px(8.))
-                .child(time_button(
-                    "plan-start",
-                    Some(start.time()),
-                    None,
-                    move |time, window, cx| {
-                        let Some(time) = time else { return };
-                        first.update(cx, |this, cx| {
-                            let moved = start.date().to_datetime(time);
-                            let length = start.duration_until(end);
-                            let end = moved.checked_add(length).unwrap_or(moved);
-                            this.plan(moved, end, window, cx);
-                        });
-                    },
-                ))
-                .child("\u{2013}")
-                .child(time_button(
-                    "plan-end",
-                    Some(end.time()),
-                    None,
-                    move |time, window, cx| {
-                        let Some(time) = time else { return };
-                        second.update(cx, |this, cx| {
-                            this.plan(start, start.date().to_datetime(time), window, cx);
-                        });
-                    },
-                ))
-        });
-        let late = self
-            .item
-            .planned
-            .as_ref()
-            .is_some_and(|planned| planned.after_due);
-        column()
-            .gap(px(8.))
-            .child(
-                div().relative().named("plan").child(
-                    DatePicker::new(&self.planned)
-                        .cleanable(true)
-                        .placeholder(cx.text("todos.notPlanned")),
-                ),
-            )
-            .children(times)
-            .children(late.then(|| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(cx.paint().error)
-                    .child(cx.text("todos.afterDue"))
-            }))
-    }
-
-    fn draw_steps(&self, cx: &mut Context<Self>) -> Div {
-        let edit = self.may_edit();
-        let steps: Vec<_> = self
-            .steps
-            .iter()
-            .map(|step| {
-                let done = step.state == "done";
-                let (tick, open) = (step.id.clone(), step.id.clone());
-                let icon = if done {
-                    "check_circle"
-                } else {
-                    "radio_button_unchecked"
-                };
-                let label = cx.text(if done { "todos.undone" } else { "todos.done" });
-                row()
-                    .id(SharedString::from(step.id.clone()))
-                    .gap(px(4.))
-                    .child(
-                        icon_button("step-tick", icon, label)
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(Changed::Done(tick.clone()));
-                            }))
-                            .named(format!("step-tick {}", step.title)),
-                    )
-                    .child(
-                        div()
-                            .id("step-open")
-                            .flex_1()
-                            .min_w_0()
-                            .cursor_pointer()
-                            .when(done, |title| {
-                                title
-                                    .line_through()
-                                    .text_color(cx.paint().on_surface_variant)
-                            })
-                            .child(step.title.clone())
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(Changed::Open(open.clone()));
-                            })),
-                    )
-            })
-            .collect();
-        column().gap(px(4.)).children(steps).children(edit.then(|| {
-            div()
-                .relative()
-                .child(input(&self.step, cx).prefix(symbol("add").size(px(16.))))
-                .named("add-step")
-        }))
-    }
-
     /// Where the to-do came from, as the page opens it.
     fn source(&self) -> Option<(&'static str, &'static str, Option<Route>)> {
         let source = self.item.source.as_ref()?;
@@ -681,80 +482,6 @@ impl Detail {
         Some((icon, name, route))
     }
 
-    fn draw_lists(&self, cx: &mut Context<Self>) -> Div {
-        let name = |list: &List, cx: &App| -> SharedString {
-            if list.primary {
-                cx.text("todos.mine")
-            } else {
-                list.title.clone().into()
-            }
-        };
-        let now = self.lists.iter().find(|list| list.id == self.item.list);
-        let label = now.map(|list| name(list, cx)).unwrap_or_default();
-        let choices: Vec<_> = self
-            .lists
-            .iter()
-            .filter(|list| list.access != "read")
-            .map(|list| (list.id.clone(), name(list, cx)))
-            .collect();
-        let (this, here) = (cx.entity(), self.item.list.clone());
-        row().child(
-            div().relative().named("move").child(
-                button("move")
-                    .icon(glyph("list_alt"))
-                    .label(label)
-                    .disabled(!self.may_edit() || choices.len() < 2 || self.item.parent.is_some())
-                    .dropdown_menu(move |menu, _, _| {
-                        choices.iter().fold(menu, |menu, (id, name)| {
-                            let (this, id) = (this.clone(), id.clone());
-                            menu.item(
-                                PopupMenuItem::new(name.clone())
-                                    .checked(id == here)
-                                    .on_click(move |_, window, cx| {
-                                        this.update(cx, |this, cx| {
-                                            let changes = ItemUpdateInput {
-                                                list: Some(id.clone()),
-                                                ..this.changes()
-                                            };
-                                            this.update(changes, window, cx);
-                                        });
-                                    }),
-                            )
-                        })
-                    }),
-            ),
-        )
-    }
-
-    fn draw_menu(&self, cx: &mut Context<Self>) -> Div {
-        let this = cx.entity();
-        let may_delete = self.item.access == "manage";
-        let follows = self.item.following == Some(true);
-        div().relative().named("item-menu").child(
-            icon_button("item-menu", "more_vert", cx.text("todos.options"))
-                .disabled(!may_delete && !follows)
-                .dropdown_menu(move |menu, _, cx| {
-                    let (first, second) = (this.clone(), this.clone());
-                    menu.when(follows, |menu| {
-                        menu.item(
-                            menu_item("unfollow", "close", cx.text("todos.unfollow")).on_click(
-                                move |_, window, cx| {
-                                    first.update(cx, |this, cx| this.unfollow(window, cx));
-                                },
-                            ),
-                        )
-                    })
-                    .when(may_delete, |menu| {
-                        menu.item(
-                            menu_item("delete-item", "delete", cx.text("todos.deleteTask"))
-                                .on_click(move |_, window, cx| {
-                                    second.update(cx, |this, cx| this.ask_delete(window, cx));
-                                }),
-                        )
-                    })
-                }),
-        )
-    }
     fn unfollow(&mut self, window: &Window, cx: &mut Context<Self>) {
         let input = ItemFollowInput {
             item: self.item.id.clone(),
@@ -764,162 +491,5 @@ impl Detail {
         cx.call_in::<ItemFollow>(window, input, |this, answer, window, cx| {
             this.took(answer, None, window, cx);
         });
-    }
-}
-
-impl Render for Detail {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let edit = self.may_edit();
-        let still = cx.paint().surface_container;
-        let done = self.item.state == "done";
-        let mine = self.item.owner.id == Workspace::of(cx).me.user.id;
-        let id = self.item.id.clone();
-        let finish = (self.item.access != "read" && self.item.state != "pending").then(|| {
-            let label = cx.text(if done { "todos.undone" } else { "todos.done" });
-            button("finish")
-                .icon(glyph(if done { "undo" } else { "check" }))
-                .label(label)
-                .on_click(cx.listener(move |_, _, _, cx| cx.emit(Changed::Done(id.clone()))))
-                .named("finish")
-        });
-        let close = icon_button("close-detail", "close", cx.text("todos.close"))
-            .on_click(cx.listener(|_, _, _, cx| cx.emit(Changed::Closed)))
-            .named("close-detail");
-        let source = self.source().map(|(icon, name, route)| {
-            let label = cx.text(if route.is_some() {
-                name
-            } else {
-                "todos.source.gone"
-            });
-            row().child(
-                button("source")
-                    .icon(glyph(icon))
-                    .label(label)
-                    .disabled(route.is_none())
-                    .on_click(move |_, window, cx| {
-                        if let Some(route) = route.clone() {
-                            open(route, window, cx);
-                        }
-                    })
-                    .named("source"),
-            )
-        });
-        let people = (mine && edit && self.item.parent.is_none()).then(|| {
-            let may = self.item.members_can_edit;
-            column()
-                .gap(px(8.))
-                .child(div().relative().child(self.related.clone()).named("people"))
-                .children((!self.item.related.is_empty()).then(|| {
-                    switch("members-edit", cx)
-                        .checked(may)
-                        .label(cx.text("todos.membersCanEdit"))
-                        .on_click(cx.listener(|this, on: &bool, window, cx| {
-                            let changes = ItemUpdateInput {
-                                members_can_edit: Some(*on),
-                                ..this.changes()
-                            };
-                            this.update(changes, window, cx);
-                        }))
-                }))
-        });
-        let waits = self
-            .item
-            .assigned_to
-            .as_ref()
-            .filter(|to| to.id != self.item.owner.id)
-            .and_then(|to| to.name.clone());
-        let assign: Option<AnyElement> = match waits {
-            Some(name) => Some(
-                quiet(cx.text_with("todos.waitsFor", &[("name", name.into())]), cx)
-                    .into_any_element(),
-            ),
-            None => (mine && edit && self.item.parent.is_none()).then(|| {
-                div()
-                    .relative()
-                    .child(self.assignee.clone())
-                    .named("assign")
-                    .into_any_element()
-            }),
-        };
-        let made = self.item.created_by.name.clone().map(|name| {
-            let kind = self.item.created_by.kind.as_str();
-            let text = if kind == "app" {
-                "todos.madeThrough"
-            } else {
-                "todos.madeBy"
-            };
-            quiet(cx.text_with(text, &[("name", name.into())]), cx)
-        });
-        column()
-            .w(px(364.))
-            .flex_none()
-            .h_full()
-            .bg(cx.paint().surface)
-            .border_l_1()
-            .border_color(cx.paint().outline_variant)
-            .child(
-                main_head(cx)
-                    .child(
-                        div()
-                            .flex_1()
-                            .children(finish.map(|button| row().child(button))),
-                    )
-                    .child(self.draw_menu(cx))
-                    .child(close),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .relative()
-                    .child(
-                        column()
-                            .id("detail-body")
-                            .size_full()
-                            .overflow_y_scroll()
-                            .track_scroll(&self.scroll)
-                            .p(px(16.))
-                            .gap(px(16.))
-                            .child(
-                                div()
-                                    .relative()
-                                    .child(
-                                        input(&self.title, cx)
-                                            .off(!edit, cx)
-                                            .when(!edit, |field| field.bg(still)),
-                                    )
-                                    .named("title"),
-                            )
-                            .child(
-                                div()
-                                    .relative()
-                                    .child(
-                                        Textarea::new(&self.notes)
-                                            .off(!edit, cx)
-                                            .when(!edit, |field| field.bg(still)),
-                                    )
-                                    .named("notes"),
-                            )
-                            .child(field(cx.text("todos.due"), self.draw_due(cx), cx))
-                            .child(field(cx.text("todos.planned"), self.draw_plan(cx), cx))
-                            .children(
-                                self.item.parent.is_none().then(|| {
-                                    field(cx.text("todos.steps"), self.draw_steps(cx), cx)
-                                }),
-                            )
-                            .child(field(cx.text("todos.list"), self.draw_lists(cx), cx))
-                            .children(
-                                people.map(|people| field(cx.text("todos.people"), people, cx)),
-                            )
-                            .children(
-                                assign.map(|assign| field(cx.text("todos.assign"), assign, cx)),
-                            )
-                            .children(self.draw_assistant(cx))
-                            .children(source)
-                            .children(made),
-                    )
-                    .vertical_scrollbar(&self.scroll),
-            )
-            .named("detail")
     }
 }

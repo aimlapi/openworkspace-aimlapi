@@ -3,13 +3,14 @@
 
 mod detail;
 mod filter;
+mod rows;
 mod rules;
 
 use detail::{Changed, Detail};
-use filter::{VIEWS, day_of, due_text, is_shown, plan_text};
+use filter::{VIEWS, day_of, is_shown};
 use gpui::{
-    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, Role,
-    SharedString, Subscription, Window, div, prelude::*, px,
+    App, AppContext, Context, Div, Entity, IntoElement, Render, SharedString, Subscription, Window,
+    div, prelude::*, px,
 };
 use gpui_component::{
     input::{InputEvent, InputState},
@@ -17,21 +18,19 @@ use gpui_component::{
     scroll::ScrollableElement,
 };
 use ows_api::todos::{
-    ItemComplete, ItemCompleteInput, ItemConfirm, ItemConfirmInput, ItemCreate, ItemCreateInput,
-    ItemDismiss, ItemDismissInput, ItemList, ItemListInput, ItemReopen, ItemReopenInput,
-    ItemUpdate, ItemUpdateInput, ListCreate, ListCreateInput, ListDelete, ListDeleteInput,
-    ListList, ListListInput, ListUpdate, ListUpdateInput, item_list::Item, list_list::List,
+    ItemComplete, ItemCompleteInput, ItemCreate, ItemCreateInput, ItemList, ItemListInput,
+    ItemReopen, ItemReopenInput, ItemUpdate, ItemUpdateInput, ListCreate, ListCreateInput,
+    ListDelete, ListDeleteInput, ListList, ListListInput, ListUpdate, ListUpdateInput,
+    item_list::Item, list_list::List,
 };
 use ows_ui::{
-    Calls, Entry, Loaded, Named, Page, Paints, Route, When, Words, Workspace, page,
+    Calls, Entry, Loaded, Named, Page, Route, When, Words, Workspace, page,
     parts::{
-        Ask, button, column, confirm, count, empty, failed, heading, icon_button, input, main_head,
-        menu_item, quiet, row, side, side_button, side_head, side_row, side_section, symbol, toast,
-        toast_problem, waiting_rows,
+        Ask, button, column, confirm, count, heading, icon_button, main_head, menu_item, row, side,
+        side_button, side_head, side_row, side_section, symbol, toast, toast_problem,
     },
 };
 use rules::Rules;
-use std::collections::BTreeMap;
 
 pub fn entry() -> Entry {
     ows_ui::texts::add(
@@ -504,6 +503,17 @@ impl Todos {
             )
     }
 
+    /// Whether what is written in the line that adds would show where the person is.
+    fn may_add(&self) -> bool {
+        !matches!(
+            self.place,
+            Place::View("done" | "pending" | "overdue" | "assigned" | "shared")
+        ) && match &self.place {
+            Place::List(id) => self.list(id).is_some_and(|list| list.access != "read"),
+            Place::View(_) => true,
+        }
+    }
+
     fn draw_head(&self, cx: &mut Context<Self>) -> Div {
         let list = match &self.place {
             Place::List(id) => self.list(id).cloned(),
@@ -546,310 +556,6 @@ impl Todos {
             .child(div().flex_1().min_w_0().child(heading(title)))
             .children(menu)
     }
-
-    fn draw_row(&self, item: &Item, step: bool, cx: &mut Context<Self>) -> AnyElement {
-        let paint = cx.paint();
-        let done = item.state == "done";
-        let pending = item.state == "pending";
-        let chosen = self.open.as_ref().is_some_and(|(id, _)| *id == item.id);
-        let id = item.id.clone();
-        let mut below: Vec<AnyElement> = vec![];
-        if let Some(text) = due_text(item, cx) {
-            let color = if item.overdue && !done {
-                paint.error
-            } else {
-                paint.on_surface_variant
-            };
-            below.push(
-                row()
-                    .gap(px(4.))
-                    .text_size(px(12.))
-                    .text_color(color)
-                    .child(symbol("event").size(px(14.)))
-                    .child(text)
-                    .children(
-                        item.repeat
-                            .is_some()
-                            .then(|| symbol("repeat").size(px(13.))),
-                    )
-                    .into_any_element(),
-            );
-        }
-        if let Some(text) = plan_text(item, cx) {
-            let late = item.planned.as_ref().is_some_and(|plan| plan.after_due);
-            let color = if late && !done {
-                paint.error
-            } else {
-                paint.on_surface_variant
-            };
-            below.push(
-                row()
-                    .id("plan")
-                    .aria_label(cx.text_with("todos.plannedAt", &[("when", text.clone().into())]))
-                    .relative()
-                    .gap(px(4.))
-                    .text_size(px(12.))
-                    .text_color(color)
-                    .child(symbol("schedule").size(px(14.)))
-                    .child(text)
-                    .named(format!("plan {}", item.title))
-                    .into_any_element(),
-            );
-        }
-        if item.steps.total > 0 {
-            below.push(
-                row()
-                    .gap(px(4.))
-                    .text_size(px(12.))
-                    .text_color(paint.on_surface_variant)
-                    .child(symbol("checklist").size(px(14.)))
-                    .child(cx.text_with(
-                        "todos.stepsDone",
-                        &[
-                            ("done", item.steps.done.into()),
-                            ("total", item.steps.total.into()),
-                        ],
-                    ))
-                    .into_any_element(),
-            );
-        }
-        let mine = item.owner.id == Workspace::of(cx).me.user.id;
-        let who = match (&item.assigned_by, &item.assigned_to) {
-            (Some(by), _) if mine && by.id != item.owner.id => {
-                by.name.as_ref().map(|name| ("todos.assignedBy", name))
-            }
-            (_, Some(to)) if to.id != item.owner.id => {
-                to.name.as_ref().map(|name| ("todos.waitsFor", name))
-            }
-            _ if !mine => item.owner.name.as_ref().map(|name| ("todos.of", name)),
-            _ => None,
-        };
-        if let Some((text, name)) = who {
-            let text = cx.text_with(text, &[("name", name.into())]);
-            below.push(quiet(text, cx).into_any_element());
-        }
-        let listed = matches!(self.place, Place::View(_))
-            .then(|| self.list(&item.list))
-            .flatten();
-        if let Some(list) = listed.filter(|list| !list.primary) {
-            below.push(quiet(list.title.clone(), cx).into_any_element());
-        }
-        let label = if done { "todos.undone" } else { "todos.done" };
-        let tick = icon_button(
-            "tick",
-            if done {
-                "check_circle"
-            } else {
-                "radio_button_unchecked"
-            },
-            cx.text(label),
-        )
-        .on_click(cx.listener({
-            let id = id.clone();
-            move |this, _, window, cx| {
-                cx.stop_propagation();
-                this.finish(&id, None, window, cx);
-            }
-        }))
-        .named(format!("tick {}", item.title));
-        let star = (!step && !pending).then(|| {
-            let icon = if item.starred { "star-fill" } else { "star" };
-            let (label, name) = if item.starred {
-                ("todos.unstar", "starred")
-            } else {
-                ("todos.star", "star")
-            };
-            let item = item.clone();
-            icon_button("star", icon, cx.text(label))
-                .named(format!("{name} {}", item.title))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.star(&item, window, cx);
-                }))
-        });
-        let answer = pending.then(|| {
-            let (yes, no) = (id.clone(), id.clone());
-            row()
-                .gap(px(6.))
-                .child(
-                    button("dismiss")
-                        .label(cx.text("todos.dismiss"))
-                        .on_click(cx.listener(move |_, _, window, cx| {
-                            cx.stop_propagation();
-                            let input = ItemDismissInput { item: no.clone() };
-                            cx.call_in::<ItemDismiss>(window, input, |this, answer, window, cx| {
-                                this.took(answer.map(|_| ()), Some("todos.dismissed"), window, cx);
-                            });
-                        }))
-                        .named(format!("dismiss {}", item.title)),
-                )
-                .child(
-                    gpui_component::button::ButtonVariants::primary(button("confirm-item"))
-                        .label(cx.text("todos.confirm"))
-                        .on_click(cx.listener(move |_, _, window, cx| {
-                            cx.stop_propagation();
-                            let input = ItemConfirmInput {
-                                item: yes.clone(),
-                                ..Default::default()
-                            };
-                            cx.call_in::<ItemConfirm>(window, input, |this, answer, window, cx| {
-                                this.took(answer.map(|_| ()), Some("todos.confirmed"), window, cx);
-                            });
-                        }))
-                        .named(format!("confirm {}", item.title)),
-                )
-        });
-        let steps: Vec<_> = if step {
-            vec![]
-        } else {
-            self.steps(&item.id)
-                .iter()
-                .filter(|step| step.state != "done")
-                .map(|step| self.draw_row(step, true, cx))
-                .collect()
-        };
-        let body = row()
-            .id(SharedString::from(format!("item {}", item.id)))
-            .role(Role::Button)
-            .aria_label(SharedString::from(item.title.clone()))
-            .relative()
-            .items_start()
-            .gap(px(6.))
-            .px(px(12.))
-            .py(px(7.))
-            .when(step, |row| row.pl(px(40.)))
-            .rounded(px(8.))
-            .cursor_pointer()
-            .map(|row| {
-                if chosen {
-                    row.bg(paint.primary_container)
-                } else {
-                    row.hover(|row| row.bg(paint.surface_container))
-                }
-            })
-            .children((!pending).then_some(tick))
-            .child(
-                column()
-                    .flex_1()
-                    .min_w_0()
-                    .pt(px(5.))
-                    .gap(px(3.))
-                    .child(
-                        div()
-                            .when(done, |title| {
-                                title.line_through().text_color(paint.on_surface_variant)
-                            })
-                            .child(item.title.clone()),
-                    )
-                    .when_some(item.notes.clone().filter(|_| !step), |body, notes| {
-                        body.child(quiet(notes, cx).line_clamp(2))
-                    })
-                    .when(!below.is_empty(), |body| {
-                        body.child(row().flex_wrap().gap(px(12.)).children(below))
-                    }),
-            )
-            .children(answer)
-            .children(star)
-            .on_click(cx.listener(move |this, _, window, cx| this.look_at(&id, window, cx)))
-            .named(format!("item {}", item.title));
-        column().child(body).children(steps).into_any_element()
-    }
-
-    fn draw_list(&self, cx: &mut Context<Self>) -> AnyElement {
-        if let Loaded::Failed(error) = &self.items {
-            return failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx)
-                .into_any_element();
-        }
-        if self.items.ready().is_none() {
-            return waiting_rows(6).into_any_element();
-        }
-        let (open, done) = self.shown(cx);
-        if open.is_empty() && done.is_empty() {
-            return empty(
-                "task_alt",
-                cx.text("todos.empty"),
-                Some(cx.text("todos.emptyLead")),
-                cx,
-            )
-            .named("empty")
-            .into_any_element();
-        }
-        // The views across lists say which day a to-do is for; a list keeps the person's own order.
-        let mut groups: BTreeMap<u8, Vec<&Item>> = BTreeMap::new();
-        let today = cx.clock().now().date().to_string();
-        for item in open {
-            let group = match (&self.place, day_of(item)) {
-                (Place::View("all" | "assigned" | "shared" | "starred"), Some(day)) => {
-                    match day.cmp(&today) {
-                        std::cmp::Ordering::Less => 1,
-                        std::cmp::Ordering::Equal => 2,
-                        std::cmp::Ordering::Greater => 3,
-                    }
-                }
-                (Place::View("all" | "assigned" | "shared" | "starred"), None) => 4,
-                _ => 0,
-            };
-            groups.entry(group).or_default().push(item);
-        }
-        let mut parts: Vec<AnyElement> = vec![];
-        for (group, items) in groups {
-            let title = ["", "overdue", "today", "upcoming", "undated"][group as usize];
-            if !title.is_empty() {
-                parts.push(
-                    div()
-                        .px(px(16.))
-                        .pt(px(14.))
-                        .pb(px(4.))
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(cx.paint().on_surface_variant)
-                        .child(cx.text(&format!("todos.view.{title}")))
-                        .into_any_element(),
-                );
-            }
-            parts.extend(items.into_iter().map(|item| self.draw_row(item, false, cx)));
-        }
-        let only_done = self.place == Place::View("done");
-        if !done.is_empty() {
-            let label = cx.text_with("todos.completedCount", &[("count", done.len().into())]);
-            let arrow = if self.done_shown || only_done {
-                "keyboard_arrow_down"
-            } else {
-                "chevron_right"
-            };
-            if !only_done {
-                parts.push(
-                    row()
-                        .id("done")
-                        .role(Role::Button)
-                        .relative()
-                        .gap(px(6.))
-                        .px(px(12.))
-                        .py(px(8.))
-                        .mt(px(8.))
-                        .cursor_pointer()
-                        .child(symbol(arrow).size(px(18.)))
-                        .child(label)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.done_shown = !this.done_shown;
-                            cx.notify();
-                        }))
-                        .named("done")
-                        .into_any_element(),
-                );
-            }
-            if self.done_shown || only_done {
-                parts.extend(done.into_iter().map(|item| self.draw_row(item, false, cx)));
-            }
-        }
-        column()
-            .size_full()
-            .overflow_y_scrollbar()
-            .px(px(8.))
-            .pb(px(24.))
-            .children(parts)
-            .into_any_element()
-    }
 }
 
 impl Page for Todos {
@@ -879,13 +585,6 @@ impl Render for Todos {
         {
             self.look_at(&id, window, cx);
         }
-        let may_add = !matches!(
-            self.place,
-            Place::View("done" | "pending" | "overdue" | "assigned" | "shared")
-        ) && match &self.place {
-            Place::List(id) => self.list(id).is_some_and(|list| list.access != "read"),
-            Place::View(_) => true,
-        };
         row()
             .items_stretch()
             .size_full()
@@ -895,22 +594,8 @@ impl Render for Todos {
                     .flex_1()
                     .min_w_0()
                     .child(self.draw_head(cx))
-                    .children(may_add.then(|| {
-                        div()
-                            .flex_none()
-                            .relative()
-                            .px(px(16.))
-                            .pt(px(12.))
-                            .child(input(&self.composer, cx).prefix(symbol("add").size(px(18.))))
-                            .named("add")
-                    }))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_h_0()
-                            .pt(px(4.))
-                            .child(self.draw_list(cx)),
-                    ),
+                    .children(self.may_add().then(|| self.draw_add(window, cx)))
+                    .child(div().flex_1().min_h_0().child(self.draw_list(window, cx))),
             )
             .children(self.open.as_ref().map(|(_, detail)| detail.clone()))
     }
@@ -928,7 +613,9 @@ mod tests {
                 include_str!("lib.rs"),
                 include_str!("detail.rs"),
                 include_str!("detail/assistant.rs"),
+                include_str!("detail/draw.rs"),
                 include_str!("filter.rs"),
+                include_str!("rows.rs"),
                 include_str!("rules.rs"),
             ],
             &["todos."],
