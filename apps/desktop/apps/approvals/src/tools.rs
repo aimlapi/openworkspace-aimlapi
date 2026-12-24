@@ -17,7 +17,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, Selectable,
-    input::{InputEvent, Textarea, TextareaState},
+    input::{InputEvent, TextareaState},
 };
 use ows_api::Value;
 use ows_ui::{
@@ -525,7 +525,7 @@ impl Render for Assistant {
         });
         let goal = div()
             .relative()
-            .child(Textarea::new(&self.goal))
+            .child(ows_ui::parts::area(&self.goal, cx))
             .named("goal");
         column()
             .gap(px(12.))

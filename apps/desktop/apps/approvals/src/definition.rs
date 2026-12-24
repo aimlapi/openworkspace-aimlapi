@@ -7,7 +7,7 @@ use gpui::{
 use gpui_component::{
     WindowExt,
     checkbox::Checkbox,
-    input::{InputState, Textarea, TextareaState},
+    input::{InputState, TextareaState},
 };
 use ows_api::Capability;
 use ows_ui::{
@@ -263,7 +263,7 @@ impl Render for Definition {
             let input = div().relative().child(input).named(name);
             field(cx.text(label), input, cx).flex_1()
         };
-        let description = Textarea::new(&draft.description).off(self.busy, cx);
+        let description = ows_ui::parts::area(&draft.description, cx).off(self.busy, cx);
         let description = div()
             .relative()
             .child(description)

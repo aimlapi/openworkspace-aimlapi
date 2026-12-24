@@ -89,7 +89,8 @@ impl Designer {
                             window,
                             cx,
                         )))
-                        .child(remove)
+                        // As high as the line of fields it stands beside.
+                        .child(row().h(px(36.)).child(remove))
                 });
                 let all: Vec<_> = all.collect();
                 let mut more = expression.clone();

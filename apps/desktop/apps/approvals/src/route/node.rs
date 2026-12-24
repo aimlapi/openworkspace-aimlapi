@@ -159,6 +159,8 @@ impl Designer {
                 button
                     .ghost()
                     .small()
+                    // Its mark stands under the texts, not its edge.
+                    .ml(px(-12.))
                     .icon(glyph(icon).size(px(16.)))
                     .label(cx.text(word))
                     .on_click(cx.listener(move |this, _, _, cx| {

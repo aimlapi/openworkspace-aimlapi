@@ -6,7 +6,7 @@ use crate::{
     model::{ApproverAdd, RequestDecide, RequestReturn, RequestWithdraw},
 };
 use gpui::{Context, Entity, IntoElement, Render, Window, div, prelude::*, px};
-use gpui_component::input::{InputState, Textarea, TextareaState};
+use gpui_component::input::{InputState, TextareaState};
 use ows_api::approvals::{self as api, RequestRemind};
 use ows_ui::{
     Calls, Named, Words,
@@ -85,7 +85,7 @@ impl RequestView {
                     cx.text("approvals.detail.returnFeedback"),
                     div()
                         .relative()
-                        .child(Textarea::new(&shown))
+                        .child(ows_ui::parts::area(&shown, cx))
                         .named("return-words"),
                     cx,
                 );
