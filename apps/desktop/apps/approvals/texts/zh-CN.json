@@ -75,6 +75,7 @@
   "approvals.author.needs": "请检查以下步骤和字段。",
   "approvals.author.noRole": "未指定角色",
   "approvals.author.notice": "组织配置的模型将收到需求、模板名称、字段名称和审批规则。建议经你确认后才会写入草稿。",
+  "approvals.author.goneDepartment": "部门不可用",
   "approvals.author.overrideApplied": "已应用部门例外规则（{name}）",
   "approvals.author.overrideHelp": "选择部门后复制当前流程，之后可单独编辑。申请人所在部门的规则优先于上级部门规则。",
   "approvals.author.prompt": "例如，在主管初审后，如果资料需要对外发布，增加法务审核。",

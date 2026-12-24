@@ -391,7 +391,7 @@ impl Trial {
         let id = found.applied_override_department_id.as_ref()?;
         let known = self.names.departments.iter().find(|(one, _)| one == id);
         let name = known.map_or_else(
-            || cx.text("workspace.departments.unavailable"),
+            || cx.text("approvals.author.goneDepartment"),
             |(_, name)| name.clone(),
         );
         let words = cx.text_with("approvals.author.overrideApplied", &[("name", name.into())]);

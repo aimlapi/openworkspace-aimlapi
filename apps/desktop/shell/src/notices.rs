@@ -214,6 +214,8 @@ impl Notices {
         let actor = notice.actor.clone();
         let (id, link) = (notice.id.clone(), notice.link.clone());
         let group = format!("notice {id}");
+        // What it told of may be gone, and then it leads nowhere.
+        let leads = link.is_some();
         let (read_id, remove_id) = (id.clone(), id.clone());
         row()
             .id(gpui::ElementId::Name(group.clone().into()))
@@ -225,7 +227,7 @@ impl Notices {
             .gap(px(10.))
             .px(px(14.))
             .py(px(10.))
-            .cursor_pointer()
+            .when(leads || new, |row| row.cursor_pointer())
             .hover(|row| row.bg(paint.surface_hover))
             .child(
                 div()
@@ -288,7 +290,11 @@ impl Notices {
                             })),
                     ),
             )
-            .named(format!("notice {}", notice.id))
+            .named(format!(
+                "{} {}",
+                if leads { "notice" } else { "told" },
+                notice.id
+            ))
             .on_click(cx.listener(move |this, _, window, cx| {
                 if new {
                     this.mark(Some(vec![id.clone()]), true, window, cx);
