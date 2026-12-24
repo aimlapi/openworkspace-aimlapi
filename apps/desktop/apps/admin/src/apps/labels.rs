@@ -61,9 +61,9 @@ impl Made for Labels {
             },
         );
         let states = vec![
-            ("active".into(), cx.text("admin.drive.labels.state.active")),
+            (String::new(), cx.text("admin.drive.labels.state.active")),
             (
-                String::new(),
+                "all".into(),
                 cx.text("admin.drive.labels.admin.showArchived"),
             ),
         ];
@@ -71,7 +71,7 @@ impl Made for Labels {
             Records::<Definition>::new(
                 |label| label.id.clone(),
                 |api, query| {
-                    let archived = query.get("state").is_none();
+                    let archived = query.get("state").is_some();
                     let input = LabelDefinitionListInput {
                         include_archived: Some(archived),
                     };
