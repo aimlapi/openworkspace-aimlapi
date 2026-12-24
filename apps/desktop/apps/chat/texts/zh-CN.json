@@ -578,6 +578,7 @@
   "chat.people": "成员",
   "chat.personAction.common": "共同群聊",
   "chat.personAction.message": "发消息",
+  "chat.personAction.viewHistory": "查看聊天记录",
   "chat.pin": "置顶",
   "chat.pin.action": "固定到看板",
   "chat.pin.byAgent": "由智能体置顶",

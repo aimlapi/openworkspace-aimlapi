@@ -33,6 +33,11 @@ struct Entry {
     guest: bool,
     member_state: Option<String>,
 }
+impl Entry {
+    fn is_gone(&self) -> bool {
+        matches!(self.member_state.as_deref(), Some("departed" | "erased"))
+    }
+}
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Entries {
@@ -44,6 +49,8 @@ struct Profile {
     entry: Loaded<Entry>,
     rooms: Loaded<Vec<chat::conversation_common::Item>>,
     next: Option<chat::conversation_common::After>,
+    /// What was written with someone who left. Nobody writes to them any more.
+    history: Option<String>,
 }
 
 /// Opens the card of a person. `name` is what they are called where they were clicked.
@@ -62,6 +69,7 @@ impl Profile {
             entry: Loaded::Waiting,
             rooms: Loaded::Waiting,
             next: None,
+            history: None,
         };
         cx.work(
             move |api| api.call_value("organization.people.get", &json!({ "ids": [id] })),
@@ -75,11 +83,24 @@ impl Profile {
                     })
                 });
                 this.entry.take(found);
+                if this.entry.ready().is_some_and(Entry::is_gone) {
+                    this.find_history(cx);
+                }
                 cx.notify();
             },
         );
         this.read_rooms(cx);
         this
+    }
+
+    fn find_history(&self, cx: &mut Context<Self>) {
+        let input = chat::DirectFindInput {
+            user: self.id.clone(),
+        };
+        cx.call::<chat::DirectFind>(input, |this, answer, cx| {
+            this.history = answer.ok().and_then(|found| found.conversation);
+            cx.notify();
+        });
     }
 
     fn read_rooms(&mut self, cx: &mut Context<Self>) {
@@ -223,8 +244,7 @@ impl Render for Profile {
             }
         };
         let me = Workspace::of(cx).me.user.id == self.id;
-        let gone = matches!(entry.member_state.as_deref(), Some("departed" | "erased"));
-        let write = (!gone).then(|| {
+        let write = (!entry.is_gone()).then(|| {
             let found = chat::recipient_search::Result {
                 kind: if me { "me" } else { "member" }.to_owned(),
                 id: Some(self.id.clone()),
@@ -241,10 +261,20 @@ impl Render for Profile {
                 })
                 .named("write-to")
         });
+        let history = self.history.clone().map(|room| {
+            Button::new("history-with")
+                .icon(symbol("chat"))
+                .label(cx.text("chat.personAction.viewHistory"))
+                .on_click(move |_, window, cx| {
+                    window.close_dialog(cx);
+                    open(RoomPlace::of(&room).route(), window, cx);
+                })
+                .named("history-with")
+        });
         column()
             .gap(px(16.))
             .child(self.head(&entry, cx))
-            .child(row().children(write))
+            .child(row().children(write).children(history))
             .children(Self::lines(&entry, cx))
             .children((!me).then(|| self.shared(cx)))
             .named("person-card")

@@ -578,6 +578,7 @@
   "chat.people": "People",
   "chat.personAction.common": "Shared chats",
   "chat.personAction.message": "Message",
+  "chat.personAction.viewHistory": "View chat history",
   "chat.pin": "Pin",
   "chat.pin.action": "Pin to board",
   "chat.pin.byAgent": "Pinned by agent",

@@ -10,6 +10,7 @@ mod asked;
 mod bare;
 mod calls;
 mod cards;
+mod departed;
 mod direct;
 mod emoji;
 mod evidence;
