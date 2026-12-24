@@ -257,12 +257,16 @@ pub fn wash(color: Hsla, ground: Hsla) -> Background {
     )
 }
 
-/// The field that searches in the content, at the right of its head.
+/// The field that searches in the content, at the right of its head. A light ground says that it is one: the line of the
+/// other fields would be the strongest thing in a head, over a list that matters more.
 pub fn finder(state: &Entity<InputState>, cx: &App) -> Input {
+    let paint = cx.paint();
     let icon = symbol("search").size(px(16.));
     small_input(state, cx)
         .w(px(260.))
-        .prefix(icon.text_color(cx.paint().on_surface_variant))
+        .bg(paint.surface_container)
+        .border_color(paint.surface_container)
+        .prefix(icon.text_color(paint.on_surface_variant))
 }
 
 /// The names over the columns of a list.
