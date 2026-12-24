@@ -107,3 +107,65 @@ pub fn until(what: &str, done: impl Fn() -> bool) {
     }
     panic!("{what}");
 }
+
+/// Puts a file into My files, and says its id.
+pub fn upload(name: &str, media_type: &str, bytes: &[u8]) -> String {
+    let (address, cookie) = Tour::at().expect("a workspace that runs");
+    let files = format!("{address}/workspace-api/files");
+    let size = bytes.len();
+    let input = json!({ "kind": "upload", "name": name, "mediaType": media_type, "size": size, "parentId": null });
+    let made = ureq::post(&files)
+        .header("cookie", cookie.trim())
+        .header("origin", &address)
+        .send_json(input);
+    let made: Value = made.unwrap().body_mut().read_json().unwrap();
+    let id = made["id"].as_str().expect("a file").to_owned();
+    let put = ureq::put(format!("{files}/{id}/bytes"))
+        .header("cookie", cookie.trim())
+        .header("origin", &address)
+        .header("content-type", "application/octet-stream")
+        .send(bytes);
+    put.expect("the bytes are kept");
+    id
+}
+
+/// What Drive keeps about a file.
+pub fn entry(id: &str) -> Value {
+    let (address, cookie) = Tour::at().expect("a workspace that runs");
+    let answer = ureq::get(format!("{address}/workspace-api/files/{id}"));
+    let answer = answer.header("cookie", cookie.trim()).call();
+    answer.unwrap().body_mut().read_json().unwrap()
+}
+
+/// Removes a file a tour made.
+pub fn trash(id: &str) {
+    call("drive.file.trash", json!({ "id": id }));
+}
+
+/// Writes into a field after what it held is chosen.
+pub fn fill(tour: &mut Tour, field: &str, words: &str) {
+    tour.wait(field);
+    tour.click(field);
+    tour.keys("cmd-a");
+    tour.write(words);
+}
+
+/// Both looks of a tour, each in its language.
+#[macro_export]
+macro_rules! looks {
+    ($($name:ident: $tour:ident;)*) => {$(
+        mod $name {
+            use super::*;
+            #[test]
+            #[ignore = "needs a workspace, a model stand-in and a screen"]
+            fn light_in_chinese() {
+                $tour("slack:light", ows_ui::Language::Chinese);
+            }
+            #[test]
+            #[ignore = "needs a workspace, a model stand-in and a screen"]
+            fn dark_in_english() {
+                $tour("slack.emerald:dark", ows_ui::Language::English);
+            }
+        }
+    )*};
+}

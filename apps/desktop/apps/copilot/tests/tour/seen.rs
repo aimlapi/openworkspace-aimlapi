@@ -1,7 +1,10 @@
 //! What comes from another app: a question about what was open there, and an address that brings one along. The apps
 //! are stand-ins here: every app of the client says where the person was, and leads here, in the same way.
 
-use crate::support::{answers, call, go, stamp, start_with, until};
+use crate::{
+    looks,
+    support::{answers, call, go, script, stamp, start_with, tool, until},
+};
 use gpui::{Context, IntoElement, ParentElement, Render, Styled, Window, div};
 use ows_ui::{Entry, Language, Named, Page, Route, tour::Tour};
 use serde_json::{Value, json};
@@ -29,7 +32,7 @@ fn files() -> Entry {
         name: "ui.done",
         icon: "folder",
         module: "",
-        routes: &["file"],
+        routes: &["file", "files"],
         pinned: false,
         admins: false,
         page: ows_ui::page!(File),
@@ -153,6 +156,98 @@ fn begins(look: &str, language: Language) {
     tour.wait_gone("confirm");
 }
 
+fn chat() -> Entry {
+    Entry {
+        id: "chat",
+        routes: &["chat"],
+        ..files()
+    }
+}
+fn mail() -> Entry {
+    Entry {
+        id: "mail",
+        routes: &["mail"],
+        ..files()
+    }
+}
+
+/// What can be asked first follows what was open: a conversation, a mail, a file.
+fn suggests(look: &str, language: Language) {
+    let others = vec![files(), chat(), mail()];
+    let Some(mut tour) = start_with("copilot-suggests", look, language, others) else {
+        return;
+    };
+    let mark = stamp();
+    let title = format!("Line 4 {mark}");
+    let input = json!({ "kind": "space", "name": title, "people": [] });
+    let room = call("chat.conversation.create", input);
+    let room = room["id"].as_str().expect("a conversation").to_owned();
+    let words = "Line 4 stopped twice. Who looks at the hinge?";
+    let input = json!({ "conversation": room, "text": words });
+    call("chat.message.send", input);
+    // What the last question of the newest conversation went with.
+    let last = || {
+        let list = call("copilot.session.list", json!({}));
+        let newest = list[0]["id"].clone();
+        let kept = call("copilot.session.read", json!({ "id": newest }));
+        kept["turns"]
+            .as_array()
+            .and_then(|turns| turns.last().cloned())
+    };
+    let is_about = |what: &str| last().is_some_and(|run| run.to_string().contains(what));
+    go(&mut tour, &format!("chat/{room}"));
+    tour.wait("a file");
+    go(&mut tour, "copilot?new=1");
+    tour.wait("suggest summarizeChat");
+    tour.pass(SOON);
+    tour.shot("chat");
+    script(json!([
+        json!({ "text": "It stopped twice, and the **hinge** is open." })
+    ]));
+    tour.click("suggest summarizeChat");
+    tour.wait("copy-answer");
+    until("the question is about the conversation", || is_about(&room));
+    tour.pass(SOON);
+    tour.shot("chat-answer");
+
+    let boxes = call("mail.mailbox.list", json!({}));
+    if let Some(mailbox) = boxes["mailboxes"][0]["address"].as_str() {
+        let input = json!({ "mailbox": mailbox, "folder": "inbox", "subject": "Project handoff" });
+        let found = call("mail.message.search", input);
+        let message = found["messages"][0]["id"].as_str().expect("a mail");
+        go(&mut tour, &format!("mail/{mailbox}/inbox/{message}"));
+        tour.wait("a file");
+        go(&mut tour, "copilot?new=1");
+        tour.wait("suggest summarizeConversation");
+        assert!(
+            tour.sees("suggest mailbox"),
+            "earlier mail can be asked about"
+        );
+        tour.pass(SOON);
+        tour.shot("mail");
+        // The workspace has the mail read before anything is said about it, and takes the answer in a form of its own.
+        let input = json!({ "mailbox": mailbox, "message": message });
+        let said = json!({ "text": "The handover is on Thursday; Bob asks who takes the keys." });
+        script(json!([
+            tool("mail_thread_get", input),
+            { "text": said.to_string() }
+        ]));
+        tour.click("suggest summarizeConversation");
+        tour.wait("copy-answer");
+        until("the mail is read for it", || is_about("mail.thread.get"));
+        tour.pass(SOON);
+        tour.shot("mail-answer");
+    }
+    go(&mut tour, "files");
+    go(&mut tour, "copilot?new=1");
+    tour.wait("suggest organize");
+    tour.pass(SOON);
+    tour.shot("files");
+    tour.click("suggest organize");
+    tour.wait("wishes");
+    call("chat.conversation.delete", json!({ "conversation": room }));
+}
+
 fn asks_about(look: &str, language: Language) {
     let Some(mut tour) = start_with("copilot-seen", look, language, vec![files()]) else {
         return;
@@ -185,23 +280,8 @@ fn asks_about(look: &str, language: Language) {
     tour.wait_gone("about-page");
 }
 
-#[test]
-#[ignore = "needs a workspace, a model stand-in and a screen"]
-fn seen_light_in_chinese() {
-    asks_about("slack:light", Language::Chinese);
-}
-#[test]
-#[ignore = "needs a workspace, a model stand-in and a screen"]
-fn seen_dark_in_english() {
-    asks_about("slack.emerald:dark", Language::English);
-}
-#[test]
-#[ignore = "needs a workspace, a model stand-in and a screen"]
-fn begins_light_in_chinese() {
-    begins("slack:light", Language::Chinese);
-}
-#[test]
-#[ignore = "needs a workspace, a model stand-in and a screen"]
-fn begins_dark_in_english() {
-    begins("slack.emerald:dark", Language::English);
+looks! {
+    seen_place: asks_about;
+    seen_begins: begins;
+    seen_suggests: suggests;
 }

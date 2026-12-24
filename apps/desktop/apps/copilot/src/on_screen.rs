@@ -39,6 +39,15 @@ struct Place {
     word: &'static str,
 }
 
+/// The file that is open or looked at at an address.
+pub fn file_of(route: &Route) -> Option<&str> {
+    match &route.path[..] {
+        [first, id] if first == "file" => Some(id),
+        [first, second, id] if first == "drive" && second == "preview" => Some(id),
+        _ => None,
+    }
+}
+
 fn file(id: &str, opened: &Opened) -> Place {
     let pdf = opened.media_type.as_deref() == Some("application/pdf");
     let read = match opened.kind.as_str() {
@@ -115,20 +124,20 @@ const LISTS: [&str; 8] = [
 
 /// Whether a question can be about what is at an address, as far as the address says.
 pub fn about(route: &Route) -> bool {
-    matches!(&route.path[..], [first, _] if first == "file") || place(route).is_some()
+    file_of(route).is_some() || place(route).is_some()
 }
 
 /// Asks the workspace what is at an address, and whether the person may read it.
 pub fn read(api: &Api, route: &Route, workspace: &str) -> Answer<Option<OnScreen>> {
     let mut named = None;
-    let place = match &route.path[..] {
-        [first, id] if first == "file" => {
+    let place = match file_of(route) {
+        Some(id) => {
             let opened = api.get::<Opened>(&format!("/workspace-api/files/{id}"))?;
             let place = file(id, &opened);
             named = Some(opened.name);
             place
         }
-        _ => match place(route) {
+        None => match place(route) {
             Some(place) => place,
             None => return Ok(None),
         },
@@ -179,6 +188,7 @@ mod tests {
     fn a_question_can_be_about_a_thing_and_not_about_a_list() {
         let at = |address: &str| about(&Route::parse(address, "").unwrap());
         assert!(at("#/file/a"));
+        assert!(at("#/drive/preview/a"));
         assert!(at("#/projects/p/a?section=progress"));
         assert!(at("#/chat/room"));
         assert!(at("#/mail/ada@example.com/inbox/m"));

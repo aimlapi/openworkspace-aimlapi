@@ -1,8 +1,11 @@
 //! The tools beside the conversation: notebooks of chosen sources, specialists, reports, the day's briefing,
 //! pictures and presentations. What a tour makes it removes, since the workspace is used again.
 
-use crate::support::{call, go, script, stamp, start, until};
-use ows_ui::{Language, tour::Tour};
+use crate::{
+    looks,
+    support::{call, fill, go, script, stamp, start, trash, until},
+};
+use ows_ui::Language;
 use serde_json::json;
 use std::time::Duration;
 
@@ -14,17 +17,6 @@ fn note(name: &str, words: &str) -> String {
         json!({ "kind": "doc", "name": name, "text": words }),
     );
     made["id"].as_str().expect("a file").to_owned()
-}
-fn trash(id: &str) {
-    call("drive.file.trash", json!({ "id": id }));
-}
-
-/// Writes into a field after what it held is chosen.
-fn fill(tour: &mut Tour, field: &str, words: &str) {
-    tour.wait(field);
-    tour.click(field);
-    tour.keys("cmd-a");
-    tour.write(words);
 }
 
 /// Answers out of the sources one chose, and nothing else.
@@ -260,23 +252,6 @@ fn makes(look: &str, language: Language) {
     trash(made[0]["id"].as_str().unwrap());
 }
 
-macro_rules! looks {
-    ($($name:ident: $tour:ident;)*) => {$(
-        mod $name {
-            use super::*;
-            #[test]
-            #[ignore = "needs a workspace, a model stand-in and a screen"]
-            fn light_in_chinese() {
-                $tour("slack:light", Language::Chinese);
-            }
-            #[test]
-            #[ignore = "needs a workspace, a model stand-in and a screen"]
-            fn dark_in_english() {
-                $tour("slack.emerald:dark", Language::English);
-            }
-        }
-    )*};
-}
 looks! {
     tools_notebooks: notebooks;
     tools_write: writes;

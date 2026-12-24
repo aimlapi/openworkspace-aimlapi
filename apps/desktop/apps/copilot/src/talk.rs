@@ -2,7 +2,9 @@
 //! looking; while one looks, its events come in as they happen, and after a broken connection from where it broke.
 
 use crate::{
-    composer::{Composer, Message, Wish},
+    composer::{Action, Composer, Message, Wish},
+    mode::{self, Mode},
+    on_screen::OnScreen,
     output::Output,
     rating::Rating,
     shown::{Draft, Insert, Shown},
@@ -19,14 +21,15 @@ use gpui::{
 use gpui_component::scroll::ScrollableElement;
 use ows_api::{
     copilot::{
-        RunCancel, RunCancelInput, RunRead, RunReadInput, RunStart, RunStartInput, RunSteer,
-        RunSteerInput, SessionRead, SessionReadInput,
+        PersonalStart, PersonalStartInput, RunCancel, RunCancelInput, RunRead, RunReadInput,
+        RunStart, RunStartInput, RunSteer, RunSteerInput, SessionRead, SessionReadInput,
+        session_read,
     },
     workspace::{RequestDecide, RequestDecideInput},
 };
 use ows_client::CallError;
 use ows_ui::{
-    Calls, Loaded, Words, Workspace,
+    Answer, Calls, Loaded, Words, Workspace,
     parts::{column, failed, toast_problem, waiting_rows},
     work,
 };
@@ -63,8 +66,7 @@ impl Row {
 pub struct Talk {
     pub composer: Entity<Composer>,
     pub session: Option<String>,
-    /// Whether this is the person's own thread with their agent.
-    pub private: bool,
+    pub mode: Mode,
     pub rows: Vec<Row>,
     read: Loaded<()>,
     list: ListState,
@@ -90,8 +92,8 @@ pub struct Talk {
 impl EventEmitter<Talked> for Talk {}
 
 impl Talk {
-    pub fn new(private: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let composer = cx.new(|cx| Composer::new(private, window, cx));
+    pub fn new(mode: Mode, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let composer = cx.new(|cx| Composer::new(&mode, window, cx));
         let wished = cx.subscribe_in(&composer, window, |this, _, wish, window, cx| match wish {
             Wish::Send(message) => this.send((**message).clone(), window, cx),
             Wish::Stop => this.stop(window, cx),
@@ -103,7 +105,7 @@ impl Talk {
         Self {
             composer,
             session: None,
-            private,
+            mode,
             rows: vec![],
             read: Loaded::Ready(()),
             list,
@@ -139,8 +141,9 @@ impl Talk {
             Some(_) => Loaded::Waiting,
             None => Loaded::Ready(()),
         };
+        // The run of the conversation before may still go on. The field is not its field any more.
+        self.measure(cx);
         self.again(cx);
-        cx.notify();
     }
 
     /// Reads the conversation, and takes what changed since.
@@ -166,11 +169,7 @@ impl Talk {
         });
     }
 
-    fn restore(
-        &mut self,
-        turns: Vec<ows_api::copilot::session_read::Turn>,
-        cx: &mut Context<Self>,
-    ) {
+    fn restore(&mut self, turns: Vec<session_read::Turn>, cx: &mut Context<Self>) {
         let mut before: HashMap<_, _> = (self.rows.drain(..))
             .map(|row| (row.turn.run.id.clone(), row))
             .collect();
@@ -212,8 +211,11 @@ impl Talk {
         self.list.remeasure_items(0..count);
         let busy = self.running().is_some();
         let kept = self.rows.last().and_then(|row| kept(&row.turn.run));
+        // A conversation of the history that sets something up takes words alone, as it did when it began.
+        let plain = self.mode.is_plain() || self.sets_up().is_some();
         self.composer.update(cx, |one, cx| {
             one.busy = busy;
+            one.plain = plain;
             one.kept = kept;
             cx.notify();
         });
@@ -242,6 +244,16 @@ impl Talk {
         Some(at + usize::from(self.ahead.is_some()))
     }
 
+    /// What the conversation sets up, as the workspace calls it.
+    fn sets_up(&self) -> Option<&'static str> {
+        let first = self
+            .rows
+            .first()
+            .and_then(|row| row.turn.run.context.as_ref());
+        self.mode
+            .sets_up(first.and_then(|context| context.provider_id.as_deref()))
+    }
+
     /// The words in the empty field say what the next ones are for.
     fn hint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let hint = if self.changing.is_some() {
@@ -261,10 +273,29 @@ impl Talk {
 
     /// Asks something without the field, such as a suggestion.
     pub fn say(&mut self, prompt: String, window: &mut Window, cx: &mut Context<Self>) {
+        let about = self.composer.read(cx).about.clone();
+        self.suggest(prompt, about, None, window, cx);
+    }
+    /// The same, about something the person had open. The conversation stays with it.
+    pub fn suggest(
+        &mut self,
+        prompt: String,
+        about: Option<OnScreen>,
+        action: Option<Action>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if about.is_some() {
+            self.composer.update(cx, |one, cx| {
+                one.about.clone_from(&about);
+                cx.notify();
+            });
+        }
         let message = Message {
             prompt,
             session: self.session.clone(),
-            about: self.composer.read(cx).about.clone(),
+            about,
+            action,
             ..Default::default()
         };
         self.send(message, window, cx);
@@ -282,59 +313,100 @@ impl Talk {
             .map(|source| source.selection(&message.prompt))
             .collect();
         let files: Vec<_> = message.files.iter().map(|file| file.id.clone()).collect();
-        let input = RunStartInput {
+        let workspace = Workspace::of(cx).me.workspace.as_ref();
+        let workspace = workspace.map_or("", |workspace| &workspace.id);
+        let about = message.about.as_ref().map(|about| about.context.clone());
+        let context = match self.sets_up() {
+            Some(what) => Some(mode::context(what, workspace)),
+            None => about,
+        };
+        let mut input = RunStartInput {
             prompt: message.prompt.clone(),
             session: self.session.clone().or(message.session.clone()),
             source_selection: (!sources.is_empty()).then_some(sources),
             attachments: (!files.is_empty()).then_some(files),
-            context: message.about.as_ref().map(|about| about.context.clone()),
+            context,
             ..Default::default()
+        };
+        match message.action {
+            Some(Action::Chat(action)) => input.chat_action = Some(action.into()),
+            Some(Action::Mail(action)) => input.mail_action = Some(action.into()),
+            None => {}
+        }
+        let own = match &self.mode {
+            Mode::Own(ticket) => Some(ticket.clone()),
+            _ => None,
         };
         let asked_in = self.session.clone();
         self.pending = Some(message);
         self.list.set_follow_mode(FollowMode::Tail);
         self.list.scroll_to_end();
         self.measure(cx);
-        cx.call_in::<RunStart>(window, input, move |this, answer, window, cx| {
-            // Another conversation was opened meanwhile: the run goes on, and is in the history.
-            if this.session != asked_in {
-                return cx.emit(Talked::Changed);
+        let begun = move |this: &mut Self,
+                          answer: Answer<_>,
+                          window: &mut Window,
+                          cx: &mut Context<Self>| {
+            this.begun(asked_in.as_deref(), answer, window, cx);
+        };
+        match own {
+            Some(member_ticket) => {
+                let input = PersonalStartInput {
+                    prompt: input.prompt,
+                    session: input.session,
+                    member_ticket,
+                };
+                cx.call_in::<PersonalStart>(window, input, begun);
             }
-            let message = this.pending.take();
-            match answer {
-                Ok(run) => {
-                    let began = this.session.is_none();
-                    let (id, session) = (run.id.clone(), run.session.clone());
-                    this.session = Some(session.clone());
-                    this.composer.update(cx, |one, _| {
-                        one.session = Some(session.clone());
-                        one.place = Default::default();
-                    });
-                    if this.row(&id).is_none() {
-                        this.rows.push(Row::new(Turn::begun(run)));
-                    }
-                    this.follow_run(id, cx);
-                    cx.emit(if began {
-                        Talked::Began
-                    } else {
-                        Talked::Changed
+            None => cx.call_in::<RunStart>(window, input, begun),
+        }
+    }
+
+    /// The question is taken, or it is given back to the field.
+    fn begun(
+        &mut self,
+        asked_in: Option<&str>,
+        answer: Answer<session_read::Turn>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Another conversation was opened meanwhile: the run goes on, and is in the history.
+        if self.session.as_deref() != asked_in {
+            return cx.emit(Talked::Changed);
+        }
+        let message = self.pending.take();
+        match answer {
+            Ok(run) => {
+                let began = self.session.is_none();
+                let (id, session) = (run.id.clone(), run.session.clone());
+                self.session = Some(session.clone());
+                self.composer.update(cx, |one, _| {
+                    one.session = Some(session.clone());
+                    one.place = Default::default();
+                });
+                if self.row(&id).is_none() {
+                    self.rows.push(Row::new(Turn::begun(run)));
+                }
+                self.follow_run(id, cx);
+                cx.emit(if began {
+                    Talked::Began
+                } else {
+                    Talked::Changed
+                });
+            }
+            Err(error) => {
+                self.problem = Some(error);
+                // Nothing the person wrote is lost.
+                if let Some(message) = message {
+                    self.composer.update(cx, |one, cx| {
+                        one.give_back(message.sources, &message.prompt);
+                        one.about = message.about;
+                        one.add(&message.prompt, window, cx);
+                        one.take_files(message.files, window, cx);
                     });
                 }
-                Err(error) => {
-                    this.problem = Some(error);
-                    // Nothing the person wrote is lost.
-                    if let Some(message) = message {
-                        this.composer.update(cx, |one, cx| {
-                            one.give_back(message.sources, &message.prompt);
-                            one.about = message.about;
-                            one.add(&message.prompt, window, cx);
-                            one.take_files(message.files, window, cx);
-                        });
-                    }
-                }
             }
-            this.measure(cx);
-        });
+        }
+        self.measure(cx);
     }
 
     /// Adds a word to the run that works. Where the person wanted to change what it asked for, that is declined too.
@@ -609,7 +681,7 @@ impl Talk {
 }
 
 /// Answers a request for the person's agreement. One that was answered elsewhere meanwhile is answered.
-pub fn decide(api: &ows_client::Api, id: String, allow: bool) -> ows_ui::Answer<()> {
+pub fn decide(api: &ows_client::Api, id: String, allow: bool) -> Answer<()> {
     let input = RequestDecideInput {
         id,
         decision: if allow { "approve" } else { "decline" }.into(),

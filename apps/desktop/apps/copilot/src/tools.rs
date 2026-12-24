@@ -1,5 +1,6 @@
 //! The assistant's tools beside the conversation, and what several of them draw.
 
+use crate::set_up::administers;
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
     prelude::*, px,
@@ -13,13 +14,14 @@ use ows_ui::{
 };
 
 /// Each with its icon and what says what it is for.
-const TOOLS: [(&str, &str, &str); 6] = [
+const TOOLS: [(&str, &str, &str); 7] = [
     ("notebooks", "menu_book", "copilot.notebooks.empty"),
     ("gems", "psychology", "copilot.bp29.gems.subtitle"),
     ("research", "description", "copilot.bp29.research.subtitle"),
     ("briefing", "schedule", "copilot.bp29.briefing.subtitle"),
     ("images", "image", "copilot.bp29.images.subtitle"),
     ("decks", "slideshow", "copilot.bp29.decks.subtitle"),
+    ("setup", "settings", "copilot.setup.help.intro"),
 ];
 
 pub struct Tools;
@@ -35,9 +37,15 @@ impl Sheet for Tools {
     }
 
     fn draw(_: &Board<Self>, _: &(), _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
-        let rows = TOOLS.map(|(name, icon, lead)| {
+        let is_offered = |name: &str| match name {
+            "setup" => administers(cx),
+            _ => true,
+        };
+        let tools = TOOLS.iter().filter(|(name, ..)| is_offered(name));
+        let rows = tools.map(|&(name, icon, lead)| {
             let title = match name {
                 "notebooks" => cx.text("copilot.notebooks.title"),
+                "setup" => cx.text("copilot.setup.help.open"),
                 name => cx.text(&format!("copilot.bp29.mode.{name}")),
             };
             let icon = Some(front(icon, cx));
@@ -51,7 +59,7 @@ impl Sheet for Tools {
                 .named(format!("tool {name}"))
                 .into_any_element()
         });
-        Body::Parts(vec![lines(rows.into(), cx).into_any_element()])
+        Body::Parts(vec![lines(rows.collect(), cx).into_any_element()])
     }
 }
 

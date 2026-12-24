@@ -3,6 +3,7 @@
 
 use crate::{
     attach::{Attached, File},
+    mode::Mode,
     on_screen::OnScreen,
     sources::{self, Kept, Source},
 };
@@ -35,6 +36,13 @@ pub enum Wish {
     Send(Box<Message>),
     Stop,
 }
+/// A shortcut whose answer keeps to one thing: the workspace checks what it reads and how it answers.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    Chat(&'static str),
+    Mail(&'static str),
+}
+
 /// A question on its way.
 #[derive(Clone, Debug, Default)]
 pub struct Message {
@@ -43,6 +51,7 @@ pub struct Message {
     pub sources: Vec<Source>,
     /// What it is about, of what the person had open.
     pub about: Option<OnScreen>,
+    pub action: Option<Action>,
     /// The conversation it goes to, once there is one.
     pub session: Option<String>,
 }
@@ -80,6 +89,8 @@ pub struct Composer {
     pub closed: Option<SharedString>,
     /// Whether it is the person's own thread with their agent, which is in Chat in the browser.
     private: bool,
+    /// Whether questions are words alone.
+    pub plain: bool,
     /// What the questions are about, of what the person had open. It stays for the conversation.
     pub about: Option<OnScreen>,
     /// The projects the last question was about, and the question after which the person left them.
@@ -115,7 +126,7 @@ fn asked(before: &str) -> Option<(usize, &str)> {
 }
 
 impl Composer {
-    pub fn new(private: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(mode: &Mode, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let field = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 10)
@@ -134,7 +145,8 @@ impl Composer {
             place: Arc::default(),
             busy: false,
             closed: None,
-            private,
+            private: *mode == Mode::Private,
+            plain: mode.is_plain(),
             about: None,
             kept: None,
             left: None,
@@ -149,7 +161,7 @@ impl Composer {
         let kinds = &["copilot.skill.", "knowledge.", "automation.connect"];
         let changed = cx.follow(kinds, Self::read);
         this._subscriptions.push(changed);
-        if !private {
+        if *mode == Mode::Open {
             this._subscriptions
                 .push(cx.observe_global::<Workspace>(Self::look_back));
             this.look_back(cx);
@@ -234,6 +246,12 @@ impl Composer {
         !self.stays_with().is_empty() || self.sources.iter().any(Source::is_project)
     }
 
+    /// What the question is about, or could be about.
+    pub fn seen(&self) -> Option<&OnScreen> {
+        let before = self.before.as_ref().and_then(|(_, seen)| seen.as_ref());
+        self.about.as_ref().or(before)
+    }
+
     /// Why no file can be added now.
     pub fn closed_to_files(&self, cx: &gpui::App) -> Option<SharedString> {
         let id = if self.about_projects() {
@@ -274,6 +292,7 @@ impl Composer {
             session: self.session.clone().or(begun),
             prompt,
             files,
+            ..Default::default()
         })
     }
 
@@ -294,6 +313,10 @@ impl Composer {
             ClipboardEntry::ExternalPaths(paths) => Some(paths.paths().to_vec()),
             _ => None,
         });
+        if self.plain {
+            // A picture on the clipboard goes nowhere. Words are the field's.
+            return files.is_some();
+        }
         if let Some(files) = files {
             self.attach(files, window, cx);
             return true;
@@ -315,6 +338,9 @@ impl Composer {
         self.turn += 1;
         self.offers = None;
         cx.notify();
+        if self.plain {
+            return;
+        }
         let field = self.field.read(cx);
         let (text, chosen) = (field.value(), field.selected_range());
         let Some((start, query)) = asked(&text[..chosen.end]) else {
@@ -555,8 +581,8 @@ impl Composer {
             .child(
                 row()
                     .gap(px(2.))
-                    .child(self.plus(cx))
-                    .child(voice.named("voice")),
+                    .children((!self.plain).then(|| self.plus(cx)))
+                    .children((!self.plain).then(|| voice.named("voice"))),
             )
             .child(div().relative().child(send))
     }
@@ -595,7 +621,9 @@ impl Render for Composer {
             .rounded(px(12.))
             .drag_over::<ExternalPaths>(move |frame, _, _, _| frame.bg(ground))
             .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
-                this.attach(dropped.paths().to_vec(), window, cx);
+                if !this.plain {
+                    this.attach(dropped.paths().to_vec(), window, cx);
+                }
             }))
             .children(self.attached(cx))
             .children(self.limits(cx))

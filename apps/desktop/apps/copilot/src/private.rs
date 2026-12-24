@@ -3,6 +3,7 @@
 
 use crate::{
     drawn::WIDTH,
+    mode::Mode,
     notices::{Noticed, Notices},
     sources::{Kind, Source},
     talk::Talk,
@@ -37,7 +38,7 @@ pub struct Private {
 
 impl Private {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let talk = cx.new(|cx| Talk::new(true, window, cx));
+        let talk = cx.new(|cx| Talk::new(Mode::Private, window, cx));
         let notices = cx.new(|_| Notices::new());
         let answered = cx.subscribe_in(&notices, window, |this, _, said, window, cx| match said {
             Noticed::Answered => this.read(window, cx),

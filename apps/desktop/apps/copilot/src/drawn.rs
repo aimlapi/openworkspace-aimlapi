@@ -3,6 +3,7 @@
 use crate::{
     answer::{self, Piece},
     attach::icon_of,
+    mode::Mode,
     rating::Rating,
     said,
     talk::Talk,
@@ -284,7 +285,7 @@ impl Talk {
 
     /// A page the assistant wrote: its text here, and the page itself where pages are shown.
     fn page(&self, id: String, source: String, cx: &mut Context<Self>) -> AnyElement {
-        let private = self.private;
+        let private = self.mode == Mode::Private;
         let look = Button::new("page-in-browser")
             .small()
             .icon(symbol("open_in_new"))
@@ -416,7 +417,7 @@ impl Talk {
         let text = answer::plain(&run.answer);
         let answered = !run.answer.is_empty();
         let idle = self.running().is_none();
-        let private = self.private;
+        let private = self.mode == Mode::Private;
         let actions = row().gap(px(2.));
         let actions = if answered {
             let copy = icon_button(("copy", at), "content_copy", cx.text("copilot.answer.copy"));

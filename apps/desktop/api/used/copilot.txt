@@ -58,6 +58,7 @@ copilot.pendingchange.reference
 copilot.pendingchange.references
 copilot.pendingchange.requestchanges
 copilot.pendingchange.undo
+copilot.personal.start
 copilot.place.memory.add
 copilot.place.memory.clear
 copilot.place.memory.forget
