@@ -13,6 +13,7 @@ use crate::{
     sources::kept,
     spoken::Aloud,
     turn::{Told, Turn},
+    who::Who,
 };
 use futures_channel::mpsc;
 use futures_util::StreamExt;
@@ -86,6 +87,8 @@ pub struct Talk {
     /// The decision the person wants to change first: what they say next goes with it.
     pub changing: Option<String>,
     hint: SharedString,
+    /// The agent the field asks by its name.
+    who: Entity<Who>,
     /// What an empty conversation shows.
     pub welcome: Option<AnyView>,
     /// What the person's own agent told them between the turns.
@@ -123,6 +126,8 @@ impl Talk {
         let kinds = &["copilot.run.", "copilot.session.", "authorization.access."];
         let changed = cx.follow(kinds, Self::again);
         let readers = cx.follow(&["models.speech.", "copilot.speech."], Self::ask_who_reads);
+        let who = Who::here(cx);
+        let named = cx.observe(&who, |_, _, cx| cx.notify());
         let mut this = Self {
             composer,
             session: None,
@@ -138,6 +143,7 @@ impl Talk {
             deciding: HashSet::new(),
             changing: None,
             hint: SharedString::default(),
+            who,
             welcome: None,
             notices: None,
             order: vec![],
@@ -145,7 +151,7 @@ impl Talk {
             aloud: Aloud::default(),
             brought: None,
             beside: false,
-            subscriptions: vec![wished, written, changed, readers],
+            subscriptions: vec![wished, written, changed, readers, named],
         };
         this.ask_who_reads(cx);
         this
@@ -282,14 +288,13 @@ impl Talk {
 
     /// The words in the empty field say what the next ones are for.
     fn hint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let hint = if self.changing.is_some() {
-            "copilot.changeHint"
-        } else if self.running().is_some() {
-            "copilot.steerPlaceholder"
-        } else {
-            "copilot.askPlaceholder"
+        let agent = self.who.read(cx).agent.as_ref();
+        let hint = match agent {
+            _ if self.changing.is_some() => cx.text("copilot.changeHint"),
+            _ if self.running().is_some() => cx.text("copilot.steerPlaceholder"),
+            Some(agent) => cx.text_with("copilot.askNamed", &[("name", (&agent.name).into())]),
+            None => cx.text("copilot.askPlaceholder"),
         };
-        let hint = cx.text(hint);
         if self.hint != hint {
             self.hint = hint.clone();
             self.composer

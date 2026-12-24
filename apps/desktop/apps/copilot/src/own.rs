@@ -1,8 +1,7 @@
-//! The page of the person's own agent: the conversation with it, what it does and what it waits for, and everything
-//! that says how it works.
+//! The page of the person's own agent: the conversation with it, and everything that says how it works. What it does
+//! and what it waits for are parts of Copilot, as the page has them.
 
 use crate::{
-    approvals::Approvals,
     background::Background,
     connected::{Connected, Models},
     frame::{Frame, Part, board, board_with, is_member},
@@ -13,7 +12,7 @@ use crate::{
     profile::Profile,
     rules::Permissions,
     skills::Skills,
-    tasks::{Tasks, face, nobody},
+    tasks::{face, nobody},
     voice::Voice,
     who::Who,
 };
@@ -25,17 +24,8 @@ use ows_ui::{
     parts::{column, row, side, side_section},
 };
 
-const PARTS: &[Part] = &[
-    Part::new("talk", "forum", "copilot.own.talk", page!(Private)).for_members(),
-    Part::new("tasks", "checklist", "copilot.nav.tasks", board!(Tasks)).for_members(),
-    Part::new(
-        "approvals",
-        "fact_check",
-        "copilot.nav.approvals",
-        board!(Approvals::default()),
-    )
-    .for_members(),
-];
+const PARTS: &[Part] =
+    &[Part::new("talk", "forum", "copilot.own.talk", page!(Private)).for_members()];
 const SETTINGS: &[Part] = &[
     Part::new(
         "profile",
@@ -123,7 +113,6 @@ impl Own {
 /// The address a page had before the settings were parts of one app.
 fn renamed(name: &str) -> &str {
     match name {
-        "" => "tasks",
         "agent" => "profile",
         "connectors" => "apps",
         name => name,
@@ -133,9 +122,14 @@ fn renamed(name: &str) -> &str {
 impl Page for Own {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
         let mut route = route.clone();
-        if route.part(1) == Some("search") {
-            route.path[0] = "copilot".into();
-            return open(route, window, cx);
+        // What it does is a part of Copilot.
+        match route.part(1) {
+            None | Some("") => return open(Route::of(["copilot", "tasks"]), window, cx),
+            Some("search" | "tasks" | "approvals") => {
+                route.path[0] = "copilot".into();
+                return open(route, window, cx);
+            }
+            _ => {}
         }
         let name = renamed(route.part(1).unwrap_or_default()).to_owned();
         match route.path.get_mut(1) {
@@ -146,7 +140,8 @@ impl Page for Own {
         let worked = self.work.go(&route, window, cx);
         let set = self.settings.go(&route, window, cx);
         if !worked && !set {
-            self.work.go(&Route::of(["agent", "tasks"]), window, cx);
+            self.settings
+                .go(&Route::of(["agent", "profile"]), window, cx);
         }
         cx.notify();
     }
@@ -180,12 +175,7 @@ impl Render for Own {
                 )
                 .named("agent-head")
         });
-        let counts = |part: &str| match part {
-            "tasks" => who.working(),
-            "approvals" => who.waiting,
-            _ => 0,
-        };
-        let work = self.work.rows(counts, cx);
+        let work = self.work.rows(|_| 0, cx);
         let settings = self.settings.rows(|_| 0, cx);
         let body = self.work.view(cx).or_else(|| self.settings.view(cx));
         row()

@@ -17,7 +17,7 @@ use ows_ui::{
     cards::{Tone, block, note},
     parts::{column, field, heading, input, quiet, row},
     pick::choice_button,
-    pieces::{app_color, wash},
+    pieces::{app_color, tint_of, wash},
 };
 use serde_json::json;
 
@@ -140,7 +140,7 @@ impl Sheet for Profile {
         let head = row()
             .gap(px(20.))
             .p(px(20.))
-            .bg(wash(app_color("copilot"), paint.card))
+            .bg(wash(tint_of(app_color("copilot"), cx), paint.card))
             .border_1()
             .border_color(paint.card_outline)
             .rounded(px(8.))
@@ -291,7 +291,7 @@ impl Sheet for Profile {
 }
 
 /// Its name and its person's. What the server writes of the two is English.
-fn whose(agent: &Agent, cx: &App) -> SharedString {
+pub fn whose(agent: &Agent, cx: &App) -> SharedString {
     let person = agent.owner.as_ref().and_then(|owner| owner.name.as_ref());
     let Some(person) = person else {
         return agent.label.clone().into();

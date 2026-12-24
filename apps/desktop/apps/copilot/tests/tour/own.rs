@@ -16,8 +16,7 @@ fn knows(look: &str, language: Language) {
     let mark = stamp();
     let agent = || call("copilot.agent.get", json!({}));
     let before = agent();
-    go(&mut tour, "agent");
-    tour.click("part profile");
+    go(&mut tour, "agent/profile");
     tour.wait("save-agent");
     tour.shot("profile");
     tour.click("color teal");
@@ -110,8 +109,7 @@ fn works(look: &str, language: Language) {
     let Some(mut tour) = start("agent-works", look, language) else {
         return;
     };
-    go(&mut tour, "agent");
-    tour.click("part background");
+    go(&mut tour, "agent/background");
     tour.wait("change-cadence");
     tour.shot("background");
     let wake = || call("copilot.wake.get", json!({}));
@@ -182,8 +180,7 @@ fn learns(look: &str, language: Language) {
         let mut skills = skills.as_array().unwrap().iter();
         skills.find(|skill| skill["name"] == name).cloned()
     };
-    go(&mut tour, "agent");
-    tour.click("part skills");
+    go(&mut tour, "agent/skills");
     tour.wait("write-skill");
     tour.shot("skills");
     tour.click("skill-templates");
@@ -279,7 +276,7 @@ fn talks(look: &str, language: Language) {
         return;
     };
     let mark = stamp();
-    go(&mut tour, "agent");
+    go(&mut tour, "agent/profile");
     tour.wait("agent-head");
     tour.click("part talk");
     tour.wait("highlights");
@@ -367,7 +364,7 @@ fn follows(look: &str, language: Language) {
         let read = call("copilot.agent.conversation.get", json!({}));
         read["notices"].to_string().contains(&title)
     });
-    go(&mut tour, "agent");
+    go(&mut tour, "agent/profile");
     tour.wait("agent-head");
     tour.click("part talk");
     let report = format!("next report {title}");

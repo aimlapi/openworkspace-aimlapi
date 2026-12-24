@@ -143,8 +143,9 @@ fn begins(look: &str, language: Language) {
     go(&mut tour, "copilot");
     tour.click("part search");
     tour.wait("found ");
-    // The agent's page shows its own work when it is opened next.
+    // What the agent does is a part of Copilot, and how it works a page of its own.
     go(&mut tour, "agent");
+    tour.click("agent-settings");
     tour.wait("agent-head");
     tour.pass(SOON);
     tour.shot("agent");

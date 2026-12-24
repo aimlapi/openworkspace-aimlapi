@@ -5,6 +5,7 @@ use crate::{
     drawn::WIDTH,
     mode::Mode,
     on_screen::{self, OnScreen},
+    profile::whose,
     talk::Talk,
     who::Who,
 };
@@ -287,7 +288,14 @@ impl Render for Welcome {
                 cx.text("copilot.setup.help.intro"),
             )
         } else {
-            let face = self.who.read(cx).face(size, cx);
+            let who = self.who.read(cx);
+            let label = who.agent.as_ref().map(|agent| whose(agent, cx));
+            let face = column()
+                .items_center()
+                .gap(px(8.))
+                .child(who.face(size, cx))
+                .children(label.map(|label| quiet(label, cx)));
+            let face = face.into_any_element();
             (face, greeting(cx), cx.text("copilot.howCanIHelp"))
         };
         let named = |start: &Start| SharedString::from(format!("suggest {}", start.name));
@@ -347,14 +355,12 @@ impl Render for Welcome {
             .child(starts)
             .children(skills)
             .named("welcome");
-        // In the panel the first words stand over the field, where the eyes go next.
+        // In the panel the first words stand at the top, as the page has them, and what can be asked right under them.
         column()
             .w_full()
             .items_center()
             .px(px(if beside { 16. } else { 20. }))
-            .when(beside, |page| {
-                page.min_h_full().justify_end().pt(px(16.)).pb(px(12.))
-            })
+            .when(beside, |page| page.pt(px(24.)).pb(px(12.)))
             .child(begins)
     }
 }

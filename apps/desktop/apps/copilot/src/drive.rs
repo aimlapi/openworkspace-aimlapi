@@ -1,4 +1,4 @@
-//! Choosing files of Drive, for a question, a notebook or a study: the last ones first, or the ones a word finds.
+//! Choosing files of Drive for a question: the last ones first, or the ones a word finds.
 
 use crate::attach::{File, icon_of};
 use gpui::{

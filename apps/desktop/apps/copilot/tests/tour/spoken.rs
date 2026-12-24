@@ -129,7 +129,7 @@ fn speaks(look: &str, language: Language) {
     tour.write(&format!("And now? {mark}"));
     tour.click("send");
     tour.wait("stop");
-    go(&mut tour, "agent/tasks");
+    go(&mut tour, "agent/profile");
     until("the agent answers", || said(&third).is_some());
     tour.pass(Duration::from_secs(2));
     assert!(!was_read(&third));
