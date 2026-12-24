@@ -40,7 +40,7 @@ const APART: f32 = 48.;
 /// What the window's own frame takes of its height, and what stands under the picture as a rule: the devices, who sees
 /// what, and the agents.
 const FRAME: f32 = 95.;
-const BELOW: f32 = 230.;
+const BELOW: f32 = 202.;
 /// The level is drawn this often while the microphone is on.
 const LEVELS: Duration = Duration::from_millis(80);
 
@@ -110,7 +110,9 @@ impl Lobby {
         };
         match &self.agents {
             Some(agents) => agents.update(cx, |agents, cx| agents.take(&meeting, cx)),
-            None => self.agents = Some(cx.new(|cx| Agents::new(&meeting, window, cx))),
+            None => {
+                self.agents = Some(cx.new(|cx| Agents::new(&meeting, Place::Lobby, window, cx)))
+            }
         }
         match &self.kept {
             Some(kept) => kept.update(cx, |kept, cx| kept.take(&meeting, cx)),
@@ -518,14 +520,15 @@ impl Lobby {
                             .text_size(px(24.))
                             .line_height(px(32.))
                             .font_weight(FontWeight::BOLD)
-                            .child(cx.text("meet.lobby.ready")),
+                            .line_clamp(2)
+                            .text_ellipsis()
+                            .child(title),
                     )
                     .child(
                         div()
-                            .truncate()
                             .text_size(px(16.))
                             .line_height(px(22.))
-                            .child(ows_ui::cut::cut(title)),
+                            .child(cx.text("meet.lobby.ready")),
                     ),
             )
             .children(self.others(cx))
@@ -632,6 +635,7 @@ impl Render for Lobby {
         } else {
             (self.width - SIDE - 160.).clamp(360., 760.)
         };
+        let tall = wide * 9. / 16.;
         let problems = [&self.microphone.problem, &self.camera.problem];
         let problems: Vec<_> = problems
             .into_iter()
@@ -647,7 +651,8 @@ impl Render for Lobby {
         let agents = self.agents.clone();
         let agents = agents.map(|agents| {
             let both = wide + if narrow { 0. } else { APART + SIDE };
-            div().w(px(both)).child(agents)
+            // As wide as the picture and under it.
+            div().w(px(both)).child(div().w(px(wide)).child(agents))
         });
         let left = column()
             .items_center()
@@ -663,10 +668,13 @@ impl Render for Lobby {
                     .child(self.device("cameras", "videocam", DeviceKind::Camera, cx))
                     .child(
                         self.device("speakers", "volume_up", DeviceKind::Speaker, cx)
+                            // Trying it is something else than choosing it.
+                            .child(div().w(px(1.)).h(px(20.)).bg(paint.outline_variant))
                             .child(
                                 div().relative().child(
                                     small_button("chime")
                                         .ghost()
+                                        .icon(symbol("play_arrow"))
                                         .label(cx.text(if self.chimes {
                                             "meet.devices.testing"
                                         } else {
@@ -702,16 +710,19 @@ impl Render for Lobby {
         let (both, foot) = if narrow {
             let foot = row().flex_none().justify_center().px(px(24.)).py(px(12.));
             let foot = foot.border_t_1().border_color(paint.divider_soft);
-            let both = column().gap(px(24.)).child(left).child(into.w(px(wide)));
+            let both = column().items_center().gap(px(24.));
+            let both = both.child(left).child(into.w(px(wide)));
             (both, Some(foot.child(ways.w(px(wide)))))
         } else {
-            let side = column().w(px(SIDE)).flex_none().gap(px(20.));
-            let side = side.child(into).child(ways);
-            (row().gap(px(APART)).child(left).child(side), None)
+            // It stands in the middle of the picture, whatever is said below that.
+            let side = column().w(px(SIDE)).min_h(px(tall)).flex_none();
+            let side = side.justify_center().gap(px(20.)).child(into).child(ways);
+            let both = row().items_start().gap(px(APART));
+            (both.child(left).child(side), None)
         };
         // In the middle by what stands here as a rule, not by what is there already. The agents come a moment later, and
         // the way in must not move from under the pointer then.
-        let free = f32::from(window.viewport_size().height) - FRAME - wide * 9. / 16. - BELOW;
+        let free = f32::from(window.viewport_size().height) - FRAME - tall - BELOW;
         let top = if narrow { 24. } else { (free / 2.).max(24.) };
         let all = div()
             .id("lobby")
@@ -726,7 +737,7 @@ impl Render for Lobby {
                     .gap(px(24.))
                     .p(px(24.))
                     .pt(px(top))
-                    .child(both.items_center())
+                    .child(both)
                     .children(agents),
             )
             .named("lobby");

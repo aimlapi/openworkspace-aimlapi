@@ -1,9 +1,10 @@
 //! Agents at a meeting: the host's own that hosts it for them, and an invited person's own that goes in their place.
 
+use super::kept::Place;
 use crate::page::parts::{note, section, trouble};
 use gpui::{
-    AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
-    Subscription, Window, div, px,
+    AnyElement, AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, SharedString,
+    Styled, Subscription, Window, div, px,
 };
 use gpui_component::{Disableable, input::TextareaState};
 use ows_api::meet::{
@@ -20,6 +21,7 @@ const LONGEST: usize = 1000;
 
 pub struct Agents {
     meeting: Meeting,
+    place: Place,
     hosting: Option<AgentGetOutput>,
     update: Entity<TextareaState>,
     busy: bool,
@@ -27,7 +29,12 @@ pub struct Agents {
 }
 
 impl Agents {
-    pub fn new(meeting: &Meeting, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        meeting: &Meeting,
+        place: Place,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let hint = cx.text("meet.detail.updateHint");
         let me = Workspace::of(cx).me.user.id.clone();
         let said = plan_of(meeting, &me).and_then(|(_, update)| update);
@@ -39,6 +46,7 @@ impl Agents {
         });
         let mut this = Self {
             meeting: meeting.clone(),
+            place,
             hosting: None,
             update,
             busy: false,
@@ -125,6 +133,28 @@ impl Agents {
         )
     }
 
+    /// What an agent does or may do, with the button for it: one line in the lobby, where other things stand around it.
+    fn draw_line(
+        &self,
+        words: SharedString,
+        lead: Option<SharedString>,
+        button: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let mark = self.mark(cx);
+        let words = div().flex_1().min_w_0().child(words);
+        let lead = lead.map(|lead| quiet(lead, cx));
+        if self.place == Place::Lobby {
+            let words = column().flex_1().min_w_0().child(words).children(lead);
+            return row().gap(px(12.)).child(mark).child(words).children(button);
+        }
+        column()
+            .gap(px(8.))
+            .child(row().gap(px(8.)).child(mark).child(words))
+            .children(lead)
+            .children(button.map(|button| div().flex().child(button)))
+    }
+
     /// The agent that hosts for its person, or the offer to let it.
     fn draw_hosting(&self, cx: &mut Context<Self>) -> Option<Div> {
         let hosting = self.hosting.as_ref()?;
@@ -148,18 +178,9 @@ impl Agents {
                     .label(cx.text("meet.hosting.cancel"))
                     .on_click(cx.listener(|this, _, window, cx| this.stop(window, cx)))
                     .named("stop-agent")
+                    .into_any_element()
             });
-            return Some(
-                column()
-                    .gap(px(8.))
-                    .child(
-                        row()
-                            .gap(px(8.))
-                            .child(self.mark(cx))
-                            .child(div().flex_1().min_w_0().child(text)),
-                    )
-                    .children(stops.map(|stops| row().child(stops))),
-            );
+            return Some(self.draw_line(text, None, stops, cx));
         }
         if !mine {
             return None;
@@ -174,27 +195,15 @@ impl Agents {
             }
         });
         let lead: SharedString = cx.text("meet.hosting.lobbyLine");
-        Some(
-            column()
-                .gap(px(8.))
-                .child(
-                    row()
-                        .gap(px(8.))
-                        .child(self.mark(cx))
-                        .child(cx.text("meet.hosting.lobbyTitle")),
-                )
-                .child(quiet(refused.clone().unwrap_or(lead), cx))
-                .child(
-                    div().flex().child(
-                        button("appoint")
-                            .label(cx.text("meet.hosting.lobbyAppoint"))
-                            .loading(self.busy)
-                            .disabled(refused.is_some())
-                            .on_click(cx.listener(|this, _, window, cx| this.appoint(window, cx)))
-                            .named("appoint"),
-                    ),
-                ),
-        )
+        let appoints = button("appoint")
+            .label(cx.text("meet.hosting.lobbyAppoint"))
+            .loading(self.busy)
+            .disabled(refused.is_some())
+            .on_click(cx.listener(|this, _, window, cx| this.appoint(window, cx)))
+            .named("appoint")
+            .into_any_element();
+        let title = cx.text("meet.hosting.lobbyTitle");
+        Some(self.draw_line(title, refused.or(Some(lead)), Some(appoints), cx))
     }
 
     /// Sending one's own agent, for whoever is asked to the meeting and does not host it.
@@ -337,6 +346,13 @@ impl Render for Agents {
         let parts: Vec<_> = parts.into_iter().flatten().collect();
         if parts.is_empty() {
             return div();
+        }
+        if self.place == Place::Lobby {
+            // Each says what it is, as the card of the notes does.
+            let ground = cx.paint().surface_container;
+            let cards = parts.into_iter();
+            let cards = cards.map(|part| part.p(px(12.)).rounded(px(8.)).bg(ground));
+            return column().gap(px(12.)).children(cards);
         }
         column()
             .gap(px(12.))

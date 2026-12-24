@@ -4,6 +4,7 @@ use super::{
     Detail,
     agents::Agents,
     guests::{External, GuestLink},
+    kept::Place,
 };
 use crate::{
     call::At,
@@ -56,7 +57,7 @@ impl Detail {
             self.guests = Some((link, external));
         }
         if self.agents.is_none() {
-            self.agents = Some(cx.new(|cx| Agents::new(meeting, window, cx)));
+            self.agents = Some(cx.new(|cx| Agents::new(meeting, Place::Details, window, cx)));
         }
         column()
             .gap(px(24.))
