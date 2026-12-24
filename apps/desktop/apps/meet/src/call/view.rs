@@ -1,11 +1,13 @@
 //! A call as the person sees it, from its lobby to its end: in the content of the app, or in a window of its own.
 
 use super::{
-    Desk, Ending, Room, Stand,
+    Desk, Ending, Room, Stand, Wish,
     joining::Way,
     lobby::Lobby,
     look::dark,
     panels::{Panel, Panels},
+    present::{self, Presented},
+    private::Private,
     stage::Stage,
 };
 use gpui::{
@@ -13,7 +15,7 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Sizable,
+    Sizable, WindowExt,
     button::{Button, ButtonVariants},
     spinner::Spinner,
 };
@@ -39,6 +41,15 @@ const PANEL: f32 = 360.;
 /// Under this width a panel covers the stage, which would have no room beside it.
 const BESIDE: f32 = 820.;
 
+/// What is chosen just over the bar. One of them at a time is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Card {
+    Emojis,
+    /// The language of the captions.
+    Languages,
+    Private,
+}
+
 pub struct CallView {
     pub(super) room: Entity<Room>,
     /// It is in a window of its own.
@@ -46,7 +57,11 @@ pub struct CallView {
     pub(super) stage: Entity<Stage>,
     /// What stands beside the stage, while the person is in the call.
     pub(super) panels: Option<Panels>,
-    pub(super) reacts: bool,
+    /// The person's own agent, which only they hear and see.
+    pub(super) private: Option<Entity<Private>>,
+    /// The file that is presented to everyone, if there is one.
+    pub(super) presented: Option<Entity<Presented>>,
+    pub(super) card: Option<Card>,
     lobby: Option<Entity<Lobby>>,
     focus: FocusHandle,
     width: f32,
@@ -70,7 +85,9 @@ impl CallView {
             room,
             apart,
             panels: None,
-            reacts: false,
+            private: None,
+            presented: None,
+            card: None,
             lobby: None,
             focus: cx.focus_handle(),
             width: 1200.,
@@ -85,7 +102,7 @@ impl CallView {
             Stand::Lobby | Stand::Joining | Stand::Elsewhere if self.lobby.is_none() => {
                 let room = self.room.clone();
                 if room.read(cx).is_meeting() {
-                    self.lobby = Some(cx.new(|cx| Lobby::new(room, cx)));
+                    self.lobby = Some(cx.new(|cx| Lobby::new(room, window, cx)));
                 }
             }
             Stand::In | Stand::Waiting | Stand::Over(_) => self.lobby = None,
@@ -97,15 +114,54 @@ impl CallView {
             cx.observe(&panels.chat, |_, _, cx| cx.notify()).detach();
             cx.observe(&panels.recording, |_, _, cx| cx.notify())
                 .detach();
+            cx.observe(&panels.hosting, |_, _, cx| cx.notify()).detach();
+            cx.observe(&panels.agenda, |_, _, cx| cx.notify()).detach();
+            let hosting = panels.hosting.clone();
+            let presented = cx.new(|cx| Presented::new(self.room.clone(), hosting, cx));
+            cx.observe_in(&presented, window, |view, presented, window, cx| {
+                presented.update(cx, |presented, cx| presented.show(window, cx));
+                let shown = presented.read(cx).now().is_some().then_some(presented);
+                view.stage.update(cx, |stage, cx| stage.set_file(shown, cx));
+                cx.notify();
+            })
+            .detach();
+            self.presented = Some(presented);
             self.panels = Some(panels);
+            let private = cx.new(|cx| Private::new(self.room.clone(), cx));
+            cx.observe(&private, |_, _, cx| cx.notify()).detach();
+            self.private = Some(private);
             window.focus(&self.focus, cx);
         }
         if matches!(stand, Stand::Over(_)) {
             self.panels = None;
-            self.reacts = false;
+            (self.private, self.card, self.presented) = (None, None, None);
+            self.stage.update(cx, |stage, cx| stage.set_file(None, cx));
+        }
+        if let Some(wish) = self.room.update(cx, |room, _| room.wished.take()) {
+            self.heed(wish, window, cx);
         }
         self.was = stand;
         cx.notify();
+    }
+
+    /// Asks which file somebody meant who asked an agent for a lecture about it.
+    fn heed(&mut self, wish: Wish, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(panels), Some(presented)) = (&self.panels, &self.presented) else {
+            return;
+        };
+        let hosting = panels.hosting.read(cx);
+        // An agent that hosts is heard by everyone, and asks only the person who appointed it.
+        let theirs = wish.agent.is_none_or(|agent| {
+            let own = hosting
+                .agent
+                .as_ref()
+                .and_then(|it| it.participant.as_ref());
+            let own = own.is_some_and(|own| own.id == agent);
+            own && hosting.is_mine(cx) && hosting.listens() && !hosting.is_held()
+        });
+        if theirs && self.room.read(cx).hosts() && !window.has_active_dialog(cx) {
+            present::ask(presented, Some(wish.title), window, cx);
+        }
     }
 
     pub(super) fn opened(&self) -> Option<Panel> {
@@ -118,6 +174,19 @@ impl CallView {
         if let Some(panels) = &mut self.panels {
             panels.show(panel, window, cx);
         }
+        cx.notify();
+    }
+
+    /// Opens a card over the bar, or closes it if it is the one that is open.
+    pub(super) fn turn_card(&mut self, card: Card, cx: &mut Context<Self>) {
+        self.card = (self.card != Some(card)).then_some(card);
+        if self.card == Some(Card::Languages) {
+            self.room.update(cx, Room::read_translation);
+        }
+        cx.notify();
+    }
+    pub(super) fn close_card(&mut self, cx: &mut Context<Self>) {
+        self.card = None;
         cx.notify();
     }
 
@@ -165,7 +234,14 @@ impl CallView {
                             ),
                         ),
                 )
-                .child(div().flex_1().min_h_0().child(body)),
+                .child(
+                    div()
+                        .relative()
+                        .flex_1()
+                        .min_h_0()
+                        .child(body)
+                        .named("panel"),
+                ),
         )
     }
 
@@ -174,9 +250,12 @@ impl CallView {
         let over = self.width < BESIDE;
         let strips = self.strips(cx);
         let panel = self.panel(over, cx);
-        let emojis = self
-            .reacts
-            .then(|| row().flex_none().justify_center().child(self.emojis(cx)));
+        let card = self.card.and_then(|card| match card {
+            Card::Emojis => Some(self.emojis(cx)),
+            Card::Languages => Some(self.languages(cx)),
+            Card::Private => self.private_card(cx),
+        });
+        let card = card.map(|card| row().flex_none().justify_center().child(card));
         column()
             .size_full()
             .bg(paint.page)
@@ -204,7 +283,7 @@ impl CallView {
                                     .children(strips)
                             }))
                             .child(div().flex_1().min_h_0().child(self.stage.clone()))
-                            .children(emojis),
+                            .children(card),
                     )
                     .children(panel),
             )

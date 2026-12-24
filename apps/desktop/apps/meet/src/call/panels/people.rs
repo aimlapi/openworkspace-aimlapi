@@ -1,6 +1,10 @@
 //! Who is in the call, who waits to be let in, whose hand is up, and what a host may do about each of them.
 
-use super::super::Room;
+use super::{
+    super::{Room, stage::called},
+    hosting::Hosting,
+};
+use crate::meeting::External;
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FontWeight, Render, SharedString, Window,
     div, prelude::*, px,
@@ -27,7 +31,11 @@ use ows_ui::{
 
 pub struct People {
     room: Entity<Room>,
+    hosting: Entity<Hosting>,
     search: Entity<InputState>,
+    /// The invitations to people from outside, which a host sends from here too.
+    outside: Option<Entity<External>>,
+    invites: bool,
 }
 
 /// Lets somebody in who waits, or does not.
@@ -55,11 +63,13 @@ enum Act {
     RemoveCohost,
     Transfer,
     Remove,
+    /// Lets an agent speak that came for somebody, or no longer.
+    Floor,
 }
 
 fn act(room: &Entity<Room>, act: Act, person: &Participant, window: &mut Window, cx: &mut App) {
     let (participant, user) = (person.id.clone(), person.user.id.clone());
-    let name = person.user.name.clone();
+    let name = called(person, cx);
     let restrict = |what: &str, cx: &mut App| {
         let what = what.to_owned();
         room.update(cx, |room, cx| {
@@ -111,6 +121,8 @@ fn act(room: &Entity<Room>, act: Act, person: &Participant, window: &mut Window,
             };
             confirm(title, lead, action, false, then, window, cx);
         }
+        // Whoever leads by the agent asks for that, not the call.
+        Act::Floor => {}
         Act::Remove => {
             let title = cx.text_with("meet.people.removeTitle", &[("name", name.into())]);
             let lead = cx.text("meet.people.removeLead");
@@ -134,12 +146,34 @@ fn act(room: &Entity<Room>, act: Act, person: &Participant, window: &mut Window,
 }
 
 impl People {
-    pub fn new(room: Entity<Room>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        cx.observe(&room, |_, _, cx| cx.notify()).detach();
+    pub fn new(
+        room: Entity<Room>,
+        hosting: Entity<Hosting>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        cx.observe(&room, |this, room, cx| {
+            if let (Some(outside), Some(meeting)) = (&this.outside, room.read(cx).meeting.ready()) {
+                let meeting = meeting.clone();
+                outside.update(cx, |outside, cx| outside.take(&meeting, cx));
+            }
+            cx.notify();
+        })
+        .detach();
+        cx.observe(&hosting, |_, _, cx| cx.notify()).detach();
+        let meeting = room.read(cx).meeting.ready().cloned();
+        let meeting = meeting.filter(|meeting| meeting.guests);
+        let outside = meeting.map(|meeting| cx.new(|cx| External::new(&meeting, window, cx)));
         let placeholder = cx.text("meet.people.search");
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
-        Self { room, search }
+        Self {
+            room,
+            hosting,
+            search,
+            outside,
+            invites: false,
+        }
     }
 
     fn face(person: &Participant, cx: &App) -> AnyElement {
@@ -263,11 +297,42 @@ impl People {
             .children(lines)
     }
 
+    /// Inviting somebody who is not of the organization. Whoever is of it joins by the meeting's link.
+    fn inviting(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let outside = self.outside.clone()?;
+        let opens = Button::new("add-people")
+            .icon(symbol("person_add").size(px(18.)))
+            .label(cx.text("meet.people.add"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.invites = !this.invites;
+                cx.notify();
+            }))
+            .named("add-people");
+        let form = self.invites.then_some(outside);
+        Some(
+            column()
+                .px(px(20.))
+                .gap(px(10.))
+                .child(row().child(div().relative().child(opens)))
+                .children(form),
+        )
+    }
+
     /// What a host may do to somebody now, each only where the server lets them.
     fn acts(&self, person: &Participant, cx: &App) -> Vec<(Act, &'static str, &'static str)> {
         let room = self.room.read(cx);
         if person.id == room.you() || person.agent.as_ref().is_some_and(|agent| agent.hosting) {
             return vec![];
+        }
+        let mut acts = vec![];
+        // Whose agent comes for them speaks when a host lets it.
+        let hosting = self.hosting.read(cx);
+        if let Some(agent) = hosting.agent(&person.id).filter(|_| room.hosts()) {
+            acts.push(if hosting.has_floor(agent) {
+                (Act::Floor, "mic_off-fill", "meet.hosting.releaseFloor")
+            } else {
+                (Act::Floor, "campaign", "meet.hosting.giveFloor")
+            });
         }
         let sends = |source| {
             room.media
@@ -276,7 +341,6 @@ impl People {
                 .any(|it| it.participant == person.id && it.source == source && !it.paused)
         };
         use ows_calls::contract::Source;
-        let mut acts = vec![];
         if room.may("call.mute") {
             if sends(Source::Microphone) {
                 acts.push((Act::Mute, "mic_off-fill", "meet.people.mute"));
@@ -315,7 +379,7 @@ impl People {
         let name: SharedString = if you {
             cx.text_with("meet.people.you", &[("name", (&person.user.name).into())])
         } else {
-            person.user.name.clone().into()
+            called(person, cx)
         };
         let devices = person
             .endpoints
@@ -344,8 +408,8 @@ impl People {
         let talks = room.talks(&person.id);
         let speaks = room.speaking.contains(&person.id);
         let acts = self.acts(person, cx);
-        let shown = person.user.name.clone();
-        let (of, room) = (person.clone(), self.room.clone());
+        let shown = called(person, cx);
+        let (of, room, hosting) = (person.clone(), self.room.clone(), self.hosting.clone());
         Self::line(Self::face(person, cx), name, under, cx)
             .children(talks.map(|on| {
                 let (icon, ink) = match (on, speaks) {
@@ -364,9 +428,15 @@ impl People {
                         move |menu, _, cx| {
                             acts.iter().fold(menu, |menu, (act, icon, text)| {
                                 let (act, room, of) = (*act, room.clone(), of.clone());
+                                let hosting = hosting.clone();
                                 let id = format!("act {}", text.rsplit('.').next().unwrap_or(text));
                                 menu.item(menu_item(id, icon, cx.text(text)).on_click(
-                                    move |_, window, cx| self::act(&room, act, &of, window, cx),
+                                    move |_, window, cx| match act {
+                                        Act::Floor => hosting.update(cx, |hosting, cx| {
+                                            hosting.give_floor(&of.id, window, cx);
+                                        }),
+                                        _ => self::act(&room, act, &of, window, cx),
+                                    },
                                 ))
                             })
                         },
@@ -394,7 +464,7 @@ impl Render for People {
         let wanted = self.search.read(cx).value().trim().to_lowercase();
         let found: Vec<_> = all
             .iter()
-            .filter(|it| it.user.name.to_lowercase().contains(&wanted))
+            .filter(|it| called(it, cx).to_lowercase().contains(&wanted))
             .collect();
         let count = super::super::tiles::count(all.len(), room.complete);
         let title = cx.text_with("meet.people.inCall", &[("count", count.into())]);
@@ -423,6 +493,7 @@ impl Render for People {
                         )
                         .named("search-people"),
                 )
+                .children(hosts.then(|| self.inviting(cx)).flatten())
                 .children((!waits.is_empty()).then(|| self.waiting(waits, cx)))
                 .children((!raised.is_empty()).then(|| self.hands(raised, hosts, cx)))
                 .child(

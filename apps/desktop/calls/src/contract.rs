@@ -242,6 +242,12 @@ pub enum LiveMessage {
     Listening { listening: Vec<Value> },
     #[serde(rename = "caption")]
     Caption { caption: Caption },
+    /// What was said, spoken in this person's language. It is sent to them alone.
+    #[serde(rename = "interpretation")]
+    Interpretation { interpretation: Interpretation },
+    /// The agent that hosts was asked for a file to give a lecture about. Its person chooses the file.
+    #[serde(rename = "lecture.pick")]
+    Lecture { agent: String, title: String },
     #[serde(rename = "agent.state")]
     AgentState { participant: String, state: String },
     #[serde(rename = "reaction")]
@@ -271,6 +277,17 @@ pub struct Caption {
 pub struct Translation {
     pub language: String,
     pub text: String,
+}
+
+/// A caption spoken by a machine, in another language.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Interpretation {
+    pub caption_id: String,
+    pub language: String,
+    /// A file of the type `media_type`, in base64.
+    pub audio: String,
+    pub media_type: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]

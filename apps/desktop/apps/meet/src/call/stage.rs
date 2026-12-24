@@ -4,6 +4,7 @@
 use super::{
     look::dark,
     picture::{Manner, Picture},
+    present::Presented,
     room::{RISES, Rising, Room},
     tiles::{self, GAP},
 };
@@ -28,6 +29,8 @@ use std::{
 const STRIP: f32 = 0.25;
 const NARROW: f32 = 560.;
 const FLOATING: (f32, f32) = (234., 132.);
+/// How much the captions take under a presented file.
+const UNDER: f32 = 120.;
 
 /// How a shared screen stands in its tile.
 const PAGE: Manner = Manner {
@@ -42,16 +45,43 @@ enum Tile {
     Person(String),
     /// A shared screen, by whose it is.
     Screen(String),
+    /// The file that is presented.
+    File,
 }
 
 pub struct Stage {
-    room: Entity<Room>,
+    pub(super) room: Entity<Room>,
     /// The person wants whoever speaks large, in place of everyone at the same size.
     pub speaker: bool,
     /// Whoever the person made large themselves.
     pinned: Option<String>,
     pictures: HashMap<Tile, (String, Entity<Picture>)>,
     size: Size<f32>,
+    /// The translated captions whose original words are shown under them.
+    pub(super) originals: HashSet<String>,
+    /// The file that is presented, which takes the large place.
+    file: Option<Entity<Presented>>,
+}
+
+/// What somebody in the call is called.
+pub(super) fn called(person: &Participant, cx: &App) -> SharedString {
+    let name = &person.user.name;
+    let agent = person.agent.as_ref();
+    let Some(owner) = agent.and_then(|agent| agent.for_name.as_ref()) else {
+        return name.clone().into();
+    };
+    // The server calls it by its name and by whose it is, in English: that part is said in the person's language.
+    let own = name.strip_suffix(&format!(" \u{b7} {owner}'s agent"));
+    if own.is_none() && name.contains(owner.as_str()) {
+        return name.clone().into();
+    }
+    cx.text_with(
+        "meet.agent.of",
+        &[
+            ("name", own.unwrap_or(name).into()),
+            ("owner", owner.into()),
+        ],
+    )
 }
 
 impl Stage {
@@ -63,7 +93,14 @@ impl Stage {
             pinned: None,
             pictures: HashMap::new(),
             size: size(960., 600.),
+            originals: HashSet::new(),
+            file: None,
         }
+    }
+
+    pub(super) fn set_file(&mut self, file: Option<Entity<Presented>>, cx: &mut Context<Self>) {
+        self.file = file;
+        cx.notify();
     }
 
     /// Keeps a picture for each track there is now, and drops those of the others: whoever stops watching a track no
@@ -119,21 +156,11 @@ impl Stage {
         cx.notify();
     }
 
-    fn name(room: &Room, person: &Participant, cx: &App) -> SharedString {
+    pub(super) fn name(room: &Room, person: &Participant, cx: &App) -> SharedString {
         if person.id == room.you() {
             return cx.text("meet.call.you");
         }
-        let agent = person.agent.as_ref();
-        match agent.and_then(|agent| agent.for_name.as_ref()) {
-            Some(owner) => cx.text_with(
-                "meet.agent.of",
-                &[
-                    ("name", (&person.user.name).into()),
-                    ("owner", owner.into()),
-                ],
-            ),
-            None => person.user.name.clone().into(),
-        }
+        called(person, cx)
     }
 
     /// Why there is no picture where there should be one.
@@ -362,6 +389,11 @@ impl Stage {
         match tile {
             Tile::Person(id) => self.person(id, place, paint, cx),
             Tile::Screen(id) => Some(self.screen(id, place, paint, cx)),
+            Tile::File => {
+                let (width, height) = place;
+                let file = div().flex_none().w(px(width)).h(px(height));
+                Some(file.child(self.file.clone()?).into_any_element())
+            }
         }
     }
 
@@ -395,6 +427,10 @@ impl Stage {
         let person = |id: &String| Tile::Person(id.clone());
 
         let (main, strip) = match (screens.is_empty(), large) {
+            _ if self.file.is_some() => {
+                let rest = screens.into_iter().chain(everyone.iter().map(person));
+                (Some(Tile::File), rest.collect())
+            }
             // The screen that was shared last is the one that is talked about.
             (false, _) => {
                 let main = screens.pop();
@@ -481,68 +517,6 @@ impl Stage {
             .child(line)
     }
 
-    /// What is said, over the foot of the stage.
-    fn captions(&self, paint: &Paint, cx: &App) -> Option<Div> {
-        let room = self.room.read(cx);
-        let lines: Vec<_> = room.captions.lines().collect();
-        if !room.captions_on || lines.is_empty() {
-            return None;
-        }
-        let from = lines.len().saturating_sub(3);
-        let lines = lines[from..].iter().map(|line| {
-            let person = room.people().find(|person| person.id == line.participant);
-            let name = person.map_or_else(
-                || cx.text("meet.captions.unknown"),
-                |person| Self::name(room, person, cx),
-            );
-            let face = person.map(|person| {
-                let user = &person.user;
-                people::person(&user.id, user.name.clone(), user.picture.clone(), 40., cx)
-            });
-            let said = line.translation.as_ref().map_or(&line.text, |it| &it.text);
-            row().items_start().gap(px(12.)).children(face).child(
-                column()
-                    .min_w_0()
-                    .child(
-                        row()
-                            .gap(px(6.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(name)
-                            .when(line.by_agent, |name| {
-                                name.child(badge(cx.text("meet.agent.mark"), paint))
-                            }),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(16.))
-                            .line_height(px(22.))
-                            .child(said.clone()),
-                    ),
-            )
-        });
-        Some(
-            row()
-                .absolute()
-                .left_0()
-                .right_0()
-                .bottom(px(12.))
-                .justify_center()
-                .child(
-                    column()
-                        .w_full()
-                        .max_w(px(616.))
-                        .mx(px(16.))
-                        .p(px(12.))
-                        .gap(px(8.))
-                        .rounded(px(16.))
-                        .bg(gpui::black().opacity(0.72))
-                        .text_color(gpui::white())
-                        .children(lines)
-                        .named("captions"),
-                ),
-        )
-    }
-
     /// Reactions rise at the left, each with the name of who sent it.
     fn reactions(&self, cx: &App) -> impl Iterator<Item = AnyElement> + use<> {
         let room = self.room.read(cx);
@@ -606,7 +580,7 @@ fn agent_text(state: &str) -> &'static str {
     }
 }
 
-fn badge(text: SharedString, paint: &Paint) -> Div {
+pub(super) fn badge(text: SharedString, paint: &Paint) -> Div {
     row()
         .flex_none()
         .h(px(18.))
@@ -632,9 +606,18 @@ impl Render for Stage {
         self.keep(cx);
         let paint = dark(cx);
         let stage = cx.weak_entity();
-        div()
+        // A page of a system whose views stand in front of everything would hide what is said over it.
+        let captions = self.captions(&paint, cx);
+        let (over, under) = if self.file.is_some() {
+            (None, captions)
+        } else {
+            (captions, None)
+        };
+        let field = div()
             .relative()
-            .size_full()
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .overflow_hidden()
             .text_color(paint.on_surface)
             .child(
@@ -659,6 +642,21 @@ impl Render for Stage {
             )
             .child(self.arranged(&paint, cx))
             .children(self.reactions(cx))
-            .children(self.captions(&paint, cx))
+            .children(over);
+        column()
+            .size_full()
+            .gap(px(8.))
+            .child(field)
+            .children(under.map(|captions| {
+                // Of one height, so that the file does not move each time somebody speaks.
+                div()
+                    .relative()
+                    .flex_none()
+                    .w_full()
+                    .h(px(UNDER))
+                    .overflow_hidden()
+                    .text_color(paint.on_surface)
+                    .child(captions)
+            }))
     }
 }

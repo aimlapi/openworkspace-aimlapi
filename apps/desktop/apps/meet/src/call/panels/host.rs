@@ -1,7 +1,13 @@
 //! What a host decides for everyone in the meeting. Each switch says what the server has, and is moved by its answer.
 
-use super::super::Room;
-use gpui::{Context, Div, Entity, FontWeight, Render, SharedString, Window, div, prelude::*, px};
+use super::{super::Room, agent::Agent, hosting::Hosting};
+use crate::{
+    after::attendance::Attendance,
+    meeting::after::{After, Chosen},
+};
+use gpui::{
+    AppContext, Context, Div, Entity, FontWeight, Render, SharedString, Window, div, prelude::*, px,
+};
 use gpui_component::{Disableable, switch::Switch};
 use ows_api::{
     meet::{MeetingUpdate, MeetingUpdateInput},
@@ -15,6 +21,10 @@ use ows_ui::{
 
 pub struct Host {
     room: Entity<Room>,
+    agent: Entity<Agent>,
+    /// Of the call the person is in, once that is known.
+    attendance: Option<Entity<Attendance>>,
+    after: Entity<After>,
 }
 
 /// Who may send something.
@@ -23,9 +33,56 @@ fn who(everyone: bool) -> Option<String> {
 }
 
 impl Host {
-    pub fn new(room: Entity<Room>, cx: &mut Context<Self>) -> Self {
-        cx.observe(&room, |_, _, cx| cx.notify()).detach();
-        Self { room }
+    pub fn new(
+        room: Entity<Room>,
+        hosting: Entity<Hosting>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        cx.observe(&room, |host, _, cx| {
+            host.follow(cx);
+            cx.notify();
+        })
+        .detach();
+        let after = cx.new(After::new);
+        let leads = hosting.clone();
+        cx.subscribe_in(
+            &after,
+            window,
+            move |host, _, chosen: &Chosen, window, cx| {
+                let what = chosen.clone();
+                Self::change(&host.room, |input| what.write(input), cx);
+                // The agent that hosts now was told once, and is told again.
+                if let Chosen::Post { review, share } = chosen.clone() {
+                    leads.update(cx, |leads, cx| leads.post(review, share, window, cx));
+                }
+            },
+        )
+        .detach();
+        let agent = cx.new(|cx| Agent::new(hosting, window, cx));
+        let mut host = Self {
+            room,
+            agent,
+            attendance: None,
+            after,
+        };
+        host.follow(cx);
+        host
+    }
+
+    fn follow(&mut self, cx: &mut Context<Self>) {
+        if let Some(meeting) = self.room.read(cx).meeting.ready().cloned() {
+            self.after.update(cx, |after, cx| after.show(&meeting, cx));
+        }
+        let room = self.room.read(cx);
+        let (None, Some(meeting), Some(call)) = (&self.attendance, room.meeting.ready(), room.id())
+        else {
+            return;
+        };
+        let (meeting, call) = (meeting.id.clone(), call.to_owned());
+        let attendance = cx.new(|cx| Attendance::new(meeting, call, true, cx));
+        cx.observe(&attendance, |_, _, cx| cx.notify()).detach();
+        self.attendance = Some(attendance);
     }
 
     fn update(&self, change: impl FnOnce(&mut CallUpdateInput), cx: &mut Context<Self>) {
@@ -202,6 +259,8 @@ impl Render for Host {
                 .child(guests)
                 .child(agents)
         });
+        let attendance = self.attendance.clone();
+        let tracks = attendance.and_then(|it| it.update(cx, |it, cx| it.tracking(cx)));
         column()
             .gap(px(20.))
             .child(quiet(cx.text("meet.host.intro"), cx))
@@ -215,5 +274,8 @@ impl Render for Host {
                     .child(video),
             )
             .children(about)
+            .children(tracks)
+            .child(self.agent.clone())
+            .child(self.after.clone())
     }
 }

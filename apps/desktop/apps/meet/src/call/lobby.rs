@@ -4,9 +4,12 @@
 use super::{
     Desk, Room, Stand, devices,
     joining::Way,
+    led::who_hears,
     look::{self, Tone, dark, round},
+    panels::mark,
     picture::{Manner, Picture},
 };
+use crate::meeting::Agents;
 use gpui::{
     App, AppContext, Context, Div, Entity, FontWeight, Render, SharedString, Task, Window, div,
     prelude::*, px,
@@ -23,7 +26,7 @@ use ows_calls::{
 use ows_ui::{
     Loaded, Named, Paints, Words, Workspace,
     parts::{avatar, column, failed, row, symbol, toast, waiting},
-    people::person,
+    people::{Face, agent, person},
 };
 use std::{sync::Arc, time::Duration};
 
@@ -51,11 +54,14 @@ pub struct Lobby {
     chimes: bool,
     was: Stand,
     pub width: f32,
+    /// Who hosts the meeting for its host, and who goes in somebody's place.
+    agents: Option<Entity<Agents>>,
 }
 
 impl Lobby {
-    pub fn new(room: Entity<Room>, cx: &mut Context<Self>) -> Self {
-        cx.observe(&room, |lobby, room, cx| {
+    pub fn new(room: Entity<Room>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        cx.observe_in(&room, window, |lobby, room, window, cx| {
+            lobby.follow(window, cx);
             let now = room.read(cx).stand;
             // Joining gave the devices to the call. It did not come about, so they are tried here again.
             if lobby.was == Stand::Joining && now == Stand::Lobby {
@@ -69,7 +75,7 @@ impl Lobby {
         let desk = Desk::of(cx);
         desk.update(cx, Desk::look);
         cx.observe(&desk, |_, _, cx| cx.notify()).detach();
-        Self {
+        let mut lobby = Self {
             was: room.read(cx).stand,
             room,
             choice: Choice::default(),
@@ -79,7 +85,51 @@ impl Lobby {
             level: None,
             chimes: false,
             width: 1200.,
+            agents: None,
+        };
+        lobby.follow(window, cx);
+        lobby
+    }
+
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(meeting) = self.room.read(cx).meeting.ready().cloned() else {
+            return;
+        };
+        match &self.agents {
+            Some(agents) => agents.update(cx, |agents, cx| agents.take(&meeting, cx)),
+            None => self.agents = Some(cx.new(|cx| Agents::new(&meeting, window, cx))),
         }
+    }
+
+    /// Whoever goes in knows before that an agent hears them, and whether it writes down what they say.
+    fn heard(&self, cx: &App) -> Vec<Div> {
+        let paint = cx.paint();
+        let meeting = self.room.read(cx).meeting.ready();
+        let call = meeting.and_then(|meeting| meeting.call.as_ref());
+        let ears = call.and_then(|call| call.listening.as_deref());
+        let ears = ears.unwrap_or_default().iter().map(|ear| {
+            let face = ear.face.as_ref().map(|face| Face {
+                shape: face.shape.clone(),
+                color: face.color.clone(),
+                eyes: face.eyes.clone(),
+            });
+            let name = SharedString::from(ear.name.clone().unwrap_or_default());
+            row()
+                .relative()
+                .gap(px(8.))
+                .p(px(10.))
+                .rounded(px(12.))
+                .bg(paint.surface_container)
+                .child(agent(&ear.participant, name, face, "listening", 24.))
+                .child(mark(cx))
+                .child(
+                    div()
+                        .min_w_0()
+                        .child(who_hears(ear.name.as_deref(), ear.notes, cx)),
+                )
+                .named("lobby-hears")
+        });
+        ears.collect()
     }
 
     fn trial(&mut self, control: Control) -> &mut Trial {
@@ -478,6 +528,7 @@ impl Lobby {
                     ),
             )
             .child(self.others(cx))
+            .children(self.heard(cx))
             .child(ways)
             .children(problem.map(|problem| {
                 div()
@@ -534,6 +585,14 @@ impl Render for Lobby {
         } else {
             "meet.lobby.named"
         };
+        // In a narrow window what one came for, joining, stands above them.
+        let agents = self.agents.clone();
+        let agents = agents.map(|agents| div().w(px(wide)).child(agents));
+        let (beside, under) = if narrow {
+            (None, agents)
+        } else {
+            (agents, None)
+        };
         let left = column()
             .items_center()
             .gap(px(12.))
@@ -578,7 +637,8 @@ impl Render for Lobby {
                     .text_size(px(12.))
                     .text_color(paint.on_surface_variant)
                     .child(cx.text(seen)),
-            );
+            )
+            .children(beside);
         let both = if narrow { column() } else { row() };
         div()
             .id("lobby")
@@ -592,7 +652,8 @@ impl Render for Lobby {
                     .gap(px(if narrow { 24. } else { 56. }))
                     .p(px(24.))
                     .child(left)
-                    .child(self.enter(cx)),
+                    .child(self.enter(cx))
+                    .children(under),
             )
             .named("lobby")
             .into_any_element()

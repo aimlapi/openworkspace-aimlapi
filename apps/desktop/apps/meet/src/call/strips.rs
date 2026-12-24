@@ -24,7 +24,7 @@ impl CallView {
         self.strip_of(symbol(icon).size(px(18.)), text, actions, cx)
     }
 
-    fn strip_of(
+    pub(super) fn strip_of(
         &self,
         icon: impl IntoElement,
         text: SharedString,
@@ -47,7 +47,7 @@ impl CallView {
             .children(actions)
     }
 
-    fn action(
+    pub(super) fn action(
         &self,
         id: &'static str,
         text: &str,
@@ -226,6 +226,8 @@ impl CallView {
                     .named("someone-waits"),
             );
         }
+        strips.extend(self.led(cx));
+        strips.extend(self.private_strips(cx));
         strips
     }
 }

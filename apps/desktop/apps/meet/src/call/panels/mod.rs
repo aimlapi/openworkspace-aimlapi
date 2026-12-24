@@ -1,47 +1,74 @@
 //! What stands beside the stage: who is there, what is written, and what the people do together. One panel is open at a
 //! time. What has to go on while it is closed, such as the messages that are counted, is kept as long as the call.
 
+mod activities;
+mod agenda;
+mod agent;
+mod assistant;
 mod attached;
 mod chat;
 mod files;
 mod host;
+mod hosting;
 mod info;
+mod memory;
 mod people;
+mod polls;
+mod questions;
 mod recording;
+mod used;
 
+pub use agenda::Agenda;
+pub use hosting::{Hosting, told};
 pub use people::admit;
 pub use recording::Recording;
 
-use self::{chat::Chat, host::Host, info::Info, people::People};
+use self::{
+    activities::Activities, assistant::Assistant, chat::Chat, host::Host, info::Info,
+    people::People, used::Used,
+};
 use super::Room;
 use gpui::{
     AnyElement, AnyView, App, AppContext, Context, Div, Entity, IntoElement, ParentElement,
     SharedString, Styled, Subscription, Task, Window, div, px,
 };
-use gpui_component::scroll::ScrollableElement;
+use gpui_component::{Disableable, Selectable, Sizable, button::Button, scroll::ScrollableElement};
 use ows_api::Capability;
 use ows_ui::{
-    Calls, Paints, Words,
-    parts::{chip, column},
+    Calls, Named, Paints, Words,
+    parts::{chip, column, quiet, row, symbol},
 };
 use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Panel {
+    Assistant,
+    Agenda,
+    Sources,
     Info,
     People,
     Chat,
+    Activities,
     Host,
     Recording,
 }
 
 impl Panel {
+    /// Whether it is about the meeting rather than about its people. The two stand at the two ends of the bar.
+    pub fn helps(self) -> bool {
+        matches!(self, Self::Assistant | Self::Agenda | Self::Sources)
+    }
+
     /// Its name in menus and for a tour, its icon, and its title.
     pub fn named(self, meeting: bool) -> (&'static str, &'static str, &'static str) {
         match self {
+            Self::Assistant => ("assistant", "wand_stars", "meet.panel.assistant"),
+            Self::Agenda => ("agenda", "checklist", "meet.panel.agenda"),
+            Self::Sources => ("sources", "library_books", "meet.panel.sources"),
             Self::Info => ("info", "info", "meet.info.title"),
             Self::People => ("people", "group", "meet.people.title"),
             Self::Chat => ("chat", "chat", "meet.chat.title"),
+            Self::Activities => ("activities", "bar_chart", "meet.panel.activities"),
             Self::Host => ("host", "security", "meet.host.title"),
             // What is recorded of a meeting becomes its notes.
             Self::Recording if meeting => ("recording", "edit_note", "meet.recording.notesTitle"),
@@ -56,12 +83,19 @@ pub struct Panels {
     open: Option<(Panel, AnyView)>,
     pub chat: Entity<Chat>,
     pub recording: Entity<Recording>,
+    pub hosting: Entity<Hosting>,
+    pub agenda: Entity<Agenda>,
+    assistant: Entity<Assistant>,
 }
 
 impl Panels {
     pub fn new(room: &Entity<Room>, window: &mut Window, cx: &mut App) -> Self {
+        let hosting = cx.new(|cx| Hosting::new(room.clone(), cx));
         Self {
             open: None,
+            agenda: cx.new(|cx| Agenda::new(room.clone(), hosting.clone(), window, cx)),
+            assistant: cx.new(|cx| Assistant::new(hosting.clone(), window, cx)),
+            hosting,
             chat: cx.new(|cx| Chat::new(room.clone(), window, cx)),
             recording: cx.new(|cx| Recording::new(room.clone(), cx)),
             room: room.clone(),
@@ -75,11 +109,16 @@ impl Panels {
     /// The panels there are in this call, in the order of their buttons.
     pub fn offered(&self, cx: &App) -> Vec<Panel> {
         let room = self.room.read(cx);
+        let meeting = room.is_meeting();
         let all = [
+            (Panel::Assistant, meeting),
+            (Panel::Agenda, meeting),
+            (Panel::Sources, meeting),
             (Panel::Info, true),
             (Panel::People, true),
             (Panel::Chat, true),
-            (Panel::Host, room.hosts() && room.is_meeting()),
+            (Panel::Activities, meeting),
+            (Panel::Host, room.hosts() && meeting),
             (Panel::Recording, self.recording.read(cx).is_there()),
         ];
         let there = all.into_iter().filter(|(_, there)| *there);
@@ -90,11 +129,16 @@ impl Panels {
     pub fn show(&mut self, panel: Option<Panel>, window: &mut Window, cx: &mut App) {
         let room = self.room.clone();
         self.open = panel.map(|panel| {
+            let hosting = self.hosting.clone();
             let view: AnyView = match panel {
+                Panel::Assistant => self.assistant.clone().into(),
+                Panel::Agenda => self.agenda.clone().into(),
+                Panel::Sources => cx.new(|cx| Used::new(hosting, window, cx)).into(),
+                Panel::Activities => cx.new(|cx| Activities::new(room, window, cx)).into(),
                 Panel::Info => cx.new(|cx| Info::new(room, cx)).into(),
-                Panel::People => cx.new(|cx| People::new(room, window, cx)).into(),
+                Panel::People => cx.new(|cx| People::new(room, hosting, window, cx)).into(),
                 Panel::Chat => self.chat.clone().into(),
-                Panel::Host => cx.new(|cx| Host::new(room, cx)).into(),
+                Panel::Host => cx.new(|cx| Host::new(room, hosting, window, cx)).into(),
                 Panel::Recording => self.recording.clone().into(),
             };
             (panel, view)
@@ -179,4 +223,38 @@ pub fn mark(cx: &App) -> Div {
         paint.tertiary_container,
         paint.on_surface,
     )
+}
+
+/// Words that say nothing is there yet.
+fn nothing(text: impl Into<SharedString>, cx: &App) -> Div {
+    quiet(text, cx).py(px(8.))
+}
+
+/// Who gets to read an answer: everyone in the call, or the person alone. `why` says why it cannot be everyone.
+fn who_reads(
+    everyone: bool,
+    why: Option<SharedString>,
+    chosen: impl Fn(bool, &mut Window, &mut App) + Clone + 'static,
+    cx: &App,
+) -> Div {
+    let choices = [
+        (true, "groups", "meet.sources.scopePublic", "to-everyone"),
+        (false, "lock", "meet.sources.scopePrivate", "to-me"),
+    ];
+    let choices = choices.map(|(to, icon, text, id)| {
+        let chosen = chosen.clone();
+        let button = Button::new(id)
+            .small()
+            .icon(symbol(icon).size(px(16.)))
+            .label(cx.text(text))
+            .selected(everyone == to)
+            .disabled(to && why.is_some())
+            .on_click(move |_, window, cx| chosen(to, window, cx));
+        let button = match why.clone().filter(|_| to) {
+            Some(why) => button.tooltip(why),
+            None => button,
+        };
+        div().relative().child(button.named(id))
+    });
+    row().flex_wrap().gap(px(8.)).children(choices)
 }

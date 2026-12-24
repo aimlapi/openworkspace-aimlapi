@@ -1,13 +1,13 @@
 //! What is told while the call runs and kept nowhere: who speaks, captions, reactions, and what agents do.
 
-use super::{Rising, Room, Voice};
+use super::{Rising, Room, Voice, Wish, translated::told};
 use gpui::Context;
 use ows_api::meet::{
     CaptionsList, CaptionsListInput, CaptionsSet, CaptionsSetInput, ReactionSend,
     ReactionSendInput, ReactionSet, ReactionSetInput, ReactionSummary, ReactionSummaryInput,
 };
 use ows_calls::{
-    contract::{Caption, LiveMessage, Reaction, Source, Translation},
+    contract::{LiveMessage, Reaction, Source},
     local::Held,
 };
 use ows_ui::{Calls as _, Words};
@@ -78,14 +78,21 @@ impl Room {
         changed
     }
 
-    pub(super) fn hear(&mut self, messages: Vec<LiveMessage>) {
+    pub(super) fn hear(&mut self, messages: Vec<LiveMessage>, cx: &mut Context<Self>) {
         for message in messages {
             match message {
                 LiveMessage::Caption { caption } if self.captions_on => {
                     self.captions.add(caption, self.began.elapsed());
                 }
+                LiveMessage::Interpretation { interpretation } => {
+                    self.hear_interpretation(interpretation, cx);
+                }
                 LiveMessage::AgentState { participant, state } => {
                     self.agents.insert(participant, state);
+                }
+                LiveMessage::Lecture { agent, title } => {
+                    let agent = Some(agent);
+                    self.wished = Some(Wish { agent, title });
                 }
                 LiveMessage::Reaction { reaction } => self.rise(reaction),
                 LiveMessage::Reactions { enabled } => self.reactions_on = enabled,
@@ -141,20 +148,7 @@ impl Room {
                 return;
             };
             for said in answer.captions {
-                let caption = Caption {
-                    id: said.id,
-                    participant: said.participant,
-                    by_agent: said.by_agent.unwrap_or_default(),
-                    text: said.text,
-                    whole: said.r#final,
-                    translation: said.translation.map(|it| Translation {
-                        language: it.language,
-                        text: it.text,
-                    }),
-                    start_at: said.start_at,
-                    end_at: said.end_at,
-                };
-                room.captions.add(caption, room.began.elapsed());
+                room.captions.add(told(said), room.began.elapsed());
             }
             room.caption_position = room.caption_position.max(answer.position);
         });

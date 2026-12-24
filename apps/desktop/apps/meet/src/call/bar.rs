@@ -5,13 +5,17 @@ use super::{
     look::{Tone, dark, round},
     open_apart,
     panels::Panel,
+    present::{self, Presented},
     share,
+    view::Card,
 };
-use gpui::{Anchor, App, Context, Div, FontWeight, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    Anchor, App, Context, Div, Entity, FontWeight, SharedString, Window, div, prelude::*, px,
+};
 use gpui_component::{
     Disableable, WindowExt,
     button::{Button, ButtonCustomVariant, ButtonVariants},
-    menu::{DropdownMenu, PopupMenu},
+    menu::{DropdownMenu, PopupMenu, PopupMenuItem},
 };
 use ows_calls::{
     engine::DeviceKind,
@@ -19,7 +23,7 @@ use ows_calls::{
 };
 use ows_ui::{
     Named, Words,
-    parts::{Ask, column, menu_item, row},
+    parts::{Ask, column, menu_item, quiet, row, symbol},
 };
 
 /// The emojis a call knows (`platform/core/src/call.ts`, `REACTION_EMOJIS`).
@@ -38,6 +42,45 @@ const EMOJIS: [&str; 9] = [
 const WIDE: f32 = 880.;
 const MIDDLE: f32 = 560.;
 
+/// How many panels have a button at each end of a bar this wide. The others are in the menu.
+fn room_for(width: f32) -> usize {
+    if width < MIDDLE {
+        return 0;
+    }
+    // What the controls in the middle take, with the bar's own edges.
+    let taken = if width < WIDE { 484. } else { 640. };
+    ((width - taken) / 2. / 48.).max(0.) as usize
+}
+
+/// A line of a menu, with the reason under it where it cannot be chosen.
+fn shown_item(
+    name: &'static str,
+    icon: &'static str,
+    text: SharedString,
+    why: Option<SharedString>,
+) -> PopupMenuItem {
+    let Some(why) = why else {
+        return menu_item(name, icon, text);
+    };
+    let read = SharedString::from(format!("{text}: {why}"));
+    PopupMenuItem::element(move |_, cx| {
+        row()
+            .relative()
+            .gap(px(10.))
+            .py(px(4.))
+            .child(symbol(icon).size(px(18.)))
+            .child(
+                column()
+                    .max_w(px(280.))
+                    .child(text.clone())
+                    .child(quiet(why.clone(), cx)),
+            )
+            .named(format!("{name} off"))
+    })
+    .accessibility_label(read)
+    .disabled(true)
+}
+
 impl CallView {
     /// Turns a device on or off, or says why it cannot be.
     pub(super) fn toggle(&mut self, control: Control, cx: &mut Context<Self>) {
@@ -53,10 +96,7 @@ impl CallView {
     /// button one leaves with.
     fn refuse(&self, why: &str, cx: &mut Context<Self>) {
         let why = cx.text(why);
-        self.room.update(cx, |room, cx| {
-            room.problem = Some(why);
-            cx.notify();
-        });
+        self.room.update(cx, |room, cx| room.say(why, cx));
     }
 
     fn device(&self, control: Control, cx: &mut Context<Self>) -> Div {
@@ -149,6 +189,65 @@ impl CallView {
         }
     }
 
+    /// Whether the person presents a file.
+    fn presents(&self, cx: &App) -> bool {
+        let presented = self.presented.as_ref().map(|it| it.read(cx));
+        presented.is_some_and(|it| it.is_mine(cx))
+    }
+
+    /// What can be shown to everyone: a screen or a window of this computer, or a file of the workspace.
+    fn sharing(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + use<> {
+        let view = cx.entity();
+        move |menu, _, cx| {
+            let now = view.read(cx);
+            let room = now.room.read(cx);
+            let shares = room.own.screen != Held::Off;
+            let why = room.why_not(Control::Screen).filter(|_| !shares);
+            let text = cx.text(if shares {
+                "meet.control.stopScreen"
+            } else {
+                "meet.control.shareScreen"
+            });
+            let shown = view.clone();
+            let screen = shown_item(
+                "share screen",
+                "present_to_all",
+                text,
+                why.map(|why| cx.text(why)),
+            );
+            let menu = menu.item(screen.on_click(move |_, window, cx| {
+                shown.update(cx, |view, cx| view.share(window, cx));
+            }));
+            let Some(presented) = now.presented.clone().filter(|_| room.is_meeting()) else {
+                return menu;
+            };
+            let mine = now.presents(cx);
+            let other = presented.read(cx).now().filter(|_| !mine && !room.hosts());
+            let other = other.map(|it| {
+                let given = [("name", (&it.presenter.name).into())];
+                cx.text_with("meet.present.alreadyPresenting", &given)
+            });
+            let why = room.why_not(Control::Screen).map(|why| cx.text(why));
+            let text = cx.text(if mine {
+                "meet.control.stopFile"
+            } else {
+                "meet.present.button"
+            });
+            let why = why.or(other).filter(|_| !mine);
+            let item = shown_item("share file", "description", text, why);
+            menu.item(item.on_click(move |_, window, cx| {
+                if mine {
+                    presented.update(cx, Presented::stop);
+                } else {
+                    present::ask(&presented, None, window, cx);
+                }
+            }))
+        }
+    }
+
     pub(super) fn hang_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let room = self.room.clone();
         if !room.read(cx).may_end() {
@@ -229,9 +328,28 @@ impl CallView {
     fn more(&self, width: f32, cx: &mut Context<Self>) -> Div {
         let (view, room) = (cx.entity(), self.room.clone());
         let (speaker, apart) = (self.stage.read(cx).speaker, self.apart);
-        let panels = self.panels.as_ref().map(|panels| panels.offered(cx));
-        let panels = panels.unwrap_or_default();
+        let panels: Vec<_> = [true, false]
+            .into_iter()
+            .flat_map(|helping| {
+                let offered = self.offered(helping, cx).into_iter();
+                offered.skip(room_for(width))
+            })
+            .collect();
+        let private = self.own_agent(cx).map(|agent| agent.read(cx).title(cx));
         let menu = move |menu: PopupMenu, _: &mut Window, cx: &mut Context<PopupMenu>| {
+            let act = |id: &'static str, view: Entity<Self>| {
+                move |_: &_, window: &mut Window, cx: &mut App| {
+                    view.update(cx, |view, cx| view.command(id, window, cx));
+                }
+            };
+            let menu = match &private {
+                Some(title) => {
+                    let id = "private-agent";
+                    let item = menu_item(format!("more {id}"), "wand_stars", title.clone());
+                    menu.item(item.on_click(act(id, view.clone())))
+                }
+                None => menu,
+            };
             let now = room.read(cx);
             let mut items = vec![];
             if width < WIDE {
@@ -245,6 +363,9 @@ impl CallView {
                         ("captions", "closed_caption", "meet.captions.turnOn")
                     });
                 }
+                if now.translation.is_some() {
+                    items.push(("languages", "language", "meet.translation.title"));
+                }
             }
             if width < MIDDLE {
                 let raised = now.yourself().is_some_and(|own| own.hand.is_some());
@@ -253,8 +374,8 @@ impl CallView {
                 } else {
                     ("hand", "back_hand", "meet.control.raiseHand")
                 });
-                items.extend(panels.iter().map(|panel| panel.named(now.is_meeting())));
             }
+            items.extend(panels.iter().map(|panel| panel.named(now.is_meeting())));
             items.push(if speaker {
                 ("layout", "grid_view", "meet.layout.grid")
             } else {
@@ -269,11 +390,8 @@ impl CallView {
                 items.push(("end", "call_end-fill", "meet.hangup.end"));
             }
             items.into_iter().fold(menu, |menu, (id, icon, text)| {
-                let view = view.clone();
-                let act = move |_: &_, window: &mut Window, cx: &mut App| {
-                    view.update(cx, |view, cx| view.command(id, window, cx));
-                };
-                menu.item(menu_item(format!("more {id}"), icon, cx.text(text)).on_click(act))
+                let item = menu_item(format!("more {id}"), icon, cx.text(text));
+                menu.item(item.on_click(act(id, view.clone())))
             })
         };
         div()
@@ -295,7 +413,9 @@ impl CallView {
     fn command(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let room = self.room.clone();
         match id {
-            "emojis-shown" => self.reacts = !self.reacts,
+            "emojis-shown" => self.turn_card(Card::Emojis, cx),
+            "languages" => self.turn_card(Card::Languages, cx),
+            "private-agent" => self.turn_card(Card::Private, cx),
             "captions" => room.update(cx, Room::toggle_captions),
             "hand" => room.update(cx, Room::hand),
             "layout" => self.toggle_layout(cx),
@@ -326,8 +446,14 @@ impl CallView {
             .on_click(cx.listener(move |view, _, window, cx| view.command(id, window, cx)))
     }
 
-    /// The buttons for the panels, at the right of the bar.
-    fn panels(&self, cx: &mut Context<Self>) -> Div {
+    fn offered(&self, helping: bool, cx: &App) -> Vec<Panel> {
+        let panels = self.panels.as_ref().map(|panels| panels.offered(cx));
+        let panels = panels.into_iter().flatten();
+        panels.filter(|panel| panel.helps() == helping).collect()
+    }
+
+    /// The buttons for the panels at one end of the bar: those that help with the meeting, or those of its people.
+    fn panels(&self, helping: bool, width: f32, cx: &mut Context<Self>) -> Div {
         let Some(panels) = &self.panels else {
             return row();
         };
@@ -341,10 +467,11 @@ impl CallView {
         };
         let unread = panels.chat.read(cx).unread();
         let unread = (unread > 0).then(|| unread.min(99).to_string());
-        let buttons = panels.offered(cx).into_iter().map(|panel| {
+        let shown = self.offered(helping, cx).into_iter().take(room_for(width));
+        let buttons = shown.map(|panel| {
             let (id, icon, text) = panel.named(meeting);
             let tone = if panels.open() == Some(panel) {
-                Tone::Plain
+                Tone::On
             } else {
                 Tone::Bare
             };
@@ -373,6 +500,7 @@ impl CallView {
                 .relative()
                 .child(
                     self.command_button(id, icon, cx.text(text), tone, cx)
+                        .w(px(48.))
                         .named(id),
                 )
                 .children(mark)
@@ -387,14 +515,16 @@ impl CallView {
         let raised = room.yourself().is_some_and(|own| own.hand.is_some());
         let captions = room.captions_on;
         let captions_why = room.captions_why.clone();
+        let translates = room.translation.is_some();
         let (captions_busy, reactions) = (room.captions_busy, room.reactions_on);
-        let screen = room.why_not(Control::Screen).filter(|_| !shares);
+        let presents = self.presents(cx);
         let title = room.title(cx);
         let on = |on| if on { Tone::On } else { Tone::Plain };
-        let share = cx.text(match screen {
-            Some(why) => why,
-            None if shares => "meet.control.stopScreen",
-            None => "meet.control.shareScreen",
+        let shares = shares || presents;
+        let share = cx.text(if shares {
+            "meet.control.presentationOptions"
+        } else {
+            "meet.control.present"
         });
         let icon = |on, name: &'static str, filled: &'static str| if on { filled } else { name };
 
@@ -404,18 +534,20 @@ impl CallView {
             .child(self.device(Control::Microphone, cx))
             .child(self.device(Control::Camera, cx))
             .child(
-                div().relative().child(
-                    round(
-                        "share",
-                        icon(shares, "present_to_all", "present_to_all-fill"),
-                        share,
-                        on(shares),
-                        (52., 48.),
-                        cx,
+                div()
+                    .relative()
+                    .child(
+                        round(
+                            "share",
+                            icon(shares, "present_to_all", "present_to_all-fill"),
+                            share,
+                            on(shares),
+                            (52., 48.),
+                            cx,
+                        )
+                        .dropdown_menu_with_anchor(Anchor::BottomCenter, self.sharing(cx)),
                     )
-                    .on_click(cx.listener(|view, _, window, cx| view.share(window, cx)))
                     .named("share"),
-                ),
             );
         if width >= WIDE {
             let react = cx.text(if reactions {
@@ -430,6 +562,24 @@ impl CallView {
                     "meet.captions.turnOn"
                 })
             });
+            let paint = dark(cx);
+            let translates = translates.then(|| {
+                let label = cx.text("meet.translation.title");
+                div().relative().child(
+                    round(
+                        "languages",
+                        "keyboard_arrow_up",
+                        label,
+                        Tone::Bare,
+                        (36., 48.),
+                        cx,
+                    )
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        view.command("languages", window, cx);
+                    }))
+                    .named("choose-language"),
+                )
+            });
             middle = middle
                 .child(
                     div().relative().child(
@@ -437,7 +587,7 @@ impl CallView {
                             "emojis-shown",
                             "add_reaction",
                             react,
-                            on(self.reacts),
+                            on(self.card == Some(Card::Emojis)),
                             cx,
                         )
                         .disabled(!reactions)
@@ -445,22 +595,28 @@ impl CallView {
                     ),
                 )
                 .child(
-                    div().relative().child(
-                        self.command_button(
-                            "captions",
-                            icon(captions, "closed_caption", "closed_caption-fill"),
-                            caption,
-                            on(captions),
-                            cx,
-                        )
-                        .loading(captions_busy)
-                        .disabled(captions_why.is_some())
-                        .named(if captions {
-                            "captions on"
-                        } else {
-                            "captions off"
-                        }),
-                    ),
+                    row()
+                        .rounded(px(24.))
+                        .bg(paint.surface_container)
+                        .children(translates)
+                        .child(
+                            div().relative().child(
+                                self.command_button(
+                                    "captions",
+                                    icon(captions, "closed_caption", "closed_caption-fill"),
+                                    caption,
+                                    on(captions),
+                                    cx,
+                                )
+                                .loading(captions_busy)
+                                .disabled(captions_why.is_some())
+                                .named(if captions {
+                                    "captions on"
+                                } else {
+                                    "captions off"
+                                }),
+                            ),
+                        ),
                 );
         }
         if width >= MIDDLE {
@@ -503,8 +659,21 @@ impl CallView {
                 .font_weight(FontWeight::MEDIUM)
                 .child(title)
         });
-        bar.child(side().children(name))
+        bar.child(side().child(self.panels(true, width, cx)).children(name))
             .child(middle)
-            .child(side().justify_end().child(self.panels(cx)))
+            .child(side().justify_end().child(self.panels(false, width, cx)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_buttons_of_the_panels_leave_the_controls_their_place() {
+        assert_eq!(room_for(400.), 0);
+        assert_eq!(room_for(MIDDLE), 0);
+        assert_eq!(room_for(WIDE), 2);
+        assert!(room_for(1280.) >= 6);
     }
 }

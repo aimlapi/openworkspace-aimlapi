@@ -1,17 +1,19 @@
 //! A meeting or a call this client is about to enter, is in, or has left: what is known of it, and what the person
 //! can do. It draws nothing, so that the app, a window of its own and the strip under other apps show the same call.
 
+mod interpreted;
 mod live;
 mod seat;
+pub mod translated;
 
-use self::seat::Seat;
+use self::{interpreted::Interpreter, seat::Seat};
 use super::joining::{self, At, Joined, Way};
 use futures_channel::mpsc::unbounded;
 use futures_util::StreamExt;
 use gpui::{Context, SharedString, Subscription, Task};
 use ows_api::{
     Capability,
-    meet::{MeetingGet, MeetingGetInput, meeting_get::Meeting},
+    meet::{MeetingGet, MeetingGetInput, TranslationGetOutput, meeting_get::Meeting},
     rtc::{
         CallEnd, CallEndInput, CallGet, CallGetInput, CallGetOutput, CallLeave, CallLeaveInput,
         ParticipantHand, ParticipantHandInput,
@@ -84,6 +86,12 @@ struct Voice {
     last: Instant,
 }
 
+/// By the agent that hosts, where it was said to that one, and otherwise to the person's own.
+pub struct Wish {
+    pub agent: Option<String>,
+    pub title: String,
+}
+
 pub struct Room {
     pub at: At,
     pub stand: Stand,
@@ -103,11 +111,17 @@ pub struct Room {
     pub captions_busy: bool,
     /// Why there are no captions here, once the server said so for good.
     pub captions_why: Option<SharedString>,
+    /// The language the person reads them in, and what the workspace offers of that.
+    pub translation: Option<TranslationGetOutput>,
+    pub translating: bool,
+    interpreter: Interpreter,
     pub reactions: Vec<Rising>,
     pub reactions_on: bool,
     /// What the agents in the call do, by their participants.
     pub agents: HashMap<String, String>,
     pub problem: Option<SharedString>,
+    /// A file somebody asked an agent to give a lecture about, until its person is asked which one they mean.
+    pub wished: Option<Wish>,
     seat: Seat,
     call: Option<Call>,
     whole: bool,
@@ -169,10 +183,14 @@ impl Room {
             captions_on: false,
             captions_busy: false,
             captions_why: None,
+            translation: None,
+            translating: false,
+            interpreter: Interpreter::default(),
             reactions: vec![],
             reactions_on: true,
             agents: HashMap::new(),
             problem: None,
+            wished: None,
             seat: Seat::default(),
             call: None,
             whole: false,
@@ -223,6 +241,14 @@ impl Room {
             }
         }
     }
+    /// What one joins the meeting by.
+    pub fn code(&self) -> Option<String> {
+        match &self.at {
+            At::Meeting(code) => Some(code.clone()),
+            _ => None,
+        }
+    }
+
     pub fn title(&self, cx: &gpui::App) -> SharedString {
         let named = |name: &Option<String>| name.clone().filter(|name| !name.trim().is_empty());
         let meeting = self.meeting.ready();
@@ -399,6 +425,7 @@ impl Room {
         if self.stand == Stand::In {
             self.start(cx);
             self.sync_reactions(cx);
+            self.read_translation(cx);
         }
         self.read_meeting(cx);
         self.read(cx);
@@ -469,7 +496,7 @@ impl Room {
                 }
             }
             News::Call => self.read(cx),
-            News::Live(messages) => self.hear(messages),
+            News::Live(messages) => self.hear(messages, cx),
             News::Relayed | News::Over => {}
         }
         cx.notify();
@@ -602,6 +629,8 @@ impl Room {
         self.own = Own::default();
         self.captions.clear();
         self.captions_on = false;
+        self.interpret_no_more();
+        self.translation = None;
         self.reactions.clear();
         self.speaking.clear();
         self.stand = Stand::Over(ending);
@@ -634,6 +663,11 @@ impl Room {
         if let Some(call) = &self.call {
             call.play_on(speaker);
         }
+    }
+    /// Says over the stage what went wrong.
+    pub fn say(&mut self, problem: SharedString, cx: &mut Context<Self>) {
+        self.problem = Some(problem);
+        cx.notify();
     }
     /// The person read what went wrong.
     pub fn forgive(&mut self, cx: &mut Context<Self>) {

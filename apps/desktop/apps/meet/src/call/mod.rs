@@ -7,25 +7,30 @@
 //! - `CallView` shows it in all its states,
 //! - `ringing` is what shows incoming calls and the strip, over every app.
 
+mod band;
 mod bar;
 mod devices;
 mod joining;
+mod led;
 mod lobby;
 mod look;
 mod over;
 mod panels;
 mod picture;
+mod present;
+mod private;
 mod room;
 mod share;
 mod stage;
 mod strips;
 mod tiles;
+mod translation;
 mod view;
 mod window;
 
 pub use joining::At;
 pub use over::ringing;
-pub use room::{Ending, Room, Stand};
+pub use room::{Ending, Room, Stand, Wish};
 pub use view::CallView;
 pub use window::{bring_back, open_apart};
 
