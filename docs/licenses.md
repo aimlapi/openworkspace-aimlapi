@@ -148,6 +148,8 @@ The [desktop client](../apps/desktop/README.md) (DT1, [decision 0138](decisions/
 | `sha2`, `base64`, `getrandom`, `url`, `serde`, `serde_json`, `sys-locale`, `futures-channel`, `futures-util` | The hand-over's secret, addresses, JSON, the system's language | MIT or Apache-2.0 |
 | `libwebrtc` 0.5.2 and `webrtc-sys` 0.4.2, with Google's WebRTC as LiveKit builds it | Calls: connections, formats, echo cancellation, the sound devices and the capture of screens | Apache-2.0; WebRTC BSD-3-Clause, with parts under BSD, MIT, ISC, Apache-2.0 and zlib licenses |
 | `objc2-av-foundation` 0.3, `nokhwa` 0.10 with `v4l` 0.14 | The camera, on a Mac and on Windows and Linux | MIT, Apache-2.0 or Zlib; Apache-2.0; MIT |
+| `cpal` 0.18 with `coreaudio-rs` 0.14 and `alsa` 0.11 | The microphone and the speaker for a voice message, by the system's own library. On Linux it is linked to the system's `libasound` | Apache-2.0; MIT or Apache-2.0 |
+| `nanomp3` 0.2 | Reads the MP3 a model's voice answers. minimp3 in Rust, without a library in another language | MIT or Apache-2.0 |
 
 The client's `ring`, `semver` and `windows-registry`, which others bring too, check updates and register the client on Windows (Apache-2.0 and ISC; MIT or Apache-2.0). `winresource` 0.1 (MIT) puts the icon into the program for Windows when it is built. Each package holds the texts of the licenses its programs are made of, in `THIRD-PARTY-LICENSES.txt`. NSIS (zlib) makes the Windows installer in the workflow, and its small runtime is in the installer.
 

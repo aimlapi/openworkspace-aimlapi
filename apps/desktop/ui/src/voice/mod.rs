@@ -107,6 +107,20 @@ pub trait Playing: Send {
     fn at(&self) -> Option<Duration>;
 }
 
+/// Reads recordings, on any thread: WAV files, and what the devices can read besides.
+pub struct Reader(Option<Arc<dyn Sound>>);
+impl Reader {
+    pub fn of(cx: &App) -> Self {
+        Self(sound(cx))
+    }
+    /// `kind` is the media type, which may carry the names of its codecs.
+    pub fn read(&self, kind: &str, bytes: &[u8]) -> Option<Samples> {
+        let kind = kind.split(';').next().unwrap_or_default().trim();
+        let others = self.0.as_deref();
+        wav::read(bytes).or_else(|| others?.read(&kind.to_ascii_lowercase(), bytes))
+    }
+}
+
 struct Used(Arc<dyn Sound>);
 impl Global for Used {}
 

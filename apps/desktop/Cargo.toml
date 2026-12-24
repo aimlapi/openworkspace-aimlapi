@@ -1,5 +1,5 @@
 [workspace]
-members = ["api", "calls", "client", "command", "computer", "engine", "sync", "ui", "web", "shell", "app", "apps/*"]
+members = ["api", "calls", "client", "command", "computer", "engine", "sound", "sync", "ui", "web", "shell", "app", "apps/*"]
 resolver = "3"
 
 [workspace.package]
@@ -18,6 +18,7 @@ ows-computer = { path = "computer" }
 ows-engine = { path = "engine" }
 ows-ui = { path = "ui" }
 ows-shell = { path = "shell" }
+ows-sound = { path = "sound" }
 ows-web = { path = "web" }
 ows-sync = { path = "sync" }
 gpui = "=0.3.0"
@@ -64,6 +65,10 @@ libwebrtc = "=0.5.2"
 # Video4Linux by one crate.
 objc2-av-foundation = { version = "0.3", default-features = false }
 nokhwa = { version = "0.10.11", default-features = false }
+# The microphone and the speaker outside a call, by the system's own library on each: a voice message needs no WebRTC.
+cpal = "0.18"
+# Reads what a model's voice answers. Pure Rust, and no more than MP3.
+nanomp3 = "0.2"
 
 # The names of functions stay in a release: a report of an unexpected end is of no use without them.
 [profile.release]
