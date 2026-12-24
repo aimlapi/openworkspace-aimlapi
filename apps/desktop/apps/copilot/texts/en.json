@@ -2,6 +2,7 @@
   "copilot.ask.change": "Change…",
   "copilot.askAgain": "Ask again",
   "copilot.call.answerInBrowser": "Answer in your browser: this workspace has no model of its own that hears and speaks.",
+  "copilot.call.blocked": "The microphone is blocked. Allow it for this app in the system's settings, or type in private chat.",
   "copilot.call.goesOn": "This call is still open.",
   "copilot.call.microphoneClosed": "Your microphone is closed until your agent has finished.",
   "copilot.changeHint": "Say what should be different. The request is declined with it",

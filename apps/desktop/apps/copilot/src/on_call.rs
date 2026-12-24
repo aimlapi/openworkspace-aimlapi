@@ -431,8 +431,8 @@ impl Live {
     ) {
         let microphone = match opened {
             Ok(microphone) => microphone,
-            Err(Mute::Denied) => return self.breaks(cx.text("ui.voice.permission"), cx),
-            Err(_) => return self.breaks(cx.text("ui.voice.noMicrophone"), cx),
+            Err(Mute::Denied) => return self.breaks(cx.text("copilot.call.blocked"), cx),
+            Err(_) => return self.breaks(cx.text("copilot.call.error.microphone"), cx),
         };
         let Some(ear) = &mut self.ear else { return };
         let asked = Asked {
@@ -603,7 +603,7 @@ impl Render for Live {
             let words = div().relative().child(self.words.clone());
             words.named("call-words").into_any_element()
         };
-        let below = div().min_h(px(20.)).child(below);
+        let below = (speaks || !self.muted).then(|| div().min_h(px(20.)).child(below));
         let problem = self.problem.clone().map(|problem| {
             let again = self.lost.then(|| {
                 Button::new("call-again")
@@ -653,7 +653,7 @@ impl Render for Live {
         column()
             .gap(px(10.))
             .child(div().relative().child(stands).named(name))
-            .child(below)
+            .children(below)
             .children(problem)
             .children(decides)
             .children(self.draw_draft(window, cx))

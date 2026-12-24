@@ -2,6 +2,7 @@
   "copilot.ask.change": "修改…",
   "copilot.askAgain": "重新提问",
   "copilot.call.answerInBrowser": "请在浏览器中接听：此工作区没有可听可说的语音模型。",
+  "copilot.call.blocked": "麦克风已被屏蔽。请在系统设置中允许此应用使用麦克风，或在私聊中打字。",
   "copilot.call.goesOn": "通话仍在进行。",
   "copilot.call.microphoneClosed": "助理说完之前，你的麦克风是关闭的。",
   "copilot.changeHint": "说明需要改动的地方，发送后会同时拒绝当前请求",
