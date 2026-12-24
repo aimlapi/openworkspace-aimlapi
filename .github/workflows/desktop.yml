@@ -90,7 +90,7 @@ jobs:
           OWS_WEBRTC_CACHE: ${{ runner.temp }}/webrtc
         run: node scripts/desktop-webrtc.ts
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-fail-fast
       - run: cargo build --locked -p ows-desktop -p ows-command
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
