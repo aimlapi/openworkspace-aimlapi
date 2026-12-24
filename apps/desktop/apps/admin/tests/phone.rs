@@ -33,6 +33,21 @@ fn tick(tour: &mut Tour, field: &str, name: &str) {
     let found = tour.first(&format!("{field} ")).expect("someone who fits");
     tour.click(&found);
 }
+/// A line rings and is used by people who have an extension.
+fn give_extensions(tour: &mut Tour) {
+    tour.go(EXTENSIONS, "members");
+    tour.later("extensions");
+    if !tour.sees("record Ada Lovelace") {
+        tour.click("members");
+        tour.wait("confirm");
+        tick(tour, "members", "Ada Lovelace");
+        tick(tour, "members", "Grace Hopper");
+        tour.shot("choose");
+        tour.agree();
+        tour.wait("record Grace Hopper");
+        tour.later("given");
+    }
+}
 
 fn people((look, language): (&str, Language)) {
     let Some(mut tour) = console("phone-people", look, language) else {
@@ -41,18 +56,7 @@ fn people((look, language): (&str, Language)) {
     if page(&mut tour).is_none() {
         return;
     }
-    tour.go(EXTENSIONS, "members");
-    tour.later("extensions");
-    if !tour.sees("record Ada Lovelace") {
-        tour.click("members");
-        tour.wait("confirm");
-        tick(&mut tour, "members", "Ada Lovelace");
-        tick(&mut tour, "members", "Grace Hopper");
-        tour.shot("choose");
-        tour.agree();
-        tour.wait("record Grace Hopper");
-        tour.later("given");
-    }
+    give_extensions(&mut tour);
     tour.click("menu Grace Hopper");
     tour.step("number", "confirm", "number");
     // Numbers for emergencies are nobody's, which the workspace says.
@@ -83,11 +87,13 @@ fn line((look, language): (&str, Language)) {
     if page(&mut tour).is_none() {
         return;
     }
+    give_extensions(&mut tour);
+    tour.go(PHONE, "sip");
     let mark = own(language);
     let digits: String = mark.chars().filter(char::is_ascii_digit).collect();
     let number = format!("+1202{digits:0>7}");
     let name = format!("Front desk {mark}");
-    assert!(tour.reach("sip"));
+    tour.bring("sip");
     tour.later("providers");
     tour.step("sip", "confirm", "connect");
     tour.fill("name", &name);
@@ -97,13 +103,11 @@ fn line((look, language): (&str, Language)) {
     tour.fill("username", "stand-in");
     tour.fill("password", "only-for-tests");
     tour.shot("account");
-    tour.bring("recipient");
-    tour.click("recipient");
-    let someone = tour.first("choose Ada").expect("whom it rings");
-    tour.click(&someone);
     tour.bring("outgoing");
+    tick(&mut tour, "recipient", "Ada Lovelace");
     tour.click("outgoing");
     tour.bring("prefixes");
+    tick(&mut tour, "callers", "Ada Lovelace");
     tour.fill("prefixes", "+1");
     tour.shot("who");
     tour.bring("check");
@@ -112,7 +116,7 @@ fn line((look, language): (&str, Language)) {
     tour.shot("checked");
     tour.agree();
     let edit = format!("edit {number}");
-    assert!(tour.reach(&edit));
+    tour.bring(&edit);
     tour.later("line");
     tour.step(&format!("try {number}"), "probe", "trial");
     tour.click("probe");

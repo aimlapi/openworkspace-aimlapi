@@ -660,7 +660,8 @@ mod tests {
         };
         assert_eq!(Profile::free(&BTreeSet::new()), "1001");
         assert_eq!(Profile::free(&taken(1001..1005)), "1005");
-        assert_eq!(Profile::free(&taken(1001..1100)), "1130");
+        assert_eq!(Profile::free(&taken(1001..1100)), "1110");
+        assert_eq!(Profile::free(&taken(1001..1120)), "1130");
     }
 
     #[test]
