@@ -79,6 +79,16 @@ impl Lock {
             _ => Verdict::Refuse,
         }
     }
+
+    /// Where the engine does not say whether the view or a frame in it asks: the page is held to what its frames may
+    /// show, and only a person's click opens the browser. Given text has no frames, so what leads on is its own.
+    #[cfg(any(target_os = "linux", test))]
+    pub fn view_or_frame(&self, address: &str, asked: bool) -> Verdict {
+        match self.view(address, asked) {
+            verdict if verdict == Verdict::Load || self.home.is_none() => verdict,
+            _ => self.frame(address, asked),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -155,5 +165,25 @@ mod tests {
             lock.frame("https://news.example.com/a", true),
             Verdict::Refuse
         );
+    }
+
+    #[test]
+    fn who_asks_may_be_unknown() {
+        let sites = ["https://sites.example.com".to_owned()];
+        let page = Lock::to("https://work.example.com", &sites);
+        let text = Lock::shut();
+        for (lock, address, asked, verdict) in [
+            (&page, "https://work.example.com/", false, Verdict::Load),
+            (&page, "https://sites.example.com/x/", false, Verdict::Load),
+            (&page, "https://news.example.com/a", true, Verdict::Browser),
+            (&page, "https://news.example.com/a", false, Verdict::Refuse),
+            (&text, "about:blank", false, Verdict::Load),
+            (&text, "https://news.example.com/a", true, Verdict::Browser),
+            (&text, "mailto:someone@example.com", true, Verdict::Browser),
+            (&text, "https://news.example.com/a", false, Verdict::Refuse),
+            (&text, "file:///etc/passwd", true, Verdict::Refuse),
+        ] {
+            assert_eq!(lock.view_or_frame(address, asked), verdict, "{address}");
+        }
     }
 }

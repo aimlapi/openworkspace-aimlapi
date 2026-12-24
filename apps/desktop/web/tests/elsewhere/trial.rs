@@ -15,21 +15,24 @@ use ows_ui::{
 };
 use ows_web::{
     Pictures, WebPage, WebText,
-    testing::{ask_page, ask_text, browsed},
+    testing::{ask_page, ask_text, asked, browsed, press_text},
 };
 use server::Server;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashSet,
+    fmt::Debug,
     path::PathBuf,
     process::{Command, exit},
     rc::Rc,
     sync::Mutex,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 const COOKIE: &str = "trial_session=of-nobody";
 const MOST: Duration = Duration::from_secs(60);
+/// How long one part may take. What has not come by then is said, and the trial goes on with the next.
+const PATIENCE: Duration = Duration::from_secs(12);
 /// What is waited for, for whoever reads why the trial did not end.
 static WAITS: Mutex<String> = Mutex::new(String::new());
 
@@ -81,8 +84,8 @@ pub fn main() {
             // The trial goes on after its window.
             cx.set_quit_mode(QuitMode::Explicit);
             cx.spawn(async move |cx| {
-                everything(&server, cx).await;
-                exit(0);
+                let whole = everything(&server, cx).await;
+                exit(i32::from(!whole));
             })
             .detach();
         });
@@ -94,7 +97,8 @@ fn workspace(port: u16) -> Api {
     Api::with_cookie(&Client::default(), address.unencrypted(), COOKIE, "en-US")
 }
 
-async fn everything(server: &Server, cx: &mut AsyncApp) {
+/// Goes through all of it, and answers whether every part held.
+async fn everything(server: &Server, cx: &mut AsyncApp) -> bool {
     let opened = Rc::new(RefCell::new(vec![]));
     cx.update(|cx| {
         let here = Here {
@@ -118,16 +122,17 @@ async fn everything(server: &Server, cx: &mut AsyncApp) {
         .until("the page is shown", async || trial.stands("web-view").await)
         .await;
     let cookies = server.cookies();
-    assert!(cookies.iter().all(|sent| sent == COOKIE), "{cookies:?}");
-    println!("it was asked for with the session's cookie ... ok");
+    let what = "it was asked for with the session's cookie";
+    let all = !cookies.is_empty() && cookies.iter().all(|sent| sent == COOKIE);
+    trial.say(what, all, &cookies);
     trial
         .until("a message of the page reaches the client", async || {
             trial.update(|_, cx| page.read(cx).title().starts_with("cookie: "))
         })
         .await;
     let title = trial.update(|_, cx| page.read(cx).title().to_string());
-    assert_eq!(title, "cookie: none");
-    println!("the page's script does not see the cookie ... ok");
+    let what = "the page's script does not see the cookie";
+    trial.say(what, title == "cookie: none", &title);
     trial
         .until("the page is given no notice to put up", async || {
             let notice = "document.getElementById('notice').textContent";
@@ -160,8 +165,7 @@ async fn everything(server: &Server, cx: &mut AsyncApp) {
     let stays = trial
         .ask(&page, "document.querySelector('h1').textContent")
         .await;
-    assert_eq!(stays, "A page of the trial");
-    println!("and the page stays ... ok");
+    trial.say("and the page stays", stays == "A page of the trial", &stays);
 
     trial.update(|window, cx| {
         let lead = "The page makes room for it.";
@@ -218,7 +222,7 @@ async fn everything(server: &Server, cx: &mut AsyncApp) {
     drop(last);
     trial.update(|_, cx| trial.put(None, None, cx));
     trial.pass(500).await;
-    println!("the page is taken away ... ok");
+    trial.say("the page is taken away", true, &());
     let last = trial.page();
     trial
         .until("one more page is shown", async || {
@@ -228,7 +232,8 @@ async fn everything(server: &Server, cx: &mut AsyncApp) {
     drop(last);
     trial.update(|window, _| window.remove_window());
     trial.pass(1000).await;
-    println!("the window is closed with a page in it ... ok");
+    trial.say("the window is closed with a page in it", true, &());
+    !trial.failed.get()
 }
 
 struct Trial {
@@ -236,6 +241,7 @@ struct Trial {
     window: AnyWindowHandle,
     /// The window alone keeps what is in it, so that it goes with the window.
     room: WeakEntity<Room>,
+    failed: Cell<bool>,
 }
 
 impl Trial {
@@ -261,6 +267,7 @@ impl Trial {
             cx: cx.clone(),
             window,
             room: kept,
+            failed: Cell::new(false),
         }
     }
     fn update<R>(&self, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
@@ -292,10 +299,23 @@ impl Trial {
 
     async fn until(&self, what: &str, mut done: impl AsyncFnMut() -> bool) {
         what.clone_into(&mut WAITS.lock().unwrap());
+        let started = Instant::now();
         while !done().await {
+            if started.elapsed() > PATIENCE {
+                return self.say(what, false, &"nothing, for as long as a part may take");
+            }
             self.pass(100).await;
         }
-        println!("{what} ... ok");
+        self.say(what, true, &());
+    }
+    /// Says how a part went. Where it did not hold, also what was there, and where the views asked to go meanwhile.
+    fn say(&self, what: &str, holds: bool, found: &dyn Debug) {
+        let asked = asked();
+        if holds {
+            return println!("{what} ... ok");
+        }
+        self.failed.set(true);
+        println!("{what} ... FAILED\n  It found {found:?}.\n  The views asked for {asked:#?}.");
     }
     /// Whether a part of the client is on the screen, once the window is drawn again.
     async fn stands(&self, name: &str) -> bool {
@@ -340,16 +360,25 @@ impl Trial {
             answer.await.ok().flatten().unwrap_or_default()
         };
         let said = ask("document.getElementById('said').textContent").await;
-        assert_eq!(said, "Forty people came.");
-        println!("its script does not run ... ok");
-        // WebView2 takes a script's click for the text's own doing, which goes nowhere.
-        if cfg!(target_os = "linux") {
-            ask("document.querySelector('a').click(); ''").await;
-            self.until("its link goes to the app", async || {
-                followed.borrow().as_slice() == ["https://elsewhere.example/letter"]
-            })
-            .await;
-        }
+        self.say(
+            "its script does not run",
+            said == "Forty people came.",
+            &said,
+        );
+        const LINK: &str = "(({ x, y, width, height }) => `${x + width / 2} ${y + height / 2}`)\
+            (document.querySelector('a').getBoundingClientRect())";
+        let link = ask(LINK).await;
+        let middle = link
+            .split_once(' ')
+            .and_then(|(x, y)| x.parse().ok().zip(y.parse().ok()));
+        let Some((x, y)) = middle else {
+            return self.say("its link is somewhere", false, &link);
+        };
+        self.update(|_, cx| press_text(letter.read(cx), x, y));
+        self.until("its link goes to the app", async || {
+            followed.borrow().as_slice() == ["https://elsewhere.example/letter"]
+        })
+        .await;
     }
 
     /// The whole screen, as a person has it: what the web view draws is in no picture GPUI makes. Without a folder for

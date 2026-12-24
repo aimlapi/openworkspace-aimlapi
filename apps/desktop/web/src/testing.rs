@@ -12,6 +12,10 @@ thread_local! {
     static SAVES: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
     static BROWSED: RefCell<Vec<String>> = const { RefCell::new(vec![]) };
 }
+#[cfg(not(target_os = "macos"))]
+thread_local! {
+    static ASKED: RefCell<Vec<String>> = const { RefCell::new(vec![]) };
+}
 
 pub(crate) fn save_to(name: &str) -> Option<PathBuf> {
     SAVES.with_borrow(|folder| folder.as_ref().map(|folder| folder.join(name)))
@@ -29,6 +33,16 @@ pub fn browsed() -> Vec<String> {
     BROWSED.take()
 }
 
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn note_asked(asked: String) {
+    ASKED.with_borrow_mut(|all| all.push(asked));
+}
+/// Where the views asked to go and what became of it, since this was last asked.
+#[cfg(not(target_os = "macos"))]
+pub fn asked() -> Vec<String> {
+    ASKED.take()
+}
+
 /// What a script of the client's answers in a page.
 pub fn ask_page(page: &WebPage, script: &str) -> Option<oneshot::Receiver<Option<String>>> {
     page.run(script)
@@ -36,4 +50,9 @@ pub fn ask_page(page: &WebPage, script: &str) -> Option<oneshot::Receiver<Option
 /// The same in given text.
 pub fn ask_text(text: &WebText, script: &str) -> Option<oneshot::Receiver<Option<String>>> {
     text.run(script)
+}
+/// Presses a place of given text, as a person does. A Mac's windows have `OnPage` for it.
+#[cfg(not(target_os = "macos"))]
+pub fn press_text(text: &WebText, x: f64, y: f64) {
+    text.press(x, y);
 }

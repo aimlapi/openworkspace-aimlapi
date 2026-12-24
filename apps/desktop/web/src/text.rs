@@ -88,6 +88,13 @@ impl WebText {
         self.native.as_ref().map(|native| native.run(script))
     }
 
+    #[cfg(all(feature = "testing", not(target_os = "macos")))]
+    pub(crate) fn press(&self, x: f64, y: f64) {
+        if let Some(native) = &self.native {
+            native.press(x, y);
+        }
+    }
+
     fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (tell, mut told) = mpsc::unbounded();
         let plan = Plan {

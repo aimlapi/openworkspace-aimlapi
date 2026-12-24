@@ -149,6 +149,32 @@ impl Native {
         answer
     }
 
+    /// Presses a place of the page as a person does. WebKitGTK takes a click of the client's script for one. WebView2
+    /// takes it for the page's own doing, so there the mouse is moved through its protocol for developers' tools.
+    #[cfg(feature = "testing")]
+    pub fn press(&self, x: f64, y: f64) {
+        #[cfg(target_os = "linux")]
+        drop(self.run(&format!("document.elementFromPoint({x}, {y}).click()")));
+        #[cfg(windows)]
+        for kind in ["mousePressed", "mouseReleased"] {
+            use webview2_com::{CallDevToolsProtocolMethodCompletedHandler, CoTaskMemPWSTR};
+            use wry::WebViewExtWindows;
+            let mouse = serde_json::json!({ "type": kind, "x": x, "y": y, "button": "left", "clickCount": 1 });
+            let method = CoTaskMemPWSTR::from("Input.dispatchMouseEvent");
+            let mouse = CoTaskMemPWSTR::from(mouse.to_string().as_str());
+            let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+            let view = self.handle.raw().webview();
+            // SAFETY: On the thread of the view, with texts that outlive the call.
+            let _ = unsafe {
+                view.CallDevToolsProtocolMethod(
+                    *method.as_ref().as_pcwstr(),
+                    *mouse.as_ref().as_pcwstr(),
+                    &done,
+                )
+            };
+        }
+    }
+
     /// Finds text in the page, on from what was found last, and answers whether it is there.
     pub fn find(&self, text: &str, backwards: bool) -> oneshot::Receiver<bool> {
         let (send, answer) = oneshot::channel();
@@ -345,8 +371,18 @@ fn follow(view: &WebView, tell: &UnboundedSender<Told>) -> Result<()> {
     Ok(())
 }
 
-/// Whether the view goes to an address. What it does not load itself is opened where it belongs.
-fn goes(verdict: Verdict, tell: &UnboundedSender<Told>, address: String) -> bool {
+/// Whether the view goes to an address, by the part of the lock that holds who asks. What it does not load itself is
+/// opened where it belongs.
+fn goes(
+    lock: &Lock,
+    holds: fn(&Lock, &str, bool) -> Verdict,
+    address: String,
+    asked: bool,
+    tell: &UnboundedSender<Told>,
+) -> bool {
+    let verdict = holds(lock, &address, asked);
+    #[cfg(feature = "testing")]
+    crate::testing::note_asked(format!("{address}: {verdict:?}, by a person: {asked}"));
     match verdict {
         // The engine saves what it does not show.
         Verdict::Load | Verdict::Save => true,
@@ -383,12 +419,8 @@ fn guard(view: &WebView, lock: Lock, tell: &UnboundedSender<Told>, given_text: b
             if first.take() {
                 return Ok(());
             }
-            let verdict = if of_a_frame {
-                lock.frame(&address, asked.as_bool())
-            } else {
-                lock.view(&address, asked.as_bool())
-            };
-            if !goes(verdict, &tell, address) {
+            let holds = if of_a_frame { Lock::frame } else { Lock::view };
+            if !goes(&lock, holds, address, asked.as_bool(), &tell) {
                 // SAFETY: As above.
                 unsafe { going.SetCancel(true)? };
             }
@@ -405,8 +437,8 @@ fn guard(view: &WebView, lock: Lock, tell: &UnboundedSender<Told>, given_text: b
     Ok(())
 }
 
-/// WebKitGTK asks for the frames of a page as it does for the page, and does not say which it is. So the page is held
-/// to what its frames may show, and only a person's click opens the browser. `wry` passes on the address alone.
+/// WebKitGTK asks for the frames of a page as it does for the page, and does not say which it is. `wry` passes on the
+/// address alone.
 #[cfg(target_os = "linux")]
 fn guard(view: &WebView, lock: Lock, tell: &UnboundedSender<Told>, given_text: bool) -> Result<()> {
     use webkit2gtk::{
@@ -438,11 +470,7 @@ fn guard(view: &WebView, lock: Lock, tell: &UnboundedSender<Told>, given_text: b
         let address = address
             .map(|address| address.to_string())
             .unwrap_or_default();
-        let verdict = match lock.view(&address, asked) {
-            Verdict::Load => Verdict::Load,
-            _ => lock.frame(&address, asked),
-        };
-        if goes(verdict, &tell, address) {
+        if goes(&lock, Lock::view_or_frame, address, asked, &tell) {
             decision.use_();
         } else {
             decision.ignore();
