@@ -5,6 +5,7 @@ use super::Fuse;
 use crate::{
     files::{Files, Identity, Kind, Seen, Sink, Source},
     names::{self, System},
+    tree::{on_disk, within},
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -204,7 +205,7 @@ impl Memory {
         while let Some((path, number)) = waiting.pop() {
             for (name, number) in &world.nodes[&number].names {
                 let node = &world.nodes[number];
-                let path = crate::tree::within(&path, name);
+                let path = within(&path, name);
                 let bytes = (node.kind == Kind::File).then(|| node.bytes.to_vec());
                 all.push((path.clone(), bytes));
                 waiting.push((path, *number));
@@ -349,7 +350,7 @@ impl World {
                 return Some(path);
             }
             let names = self.nodes[&number].names.iter();
-            waiting.extend(names.map(|(name, number)| (path.join(name), *number)));
+            waiting.extend(names.map(|(name, number)| (on_disk(&path, name), *number)));
         }
         None
     }

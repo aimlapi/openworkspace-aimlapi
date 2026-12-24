@@ -13,6 +13,7 @@ use ows_sync::{
         desk::{Desk, ROOT},
         memory::{Memory, Shared},
     },
+    tree::on_disk,
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -54,7 +55,7 @@ impl Storm {
             .into_iter()
             .filter(|(path, _)| !path.starts_with(HOLD) && path.contains('/'));
         let (files, folders): (Vec<_>, Vec<_>) = all.partition(|(_, bytes)| bytes.is_some());
-        let path = |inner: &str| Path::new(ROOT).join(inner);
+        let path = |inner: &str| on_disk(Path::new(ROOT), inner);
         let mut folders: Vec<String> = folders.into_iter().map(|(path, _)| path).collect();
         folders.push("My files".into());
         if memory
@@ -65,7 +66,7 @@ impl Storm {
             return vec![];
         }
         let folder = folders[self.random.usize(0..folders.len())].clone();
-        let new = path(&folder).join(self.name());
+        let new = on_disk(&path(&folder), self.name());
         let file = (!files.is_empty()).then(|| files[self.random.usize(0..files.len())].clone());
         let act = self.random.usize(0..12);
         let (done, paths) = match (act, file) {

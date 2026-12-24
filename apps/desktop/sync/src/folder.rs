@@ -6,7 +6,7 @@ use crate::{
     known::{Fault, Folder, TOP},
     names::{HOLD, passed_over},
     report::Trouble,
-    tree::Tree,
+    tree::{Tree, on_disk},
 };
 use std::{
     io,
@@ -127,7 +127,7 @@ impl Engine {
                         && entry.seen.identity.is_some()
                         && self
                             .files
-                            .look(&self.root.join(&entry.here))
+                            .look(&on_disk(&self.root, &entry.here))
                             .is_ok_and(|seen| seen.identity == entry.seen.identity)
                 });
                 is_there

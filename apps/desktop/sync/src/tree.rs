@@ -29,9 +29,15 @@ pub fn within(folder: &str, name: &str) -> Inner {
 pub fn split(path: &str) -> (&str, &str) {
     path.rsplit_once('/').unwrap_or(("", path))
 }
+/// Put together as text. As a path of its own, which `push` takes a name for, "d:e.txt" is one on another disk on
+/// Windows, and would replace the folder.
 pub fn on_disk(root: &Path, inner: &str) -> PathBuf {
     let mut path = root.to_owned();
-    path.extend(inner.split('/').filter(|name| !name.is_empty()));
+    for name in inner.split('/').filter(|name| !name.is_empty()) {
+        // Ends the folder's name, where it is not ended yet.
+        path.push("");
+        path.as_mut_os_string().push(name);
+    }
     path
 }
 /// The other way round. None for a path that is elsewhere, or that is no text.
@@ -419,6 +425,26 @@ pub fn key(name: &str, files: &dyn Files) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_stays_in_its_folder() {
+        let folder = std::env::temp_dir().join("Open Workspace");
+        for name in ["d:e.txt", "d:", "a.txt", "con", "...", "x "] {
+            let path = on_disk(&folder, &format!("My files/{name}"));
+            let above = path.parent().and_then(Path::parent);
+            assert_eq!(
+                above,
+                Some(folder.as_path()),
+                "{name} is at {}",
+                path.display()
+            );
+            assert_eq!(inner(&folder, &path).unwrap(), format!("My files/{name}"));
+        }
+        // The folder can be a whole disk.
+        let top = folder.ancestors().last().unwrap();
+        assert_eq!(on_disk(top, "a/b"), top.join("a").join("b"));
+        assert_eq!(on_disk(&folder, ""), folder);
+    }
 
     fn seen(kind: Kind, number: u64) -> Seen {
         Seen {
