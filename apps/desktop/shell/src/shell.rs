@@ -27,13 +27,13 @@ use ows_api::{
 use ows_client::{Api, CallError, Store};
 use ows_ui::{
     Entry, Look, Named, News, Paints, Route, Words, Workspace,
-    look::hsla,
     offer::{Offer, asking},
-    palette::{AVATARS, PALETTES},
+    palette::PALETTES,
     parts::{
         Pressed, bar_button, brand, card, column, count, heading, lifted, main_head, quiet, row,
         symbol,
     },
+    pieces,
     quiet::Quiet,
     texts::Language,
     when::Clock,
@@ -743,7 +743,7 @@ impl Shell {
             .enumerate()
             .map(|(at, entry)| {
                 let name = cx.text(entry.name);
-                let ink = tint(entry.id);
+                let ink = pieces::app_color(entry.id);
                 card(cx)
                     .id(entry.id)
                     .flex_row()
@@ -758,14 +758,7 @@ impl Shell {
                     .pressed(paint.focus_ring)
                     .hover(|card| card.bg(paint.card_hover).shadow(lifted()))
                     .child(
-                        row()
-                            .justify_center()
-                            .flex_none()
-                            .size(px(40.))
-                            .rounded(px(10.))
-                            .bg(ink)
-                            .text_color(gpui::white())
-                            .child(symbol(&format!("{}-fill", entry.icon)).size(px(22.))),
+                        pieces::tile(&format!("{}-fill", entry.icon), ink, 40.),
                     )
                     .child(
                         column()
@@ -805,22 +798,6 @@ impl Shell {
                 ),
             )
     }
-}
-
-/// An app's own color, out of the pack's set for faces: the apps are told apart at a glance where all of them stand
-/// beside each other.
-fn tint(app: &str) -> Hsla {
-    let at = match app {
-        "chat" | "company" | "groups" => 2,
-        "mail" | "security" | "my-learning" => 1,
-        "calendar" | "drive" | "workbench" | "contacts" => 0,
-        "meet" | "sync" | "files" | "connect" => 5,
-        "flows" | "forms" | "copilot" | "agent" => 4,
-        "approvals" | "projects" | "knowledge" => 3,
-        "sites" | "notifications" | "tasks" => 6,
-        _ => 7,
-    };
-    hsla(AVATARS[at])
 }
 
 /// The page of an app: one sheet with round corners, in a rim of the frame's color. The renderer clips to rectangles

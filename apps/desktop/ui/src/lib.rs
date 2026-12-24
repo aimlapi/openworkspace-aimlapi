@@ -24,6 +24,7 @@ pub mod passage;
 pub mod people;
 pub mod pick;
 pub mod picture;
+pub mod pieces;
 pub mod prose;
 pub mod quiet;
 pub mod records;
