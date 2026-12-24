@@ -15,9 +15,9 @@ use crate::{
 use futures_channel::mpsc;
 use futures_util::StreamExt;
 use gpui::{
-    AnyView, AppContext, Context, Entity, EventEmitter, FollowMode, IntoElement, ListAlignment,
-    ListOffset, ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div,
-    list, prelude::*, px,
+    AnyView, App, AppContext, Context, Entity, EventEmitter, FollowMode, IntoElement,
+    ListAlignment, ListOffset, ListState, ParentElement, Render, SharedString, Styled,
+    Subscription, Window, div, list, prelude::*, px,
 };
 use gpui_component::{input::InputEvent, scroll::ScrollableElement};
 use ows_api::{
@@ -539,19 +539,8 @@ impl Talk {
         if row.turn.ended() || self.following.contains(&id) {
             return;
         }
-        let path = format!(
-            "/workspace-api/copilot/runs/{id}/events?after={}",
-            row.turn.seq
-        );
         self.following.insert(id.clone());
-        let api = Workspace::of(cx).api.clone();
-        let (send, mut told) = mpsc::unbounded::<Told>();
-        let done = work::apart(move || {
-            api.follow(&path, |message| match serde_json::from_str(message) {
-                Ok(told) => send.unbounded_send(told).is_ok(),
-                Err(_) => !send.is_closed(),
-            })
-        });
+        let mut told = told_by(&id, row.turn.seq, cx);
         cx.spawn(async move |this, cx| {
             while let Some(first) = told.next().await {
                 // Everything that has arrived meanwhile is drawn at once.
@@ -564,7 +553,6 @@ impl Talk {
                     _ => return,
                 }
             }
-            drop(done.await);
             _ = this.update(cx, |this, cx| this.ends(id, cx));
         })
         .detach();
@@ -731,6 +719,20 @@ impl Talk {
         self.list.remeasure_items(at..at + 1);
         cx.notify();
     }
+}
+
+/// What a run tells from one of its events on, as it happens. It ends with the run, or where the connection breaks.
+pub fn told_by(run: &str, after: i64, cx: &App) -> mpsc::UnboundedReceiver<Told> {
+    let path = format!("/workspace-api/copilot/runs/{run}/events?after={after}");
+    let api = Workspace::of(cx).api.clone();
+    let (send, told) = mpsc::unbounded();
+    drop(work::apart(move || {
+        api.follow(&path, |message| match serde_json::from_str(message) {
+            Ok(told) => send.unbounded_send(told).is_ok(),
+            Err(_) => !send.is_closed(),
+        })
+    }));
+    told
 }
 
 /// Answers a request for the person's agreement. One that was answered elsewhere meanwhile is answered.

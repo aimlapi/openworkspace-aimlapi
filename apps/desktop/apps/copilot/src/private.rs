@@ -1,5 +1,4 @@
-//! The conversation with one's own agent: what it told of its own accord, and what is written or said since. Calls are
-//! in the browser.
+//! The conversation with one's own agent: what it told of its own accord, and what is written or said since.
 
 use crate::{
     calls,
@@ -25,7 +24,6 @@ use ows_ui::{
         Ask, column, confirm, failed, heading, icon_button, main_head, row, toast, toast_problem,
         waiting_rows,
     },
-    workspace::open_in_browser,
 };
 
 const SOURCES: [&str; 3] = ["direct", "mention", "thread"];
@@ -247,9 +245,6 @@ impl Render for Private {
             }
         }))
         .named("call-settings");
-        let call = icon_button("call", "call", cx.text("copilot.own.call"))
-            .on_click(|_, _, cx| open_in_browser(&Route::of(["chat", "agent"]), cx))
-            .named("call");
         let remove = icon_button(
             "remove-history",
             "delete",
@@ -284,7 +279,6 @@ impl Render for Private {
                             .gap(px(4.))
                             .children(highlights)
                             .child(calls)
-                            .child(call)
                             .child(remove),
                     ),
             )

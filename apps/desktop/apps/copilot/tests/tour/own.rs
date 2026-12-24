@@ -309,12 +309,6 @@ fn talks(look: &str, language: Language) {
     tour.keys("escape");
     tour.wait_gone("minutes");
     assert_eq!(set(), before, "nothing is set by looking");
-    tour.click("call");
-    assert!(
-        tour.opened()
-            .iter()
-            .any(|address| address.contains("agent"))
-    );
 }
 
 /// The agent tells no more of a project that has ended.

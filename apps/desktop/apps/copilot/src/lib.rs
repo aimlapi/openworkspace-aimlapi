@@ -28,6 +28,7 @@ mod memory;
 mod mode;
 mod notebooks;
 mod notices;
+mod on_call;
 mod on_screen;
 mod organize;
 mod output;

@@ -1,12 +1,22 @@
-//! Calls of the agent: when it may, and how one looks when it comes.
+//! Calls of the agent: when it may, how one looks when it comes, and one that is held.
 
 use crate::{
     looks,
-    support::{call, go, start, until},
+    support::{call, go, script, stamp, start, until},
 };
-use ows_ui::Language;
+use ows_ui::{
+    Language,
+    tour::Tour,
+    voice::{Mute, pretended::Pretended, speaks, use_sound},
+};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 const SOON: Duration = Duration::from_millis(600);
 
@@ -61,27 +71,127 @@ fn rings(look: &str, language: Language) {
     until("the call is declined", || {
         talk()["invitation"]["state"] != "ringing"
     });
-    // It is answered where the person can be heard.
+    forbid();
+}
+
+/// The agent may not call any more: no other tour is to be called.
+fn forbid() {
+    let version = talk()["calling"]["version"].clone();
+    let never = json!({ "expectedVersion": version, "enabled": false, "onProposal": false });
+    call("copilot.agent.call.configure", never);
+}
+
+/// Answers a call and talks: what the person says is asked, and what the agent answers is heard, or stopped.
+fn holds(look: &str, language: Language) {
+    let Some(mut tour) = start("agent-call", look, language) else {
+        return;
+    };
+    let state = || talk()["invitation"]["state"].as_str().map(str::to_owned);
+    let hums = Arc::new(AtomicBool::new(false));
+    let person = Pretended::that_hums_while(hums.clone());
+    tour.update(|_, cx| use_sound(Arc::new(person), cx));
+    // They say something, and wait.
+    let says = |tour: &mut Tour| {
+        tour.wait("call-listens");
+        hums.store(true, Ordering::Relaxed);
+        tour.pass(Duration::from_millis(1200));
+        hums.store(false, Ordering::Relaxed);
+    };
+    let mark = stamp();
+    let first = format!("The offer waits for you, says {mark}.");
+    let second = format!("Nothing else waits, says {mark}.");
+    let question = format!("What is open? {mark}");
+    let third = format!("One offer is open, says {mark}.");
+    // What was heard is the same every time: the stand-in for the model hears one sentence.
+    script(json!([
+        { "promptIncludes": "A short meeting.", "text": first },
+        { "promptIncludes": "A short meeting.", "text": second },
+        { "promptIncludes": question, "text": third },
+    ]));
+    go(&mut tour, "agent/talk");
+    tour.wait("call-settings");
     soon();
     tour.wait("answer-agent");
+    tour.pass(SOON);
+    tour.shot("rings");
     tour.click("answer-agent");
-    let opened = tour.opened();
-    assert!(
-        opened.iter().any(|address| address.contains("chat/agent")),
-        "{opened:?}"
-    );
+    // It says why it calls. Then it listens.
+    tour.wait("call-speaks");
+    tour.shot("speaks");
+    assert_eq!(state().as_deref(), Some("accepted"));
+    says(&mut tour);
+    tour.shot("listens");
+    let answered = |text: &str| {
+        let kept = call("copilot.session.read", json!({ "id": talk()["session"] }));
+        let turns = kept["turns"].as_array().cloned().unwrap_or_default();
+        turns.iter().any(|turn| turn["answer"] == *text)
+    };
+    tour.wait("call-speaks");
+    // They have heard enough of it, and say something else.
+    tour.click("call-interrupt");
+    tour.wait_gone("call-speaks");
+    assert!(answered(&first));
+    says(&mut tour);
+    tour.wait("call-speaks");
+    tour.shot("answers");
+    assert!(answered(&second));
+
+    // Who wants to be private closes the microphone. That ends the speaking too.
+    tour.click("call-mute");
+    tour.wait("call-muted");
+    assert!(!tour.update(|_, cx| speaks(cx)));
+    tour.shot("muted");
+    // What is written meanwhile is answered aloud as well.
+    tour.click("field");
+    tour.write(&question);
+    tour.keys("enter");
+    tour.wait("call-speaks");
+    // Who hangs up hears no more of it.
+    tour.click("decline-agent");
+    tour.wait_gone("agent-rings");
+    assert!(!tour.update(|_, cx| speaks(cx)));
+    assert!(answered(&third));
+    tour.until("the end of the call", |_| {
+        (state().as_deref() == Some("ended")).then_some(())
+    });
+    forbid();
+}
+
+/// What goes wrong in a call: no microphone, and a call that is still open when the client starts.
+fn goes_wrong(look: &str, language: Language) {
+    let Some(mut tour) = start("agent-call-again", look, language) else {
+        return;
+    };
+    let deaf = Pretended::without(Mute::Denied);
+    tour.update(|_, cx| use_sound(Arc::new(deaf), cx));
+    go(&mut tour, "agent/talk");
+    tour.wait("call-settings");
+    soon();
+    tour.wait("answer-agent");
     let id = talk()["invitation"]["id"].clone();
     let taken = json!({ "id": id, "decision": "accept" });
     call("copilot.agent.call.respond", taken);
-    tour.pass(Duration::from_secs(1));
-    tour.shot("goes-on");
+    tour.wait("call-chat");
+    tour.pass(SOON);
+    tour.shot("still-open");
+    tour.click("answer-agent");
+    tour.wait("call-problem");
+    tour.wait("call-muted");
+    tour.shot("no-microphone");
+    // Once the system allows it, the person goes on from there. The microphone goes away while they speak.
+    let goes = Pretended::that_goes(Duration::from_millis(1500));
+    tour.update(|_, cx| use_sound(Arc::new(goes), cx));
+    tour.click("call-mute");
+    tour.wait_gone("call-problem");
+    tour.wait("call-problem");
+    tour.shot("interrupted");
     tour.click("decline-agent");
     tour.wait_gone("agent-rings");
-    let input =
-        json!({ "expectedVersion": set()["version"], "enabled": false, "onProposal": false });
-    call("copilot.agent.call.configure", input);
+    forbid();
 }
 
 looks! {
     agent_calls: rings;
+    agent_call: holds;
+    agent_call_again: goes_wrong;
 }

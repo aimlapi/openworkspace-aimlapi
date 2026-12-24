@@ -1,5 +1,6 @@
 copilot.agent.call.configure
 copilot.agent.call.respond
+copilot.agent.call.speak
 copilot.agent.conversation.get
 copilot.agent.followup.reply
 copilot.agent.get

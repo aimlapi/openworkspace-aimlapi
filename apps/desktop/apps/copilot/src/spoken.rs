@@ -3,6 +3,7 @@
 
 use crate::{
     mode::Mode,
+    on_call::on_call,
     talk::{Row, Talk, Talked},
 };
 use gpui::{
@@ -30,7 +31,7 @@ use std::sync::{
 };
 
 /// `COPILOT_SPEECH_USE` of platform/core/src/voice.ts.
-const USE: &str = concat!("copilot.", "speech");
+pub const USE: &str = concat!("copilot.", "speech");
 
 /// Who reads answers here, and the answer that is read.
 #[derive(Default)]
@@ -112,8 +113,9 @@ impl Talk {
     }
 
     /// An answer has come. It is read by itself where the person wants that and has the conversation in front of them.
+    /// While they are on a call with their agent, the call reads.
     pub fn answer_came(&mut self, run: String, cx: &mut Context<Self>) {
-        if !self.aloud.attended {
+        if !self.aloud.attended || on_call(cx) {
             return;
         }
         // What the person chose may have changed since the conversation was opened, here or in the browser.

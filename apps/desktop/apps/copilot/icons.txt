@@ -70,3 +70,4 @@ arrow_downward
 call_end
 phone_forwarded
 create_new_folder
+mic_off
