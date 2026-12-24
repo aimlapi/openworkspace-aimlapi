@@ -93,6 +93,8 @@ pub struct Composer {
     pub place: Arc<Mutex<Option<UploadPrepareOutput>>>,
     /// Whether an answer is being written: then a word goes to it, and there is something to stop.
     pub busy: bool,
+    /// Whether a question is on its way, which the workspace has not taken yet.
+    pub sending: bool,
     /// Why nothing can be asked, where that is so.
     pub closed: Option<SharedString>,
     /// What the empty field says.
@@ -163,6 +165,7 @@ impl Composer {
             session: None,
             place: Arc::default(),
             busy: false,
+            sending: false,
             closed: None,
             asks: SharedString::default(),
             recorder: None,
@@ -401,8 +404,15 @@ impl Composer {
         }
     }
 
+    /// Whether what stands here can be sent now. A question that is on its way is waited for, and an answer that is
+    /// being written takes words alone: until then everything stays where it is.
+    fn may_send(&self) -> bool {
+        let words_alone = self.files.is_empty() && self.sources.is_empty();
+        self.closed.is_none() && !self.sending && (!self.busy || words_alone)
+    }
+
     pub fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.closed.is_some() {
+        if !self.may_send() {
             return;
         }
         if let Some(message) = self.message(cx) {
@@ -683,7 +693,7 @@ impl Composer {
         {
             return row().children(voice).into_any_element();
         }
-        let ready = self.message(cx).is_some() && self.closed.is_none();
+        let ready = self.message(cx).is_some() && self.may_send();
         let send = if self.busy && !ready {
             Button::new("stop")
                 .primary()

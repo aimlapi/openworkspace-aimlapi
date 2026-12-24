@@ -196,7 +196,11 @@ impl Talk {
             .pt(px(8.))
             .border_t_1()
             .border_color(paint.divider_soft)
-            .child(quiet(cx.text("copilot.ask.elsewhere"), cx))
+            .child(
+                quiet(cx.text("copilot.ask.elsewhere"), cx)
+                    .min_w_0()
+                    .max_w_full(),
+            )
             .child(
                 Button::new("ask-open")
                     .link()

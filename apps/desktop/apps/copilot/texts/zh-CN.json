@@ -60,6 +60,7 @@
   "copilot.pdf.lead": "向云端硬盘里的某个 PDF 提问、让助手总结或朗读。每个回答都注明页码。",
   "copilot.pdf.open": "打开 PDF",
   "copilot.pdf.openSpeech": "打开录音",
+  "copilot.project.missing": "项目不存在，或你无权查看。你写的内容已保留。",
   "copilot.readInBrowser": "在浏览器中朗读",
   "copilot.scheduled.deleteLead": "它将不再运行。",
   "copilot.screen.ask": "询问「{name}」",

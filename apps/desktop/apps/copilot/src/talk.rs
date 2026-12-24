@@ -258,12 +258,13 @@ impl Talk {
             self.list.splice(count..known, 0);
         }
         self.list.remeasure_items(0..count);
-        let busy = self.running().is_some();
+        let (busy, sending) = (self.running().is_some(), self.pending.is_some());
         let kept = self.rows.last().and_then(|row| kept(&row.turn.run));
         // A conversation of the history that sets something up takes words alone, as it did when it began.
         let plain = self.mode.is_plain() || self.sets_up().is_some();
         self.composer.update(cx, |one, cx| {
             one.busy = busy;
+            one.sending = sending;
             one.plain = plain;
             one.kept = kept;
             cx.notify();

@@ -60,6 +60,7 @@
   "copilot.pdf.lead": "Ask about one PDF in Drive, have it summarized or read out. Every answer names its pages.",
   "copilot.pdf.open": "Open the PDF",
   "copilot.pdf.openSpeech": "Open the recording",
+  "copilot.project.missing": "This project is gone, or you may not see it. Your words are kept.",
   "copilot.readInBrowser": "Read aloud in the browser",
   "copilot.scheduled.deleteLead": "It will not run again.",
   "copilot.screen.ask": "Ask about {name}",

@@ -72,7 +72,12 @@ impl Composer {
                     // The words are worth asking without the project, which the person can choose with `@`.
                     Err(error) => {
                         this.add(&words, window, cx);
-                        toast_problem(&error, window, cx);
+                        match error.code() {
+                            "not_found" => {
+                                toast_note(cx.text("copilot.project.missing"), window, cx)
+                            }
+                            _ => toast_problem(&error, window, cx),
+                        }
                     }
                 }
             },
