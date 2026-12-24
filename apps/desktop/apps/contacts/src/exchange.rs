@@ -60,6 +60,7 @@ impl Render for Import {
             .as_ref()
             .and_then(|(path, _)| Some(path.file_name()?.to_string_lossy().into_owned()));
         let paint = cx.paint();
+        let held = paint.primary_container;
         column()
             .gap(px(10.))
             .child(quiet(cx.text("contacts.importLead"), cx))
@@ -73,6 +74,7 @@ impl Render for Import {
                     .border_dashed()
                     .border_color(paint.outline_variant)
                     .bg(paint.surface_container)
+                    .drag_over::<gpui::ExternalPaths>(move |place, _, _, _| place.bg(held))
                     .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
                         if let Some(path) = paths.paths().first() {
                             this.take(path.clone(), cx);

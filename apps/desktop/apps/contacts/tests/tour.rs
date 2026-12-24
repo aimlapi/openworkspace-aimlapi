@@ -4,7 +4,7 @@
 
 use ows_shell::testing::tour;
 use ows_ui::{Language, Workspace, tour::Tour};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{
     path::PathBuf,
     sync::Mutex,
@@ -19,7 +19,11 @@ struct Walk {
     tour: Tour,
     /// Stands in the name of all that the tour makes.
     mark: String,
+    /// The end of a telephone number nobody else has: people with the same number match, also those of another walk.
+    line: u64,
     folder: PathBuf,
+    /// Asks the workspace past the client, for what is cleared away also when the client is stuck.
+    ask: Box<dyn Fn(&str, Value) -> Value>,
 }
 
 impl Walk {
@@ -27,13 +31,22 @@ impl Walk {
         let entries = vec![ows_contacts::entry()];
         let mut tour = tour("contacts", look, language, (1360., 860.), entries)?;
         let now = SystemTime::UNIX_EPOCH.elapsed().unwrap().as_secs();
+        let line = now % 1000;
         let mark = format!("{mark}{}", now % 1_000_000);
         let folder = std::env::temp_dir().join(format!("ows-contacts-{mark}"));
         std::fs::create_dir_all(&folder).unwrap();
         tour.wait("card contacts");
         tour.click("card contacts");
         tour.wait("place mine");
-        Some(Self { tour, mark, folder })
+        let api = tour.update(|_, cx| Workspace::of(cx).api.clone());
+        let ask = move |id: &str, input| api.call_value(id, &input).unwrap_or_default();
+        Some(Self {
+            tour,
+            mark,
+            line,
+            folder,
+            ask: Box::new(ask),
+        })
     }
     fn name(&self, name: &str) -> String {
         format!("{name} {}", self.mark)
@@ -42,7 +55,7 @@ impl Walk {
         self.tour.click(field);
         self.tour.write(text);
     }
-    fn call(&mut self, id: &str, input: serde_json::Value) -> serde_json::Value {
+    fn call(&mut self, id: &str, input: Value) -> Value {
         self.tour
             .update(|_, cx| Workspace::of(cx).api.call_value(id, &input).unwrap())
     }
@@ -92,7 +105,8 @@ impl Walk {
         tour.shot("calling-codes");
         // On to the United Kingdom.
         tour.keys("down down down enter");
-        self.write_in("phone 0", "20 7946 0100");
+        let number = format!("20 7946 0{:03}", self.line);
+        self.write_in("phone 0", &number);
         self.tour.shot("editor");
         let tour = &mut self.tour;
         tour.scroll("full", 900.);
@@ -320,6 +334,8 @@ impl Walk {
         tour.pass(Duration::from_millis(800));
         tour.click("import");
         tour.wait("import-place");
+        // The dialog slides in, and a drop meant for where it was passes beside it.
+        tour.pass(Duration::from_millis(500));
         tour.drop_files(vec![csv], "import-place", |_| {});
         tour.wait("file google.csv");
         tour.click("confirm");
@@ -503,6 +519,35 @@ impl Walk {
         tour.shot("delete-label");
         tour.click("confirm");
         tour.wait_gone(&format!("label {label}x"));
+    }
+}
+
+impl Drop for Walk {
+    /// A walk that stopped halfway leaves nobody behind either.
+    fn drop(&mut self) {
+        let (mark, ask) = (&self.mark, &self.ask);
+        let list = |id: &str, input: Value, of: &str| {
+            let answer = ask(id, input);
+            answer[of].as_array().cloned().unwrap_or_default()
+        };
+        let left = list(
+            "contacts.contact.list",
+            json!({ "query": mark }),
+            "contacts",
+        );
+        let left: Vec<_> = left
+            .iter()
+            .map(|one| json!({ "id": one["id"], "version": one["version"] }))
+            .collect();
+        if !left.is_empty() {
+            ask("contacts.contact.trash", json!({ "contacts": left }));
+        }
+        for label in list("contacts.label.list", json!({}), "labels") {
+            let name = label["name"].as_str().unwrap_or_default();
+            if name.contains(mark) {
+                ask("contacts.label.delete", json!({ "id": label["id"] }));
+            }
+        }
         let _ = std::fs::remove_dir_all(&self.folder);
     }
 }
