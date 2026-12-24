@@ -5,12 +5,14 @@
 //! The microphone and the speaker are behind [`Sound`]: the program names this computer's with [`use_sound`], and a
 //! tour has a stand-in without asking, so that it never opens a real one.
 
+mod dictation;
 mod player;
 #[cfg(feature = "testing")]
 pub mod pretended;
 mod recorder;
 mod wav;
 
+pub use dictation::{Dictated, Dictation};
 pub use player::{Player, silence};
 pub use recorder::{Recorded, Recorder};
 

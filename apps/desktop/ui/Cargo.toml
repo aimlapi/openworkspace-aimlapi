@@ -8,7 +8,7 @@ publish.workspace = true
 
 [features]
 # The tour: the client driven without a screen, against a real workspace or a stand-in, with pictures.
-testing = ["gpui/test-support", "gpui_platform/test-support", "dep:gpui_platform_apple"]
+testing = ["gpui/test-support", "gpui_platform/test-support", "dep:gpui_platform_apple", "ows-client/testing"]
 
 [dependencies]
 anyhow.workspace = true
@@ -36,4 +36,8 @@ serde_json.workspace = true
 
 [[test]]
 name = "voice"
+required-features = ["testing"]
+
+[[test]]
+name = "dictation"
 required-features = ["testing"]

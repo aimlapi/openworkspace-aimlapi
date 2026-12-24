@@ -113,6 +113,7 @@ share
 smart_toy
 smart_toy-fill
 sort
+speech_to_text
 star
 star-fill
 stop

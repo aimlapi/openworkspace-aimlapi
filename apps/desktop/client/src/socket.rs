@@ -115,7 +115,7 @@ pub enum Heard {
 }
 
 enum Do {
-    Send(String),
+    Send(Message),
     Close,
     /// Something arrived, or the connection ended.
     Look,
@@ -125,7 +125,11 @@ enum Do {
 pub struct Conversation(mpsc::Sender<Do>);
 impl Conversation {
     pub fn send(&self, text: String) {
-        let _ = self.0.send(Do::Send(text));
+        let _ = self.0.send(Do::Send(Message::text(text)));
+    }
+    /// Sends what is no text, such as sound.
+    pub fn send_bytes(&self, bytes: Vec<u8>) {
+        let _ = self.0.send(Do::Send(Message::binary(bytes)));
     }
 }
 impl Drop for Conversation {
@@ -204,9 +208,9 @@ fn speak(
         }
         match asked.recv()? {
             Do::Look => look = true,
-            Do::Send(text) => {
+            Do::Send(message) => {
                 look = false;
-                if let Err(error) = socket.send(Message::text(text)) {
+                if let Err(error) = socket.send(message) {
                     done(&socket);
                     return Err(error.into());
                 }
