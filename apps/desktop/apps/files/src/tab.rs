@@ -1,8 +1,8 @@
 //! One file that is open.
 
 use crate::Files;
-use gpui::{AppContext, Context, Entity, SharedString, Subscription, Window};
-use ows_ui::Route;
+use gpui::{App, AppContext, Context, Entity, Hsla, SharedString, Subscription, Window};
+use ows_ui::{Paints, Route, look::hsla, palette::AVATARS, pieces::app_color};
 use ows_web::{Happened, Part, WebPage};
 
 pub struct Tab {
@@ -78,19 +78,22 @@ impl Tab {
         self.heard = None;
     }
 
-    pub fn icon(&self) -> &'static str {
+    /// The icon of its kind, filled, and its color, both as Drive shows them.
+    pub fn look(&self, cx: &App) -> (&'static str, Hsla) {
+        let paint = cx.paint();
+        let of = |at: usize| hsla(AVATARS[at]);
         match self.kind.as_str() {
-            "doc" => "description",
-            "smartdoc" => "article",
-            "sheet" => "table_chart",
-            "slide" => "slideshow",
-            "base" => "dataset",
-            "board" => "draw",
-            "pdf" => "picture_as_pdf",
-            "site" => "web",
-            "form" => "list_alt",
-            "recording" => "video_file",
-            _ => "draft",
+            "doc" => ("description-fill", paint.file_icon_document),
+            "smartdoc" => ("article-fill", paint.file_icon_media),
+            "sheet" => ("table-fill", paint.file_icon_sheet),
+            "slide" => ("slideshow-fill", paint.file_icon_slide),
+            "base" => ("database-fill", of(4)),
+            "board" => ("draw-fill", of(3)),
+            "pdf" => ("picture_as_pdf-fill", paint.file_icon_pdf),
+            "site" => ("web-fill", app_color("sites")),
+            "form" => ("ballot-fill", app_color("forms")),
+            "recording" => ("video_file-fill", paint.error),
+            _ => ("draft-fill", of(7)),
         }
     }
 }

@@ -2,13 +2,18 @@
 
 use crate::{Files, name_of, tab::Tab};
 use gpui::{
-    AnyElement, App, Context, Entity, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    Role, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    AnyElement, App, Context, Entity, FontWeight, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Role, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder,
+    px,
 };
-use gpui_component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
+use gpui_component::{
+    menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
+    tooltip::Tooltip,
+};
 use ows_ui::{
     Named, Paints, Words,
     parts::{icon_button, menu_item, row, symbol, tiny_icon_button},
+    pieces::ink_of,
     workspace::open_in_browser,
 };
 use ows_web::{WebPage, Zoom};
@@ -58,10 +63,15 @@ impl Files {
 
     fn tab(&self, at: usize, tab: &Tab, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
-        let open = self.at.as_deref() == Some(tab.id.as_str());
+        let shown = self.at.as_deref().and_then(|id| self.index(id));
+        let open = shown == Some(at);
+        // Two tabs that lie on the strip are told apart by a line, and the shown one by its shape.
+        let apart = at > 0 && !open && shown != Some(at - 1);
         let name = name_of(tab, cx);
+        let (icon, color) = tab.look(cx);
         let (files, id) = (cx.entity(), tab.id.clone());
         let (look, middle, close) = (id.clone(), id.clone(), id.clone());
+        let whole = name.clone();
         row()
             .id(("tab", at))
             .role(Role::Tab)
@@ -71,22 +81,33 @@ impl Files {
             .relative()
             .flex_none()
             .h(px(34.))
-            .max_w(px(220.))
-            .pl(px(10.))
-            .pr(px(4.))
+            .max_w(px(240.))
+            .pl(px(12.))
+            .pr(px(6.))
             .gap(px(8.))
             .rounded_t(px(8.))
             .cursor_pointer()
             .text_size(px(13.))
             .map(|tab| {
                 if open {
-                    tab.bg(paint.surface).text_color(paint.on_surface)
+                    tab.bg(paint.surface)
+                        .text_color(paint.on_surface)
+                        .font_weight(FontWeight::MEDIUM)
                 } else {
                     tab.text_color(paint.on_surface_variant)
-                        .hover(|tab| tab.bg(paint.on_surface.opacity(0.08)))
+                        .hover(|tab| tab.bg(paint.state_hover).text_color(paint.on_surface))
                 }
             })
-            .child(symbol(tab.icon()).flex_none().size(px(18.)))
+            .when(apart, |tab| {
+                let line = div().absolute().left(px(-1.5)).top(px(9.));
+                tab.child(line.w(px(1.)).h(px(16.)).bg(paint.outline_variant))
+            })
+            .child(
+                symbol(icon)
+                    .flex_none()
+                    .size(px(18.))
+                    .text_color(ink_of(color, cx)),
+            )
             .child(div().min_w_0().truncate().child(name.clone()))
             .child(
                 tiny_icon_button(
@@ -98,8 +119,16 @@ impl Files {
                     cx.stop_propagation();
                     this.close(&close, window, cx);
                 }))
+                // Its place is there already, so that no name moves under the pointer.
+                .when(!open, |close| {
+                    close
+                        .opacity(0.)
+                        .group_hover("tab", |close| close.opacity(1.))
+                        .focus(|close| close.opacity(1.))
+                })
                 .named(format!("close {name}")),
             )
+            .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
             .on_click(cx.listener(move |this, _, window, cx| this.show(&look, window, cx)))
             .on_mouse_down(
                 MouseButton::Middle,

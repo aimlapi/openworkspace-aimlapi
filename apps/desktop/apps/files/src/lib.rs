@@ -13,7 +13,7 @@ use gpui::{
 use ows_api::drive::{FileVersions, FileVersionsInput};
 use ows_ui::{
     Calls, Entry, Named, Page, Paints, Route, Words, Workspace, page,
-    parts::{button, column, empty, toast, waiting},
+    parts::{column, empty, glyph, heading, main_head, small_button, toast, waiting},
 };
 use ows_web::origins_of_site;
 use tab::Tab;
@@ -290,21 +290,23 @@ impl Render for Files {
             .on_action(cx.listener(|this, _: &Next, window, cx| this.step(1, window, cx)))
             .on_action(cx.listener(|this, _: &Previous, window, cx| this.step(-1, window, cx)));
         let Some(tab) = self.open() else {
-            return whole.child(
-                empty(
-                    "draft",
-                    cx.text("files.none"),
-                    Some(cx.text("files.lead")),
-                    cx,
-                )
-                .child(
-                    button("drive")
-                        .label(cx.text("files.drive"))
-                        .on_click(|_, window, cx| ows_ui::open(Route::of(["drive"]), window, cx))
-                        .named("drive"),
-                )
-                .named("empty"),
-            );
+            let nothing = empty(
+                "draft",
+                cx.text("files.none"),
+                Some(cx.text("files.lead")),
+                cx,
+            )
+            .child(
+                small_button("drive")
+                    .icon(glyph("folder_open"))
+                    .label(cx.text("files.drive"))
+                    .on_click(|_, window, cx| ows_ui::open(Route::of(["drive"]), window, cx))
+                    .named("drive"),
+            )
+            .named("empty");
+            return whole
+                .child(main_head(cx).child(heading(cx.text("files.name"))))
+                .child(div().flex_1().min_h_0().child(nothing));
         };
         let page = tab.page.clone();
         whole.child(self.strip(cx)).child(
