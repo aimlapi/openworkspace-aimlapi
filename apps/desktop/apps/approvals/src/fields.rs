@@ -241,7 +241,7 @@ impl Designer {
             let id = text(&self.design, &format!("{path}/id")).to_owned();
             let title = self.line(&format!("{path}/title"), Kind::Text, "", window, cx);
             row()
-                .gap(px(10.))
+                .gap(px(8.))
                 .p(px(8.))
                 .rounded(px(8.))
                 .bg(paint.surface_container)
@@ -553,7 +553,7 @@ impl Designer {
         }))
         .named(format!("remove-field {}", at + 1));
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .p(px(12.))
             .rounded(px(8.))
             .bg(paint.surface_container)

@@ -2,23 +2,24 @@
 
 use crate::{
     about::About,
-    chooser::category_symbol,
     designer::{self, Begin, Designer},
     model::{Review, Starter, Template, TemplateArchive, TemplateCreate, TemplatePublish},
+    tone::{beside, cards, category_tile, group_title},
     tools,
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, FontWeight, IntoElement, Render,
     SharedString, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::approvals as api;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words,
     parts::{
-        button, chip, column, confirm, empty, failed, glyph, heading, main_head, quiet, row,
-        small_button, symbol, toast, toast_problem, waiting_rows,
+        card, chip, column, confirm, empty, failed, glyph, heading, main_head, quiet, row,
+        small_button, toast, toast_problem, waiting_rows,
     },
+    pieces::page,
 };
 use serde_json::json;
 
@@ -229,18 +230,14 @@ impl Templates {
         );
     }
 
-    fn draw_template(&self, template: &Template, cx: &mut Context<Self>) -> Div {
+    fn draw_template(&self, template: &Template, last: bool, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
         let about = self.about.read(cx);
         let name = template.title(cx);
-        let icon = about
-            .categories()
-            .iter()
-            .find(|one| one.id == template.category)
-            .map_or("folder", |one| category_symbol(&one.icon));
+        let icon = about.icon(template);
         let status = cx.text(&format!("approvals.status.{}", template.status));
         let state = if template.status == "published" {
-            chip(status, paint.primary_container, paint.on_primary_container)
+            chip(status, paint.success_container, paint.on_success_container)
         } else {
             chip(
                 status,
@@ -304,26 +301,29 @@ impl Templates {
                 .on_click(cx.listener(move |this, _, window, cx| this.archive(&four, window, cx)))
                 .named(format!("archive {name}"))
         });
+        // What manages the template stays quiet until the pointer is on its line.
+        let manages = row()
+            .gap(px(4.))
+            .opacity(0.)
+            .group_hover("template", |acts| acts.opacity(1.))
+            .children(edit)
+            .children(copy)
+            .children(archive);
         row()
-            .gap(px(14.))
+            .group("template")
+            .gap(px(12.))
+            .px(px(16.))
             .py(px(12.))
-            .border_b_1()
-            .border_color(paint.outline_variant)
-            .child(
-                row()
-                    .justify_center()
-                    .flex_none()
-                    .size(px(36.))
-                    .rounded(px(8.))
-                    .bg(paint.primary_container)
-                    .text_color(paint.on_primary_container)
-                    .child(symbol(icon).size(px(20.))),
-            )
+            .when(!last, |line| {
+                line.border_b_1().border_color(paint.divider_soft)
+            })
+            .hover(|line| line.bg(paint.state_hover))
+            .child(category_tile(&icon, 36., cx))
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(3.))
+                    .gap(px(2.))
                     .child(
                         row()
                             .gap(px(8.))
@@ -338,11 +338,9 @@ impl Templates {
                     )
                     .child(quiet(words.join(" \u{b7} "), cx).truncate()),
             )
-            .children(start)
+            .child(manages)
             .children(publish)
-            .children(edit)
-            .children(copy)
-            .children(archive)
+            .children(start)
             .relative()
             .named(format!("line {name}"))
     }
@@ -372,25 +370,41 @@ impl Templates {
                         .named(format!("customize {name}")),
                 )
         });
-        column()
-            .w(px(330.))
-            .gap(px(8.))
-            .p(px(14.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(paint.outline_variant)
-            .child(div().font_weight(FontWeight::MEDIUM).child(name.clone()))
-            .child(quiet(self.about.read(cx).category(&category), cx))
+        let about = self.about.read(cx);
+        let icon = about.categories().iter().find(|one| one.id == category);
+        let icon = icon.map_or("folder", |one| one.icon.as_str());
+        card(cx)
+            .gap(px(12.))
+            .p(px(16.))
+            .child(
+                row()
+                    .gap(px(12.))
+                    .child(category_tile(icon, 40., cx))
+                    .child(
+                        column()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(15.))
+                                    .line_height(px(22.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(name.clone()),
+                            )
+                            .child(quiet(about.category(&category), cx)),
+                    ),
+            )
             .child(
                 div()
                     .flex_1()
-                    .text_size(px(12.))
+                    .text_color(paint.on_surface_variant)
                     .child(starter.about(cx).to_owned()),
             )
             .children(acts)
     }
 
-    fn draw_all(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_all(&self, beside: u16, cx: &mut Context<Self>) -> AnyElement {
         let about = self.about.read(cx);
         let manages = about.manages(cx);
         let templates = match &about.templates {
@@ -403,12 +417,6 @@ impl Templates {
             Loaded::Ready(all) => all.templates.clone(),
         };
         let starters = about.starters.ready().cloned().unwrap_or_default();
-        let title = |id: &str| {
-            div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::BOLD)
-                .child(cx.text(id))
-        };
         let none = templates.is_empty().then(|| {
             empty(
                 "approval",
@@ -417,13 +425,20 @@ impl Templates {
                 cx,
             )
         });
-        let mine = column()
-            .child(title("approvals.templates.yourTemplates"))
-            .children(none);
         let lines: Vec<_> = templates
             .iter()
-            .map(|one| self.draw_template(one, cx))
+            .enumerate()
+            .map(|(at, one)| self.draw_template(one, at + 1 == templates.len(), cx))
             .collect();
+        let mine = column()
+            .gap(px(12.))
+            .child(group_title(cx.text("approvals.templates.yourTemplates")))
+            .child(
+                card(cx)
+                    .overflow_hidden()
+                    .children(none.map(|none| none.py(px(32.))))
+                    .children(lines),
+            );
         let groups = [
             (true, "approvals.setup.quick"),
             (false, "approvals.templates.startersHeading"),
@@ -437,39 +452,30 @@ impl Templates {
             (!cards.is_empty()).then(|| {
                 column()
                     .gap(px(12.))
-                    .child(
-                        div()
-                            .text_size(px(15.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(cx.text(id)),
-                    )
-                    .child(
-                        row()
-                            .flex_wrap()
-                            .items_stretch()
-                            .gap(px(12.))
-                            .children(cards),
-                    )
+                    .child(group_title(cx.text(id)))
+                    .child(div().grid().grid_cols(beside).gap(px(16.)).children(cards))
             })
         });
         column()
-            .gap(px(26.))
-            .p(px(20.))
-            .pb(px(88.))
-            .child(quiet(cx.text("approvals.templates.subtitle"), cx))
-            .child(mine.children(lines))
+            .gap(px(24.))
+            .child(
+                div()
+                    .text_color(cx.paint().on_surface_variant)
+                    .child(cx.text("approvals.templates.subtitle")),
+            )
+            .child(mine)
             .children(groups.into_iter().flatten())
             .into_any_element()
     }
 }
 
 impl Render for Templates {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some((designer, _)) = &self.designer {
             return div().size_full().child(designer.clone());
         }
         let new = self.about.read(cx).manages(cx).then(|| {
-            button("new-template")
+            small_button("new-template")
                 .primary()
                 .icon(glyph("add"))
                 .label(cx.text("approvals.templates.create"))
@@ -479,7 +485,7 @@ impl Render for Templates {
                 }))
                 .named("new-template")
         });
-        let body = self.draw_all(cx);
+        let body = self.draw_all(beside(window), cx);
         column()
             .size_full()
             .child(
@@ -491,13 +497,6 @@ impl Render for Templates {
                     )
                     .children(new),
             )
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().size_full().overflow_y_scrollbar().child(body))
-                    .named("templates-page"),
-            )
+            .child(cards("templates-page", page(1080.).child(body), cx))
     }
 }

@@ -33,6 +33,7 @@ mod route;
 mod starters;
 mod take;
 mod templates;
+mod tone;
 mod tools;
 mod way;
 
@@ -451,7 +452,7 @@ impl Render for Approvals {
                     .size_full()
                     .child(
                         div()
-                            .w(px(330.))
+                            .w(px(336.))
                             .flex_none()
                             .h_full()
                             .border_r_1()
@@ -506,6 +507,7 @@ mod tests {
                 include_str!("request.rs"),
                 include_str!("request/asks.rs"),
                 include_str!("request/draw.rs"),
+                include_str!("tone.rs"),
                 include_str!("tools.rs"),
                 include_str!("take.rs"),
                 include_str!("templates.rs"),

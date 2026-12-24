@@ -5,6 +5,7 @@ use crate::{
     answers, chain,
     inbox::state_chip,
     model::{Request, Summary},
+    tone::group_title,
 };
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, Render, SharedString, Window, div,
@@ -19,6 +20,10 @@ use ows_ui::{
     },
     people::person,
 };
+
+/// How wide the two halves of a request want to be before they stand one under the other.
+const FORM: f32 = 400.;
+const WAY: f32 = 260.;
 
 impl RequestView {
     fn draw_head(&self, cx: &mut Context<Self>) -> Div {
@@ -79,8 +84,16 @@ impl RequestView {
                 }),
             )
         });
+        let state = request.map(|request| state_chip(&request.status, cx));
         main_head(cx)
-            .child(div().flex_1().min_w_0().child(heading(title)))
+            .child(
+                row()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(8.))
+                    .child(heading(title))
+                    .children(state),
+            )
             .children(menu)
             .child(
                 icon_button("close-request", "close", cx.text("approvals.action.close"))
@@ -113,54 +126,47 @@ impl RequestView {
                 &[("count", request.resubmission_count.into())],
             ))
         });
-        column()
-            .gap(px(10.))
+        let words = [
+            request.template_name.clone().unwrap_or_default(),
+            cx.clock().long(request.created_at),
+        ];
+        row()
+            .flex_wrap()
+            .gap(px(12.))
+            .child(person(
+                &request.requester_id,
+                request.requester_name.clone(),
+                None,
+                40.,
+                cx,
+            ))
             .child(
-                div()
-                    .text_size(px(20.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(request.title.clone()),
-            )
-            .child(
-                row()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(state_chip(&request.status, cx))
-                    .child(plain(category))
-                    .children(version)
-                    .children(again),
-            )
-            .child(
-                row()
-                    .gap(px(8.))
-                    .child(person(
-                        &request.requester_id,
-                        request.requester_name.clone(),
-                        None,
-                        28.,
-                        cx,
-                    ))
+                column()
+                    .flex_1()
+                    .min_w(px(200.))
+                    .gap(px(2.))
                     .child(
-                        column()
-                            .min_w_0()
-                            .child(request.requester_name.clone())
-                            .child(quiet(
-                                [
-                                    request.template_name.clone().unwrap_or_default(),
-                                    cx.clock().long(request.created_at),
-                                ]
-                                .join(" \u{b7} "),
-                                cx,
-                            )),
+                        row()
+                            .flex_wrap()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(request.requester_name.clone()),
+                            )
+                            .child(plain(category))
+                            .children(version)
+                            .children(again),
                     )
-                    .child(div().flex_1())
-                    .children(sum.map(|sum| {
-                        div()
-                            .text_size(px(20.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(sum)
-                    })),
+                    .child(quiet(words.join(" \u{b7} "), cx)),
             )
+            .children(sum.map(|sum| {
+                div()
+                    .text_size(px(24.))
+                    .line_height(px(32.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(sum)
+            }))
     }
 
     fn draw_summary(&self, summary: &Summary, cx: &mut Context<Self>) -> Div {
@@ -207,8 +213,8 @@ impl RequestView {
                 .children(button)
         });
         card(cx)
-            .p(px(14.))
-            .gap(px(10.))
+            .p(px(16.))
+            .gap(px(12.))
             .child(
                 row()
                     .gap(px(8.))
@@ -254,15 +260,7 @@ impl RequestView {
         let section = |label: &str, body: AnyElement, cx: &App| {
             column()
                 .gap(px(12.))
-                .pt(px(16.))
-                .border_t_1()
-                .border_color(cx.paint().outline_variant)
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(cx.text(label)),
-                )
+                .child(group_title(cx.text(label)))
                 .child(body)
         };
         let about = self.about.read(cx);
@@ -289,7 +287,7 @@ impl RequestView {
             )
         });
         let form = column()
-            .gap(px(14.))
+            .gap(px(16.))
             .children(cover)
             .child(answers::draw(request, Some(about), cx))
             .children(self.materials.clone())
@@ -299,7 +297,7 @@ impl RequestView {
         let talk = if request.comments.is_empty() {
             quiet(cx.text("approvals.detail.noComments"), cx)
         } else {
-            column().gap(px(14.)).children(
+            column().gap(px(16.)).children(
                 request
                     .comments
                     .iter()
@@ -327,6 +325,34 @@ impl RequestView {
             .summary
             .as_ref()
             .map(|summary| self.draw_summary(summary, cx));
+        let discussion = column()
+            .gap(px(16.))
+            .child(talk)
+            .children(write)
+            .into_any_element();
+        // What is asked for and who decides are seen together where there is room, and one after the other where not.
+        let both = row()
+            .flex_wrap()
+            .items_start()
+            .gap(px(24.))
+            .child(
+                column()
+                    .flex_grow(3.)
+                    .flex_basis(px(FORM))
+                    .min_w_0()
+                    .gap(px(24.))
+                    .child(section("approvals.detail.formHeading", form, cx))
+                    .child(section("approvals.detail.discussion", discussion, cx)),
+            )
+            .child(
+                section("approvals.detail.chainHeading", route, cx)
+                    .flex_grow(1.)
+                    .flex_basis(px(WAY))
+                    .min_w_0()
+                    .p(px(16.))
+                    .rounded(px(8.))
+                    .bg(cx.paint().surface_container_low),
+            );
         div()
             .id("request")
             .size_full()
@@ -334,24 +360,16 @@ impl RequestView {
             .overflow_y_scroll()
             .child(
                 column()
-                    .max_w(px(820.))
+                    .max_w(px(960.))
                     .mx_auto()
-                    .gap(px(16.))
-                    .p(px(20.))
+                    .gap(px(20.))
+                    .px(px(16.))
+                    .pt(px(20.))
+                    .pb(px(32.))
                     .child(self.draw_facts(request, cx))
                     .children(self.thinking.then(|| waiting(cx).h(px(60.))))
                     .children(summary)
-                    .child(section("approvals.detail.formHeading", form, cx))
-                    .child(section("approvals.detail.chainHeading", route, cx))
-                    .child(section(
-                        "approvals.detail.discussion",
-                        column()
-                            .gap(px(14.))
-                            .child(talk)
-                            .children(write)
-                            .into_any_element(),
-                        cx,
-                    )),
+                    .child(both),
             )
             .into_any_element()
     }
@@ -392,6 +410,7 @@ impl RequestView {
                 |this, window, cx| this.ask_decision(false, window, cx),
                 cx,
             );
+            let decline = decline.text_color(cx.paint().error);
             acts.push(decline.named("decline").into_any_element());
         }
         if request.can_return {
@@ -419,10 +438,10 @@ impl RequestView {
             );
         }
         (!acts.is_empty()).then(|| {
-            // Messages come up in the right corner. What decides stands on the left, where none of them covers it.
+            // The one that agrees is the last, at the right, as in a dialog.
             row()
                 .flex_none()
-                .flex_wrap()
+                .flex_row_reverse()
                 .gap(px(8.))
                 .px(px(16.))
                 .py(px(10.))

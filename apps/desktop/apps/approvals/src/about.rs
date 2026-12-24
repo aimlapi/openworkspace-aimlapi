@@ -126,6 +126,15 @@ impl About {
         let known = self.categories().iter().find(|category| category.id == id);
         known.map_or(id, |category| &category.name).to_owned()
     }
+    /// The icon of the category a template stands in.
+    pub fn icon(&self, template: &Template) -> String {
+        let id = template
+            .published_category
+            .as_ref()
+            .unwrap_or(&template.category);
+        let known = self.categories().iter().find(|category| category.id == *id);
+        known.map_or_else(|| "folder".into(), |category| category.icon.clone())
+    }
     pub fn department(&self, id: &str) -> Option<String> {
         let known = self
             .departments

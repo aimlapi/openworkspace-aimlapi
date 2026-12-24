@@ -37,9 +37,13 @@ pub fn draw(preview: &Preview, cx: &App) -> Div {
         .map(|message| {
             row()
                 .items_start()
-                .gap(px(6.))
-                .text_color(paint.error)
-                .child(symbol("warning").size(px(16.)))
+                .gap(px(8.))
+                .p(px(12.))
+                .rounded(px(8.))
+                .bg(paint.error_container)
+                .text_color(paint.on_error_container)
+                .text_size(px(13.))
+                .child(symbol("warning").size(px(18.)))
                 .child(div().flex_1().min_w_0().child(message.clone()))
         });
     let incomplete = (!preview.field_errors.is_empty())
@@ -65,11 +69,19 @@ pub fn draw(preview: &Preview, cx: &App) -> Div {
                 .iter()
                 .map(|words| quiet(words.clone(), cx)),
         )
-        .children(preview.steps.iter().map(|step| draw_step(step, cx)))
+        .child(
+            column().children(
+                preview
+                    .steps
+                    .iter()
+                    .enumerate()
+                    .map(|(at, step)| draw_step(step, at + 1 == preview.steps.len(), cx)),
+            ),
+        )
         .children(copied)
 }
 
-fn draw_step(step: &PreviewStep, cx: &App) -> Div {
+fn draw_step(step: &PreviewStep, last: bool, cx: &App) -> Div {
     let paint = cx.paint();
     let mode = (step.approvers.len() > 1).then(|| {
         let word = if step.mode == "all" {
@@ -88,22 +100,21 @@ fn draw_step(step: &PreviewStep, cx: &App) -> Div {
     let passes = step
         .auto_pass_candidate
         .then(|| quiet(cx.text("approvals.preview.autoPassHint"), cx));
-    column()
+    let content = column()
+        .flex_1()
+        .min_w_0()
         .gap(px(6.))
-        .p(px(10.))
-        .rounded(px(8.))
-        .bg(paint.surface)
-        .border_1()
-        .border_color(paint.outline_variant)
+        .pb(px(if last { 0. } else { 20. }))
         .child(
             row()
                 .flex_wrap()
                 .gap(px(8.))
-                .child(div().font_weight(FontWeight::MEDIUM).child(format!(
-                    "{}. {}",
-                    step.step_order + 1,
-                    step.label
-                )))
+                .min_h(px(24.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(step.label.clone()),
+                )
                 .children(mode),
         )
         .map(|card| match skipped {
@@ -112,7 +123,29 @@ fn draw_step(step: &PreviewStep, cx: &App) -> Div {
         })
         .children(passes)
         .relative()
-        .named(format!("preview {}", step.label))
+        .named(format!("preview {}", step.label));
+    let number = row()
+        .justify_center()
+        .flex_none()
+        .size(px(24.))
+        .rounded_full()
+        .bg(paint.primary_container)
+        .text_color(paint.on_primary_container)
+        .text_size(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .child((step.step_order + 1).to_string());
+    let line = (!last).then(|| div().w(px(1.)).flex_1().bg(paint.outline_variant));
+    row()
+        .items_start()
+        .gap(px(12.))
+        .child(
+            column()
+                .self_stretch()
+                .items_center()
+                .child(number)
+                .children(line),
+        )
+        .child(content)
 }
 
 fn draw_approver(one: &Approver, cx: &App) -> Div {

@@ -557,11 +557,25 @@ impl Render for Form {
         let fields = self.fields_of(at);
         let drawn: Vec<_> = fields
             .iter()
-            .map(|field| self.draw_field(field, cx))
+            .map(|field| {
+                // What is short stands beside another, such as the first day beside the last.
+                let short = matches!(
+                    field.r#type.as_str(),
+                    "number" | "currency" | "time" | "phone" | "date"
+                );
+                let drawn = self.draw_field(field, cx);
+                drawn.when(!short, |field| field.col_span_full())
+            })
             .collect();
-        let form = column().gap(px(18.));
+        let drawn = div()
+            .grid()
+            .grid_cols(2)
+            .gap_x(px(16.))
+            .gap_y(px(20.))
+            .children(drawn);
+        let form = column().gap(px(20.));
         if self.sections.len() < 2 {
-            return form.children(drawn);
+            return form.child(drawn);
         }
         let section = &self.sections[at];
         let title = if section.title.is_empty() {
@@ -619,7 +633,7 @@ impl Render for Form {
                 .named("section-after")
         });
         form.child(head)
-            .children(drawn)
+            .child(drawn)
             .children(elsewhere.then(|| {
                 div()
                     .text_color(paint.error)

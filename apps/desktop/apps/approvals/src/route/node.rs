@@ -122,7 +122,7 @@ impl Designer {
             }))
         };
         let head = row()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(symbol(if is_branch { "account_tree" } else { "person" }).size(px(18.)))
             .child(
                 column()
@@ -202,7 +202,7 @@ impl Designer {
         let lane = || {
             column()
                 .gap(px(8.))
-                .pl(px(14.))
+                .pl(px(16.))
                 .border_l_2()
                 .border_color(paint.outline_variant)
         };
@@ -300,7 +300,7 @@ impl Designer {
             .then(|| quiet(cx.text("approvals.routing.skip"), cx));
         let rest = self.draw_route(&rest, window, cx);
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .children(open.then(|| quiet(cx.text("approvals.author.help.branch"), cx)))
             .children(lanes)
             .children(more)

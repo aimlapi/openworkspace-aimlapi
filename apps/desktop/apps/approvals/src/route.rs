@@ -215,7 +215,7 @@ impl Designer {
         part(
             cx.text(title),
             None,
-            column().gap(px(14.)).child(progress).child(body),
+            column().gap(px(16.)).child(progress).child(body),
             cx,
         )
     }
@@ -269,7 +269,7 @@ impl Designer {
                 .collect()
         };
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(cx.text("approvals.routing.method"), way, cx))
             .children(steps)
     }
@@ -308,13 +308,13 @@ impl Designer {
                 quiet(cx.text("approvals.author.inherited"), cx)
             };
             column()
-                .gap(px(10.))
+                .gap(px(8.))
                 .p(px(12.))
                 .rounded(px(8.))
                 .bg(paint.surface_container)
                 .child(
                     row()
-                        .gap(px(10.))
+                        .gap(px(8.))
                         .child(
                             div()
                                 .flex_1()
@@ -376,7 +376,7 @@ impl Designer {
                 .child(quiet(cx.text(help), cx))
         };
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(route)
             .child(head("approvals.author.cc", "approvals.author.ccHelp"))
             .child(copies)

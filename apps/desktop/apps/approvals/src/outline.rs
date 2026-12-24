@@ -200,5 +200,5 @@ pub fn draw(nodes: &[Value], fields: &[Value], names: &Names, cx: &App) -> Div {
         );
         column().gap(px(2.)).child(head).child(quiet(words, cx))
     });
-    column().gap(px(10.)).children(steps)
+    column().gap(px(8.)).children(steps)
 }

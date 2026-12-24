@@ -12,18 +12,20 @@ use crate::{
     model::{
         GroupList, Named as Entry, RoleList, Template, TemplateCreate, TemplateGet, TemplateUpdate,
     },
+    tone::cards,
     tools,
 };
 use gpui::{
-    Context, Entity, EventEmitter, IntoElement, Render, SharedString, Subscription, Window, div,
-    prelude::*, px,
+    Context, Entity, EventEmitter, IntoElement, Render, SharedString, Subscription, Window,
+    prelude::*,
 };
-use gpui_component::{input::InputState, scroll::ScrollableElement};
+use gpui_component::input::InputState;
 use ows_api::Value;
 use ows_ui::{
-    Calls, Named, Words, Workspace,
+    Calls, Words, Workspace,
     parts::{column, toast, toast_problem},
     pick::People,
+    pieces::page,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -432,12 +434,7 @@ impl Render for Designer {
         } else {
             vec![]
         };
-        let page = column()
-            .max_w(px(900.))
-            .mx_auto()
-            .gap(px(20.))
-            .p(px(20.))
-            .pb(px(88.))
+        let page = page(908.)
             .child(basics)
             .child(fields)
             .child(route)
@@ -445,14 +442,7 @@ impl Render for Designer {
         column()
             .size_full()
             .child(self.draw_head(cx))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().size_full().overflow_y_scrollbar().child(page))
-                    .named("design"),
-            )
+            .child(cards("design", page, cx))
             .child(self.draw_foot(cx))
     }
 }

@@ -5,10 +5,11 @@ use crate::{
     definition::{self, Owned, OwnedDefinitions},
     draft,
     model::Template,
+    tone::{beside, cards, category_tile, group_title, narrow_by},
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, FontWeight, IntoElement, Render,
-    Role, SharedString, Subscription, Window, div, prelude::*, px,
+    SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     button::ButtonVariants,
@@ -17,10 +18,10 @@ use gpui_component::{
 use ows_ui::{
     CallError, Calls, Loaded, Named, Paints, Words,
     parts::{
-        Pressed, button, column, empty, failed, glyph, heading, icon_button, input, main_head,
-        quiet, row, symbol, waiting_rows,
+        Pressed, button, column, empty, failed, glyph, heading, icon_button, main_head, quiet, row,
+        small_button, waiting_rows,
     },
-    pick::choice_button,
+    pieces::{finder, open_card, page},
 };
 
 pub enum Said {
@@ -104,7 +105,7 @@ impl Chooser {
         match &self.owned {
             Loaded::Waiting => None,
             Loaded::Failed(_) => {
-                let again = button("definitions-again")
+                let again = small_button("definitions-again")
                     .ghost()
                     .label(cx.text("approvals.definition.retry"))
                     .on_click(cx.listener(|this, _, _, cx| this.read_owned(cx)));
@@ -117,8 +118,8 @@ impl Chooser {
             Loaded::Ready(owned) if owned.types.is_empty() => None,
             Loaded::Ready(owned) => {
                 let owned = owned.clone();
-                let change = button("change-definition")
-                    .icon(glyph("label").size(px(16.)))
+                let change = small_button("change-definition")
+                    .icon(glyph("label"))
                     .label(cx.text("approvals.definition.title"))
                     .on_click(move |_, window, cx| definition::ask(owned.clone(), window, cx));
                 Some(change.named("change-definition").into_any_element())
@@ -162,11 +163,7 @@ impl Chooser {
             .published_category
             .as_ref()
             .unwrap_or(&template.category);
-        let icon = about
-            .categories()
-            .iter()
-            .find(|one| one.id == *category)
-            .map_or("folder", |one| category_symbol(&one.icon));
+        let icon = about.icon(template);
         let named = about.category(category);
         let (id, chosen) = (template.id.clone(), template.clone());
         let word = if starred {
@@ -185,51 +182,38 @@ impl Chooser {
             cx.notify();
         }))
         .named(format!("star {name}"));
-        row()
-            .id(SharedString::from(template.id.clone()))
-            .role(Role::Button)
+        open_card(SharedString::from(template.id.clone()), cx)
             .aria_label(name.clone())
-            .relative()
-            .items_start()
             .gap(px(12.))
-            .w(px(330.))
-            .p(px(14.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(paint.outline_variant)
+            .p(px(16.))
             .pressed(paint.focus_ring)
-            .hover(|card| card.bg(paint.surface_container))
             .child(
                 row()
-                    .justify_center()
-                    .flex_none()
-                    .size(px(36.))
-                    .rounded(px(8.))
-                    .bg(paint.primary_container)
-                    .text_color(paint.on_primary_container)
-                    .child(symbol(icon).size(px(20.))),
+                    .gap(px(12.))
+                    .child(category_tile(&icon, 40., cx))
+                    .child(
+                        column()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(15.))
+                                    .line_height(px(22.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(name.clone()),
+                            )
+                            .child(quiet(named, cx)),
+                    )
+                    .child(div().self_start().child(star)),
             )
             .child(
-                column()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(2.))
-                    .child(
-                        div()
-                            .truncate()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(name.clone()),
-                    )
-                    .child(quiet(named, cx))
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .line_clamp(2)
-                            .text_ellipsis()
-                            .child(template.about(cx)),
-                    ),
+                div()
+                    .line_clamp(2)
+                    .text_ellipsis()
+                    .text_color(paint.on_surface_variant)
+                    .child(template.about(cx)),
             )
-            .child(star)
             .on_click(
                 cx.listener(move |_, _, _, cx| cx.emit(Said::Chosen(Box::new(chosen.clone())))),
             )
@@ -237,7 +221,7 @@ impl Chooser {
             .into_any_element()
     }
 
-    fn draw_groups(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_groups(&self, beside: u16, cx: &mut Context<Self>) -> AnyElement {
         let mut rest = self.found(cx);
         if rest.is_empty() {
             return empty("search", cx.text("approvals.chooser.noMatch"), None, cx)
@@ -271,18 +255,12 @@ impl Chooser {
                 .map(|one| self.draw_card(one, favorites.contains(&one.id), cx))
                 .collect();
             column()
-                .gap(px(10.))
-                .child(div().font_weight(FontWeight::BOLD).child(cx.text(title)))
-                .child(
-                    row()
-                        .flex_wrap()
-                        .items_stretch()
-                        .gap(px(12.))
-                        .children(cards),
-                )
+                .gap(px(12.))
+                .child(group_title(cx.text(title)))
+                .child(div().grid().grid_cols(beside).gap(px(16.)).children(cards))
         });
         let groups: Vec<_> = groups.collect();
-        column().gap(px(22.)).children(groups).into_any_element()
+        column().gap(px(24.)).children(groups).into_any_element()
     }
 
     fn draw_search(&self, cx: &mut Context<Self>) -> Div {
@@ -297,13 +275,15 @@ impl Chooser {
                     == id
             })
         };
-        let mut categories = vec![(None, cx.text("approvals.filter.all"))];
         let known = about.categories().iter().filter(|one| used(&one.id));
-        categories.extend(known.map(|one| (Some(one.id.clone()), SharedString::from(&one.name))));
+        let categories = known.map(|one| (one.id.clone(), SharedString::from(&one.name)));
+        let categories = categories.collect();
         let this = cx.entity();
-        let category = choice_button(
+        let category = narrow_by(
             "chooser-category",
+            cx.text("approvals.classification"),
             &self.category,
+            cx.text("approvals.filter.all"),
             categories,
             move |category, _, cx| {
                 this.update(cx, |this, cx| {
@@ -311,22 +291,20 @@ impl Chooser {
                     cx.notify();
                 });
             },
+            cx,
         );
+        let search = div().relative().child(finder(&self.search, cx));
         row()
-            .gap(px(10.))
-            .child(
-                div()
-                    .relative()
-                    .w(px(360.))
-                    .child(input(&self.search, cx))
-                    .named("find-template"),
-            )
+            .flex_none()
+            .gap(px(8.))
+            .child(search.named("find-template"))
             .child(category)
     }
 }
 
 impl Render for Chooser {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let search = self.draw_search(cx);
         let about = self.about.read(cx);
         let body = match &about.templates {
             Loaded::Waiting => waiting_rows(5).into_any_element(),
@@ -360,15 +338,7 @@ impl Render for Chooser {
                     .children(go)
                     .into_any_element()
             }
-            Loaded::Ready(_) => {
-                let groups = self.draw_groups(cx);
-                column()
-                    .gap(px(20.))
-                    .p(px(20.))
-                    .child(self.draw_search(cx))
-                    .child(groups)
-                    .into_any_element()
-            }
+            Loaded::Ready(_) => self.draw_groups(beside(window), cx),
         };
         column()
             .size_full()
@@ -379,15 +349,9 @@ impl Render for Chooser {
                             .flex_1()
                             .child(heading(cx.text("approvals.new.title"))),
                     )
+                    .child(search)
                     .children(self.draw_owned(cx)),
             )
-            .child(
-                div()
-                    .id("templates")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .child(body),
-            )
+            .child(cards("templates", page(1080.).child(body), cx))
     }
 }

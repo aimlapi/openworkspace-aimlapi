@@ -185,7 +185,7 @@ impl Render for LeaveCover {
                 .child(self.person.clone())
                 .named("cover-person");
             column()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(quiet(cx.text("approvals.cover.hint"), cx))
                 .children(self.taken.then(|| {
                     div()
@@ -200,7 +200,7 @@ impl Render for LeaveCover {
                 .child(self.scope.clone())
         });
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .p(px(12.))
             .border_1()
             .border_color(paint.outline_variant)

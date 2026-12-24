@@ -105,7 +105,7 @@ fn draw_step(step: &Step, last: bool, cx: &App) -> Div {
                 .child(
                     row()
                         .justify_center()
-                        .size(px(26.))
+                        .size(px(24.))
                         .rounded_full()
                         .bg(ground)
                         .text_color(ink)
@@ -114,7 +114,7 @@ fn draw_step(step: &Step, last: bool, cx: &App) -> Div {
                 .when(!last, |rail| {
                     rail.child(
                         div()
-                            .w(px(2.))
+                            .w(px(1.))
                             .flex_1()
                             .min_h(px(12.))
                             .bg(paint.outline_variant),
@@ -126,12 +126,12 @@ fn draw_step(step: &Step, last: bool, cx: &App) -> Div {
                 .flex_1()
                 .min_w_0()
                 .gap(px(6.))
-                .pb(px(16.))
+                .pb(px(if last { 0. } else { 20. }))
                 .child(
                     row()
                         .flex_wrap()
-                        .gap(px(8.))
-                        .min_h(px(26.))
+                        .gap_x(px(8.))
+                        .min_h(px(24.))
                         .child(
                             div()
                                 .font_weight(FontWeight::MEDIUM)
@@ -160,12 +160,12 @@ pub fn someone(id: &str, name: &str, words: Option<String>, cx: &App) -> Div {
         .max_w_full()
         .gap(px(6.))
         .h(px(28.))
-        .pl(px(3.))
-        .pr(px(10.))
+        .pl(px(4.))
+        .pr(px(12.))
         .rounded_full()
-        .bg(paint.surface_container)
+        .bg(paint.surface_container_high)
         .text_size(px(13.))
-        .child(person(id, name.to_owned(), None, 22., cx))
+        .child(person(id, name.to_owned(), None, 20., cx))
         .child(div().min_w_0().truncate().child(name.to_owned()))
         .children(words.map(|words| quiet(words, cx).min_w_0().truncate()))
 }
@@ -208,14 +208,14 @@ fn draw_decision(given: &Decision, cx: &App) -> Div {
     });
     column()
         .gap(px(4.))
-        .p(px(10.))
+        .p(px(12.))
         .rounded(px(8.))
         .bg(paint.surface_container)
         .child(
             row()
                 .flex_wrap()
                 .gap(px(8.))
-                .child(person(&given.user_id, name.clone(), None, 22., cx))
+                .child(person(&given.user_id, name.clone(), None, 24., cx))
                 .child(div().font_weight(FontWeight::MEDIUM).child(name))
                 .children(
                     given
@@ -265,7 +265,7 @@ pub fn draw_comment(comment: &Comment, cx: &App) -> Div {
     let model = comment.body.trim_start().starts_with("[AI");
     row()
         .items_start()
-        .gap(px(10.))
+        .gap(px(8.))
         .child(face)
         .child(
             column()

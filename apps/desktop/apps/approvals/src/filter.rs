@@ -1,22 +1,22 @@
 //! What narrows the list of requests down: where they come from, their state, who takes part, their category,
 //! department and template, and when they were sent.
 
-use crate::{about::About, model::Category};
+use crate::{about::About, model::Category, tone::narrow_by};
 use gpui::{
-    AppContext, Context, Div, Entity, EventEmitter, IntoElement, Render, SharedString, Styled,
-    Subscription, Window, prelude::*, px,
+    App, AppContext, Context, Div, Entity, EventEmitter, IntoElement, Render, SharedString,
+    Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     button::ButtonVariants,
     calendar::Date as Picked,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
 };
 use jiff::civil::Date;
 use ows_api::approvals as api;
 use ows_ui::{
-    Named, When, Words,
-    parts::{button, column, field, row},
-    pick::{Chosen, People, choice_button},
+    Named, Paints, When, Words,
+    parts::{row, small_button},
+    pick::{Chosen, Day, People},
 };
 
 pub const KINDS: [&str; 6] = ["template", "file", "flow", "access", "agent", "definition"];
@@ -53,7 +53,7 @@ impl EventEmitter<Narrowed> for Filter {}
 impl Filter {
     pub fn new(about: Entity<About>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let hint = cx.text("approvals.filter.personPlaceholder");
-        let person = cx.new(|cx| People::new(hint, window, cx).one());
+        let person = cx.new(|cx| People::new(hint, window, cx).one().inline());
         let from = cx.new(|cx| DatePickerState::new(window, cx));
         let to = cx.new(|cx| DatePickerState::new(window, cx));
         let heard = [
@@ -189,20 +189,15 @@ impl Filter {
         cx: &mut Context<Self>,
     ) -> Div {
         let this = cx.entity();
-        let mut all = vec![(None, cx.text("approvals.filter.all"))];
-        all.extend(
-            choices
-                .into_iter()
-                .map(|(value, label)| (Some(value), label)),
-        );
-        let button = choice_button(id, value, all, move |value, _, cx| {
+        let chosen = move |value, _: &mut Window, cx: &mut App| {
             this.update(cx, |this, cx| {
                 chosen(this, value);
                 cx.emit(Narrowed);
                 cx.notify();
             });
-        });
-        field(cx.text(label), button, cx)
+        };
+        let all = cx.text("approvals.filter.all");
+        narrow_by(id, cx.text(label), value, all, choices, chosen, cx)
     }
 }
 
@@ -252,105 +247,110 @@ impl Render for Filter {
         let (kind, state) = (self.kind, self.state);
         let grouping = merged.then(|| {
             let this = cx.entity();
-            let choices = vec![
-                (false, cx.text("approvals.combined")),
-                (true, cx.text("approvals.original")),
-            ];
-            let button = choice_button(
+            let about = cx.text("approvals.grouping");
+            narrow_by(
                 "filter-grouping",
-                &self.original,
-                choices,
+                about,
+                &self.original.then_some(true),
+                cx.text("approvals.combined"),
+                vec![(true, cx.text("approvals.original"))],
                 move |original, _, cx| {
                     this.update(cx, |this, cx| {
-                        this.original = original;
+                        this.original = original.unwrap_or_default();
                         cx.emit(Narrowed);
                         cx.notify();
                     });
                 },
-            );
-            field(cx.text("approvals.grouping"), button, cx)
+                cx,
+            )
         });
         let date = |name: &'static str,
                     label: &str,
                     state: &Entity<DatePickerState>,
                     cx: &mut Context<Self>| {
-            let picker = DatePicker::new(state)
+            let picker = Day::new(state)
+                .small()
                 .cleanable(true)
-                .placeholder(cx.text("approvals.filter.anyDay"));
-            field(
-                cx.text(label),
-                row().relative().w(px(170.)).child(picker).named(name),
-                cx,
-            )
+                .accessibility_label(cx.text(label))
+                .placeholder(cx.text(label));
+            div()
+                .relative()
+                .flex_none()
+                .w(px(136.))
+                .child(picker)
+                .named(name)
         };
         let some = self.count(cx) > 0;
-        column()
-            .gap(px(10.))
-            .child(
-                row()
-                    .flex_wrap()
-                    .items_start()
-                    .gap(px(10.))
-                    .child(self.draw_choice(
-                        "filter-kind",
-                        "approvals.filter.kind",
-                        &kind,
-                        kinds,
-                        |this, kind| this.kind = kind,
-                        cx,
-                    ))
-                    .child(self.draw_choice(
-                        "filter-state",
-                        "approvals.filter.state",
-                        &state,
-                        states.into(),
-                        |this, state| this.state = state,
-                        cx,
-                    ))
-                    .child(self.draw_choice(
-                        "filter-template",
-                        "approvals.filter.template",
-                        &self.template,
-                        templates,
-                        |this, id| this.template = id,
-                        cx,
-                    ))
-                    .child(self.draw_choice(
-                        "filter-category",
-                        "approvals.classification",
-                        &self.category,
-                        categories,
-                        |this, id| this.category = id,
-                        cx,
-                    ))
-                    .child(self.draw_choice(
-                        "filter-department",
-                        "approvals.department",
-                        &self.department,
-                        departments,
-                        |this, id| this.department = id,
-                        cx,
-                    ))
-                    .children(grouping)
-                    .child(date("filter-from", "approvals.filter.from", &self.from, cx))
-                    .child(date("filter-to", "approvals.filter.to", &self.to, cx)),
-            )
+        row()
+            .flex_wrap()
+            .gap(px(8.))
+            .child(self.draw_choice(
+                "filter-kind",
+                "approvals.filter.kind",
+                &kind,
+                kinds,
+                |this, kind| this.kind = kind,
+                cx,
+            ))
+            .child(self.draw_choice(
+                "filter-state",
+                "approvals.filter.state",
+                &state,
+                states.into(),
+                |this, state| this.state = state,
+                cx,
+            ))
+            .child(self.draw_choice(
+                "filter-template",
+                "approvals.filter.template",
+                &self.template,
+                templates,
+                |this, id| this.template = id,
+                cx,
+            ))
+            .child(self.draw_choice(
+                "filter-category",
+                "approvals.classification",
+                &self.category,
+                categories,
+                |this, id| this.category = id,
+                cx,
+            ))
+            .child(self.draw_choice(
+                "filter-department",
+                "approvals.department",
+                &self.department,
+                departments,
+                |this, id| this.department = id,
+                cx,
+            ))
+            .children(grouping)
+            .child(date("filter-from", "approvals.filter.from", &self.from, cx))
+            .child(date("filter-to", "approvals.filter.to", &self.to, cx))
             .children((!self.counts).then(|| {
-                let person = gpui::div().flex_1().child(self.person.clone());
-                field(
-                    cx.text("approvals.filter.person"),
-                    row().relative().child(person).named("filter-person"),
-                    cx,
-                )
+                frame(cx)
+                    .w(px(240.))
+                    .child(div().flex_1().min_w_0().child(self.person.clone()))
+                    .named("filter-person")
             }))
             .children(some.then(|| {
-                row().child(
-                    button("clear-filters")
-                        .ghost()
-                        .label(cx.text("approvals.filter.clear"))
-                        .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)))
-                        .named("clear-filters"),
-                )
+                small_button("clear-filters")
+                    .ghost()
+                    .label(cx.text("approvals.filter.clear"))
+                    .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)))
+                    .named("clear-filters")
             }))
     }
+}
+
+/// The line around a field of the toolbar, which is as high as the buttons beside it.
+fn frame(cx: &App) -> Div {
+    row()
+        .relative()
+        .flex_none()
+        .h(px(28.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(cx.paint().line())
+        .text_size(px(13.))
 }

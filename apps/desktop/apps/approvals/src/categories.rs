@@ -5,22 +5,22 @@ use crate::{
     about::About,
     chooser::category_symbol,
     model::{Category, CategoryChange},
+    tone::{cards, category_tile},
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Selectable, button::ButtonVariants, input::InputState, scroll::ScrollableElement,
-};
+use gpui_component::{Disableable, Selectable, button::ButtonVariants, input::InputState};
 use ows_api::approvals as api;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
     parts::{
-        Ask, button, column, confirm, failed, field, glyph, heading, icon_button, input, main_head,
-        quiet, row, small_button, symbol, toast, toast_problem, waiting_rows,
+        Ask, card, column, confirm, failed, field, glyph, heading, icon_button, input, main_head,
+        quiet, row, small_button, toast, toast_problem, waiting_rows,
     },
     pick::choice_button,
+    pieces::page,
 };
 
 const ICONS: [&str; 10] = [
@@ -58,7 +58,7 @@ impl Render for Fields {
             .child(input(&self.name, cx))
             .named("category-name");
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(cx.text("approvals.catalog.name"), name, cx))
             .child(field(
                 cx.text("approvals.catalog.icon"),
@@ -218,7 +218,7 @@ impl Categories {
         ask.open(
             move |_, cx| {
                 column()
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .child(div().child(lead.clone()))
                     .child(drawn.clone())
                     .text_color(cx.paint().on_surface)
@@ -331,6 +331,8 @@ impl Categories {
                 };
                 row()
                     .gap(px(4.))
+                    .opacity(0.)
+                    .group_hover("category", |acts| acts.opacity(1.))
                     .child(step("arrow_upward", up, "up", first, cx))
                     .child(step("arrow_downward", down, "down", last, cx))
                     .child(
@@ -373,30 +375,18 @@ impl Categories {
                             .named(format!("switch {name}")),
                     )
             });
-        let ground = if category.enabled {
-            paint.primary_container
-        } else {
-            paint.surface_container_high
-        };
-        let ink = if category.enabled {
-            paint.on_primary_container
-        } else {
-            paint.on_surface_variant
-        };
         row()
+            .group("category")
             .gap(px(12.))
+            .px(px(16.))
             .py(px(10.))
-            .border_b_1()
-            .border_color(paint.outline_variant)
+            .when(at + 1 < all.len(), |line| {
+                line.border_b_1().border_color(paint.divider_soft)
+            })
+            .hover(|line| line.bg(paint.state_hover))
             .child(
-                row()
-                    .flex_none()
-                    .justify_center()
-                    .size(px(36.))
-                    .rounded(px(8.))
-                    .bg(ground)
-                    .text_color(ink)
-                    .child(symbol(category_symbol(&category.icon)).size(px(20.))),
+                category_tile(&category.icon, 36., cx)
+                    .when(!category.enabled, |tile| tile.opacity(0.5)),
             )
             .child(
                 column()
@@ -430,23 +420,25 @@ impl Render for Categories {
                 let lines: Vec<_> = (0..all.len())
                     .map(|at| self.draw_category(at, &all, cx))
                     .collect();
-                column().children(lines).into_any_element()
+                card(cx)
+                    .overflow_hidden()
+                    .children(lines)
+                    .into_any_element()
             }
         };
-        let create = button("new-category")
+        let create = small_button("new-category")
             .primary()
             .icon(glyph("add"))
             .label(cx.text("approvals.catalog.create"))
             .disabled(self.busy)
             .on_click(cx.listener(|this, _, window, cx| this.write(None, window, cx)))
             .named("new-category");
-        let page = column()
-            .max_w(px(820.))
-            .mx_auto()
-            .gap(px(12.))
-            .p(px(20.))
-            .pb(px(88.))
-            .child(quiet(cx.text("approvals.catalog.lead"), cx))
+        let page = page(860.)
+            .child(
+                div()
+                    .text_color(cx.paint().on_surface_variant)
+                    .child(cx.text("approvals.catalog.lead")),
+            )
             .child(body)
             .child(quiet(cx.text("approvals.catalog.history"), cx));
         column()
@@ -460,13 +452,6 @@ impl Render for Categories {
                     )
                     .child(create),
             )
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().size_full().overflow_y_scrollbar().child(page))
-                    .named("categories-page"),
-            )
+            .child(cards("categories-page", page, cx))
     }
 }

@@ -8,13 +8,103 @@ use gpui::{
 use gpui_component::{
     Selectable,
     button::{Button, ButtonVariants},
+    tooltip::Tooltip,
 };
+use jiff::{ToSpan, civil::Date};
 use ows_ui::{
     Named, Paints, When, Words,
     money::number,
-    parts::{banner, button, column, glyph, icon_button, quiet, row, small_button},
+    parts::{banner, card, column, empty, glyph, icon_button, quiet, row, small_button},
     pick::choice_button,
+    pieces::{list_head, soft_tile, tab, tabs},
 };
+
+/// How many bars the days take at most. A longer time has several days in each.
+const BARS: i32 = 62;
+
+/// How much was asked on each day of the report.
+fn draw_days(report: &Report, cx: &App) -> Option<Div> {
+    let paint = cx.paint();
+    let day = |ms: i64| cx.clock().at(ms).date();
+    let (first, last) = (day(report.date_from), day(report.date_to));
+    let days = first.until(last).ok()?.get_days() + 1;
+    if days < 2 || report.trend.is_empty() {
+        return None;
+    }
+    let step = (days + BARS - 1) / BARS;
+    let mut sums = vec![0; ((days + step - 1) / step) as usize];
+    for one in &report.trend {
+        let Ok(date) = one.id.parse::<Date>() else {
+            continue;
+        };
+        let at = first.until(date).ok()?.get_days() / step;
+        if let Some(sum) = usize::try_from(at).ok().and_then(|at| sums.get_mut(at)) {
+            *sum += one.total;
+        }
+    }
+    let most = sums.iter().copied().max().unwrap_or(0).max(1);
+    let bars = sums.into_iter().enumerate().map(|(at, sum)| {
+        let from = first
+            .checked_add((at as i32 * step).days())
+            .unwrap_or(first);
+        let words = format!(
+            "{} \u{b7} {}",
+            cx.clock().date_of(from),
+            number(sum as f64, 0)
+        );
+        // A day without requests keeps its place on the line.
+        let bar = div()
+            .w_full()
+            .max_w(px(24.))
+            .mx_auto()
+            .rounded_t(px(4.))
+            .map(|bar| {
+                if sum == 0 {
+                    bar.h(px(2.)).bg(paint.surface_container_highest)
+                } else {
+                    bar.h(relative(sum as f32 / most as f32)).bg(paint.primary)
+                }
+            });
+        column()
+            .id(("day", at))
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .justify_end()
+            .rounded(px(4.))
+            .hover(|day| day.bg(paint.state_hover))
+            .tooltip(move |window, cx| Tooltip::new(words.clone()).build(window, cx))
+            .child(bar)
+    });
+    let bars: Vec<_> = bars.collect();
+    Some(
+        card(cx)
+            .p(px(16.))
+            .gap(px(12.))
+            .child(
+                row()
+                    .justify_between()
+                    .child(crate::tone::group_title(cx.text("approvals.report.trend")))
+                    .child(quiet(number(most as f64, 0), cx)),
+            )
+            .child(
+                row()
+                    .h(px(112.))
+                    .items_stretch()
+                    .gap(px(2.))
+                    .border_t_1()
+                    .border_b_1()
+                    .border_color(paint.divider_soft)
+                    .children(bars),
+            )
+            .child(
+                row()
+                    .justify_between()
+                    .child(quiet(cx.clock().date_of(first), cx))
+                    .child(quiet(cx.clock().date_of(last), cx)),
+            ),
+    )
+}
 
 impl Analytics {
     fn draw_controls(&self, report: &Report, cx: &mut Context<Self>) -> Div {
@@ -73,7 +163,7 @@ impl Analytics {
             .flex_wrap()
             .gap(px(12.))
             .child(
-                button("report-filters")
+                small_button("report-filters")
                     .icon(glyph("filter_list"))
                     .label(word)
                     .selected(self.open)
@@ -89,41 +179,46 @@ impl Analytics {
 
     fn draw_numbers(&self, total: &Measure, cx: &App) -> Div {
         let paint = cx.paint();
+        let count = |value: i64| SharedString::from(number(value as f64, 0));
+        // What is late is red only while something is.
+        let late = if total.overdue > 0 {
+            paint.error
+        } else {
+            paint.on_surface_variant
+        };
         let numbers = [
-            (
-                "approvals.report.total",
-                number(total.total as f64, 0).into(),
-            ),
-            (
-                "approvals.report.pending",
-                number(total.pending as f64, 0).into(),
-            ),
-            (
-                "approvals.report.overdue",
-                number(total.overdue as f64, 0).into(),
-            ),
-            ("approvals.report.average", average(total, cx)),
+            ("total", "approval", paint.primary, count(total.total)),
+            ("pending", "schedule", paint.warning, count(total.pending)),
+            ("overdue", "event_busy", late, count(total.overdue)),
+            ("average", "tune", paint.success, average(total, cx)),
         ];
-        let cards = numbers.map(|(word, value): (&str, SharedString)| {
-            column()
+        let cards = numbers.map(|(word, icon, color, value)| {
+            card(cx)
                 .flex_1()
-                .min_w(px(130.))
-                .gap(px(4.))
-                .p(px(14.))
-                .rounded(px(10.))
-                .bg(paint.surface_container)
-                .child(quiet(cx.text(word), cx))
+                .min_w(px(180.))
+                .flex_row()
+                .items_center()
+                .gap(px(12.))
+                .p(px(16.))
+                .child(soft_tile(icon, color, 40., cx))
                 .child(
-                    div()
-                        .text_size(px(22.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(value),
+                    column()
+                        .min_w_0()
+                        .child(quiet(cx.text(&format!("approvals.report.{word}")), cx))
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(20.))
+                                .line_height(px(28.))
+                                .font_weight(FontWeight::BOLD)
+                                .child(value),
+                        ),
                 )
         });
         row()
             .items_stretch()
             .flex_wrap()
-            .gap(px(12.))
+            .gap(px(16.))
             .children(cards)
     }
     /// What stands out: the step with the most that is late, and the template that comes back most.
@@ -175,20 +270,14 @@ impl Analytics {
         let paint = cx.paint();
         let rows = report.group(self.group);
         if rows.is_empty() {
-            return div()
-                .py(px(20.))
-                .child(quiet(cx.text("approvals.report.empty"), cx))
+            return empty("bar_chart", cx.text("approvals.report.empty"), None, cx)
                 .into_any_element();
         }
         let most = rows.iter().map(|row| row.total).max().unwrap_or(1).max(1);
         let cell = |text: SharedString| div().w(px(96.)).flex_none().text_right().child(text);
         let head = ["total", "pending", "rate", "returned", "average"]
             .map(|word| cell(cx.text(&format!("approvals.report.{word}"))));
-        let head = row()
-            .gap(px(10.))
-            .h(px(32.))
-            .text_size(px(12.))
-            .text_color(paint.on_surface_variant)
+        let head = list_head(cx)
             .child(div().flex_1().child(cx.text("approvals.report.name")))
             .children(head);
         let lines = rows.iter().enumerate().map(|(at, one)| {
@@ -223,20 +312,24 @@ impl Analytics {
             let bar = div()
                 .h(px(4.))
                 .w_full()
-                .rounded(px(2.))
+                .max_w(px(360.))
+                .rounded_full()
                 .bg(paint.surface_container_high)
                 .child(
                     div()
                         .h_full()
-                        .rounded(px(2.))
+                        .rounded_full()
                         .bg(paint.primary)
                         .w(relative(one.total as f32 / most as f32)),
                 );
             row()
-                .gap(px(10.))
-                .py(px(8.))
-                .border_t_1()
-                .border_color(paint.outline_variant)
+                .gap(px(12.))
+                .px(px(16.))
+                .py(px(10.))
+                .when(at > 0, |line| {
+                    line.border_t_1().border_color(paint.divider_soft)
+                })
+                .hover(|line| line.bg(paint.state_hover))
                 .child(
                     column()
                         .flex_1()
@@ -253,10 +346,7 @@ impl Analytics {
 
     pub(super) fn draw_report(&self, report: &Report, cx: &mut Context<Self>) -> Div {
         let groups = GROUPS.map(|(group, word)| {
-            small_button(word)
-                .ghost()
-                .label(cx.text(word))
-                .selected(self.group == group)
+            tab(word, cx.text(word), self.group == group, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.group = group;
                     cx.notify();
@@ -275,9 +365,22 @@ impl Analytics {
             .children(self.open.then(|| self.filter.clone()))
             .child(self.draw_numbers(&report.total, cx))
             .children(self.draw_advice(report, cx))
-            .child(row().flex_wrap().gap(px(4.)).children(groups))
-            .child(quiet(cx.text(hint), cx))
-            .child(self.draw_lines(report, cx))
-            .child(quiet(cx.text("approvals.report.note"), cx))
+            .children(draw_days(report, cx))
+            .child(
+                card(cx)
+                    .overflow_hidden()
+                    .child(tabs(cx).children(groups))
+                    .child(self.draw_lines(report, cx))
+                    .child(
+                        column()
+                            .px(px(16.))
+                            .py(px(12.))
+                            .gap(px(2.))
+                            .border_t_1()
+                            .border_color(cx.paint().divider_soft)
+                            .child(quiet(cx.text(hint), cx))
+                            .child(quiet(cx.text("approvals.report.note"), cx)),
+                    ),
+            )
     }
 }

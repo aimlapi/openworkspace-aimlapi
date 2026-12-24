@@ -376,7 +376,7 @@ impl Render for Materials {
         let access = (self.choosing && !self.is_empty())
             .then(|| quiet(cx.text("approvals.materials.access"), cx));
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .children(group(
                 "approvals.materials.files",
                 self.files.len(),

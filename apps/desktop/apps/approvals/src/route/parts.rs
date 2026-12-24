@@ -388,7 +388,7 @@ impl Designer {
             _ => None,
         };
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(
                 row()
                     .items_start()
@@ -502,7 +502,7 @@ impl Designer {
                     cx,
                 );
                 column()
-                    .gap(px(10.))
+                    .gap(px(8.))
                     .child(
                         row()
                             .items_start()
@@ -514,7 +514,7 @@ impl Designer {
             }
         };
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(field(cx.text("approvals.designer.stopRule"), button, cx))
             .child(quiet(cx.text(&format!("approvals.author.{kind}")), cx))
             .child(detail)

@@ -7,6 +7,7 @@ use crate::{
         AgentDelegation, AgentDelegationList, AgentDelegationSet, Delegate, DelegateGet,
         DelegateSet,
     },
+    tone::cards,
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString,
@@ -17,9 +18,8 @@ use gpui_component::{
     button::{Button, ButtonVariants},
     calendar::Date as Picked,
     checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
     input::{InputEvent, InputState},
-    scroll::ScrollableElement,
 };
 use jiff::{ToSpan, civil::Date};
 use ows_api::approvals as api;
@@ -28,10 +28,11 @@ use ows_ui::{
     money::money,
     open,
     parts::{
-        button, column, confirm, failed, field, heading, input, main_head, pointed, quiet, row,
-        small_button, toast, toast_problem, waiting_rows,
+        button, column, confirm, failed, field, heading, input, main_head, part, pointed, quiet,
+        row, small_button, toast, toast_problem, waiting_rows,
     },
-    pick::{Chosen, People, Someone, choice_button},
+    pick::{Chosen, Day, People, Someone, choice_button},
+    pieces::page,
 };
 
 pub struct Delegations {
@@ -365,7 +366,7 @@ impl Delegations {
             div()
                 .relative()
                 .w(px(200.))
-                .child(DatePicker::new(state).disabled(self.busy))
+                .child(Day::new(state).disabled(self.busy))
                 .named(name)
         };
         let clear = away.map(|_| {
@@ -470,7 +471,7 @@ impl Delegations {
             .named("agent-currency");
         Some(
             column()
-                .gap(px(14.))
+                .gap(px(16.))
                 .child(field(
                     cx.text("approvals.new.template"),
                     row().child(template),
@@ -546,10 +547,10 @@ impl Delegations {
         let words = rights.chain(most).collect::<Vec<_>>().join(" \u{b7} ");
         let id = one.template_id.clone();
         row()
-            .gap(px(10.))
-            .py(px(8.))
+            .gap(px(12.))
+            .py(px(10.))
             .border_t_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider_soft)
             .child(
                 column()
                     .flex_1()
@@ -599,62 +600,25 @@ impl Delegations {
     }
 }
 
-/// A part of the page: what it is, what it means, and its fields.
-fn part(
-    title: SharedString,
-    lead: SharedString,
-    body: AnyElement,
-    cx: &Context<Delegations>,
-) -> Div {
-    let paint = cx.paint();
-    column()
-        .gap(px(14.))
-        .p(px(18.))
-        .border_1()
-        .border_color(paint.outline_variant)
-        .rounded(px(10.))
-        .child(
-            column()
-                .gap(px(4.))
-                .child(div().font_weight(FontWeight::BOLD).child(title))
-                .child(quiet(lead, cx)),
-        )
-        .child(body)
-}
-
 impl Render for Delegations {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (away, agent) = (self.draw_away(cx), self.draw_agent(cx));
         let away = part(
             cx.text("approvals.delegation.awayTab"),
-            cx.text("approvals.delegation.awayHelp"),
+            Some(cx.text("approvals.delegation.awayHelp")),
             away,
             cx,
         );
         let agent = part(
             cx.text("approvals.delegation.agentTab"),
-            cx.text("approvals.delegation.agentHelp"),
+            Some(cx.text("approvals.delegation.agentHelp")),
             agent,
             cx,
         );
-        let body = column()
-            .max_w(px(680.))
-            .mx_auto()
-            .gap(px(20.))
-            .p(px(20.))
-            .pb(px(88.))
-            .child(away)
-            .child(agent);
+        let body = page(728.).child(away).child(agent);
         column()
             .size_full()
             .child(main_head(cx).child(heading(cx.text("approvals.delegation.title"))))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().size_full().overflow_y_scrollbar().child(body))
-                    .named("delegations-page"),
-            )
+            .child(cards("delegations-page", body, cx))
     }
 }

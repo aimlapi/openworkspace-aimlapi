@@ -2,13 +2,14 @@
 //! version that was read, so that a decision never lands on something newer.
 
 use crate::model::HubItem;
-use gpui::{AnyElement, App, AppContext, Context, Entity, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, AppContext, Context, Entity, FontWeight, Window, div, prelude::*, px};
 use gpui_component::input::InputState;
 use ows_api::{Capability, Value, approvals::RequestDecide};
 use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{Ask, column, field, input, quiet, row, symbol},
+    parts::{Ask, column, field, input, quiet, row},
+    pieces::{app_color, soft_tile},
 };
 use serde_json::json;
 
@@ -119,20 +120,28 @@ pub fn ask_with<V: 'static>(
 
 fn draw_question(title: &str, lead: &str, note: &Entity<InputState>, cx: &App) -> AnyElement {
     column()
-        .gap(px(14.))
+        .gap(px(16.))
         .child(
             row()
-                .gap(px(8.))
-                .p(px(10.))
+                .gap(px(12.))
+                .p(px(12.))
                 .rounded(px(8.))
                 .bg(cx.paint().surface_container)
-                .child(symbol("approval").size(px(18.)))
-                .child(div().min_w_0().child(title.to_owned())),
+                .child(soft_tile("approval", app_color("approvals"), 32., cx))
+                .child(
+                    div()
+                        .min_w_0()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(title.to_owned()),
+                ),
         )
         .child(quiet(lead.to_owned(), cx))
         .child(field(
             cx.text("approvals.detail.decisionComment"),
-            div().relative().child(input(note, cx)).named("decision-note"),
+            div()
+                .relative()
+                .child(input(note, cx))
+                .named("decision-note"),
             cx,
         ))
         .into_any_element()

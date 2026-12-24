@@ -235,7 +235,7 @@ impl Definition {
         });
         let ticks: Vec<_> = ticks.collect();
         (!ticks.is_empty()).then(|| {
-            let ticks = row().flex_wrap().gap(px(14.)).children(ticks);
+            let ticks = row().flex_wrap().gap(px(16.)).children(ticks);
             field(cx.text("approvals.definition.watch"), ticks, cx).into_any_element()
         })
     }
@@ -288,7 +288,7 @@ impl Render for Definition {
         );
         let notice = banner("verified_user", cx.text("approvals.definition.notice"), cx);
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(notice.rounded(px(8.)))
             .child(field(
                 cx.text("approvals.definition.type"),

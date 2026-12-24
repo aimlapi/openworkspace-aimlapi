@@ -89,7 +89,7 @@ pub fn show(request: Request, window: &mut Window, cx: &mut App) {
                 column()
                     .id("linked-request")
                     .relative()
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .max_h(px(420.))
                     .overflow_y_scroll()
                     .child(quiet(words.join(" \u{b7} "), cx))
@@ -199,9 +199,9 @@ impl Linked {
             .role(Role::CheckBox)
             .relative()
             .flex_none()
-            .gap(px(10.))
+            .gap(px(8.))
             .px(px(10.))
-            .py(px(7.))
+            .py(px(8.))
             .rounded(px(6.))
             .pressed(paint.focus_ring)
             .map(|line| {
@@ -296,7 +296,7 @@ impl Render for Linked {
             });
         });
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(
                 row()
                     .gap(px(8.))

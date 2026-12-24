@@ -1,16 +1,17 @@
 //! How a request is drawn while it is written: the form on the left and its way on the right.
 
 use super::{Of, Paper, Said};
-use crate::preview;
-use gpui::{
-    AnyElement, App, Context, Div, FontWeight, IntoElement, Render, Window, div, prelude::*, px,
+use crate::{
+    preview,
+    tone::{category_tile, group_title},
 };
+use gpui::{AnyElement, App, Context, Div, IntoElement, Render, Window, div, prelude::*, px};
 use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
 use ows_ui::{
     Loaded, Named, Off, Paints, Words,
     parts::{
         button, chip, column, failed, field, heading, icon_button, input, main_head, quiet, row,
-        waiting_rows,
+        small_button, waiting_rows,
     },
 };
 
@@ -31,6 +32,7 @@ impl Paper {
                 .named("leave-paper"),
             )
             .child(div().flex_1().min_w_0().child(heading(title)))
+            .children(self.draw_kept(cx))
     }
     fn draw_kept(&self, cx: &mut Context<Self>) -> Option<Div> {
         let word = if self.restored {
@@ -40,16 +42,13 @@ impl Paper {
         };
         let kept = self.project.is_none() && matches!(self.of, Of::New(_));
         (self.dirty && kept).then(|| {
-            row()
-                .justify_between()
-                .child(quiet(cx.text(word), cx))
-                .child(
-                    button("discard")
-                        .ghost()
-                        .label(cx.text("approvals.chooser.discard"))
-                        .on_click(cx.listener(|this, _, window, cx| this.discard(window, cx)))
-                        .named("discard"),
-                )
+            row().gap(px(4.)).child(quiet(cx.text(word), cx)).child(
+                small_button("discard")
+                    .ghost()
+                    .label(cx.text("approvals.chooser.discard"))
+                    .on_click(cx.listener(|this, _, window, cx| this.discard(window, cx)))
+                    .named("discard"),
+            )
         })
     }
     fn draw_about(&self, cx: &App) -> Option<Div> {
@@ -69,11 +68,19 @@ impl Paper {
             cx,
         );
         let about = template.about(cx);
+        let icon = self.about.read(cx).icon(template);
         Some(
-            column()
-                .gap(px(4.))
-                .children((!about.is_empty()).then(|| div().child(about)))
-                .child(category),
+            row()
+                .gap(px(12.))
+                .child(category_tile(&icon, 40., cx))
+                .child(
+                    column()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(2.))
+                        .children((!about.is_empty()).then(|| div().child(about)))
+                        .child(category),
+                ),
         )
     }
     fn draw_preview(&self, cx: &mut Context<Self>) -> Div {
@@ -110,18 +117,14 @@ impl Paper {
             .h_full()
             .border_l_1()
             .border_color(paint.outline_variant)
-            .bg(paint.surface_container)
+            .bg(paint.surface_container_low)
             .child(
                 row()
                     .flex_none()
                     .justify_between()
                     .px(px(16.))
-                    .h(px(44.))
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .child(cx.text("approvals.preview.title")),
-                    )
+                    .h(px(48.))
+                    .child(group_title(cx.text("approvals.preview.title")))
                     .children(version),
             )
             .child(
@@ -187,9 +190,9 @@ impl Render for Paper {
         let form = column()
             .max_w(px(720.))
             .mx_auto()
-            .gap(px(18.))
-            .p(px(20.))
-            .children(self.draw_kept(cx))
+            .gap(px(20.))
+            .px(px(24.))
+            .py(px(20.))
             .children(self.draw_about(cx))
             .child(field(cx.text("approvals.new.customTitle"), title, cx))
             .child(self.form.clone())
@@ -219,6 +222,7 @@ impl Render for Paper {
                         .child(
                             row()
                                 .flex_none()
+                                .flex_row_reverse()
                                 .gap(px(8.))
                                 .px(px(16.))
                                 .py(px(10.))

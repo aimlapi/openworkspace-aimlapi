@@ -11,10 +11,10 @@ use gpui::{
     SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     calendar::Date as Picked,
     checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
     input::{InputEvent, InputState},
     radio::Radio,
 };
@@ -23,6 +23,7 @@ use ows_ui::{
     Named, Paints, Words,
     money::{money, number},
     parts::{column, glyph, icon_button, quiet, row, small_button, small_input},
+    pick::Day,
 };
 use serde_json::{Map, json};
 
@@ -173,7 +174,7 @@ impl Render for Lines {
                 let name = format!("cell {} {}", column.label, at + 1);
                 let shown = match cell {
                     Cell::Line(line) => small_input(line, cx).into_any_element(),
-                    Cell::Day(day) => DatePicker::new(day).small().into_any_element(),
+                    Cell::Day(day) => Day::new(day).small().into_any_element(),
                 };
                 div().relative().flex_1().min_w_0().child(shown).named(name)
             });

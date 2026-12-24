@@ -7,24 +7,24 @@ use crate::{
     about::About,
     filter::{Filter, Narrowed},
     model::{Measure, Preset, Report, ReportGet, ReportSave},
+    tone::cards,
 };
 use Group::*;
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, button::ButtonVariants, input::InputState, scroll::ScrollableElement,
-};
+use gpui_component::{Disableable, button::ButtonVariants, input::InputState};
 use ows_api::approvals as api;
 use ows_ui::{
-    Calls, Loaded, Named, When, Words, files,
+    Calls, Loaded, Named, Paints, When, Words, files,
     money::number,
     parts::{
-        Ask, button, column, confirm, failed, field, glyph, heading, input, main_head, quiet, row,
-        toast_problem, waiting_rows,
+        Ask, column, confirm, failed, field, glyph, heading, input, main_head, quiet, row,
+        small_button, toast_problem, waiting_rows,
     },
     pick::choice_button,
+    pieces::page,
 };
 
 /// Asks for the list of the requests a line counted.
@@ -412,7 +412,7 @@ impl Render for Fields {
             .child(input(&self.name, cx))
             .named("report-name");
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(cx.text("approvals.report.title"), name, cx))
             .child(field(
                 cx.text("approvals.report.digest"),
@@ -466,21 +466,20 @@ impl Render for Analytics {
             Loaded::Ready(report) => self.draw_report(report, cx).into_any_element(),
         };
         self.report = report;
-        let page = column()
-            .max_w(px(1000.))
-            .mx_auto()
-            .gap(px(14.))
-            .p(px(20.))
-            .pb(px(88.))
-            .child(quiet(cx.text("approvals.report.lead"), cx))
+        let page = page(1080.)
+            .child(
+                div()
+                    .text_color(cx.paint().on_surface_variant)
+                    .child(cx.text("approvals.report.lead")),
+            )
             .child(body);
-        let export = button("export")
+        let export = small_button("export")
             .icon(glyph("download"))
             .label(cx.text("approvals.report.export"))
             .disabled(!there)
             .on_click(cx.listener(|this, _, window, cx| this.export(window, cx)))
             .named("export");
-        let save = button("save-report")
+        let save = small_button("save-report")
             .primary()
             .label(cx.text("approvals.report.save"))
             .disabled(!there)
@@ -498,14 +497,7 @@ impl Render for Analytics {
                     .child(export)
                     .child(save),
             )
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().size_full().overflow_y_scrollbar().child(page))
-                    .named("analytics-page"),
-            )
+            .child(cards("analytics-page", page, cx))
     }
 }
 

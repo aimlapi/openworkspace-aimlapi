@@ -188,7 +188,7 @@ impl Designer {
         let ticks =
             ticks.map(|(path, word)| self.tick(path, cx.text(word), is_on(&self.design, path), cx));
         let body = column()
-            .gap(px(14.))
+            .gap(px(16.))
             .children(choices)
             .child(
                 row()
@@ -274,7 +274,7 @@ impl Designer {
             .gap(px(12.))
             .child(
                 row()
-                    .gap(px(10.))
+                    .gap(px(8.))
                     .child(div().child(name))
                     .child(choose)
                     .children(clear),
@@ -368,7 +368,7 @@ impl Designer {
             .into_iter()
             .map(|words| div().child(format!("\u{2022} {words}")));
         let body = column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(field(cx.text("approvals.routing.compare"), choose, cx))
             .children(same)
             .child(column().gap(px(4.)).children(changes));

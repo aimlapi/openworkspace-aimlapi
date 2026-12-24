@@ -179,14 +179,14 @@ impl Render for Look {
                 .is_empty()
                 .then(|| draw_design(review, &self.names, cx));
             column()
-                .gap(px(14.))
+                .gap(px(16.))
                 .child(draw_findings(review, cx))
                 .children(design)
                 .child(quiet(version, cx))
         });
         let wait = (self.review.is_none() && self.error.is_none()).then(|| waiting(cx));
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .children(wait)
             .children(problem(&self.error, cx))
             .children(review)
@@ -425,7 +425,7 @@ impl Render for Trial {
                     .named("trial-result")
             });
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(quiet(cx.text("approvals.author.testHelp"), cx))
             .children(problem(&self.error, cx))
             .children(findings)

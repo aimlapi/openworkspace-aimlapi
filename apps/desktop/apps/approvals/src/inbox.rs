@@ -48,6 +48,8 @@ pub struct Inbox {
     chosen: Option<BTreeSet<String>>,
     open: Option<String>,
     busy: bool,
+    /// Whether there is room for columns.
+    roomy: bool,
     turn: usize,
     focus: FocusHandle,
     scroll: ScrollHandle,
@@ -60,9 +62,9 @@ pub fn state_colors(state: &str, paint: &Paint) -> (gpui::Hsla, gpui::Hsla) {
     match state {
         "pending" | "active" => (paint.warning_container, paint.on_warning_container),
         "approved" | "auto_passed" | "published" => {
-            (paint.primary_container, paint.on_primary_container)
+            (paint.success_container, paint.on_success_container)
         }
-        "declined" | "expired" => (paint.error.opacity(0.14), paint.error),
+        "declined" | "expired" => (paint.error_container, paint.on_error_container),
         _ => (paint.surface_container_high, paint.on_surface_variant),
     }
 }
@@ -98,7 +100,7 @@ pub fn stages(progress: &Progress, cx: &App) -> Div {
     });
     column()
         .gap(px(4.))
-        .child(row().gap(px(3.)).max_w(px(240.)).children(dots))
+        .child(row().gap(px(4.)).max_w(px(240.)).children(dots))
         .child(row().gap(px(8.)).child(quiet(stage, cx)).children(votes))
 }
 
@@ -132,6 +134,7 @@ impl Inbox {
             chosen: None,
             open: None,
             busy: false,
+            roomy: true,
             turn: 0,
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
@@ -422,11 +425,13 @@ impl Inbox {
 }
 
 impl Render for Inbox {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.roomy = window.viewport_size().width >= px(1240.);
         let narrowing = self.narrowing.then(|| {
             div()
                 .flex_none()
-                .p(px(12.))
+                .px(px(16.))
+                .py(px(8.))
                 .border_b_1()
                 .border_color(cx.paint().outline_variant)
                 .child(self.filter.clone())

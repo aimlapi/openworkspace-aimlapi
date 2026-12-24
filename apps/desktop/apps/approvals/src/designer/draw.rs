@@ -11,7 +11,10 @@ use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::Value;
 use ows_ui::{
     Named, Paints, Words,
-    parts::{button, column, field, glyph, heading, icon_button, main_head, part, quiet, row},
+    parts::{
+        button, column, field, glyph, heading, icon_button, main_head, part, quiet, row,
+        small_button,
+    },
 };
 use serde_json::json;
 
@@ -60,7 +63,7 @@ impl Designer {
         });
         let audience = self.draw_audience(&departments, window, cx);
         let body = column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(cx.text("approvals.designer.name"), name, cx))
             .children(about)
             .child(
@@ -135,7 +138,7 @@ impl Designer {
         });
         let nobody = members.is_some() && list(&self.design, path).is_empty();
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(field(cx.text("approvals.routing.who"), who, cx))
             .children(members)
             .children(below)
@@ -229,14 +232,14 @@ impl Designer {
                 cx,
             ))
             .child(
-                button("assistant")
+                small_button("assistant")
                     .icon(glyph("wand_stars"))
                     .label(cx.text("approvals.author.assistant"))
                     .on_click(cx.listener(|this, _, window, cx| tools::assist(this, window, cx)))
                     .named("assistant"),
             )
             .child(
-                button("setup")
+                small_button("setup")
                     .label(cx.text(mode))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.advanced = !this.advanced;
@@ -263,7 +266,8 @@ impl Designer {
         });
         row()
             .flex_none()
-            .gap(px(10.))
+            .flex_row_reverse()
+            .gap(px(8.))
             .px(px(16.))
             .py(px(10.))
             .border_t_1()

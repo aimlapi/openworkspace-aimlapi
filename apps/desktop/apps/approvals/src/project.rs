@@ -373,7 +373,7 @@ impl Render for OfProject {
             )
         });
         column()
-            .gap(px(18.))
+            .gap(px(20.))
             .children(self.draw_earlier(&known, cx))
             .children(files)
     }

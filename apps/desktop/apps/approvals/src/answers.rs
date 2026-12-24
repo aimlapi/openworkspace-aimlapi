@@ -50,7 +50,7 @@ pub fn draw(request: &Request, about: Option<&About>, cx: &App) -> Div {
                 .map_or_else(|| value.to_string(), str::to_owned);
             line(name.clone(), div().child(said), cx)
         });
-        return column().gap(px(12.)).children(lines);
+        return column().gap(px(16.)).children(lines);
     };
     let reader = Reader {
         schema,
@@ -60,13 +60,32 @@ pub fn draw(request: &Request, about: Option<&About>, cx: &App) -> Div {
     };
     let lines = schema.fields().into_iter().map(|field| {
         let value = request.form_values.get(&field.id).unwrap_or(&Value::Null);
+        let wide = is_wide(&field.r#type, value);
         line(field.label.clone(), reader.draw(&field, value, cx), cx)
+            .when(wide, |line| line.col_span_full())
     });
-    column().gap(px(14.)).children(lines)
+    div()
+        .grid()
+        .grid_cols(2)
+        .gap_x(px(24.))
+        .gap_y(px(16.))
+        .children(lines)
+}
+
+/// Whether an answer takes the whole width: texts, tables and files, and whatever is longer than half a line.
+fn is_wide(kind: &str, value: &Value) -> bool {
+    let long = value.as_str().is_some_and(|text| text.chars().count() > 40);
+    long || matches!(kind, "paragraph" | "line_items" | "file" | "file_upload")
+        || value.is_object() && value["amount"].is_null()
+        || value.as_array().is_some_and(|all| all.len() > 3)
 }
 
 fn line(label: impl Into<SharedString>, value: impl IntoElement, cx: &App) -> Div {
-    column().gap(px(3.)).child(quiet(label, cx)).child(value)
+    column()
+        .min_w_0()
+        .gap(px(4.))
+        .child(quiet(label, cx))
+        .child(value)
 }
 
 /// A date or a time as the person reads it. What is neither stays as it is.
@@ -109,8 +128,8 @@ pub fn table(head: &[(String, bool)], rows: Vec<Vec<AnyElement>>, cx: &App) -> D
         div()
             .flex_1()
             .min_w(px(70.))
-            .px(px(10.))
-            .py(px(7.))
+            .px(px(12.))
+            .py(px(8.))
             .when(right, |cell| cell.flex().justify_end())
     };
     let titles = head.iter().map(|(title, right)| {
@@ -127,7 +146,7 @@ pub fn table(head: &[(String, bool)], rows: Vec<Vec<AnyElement>>, cx: &App) -> D
         row()
             .items_start()
             .when(at < last, |line| {
-                line.border_b_1().border_color(paint.outline_variant)
+                line.border_b_1().border_color(paint.divider_soft)
             })
             .children(cells)
     });
@@ -252,7 +271,7 @@ impl Reader<'_> {
                             .child(div().child(words)),
                     )
                 });
-                column().gap(px(3.)).children(lines).into_any_element()
+                column().gap(px(4.)).children(lines).into_any_element()
             }
         }
     }
@@ -344,7 +363,7 @@ impl Reader<'_> {
         let total = value["total"].as_f64().map(|total| {
             row()
                 .justify_end()
-                .px(px(10.))
+                .px(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .child(money(total, currency, cx))
         });
