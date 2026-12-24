@@ -157,6 +157,25 @@ impl Drop for Sample {
                 }
             }
         }
+        // So do the meetings that came of it, which would keep the two busy in every walk after this one.
+        let now = std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap();
+        let now = i64::try_from(now.as_secs()).unwrap();
+        let day = |days: i64| {
+            let time = jiff::Timestamp::from_second(now + days * 86_400).unwrap();
+            time.to_string()
+        };
+        for who in [&self.me, &self.other] {
+            let asked = json!({ "from": day(-2), "to": day(390) });
+            let found = who.call_value("calendar.event.list", &asked);
+            let found = found.unwrap_or_default()["occurrences"].clone();
+            for event in found.as_array().into_iter().flatten() {
+                let title = event["title"].as_str().unwrap_or_default();
+                if title.contains(&self.name) {
+                    let event = json!({ "event": event["event"] });
+                    let _ = who.call_value("calendar.event.delete", &event);
+                }
+            }
+        }
         for who in [&self.me, &self.other] {
             let clear = |capability: &str, id: &str, remove: &str| {
                 let things = who.call_value(capability, &json!({})).unwrap_or_default();

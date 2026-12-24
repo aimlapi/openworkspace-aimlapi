@@ -171,11 +171,13 @@ fn agents(look: &str, language: Language, mark: &str) {
     tour.wait("meeting-title");
     tour.pass(Duration::from_millis(400));
     tour.click("meeting-title");
-    tour.write("Loading plan");
+    // Named after the conversation, by which it is cleared away with it: whoever has it is busy at that time.
+    let plan = format!("Loading plan {}", sample.name);
+    tour.write(&plan);
     tour.shot("arrange");
     tour.click("confirm");
     tour.wait_gone("meeting-title");
-    let proposed = |message: &Value| message["meetingProposal"]["title"] == "Loading plan";
+    let proposed = |message: &Value| message["meetingProposal"]["title"] == plan.as_str();
     let meeting = || {
         let found = read("chat.message.list");
         let messages = found["messages"].as_array().cloned().unwrap_or_default();
