@@ -174,12 +174,15 @@ pub fn first(tour: &mut Tour, begins: &str) -> String {
     }
     panic!("nothing begins with {begins}: {:?}", tour.names());
 }
-/// Whether the workspace has a model to ask.
-pub fn has_model() -> bool {
+/// The workspace as the person who walks through it.
+pub fn workspace() -> Api {
     let (address, cookie) = Tour::at().expect("a workspace that runs");
     let address = Address::parse(&address).expect("OWS_TOUR is an address");
-    let api = Api::with_cookie(&Client::default(), address.unencrypted(), &cookie, "en-US");
-    let session = api.get::<Value>("/workspace-api/session");
+    Api::with_cookie(&Client::default(), address.unencrypted(), &cookie, "en-US")
+}
+/// Whether the workspace has a model to ask.
+pub fn has_model() -> bool {
+    let session = workspace().get::<Value>("/workspace-api/session");
     session.expect("the workspace answers")["modelsConfigured"] == true
 }
 /// Tells the stand-in for a model, `tests/support/model-stub.mjs` at `OWS_TOUR_MODEL`, what to answer the questions

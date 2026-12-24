@@ -4,6 +4,7 @@
 //! `tests/support/model-stub.mjs` and the workspace asks it.
 
 mod act;
+mod collect;
 mod common;
 mod leads;
 mod links;
