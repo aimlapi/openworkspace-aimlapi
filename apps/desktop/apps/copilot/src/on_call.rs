@@ -21,8 +21,8 @@ use gpui_component::{
 use ows_api::{
     copilot::{
         AgentCallSpeak, AgentCallSpeakInput, RunSpeak, RunSpeakInput, RunStart, RunStartInput,
-        RunSteer, RunSteerInput, SessionRead, SessionReadInput, SessionReadOutput,
-        agent_conversation_get::Invitation, session_read::Turn as Run,
+        RunSteer, RunSteerInput, SessionRead, SessionReadInput, agent_conversation_get::Invitation,
+        session_read::Turn as Run,
     },
     models::{SpeechGet, SpeechGetInput, VoiceGet, VoiceGetInput},
 };
@@ -201,7 +201,7 @@ impl Live {
             id: self.session.clone(),
             defer_source_answers: None,
         };
-        cx.call::<SessionRead>(input, |this, answer: Answer<SessionReadOutput>, cx| {
+        cx.call::<SessionRead>(input, |this, answer, cx| {
             this.lost = answer.is_err();
             match answer {
                 Ok(read) => this.take(read.turns, cx),
