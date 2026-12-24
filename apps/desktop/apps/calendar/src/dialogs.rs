@@ -35,19 +35,7 @@ pub fn show<V: Render>(
 ) {
     let done = cx.text("calendar.done");
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog
-            .w(px(width))
-            .p(px(24.))
-            .text_size(px(14.))
-            .line_height(px(20.))
-            .title(
-                div()
-                    .pr(px(28.))
-                    .text_size(px(20.))
-                    .line_height(px(28.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(title.clone()),
-            )
+        ows_ui::parts::framed(dialog, title.clone(), width)
             .child(view.clone())
             .footer(
                 row().w_full().justify_end().child(

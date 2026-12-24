@@ -159,10 +159,7 @@ impl Chat {
         let room = room.clone();
         let view = cx.new(|cx| Forwarding::new(room, rules, window, cx));
         window.open_dialog(cx, move |dialog, _, cx| {
-            dialog
-                .w(px(600.))
-                .title(crate::frame::dialog_title(cx.text("chat.rules.title")))
-                .child(view.clone())
+            ows_ui::parts::framed(dialog, cx.text("chat.rules.title"), 600.).child(view.clone())
         });
     }
 }

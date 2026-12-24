@@ -278,10 +278,7 @@ impl Chat {
         let kept = std::rc::Rc::new(picked);
         window.open_dialog(cx, move |dialog, _, _| {
             let _ = &kept;
-            dialog
-                .w(px(520.))
-                .title(crate::frame::dialog_title(label.clone()))
-                .child(find.clone())
+            ows_ui::parts::framed(dialog, label.clone(), 520.).child(find.clone())
         });
     }
 }

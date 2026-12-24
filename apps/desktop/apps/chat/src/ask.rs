@@ -83,10 +83,7 @@ pub fn open(room: &Room, agent: &str, window: &mut Window, cx: &mut App) {
     });
     let title = question_title(room, &agent.name, cx);
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog
-            .w(px(560.))
-            .title(crate::frame::dialog_title(title.clone()))
-            .child(question.clone())
+        ows_ui::parts::framed(dialog, title.clone(), 560.).child(question.clone())
     });
     line.update(cx, |line, cx| line.focus(window, cx));
 }

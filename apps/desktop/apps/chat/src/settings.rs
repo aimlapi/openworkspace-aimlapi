@@ -23,10 +23,7 @@ impl Chat {
         let settings = cx.new(|cx| Settings::new(view, book, split, cx));
         let title = cx.text("chat.settings.title");
         window.open_dialog(cx, move |dialog, _, _| {
-            dialog
-                .w(px(560.))
-                .title(crate::frame::dialog_title(title.clone()))
-                .child(settings.clone())
+            ows_ui::parts::framed(dialog, title.clone(), 560.).child(settings.clone())
         });
     }
 }

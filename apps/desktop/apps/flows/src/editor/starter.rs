@@ -175,9 +175,7 @@ impl Editor {
         let heard = std::rc::Rc::new(heard);
         window.open_dialog(cx, move |dialog, _, cx| {
             let _heard = heard.clone();
-            dialog
-                .w(px(720.))
-                .title(cx.text("flows.catalog.event"))
+            ows_ui::parts::framed(dialog, cx.text("flows.catalog.event"), 720.)
                 .child(div().h(px(520.)).child(picker.clone()))
         });
     }

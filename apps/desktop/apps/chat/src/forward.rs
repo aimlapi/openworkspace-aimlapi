@@ -70,10 +70,7 @@ impl Timeline {
         let title = cx.text("chat.forward.action");
         let forward = cx.new(|cx| Forward::new(post, window, cx));
         window.open_dialog(cx, move |dialog, _, _| {
-            dialog
-                .w(px(540.))
-                .title(crate::frame::dialog_title(title.clone()))
-                .child(forward.clone())
+            ows_ui::parts::framed(dialog, title.clone(), 540.).child(forward.clone())
         });
     }
 }

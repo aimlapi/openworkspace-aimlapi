@@ -88,26 +88,21 @@ impl Chat {
                     open(Route::of(["connections"]), window, cx);
                 })
                 .named("connections");
-            dialog
-                .w(px(480.))
-                .title(crate::frame::dialog_title(
-                    cx.text("chat.appsAndIntegrations"),
-                ))
-                .child(
-                    column()
-                        .gap(px(12.))
-                        .items_start()
-                        .children(shown)
-                        .children(nothing)
-                        .child(
-                            row()
-                                .w_full()
-                                .child(div().flex_1())
-                                .gap(px(8.))
-                                .child(connections)
-                                .children(mention),
-                        ),
-                )
+            ows_ui::parts::framed(dialog, cx.text("chat.appsAndIntegrations"), 480.).child(
+                column()
+                    .gap(px(12.))
+                    .items_start()
+                    .children(shown)
+                    .children(nothing)
+                    .child(
+                        row()
+                            .w_full()
+                            .child(div().flex_1())
+                            .gap(px(8.))
+                            .child(connections)
+                            .children(mention),
+                    ),
+            )
         });
     }
 }

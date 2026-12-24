@@ -187,18 +187,30 @@ impl Editor {
             .icon(glyph("history"))
             .label(cx.text("flows.editor.side.activity"))
             .on_click(cx.listener(|this, _, window, cx| this.turn_to(Side::Activity, window, cx)));
-        // The name reads as the title of the page, and is a field as soon as the pointer is over it.
+        // The name reads as the title of the page, and is a field as soon as the pointer is over it. It is as wide as
+        // its words, which stand unseen under it to say so.
+        let said = self.name.read(cx).value();
         let name = small_input(&self.name, cx)
             .appearance(false)
             .text_size(px(16.))
             .font_weight(gpui::FontWeight::BOLD);
         let name = div()
             .relative()
-            .flex_1()
+            .flex_shrink_1()
             .min_w(px(160.))
             .max_w(px(420.))
             .rounded(px(6.))
             .hover(|name| name.bg(paint.state_hover))
+            .child(
+                div()
+                    .invisible()
+                    .h_0()
+                    .px(px(12.))
+                    .text_size(px(16.))
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .whitespace_nowrap()
+                    .child(said),
+            )
             .child(name)
             .named("flow-name");
         main_head(cx)

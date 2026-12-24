@@ -4,7 +4,8 @@
 use crate::{
     look::Paints,
     parts::{
-        Named, Parts, button, card, chip, column, heading, icon_button, quiet, row, symbol, toast,
+        Named, Parts, button, card, chip, column, framed, heading, icon_button, quiet, row, symbol,
+        toast,
     },
     workspace::Words,
 };
@@ -406,9 +407,7 @@ pub fn tell(
     let (title, done) = (title.into(), cx.text("ui.done"));
     let most = window.viewport_size().height - px(220.);
     window.open_dialog(cx, move |dialog, window, cx| {
-        dialog
-            .w(px(width))
-            .title(title.clone())
+        framed(dialog, title.clone(), width)
             .child(
                 div()
                     .max_h(most)

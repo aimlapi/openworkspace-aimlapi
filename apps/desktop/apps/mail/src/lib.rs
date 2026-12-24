@@ -682,18 +682,9 @@ impl Render for Mail {
 
 /// A dialog that shows something, with its title in the size and at the distance that those have which ask.
 pub(crate) fn framed(dialog: Dialog, title: impl Into<SharedString>, width: f32) -> Dialog {
-    dialog
-        .w(px(width))
-        .p(px(24.))
-        .text_size(px(14.))
-        .line_height(px(20.))
-        .title(
-            div()
-                .pr(px(32.))
-                .truncate()
-                .text_size(px(20.))
-                .line_height(px(28.))
-                .font_weight(FontWeight::BOLD)
-                .child(ows_ui::cut::cut(title.into())),
-        )
+    let title = div()
+        .pr(px(4.))
+        .truncate()
+        .child(ows_ui::cut::cut(title.into()));
+    ows_ui::parts::framed(dialog, title, width)
 }

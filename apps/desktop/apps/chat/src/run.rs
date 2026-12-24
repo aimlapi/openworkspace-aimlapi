@@ -59,10 +59,7 @@ pub fn open_run(id: &str, window: &mut Window, cx: &mut gpui::App) {
     let id = id.to_owned();
     let run = cx.new(|cx| Run::new(id, window, cx));
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog
-            .w(px(560.))
-            .title(crate::frame::dialog_title(title.clone()))
-            .child(run.clone())
+        ows_ui::parts::framed(dialog, title.clone(), 560.).child(run.clone())
     });
 }
 

@@ -87,10 +87,7 @@ pub fn choose(
     });
     let focus = chooser.focus_handle(cx);
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog
-            .w(px(520.))
-            .title(title.clone())
-            .child(chooser.clone())
+        ows_ui::parts::framed(dialog, title.clone(), 520.).child(chooser.clone())
     });
     window.focus(&focus, cx);
 }

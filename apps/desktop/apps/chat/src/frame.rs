@@ -93,16 +93,6 @@ pub fn inline_action(
         .text_color(cx.paint().primary)
         .label(label.into())
 }
-/// The title of a dialog that has no form, as `parts::Ask` draws that of one.
-pub fn dialog_title(title: impl Into<SharedString>) -> Div {
-    div()
-        .pr(px(28.))
-        .text_size(px(20.))
-        .line_height(px(28.))
-        .font_weight(FontWeight::BOLD)
-        .child(title.into())
-}
-
 /// A card of one line: a thing, whose it is, and what can be done about it.
 pub fn line(title: &str, about: impl IntoElement, end: Vec<AnyElement>, cx: &App) -> Div {
     let paint = cx.paint();

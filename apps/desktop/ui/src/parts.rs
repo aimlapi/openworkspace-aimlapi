@@ -16,6 +16,7 @@ use gpui::{
 use gpui_component::{
     Disableable, Icon, Sizable, WindowExt,
     button::{Button, ButtonCustomVariant, ButtonVariants},
+    dialog::Dialog,
     input::{Input, InputState, Textarea, TextareaState},
     menu::PopupMenuItem,
     notification::Notification,
@@ -873,19 +874,7 @@ impl Ask {
                     })
                     .named("cancel")
             });
-            dialog
-                .w(px(self.width))
-                .p(px(24.))
-                .text_size(px(14.))
-                .line_height(px(20.))
-                .title(
-                    div()
-                        .pr(px(28.))
-                        .text_size(px(20.))
-                        .line_height(px(28.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(self.title.clone()),
-                )
+            framed(dialog, self.title.clone(), self.width)
                 .child(body(window, cx))
                 .footer(
                     row()
@@ -903,6 +892,25 @@ impl Ask {
                 .on_ok(move |_, window, cx| ready && !waits && entered(window, cx))
         });
     }
+}
+
+/// What every dialog has: its width, the room around what it shows, its letters and its title.
+pub fn framed(dialog: Dialog, title: impl IntoElement, width: f32) -> Dialog {
+    dialog
+        .w(px(width))
+        .p(px(24.))
+        .text_size(px(14.))
+        .line_height(px(20.))
+        .title(dialog_title(title))
+}
+/// The title of a dialog that is framed otherwise.
+pub fn dialog_title(title: impl IntoElement) -> Div {
+    div()
+        .pr(px(28.))
+        .text_size(px(20.))
+        .line_height(px(28.))
+        .font_weight(FontWeight::BOLD)
+        .child(title)
 }
 
 /// A line of a form or of details: what it is, and what it holds.

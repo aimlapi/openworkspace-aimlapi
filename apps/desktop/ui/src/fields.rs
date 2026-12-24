@@ -3,7 +3,7 @@
 
 use crate::{
     look::Paints,
-    parts::{Named, column, field, menu_item, quiet, row, small_button},
+    parts::{Named, column, field, framed, menu_item, quiet, row, small_button},
     pick::Day,
     workspace::Words,
 };
@@ -30,16 +30,12 @@ pub fn panel(
     window.open_dialog(cx, move |dialog, window, cx| {
         // As high as the window lets it, and scrolling inside.
         let most = window.viewport_size().height - px(200.);
-        dialog
-            .w(px(width))
-            .title(title(cx))
+        framed(dialog, title(cx), width)
             .child(
                 div()
                     .id("panel")
                     .relative()
                     .pt(px(8.))
-                    .text_size(px(14.))
-                    .line_height(px(20.))
                     .max_h(most)
                     .overflow_y_scroll()
                     .child(view.clone())

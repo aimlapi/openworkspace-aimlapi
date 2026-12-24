@@ -226,10 +226,7 @@ pub fn export(flow: &str, name: &str, revision: i64, window: &mut Window, cx: &m
         view
     });
     window.open_dialog(cx, move |dialog, _, cx| {
-        dialog
-            .w(px(680.))
-            .title(cx.text("flows.export.title"))
-            .child(view.clone())
+        ows_ui::parts::framed(dialog, cx.text("flows.export.title"), 680.).child(view.clone())
     });
 }
 

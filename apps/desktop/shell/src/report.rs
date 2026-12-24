@@ -30,7 +30,7 @@ pub fn ask(report: Report, window: &mut Window, cx: &mut gpui::App) {
     });
     let title = cx.text("shell.report");
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog.w(px(680.)).title(title.clone()).child(view.clone())
+        ows_ui::parts::framed(dialog, title.clone(), 680.).child(view.clone())
     });
 }
 

@@ -41,10 +41,7 @@ pub fn ask(
     let kept = Rc::new(subscription);
     window.open_dialog(cx, move |dialog, _, cx| {
         let _ = &kept;
-        dialog
-            .w(px(520.))
-            .title(crate::frame::dialog_title(cx.text("chat.addFromDrive")))
-            .child(search.clone())
+        ows_ui::parts::framed(dialog, cx.text("chat.addFromDrive"), 520.).child(search.clone())
     });
 }
 

@@ -105,7 +105,12 @@ fn grow(id: &str, name: &str, window: &mut Window, cx: &mut App) {
             Some(picture) => whole(picture, width, height).into_any_element(),
             None => waiting(cx).into_any_element(),
         };
-        dialog.w(width + px(48.)).title(name.clone()).child(
+        ows_ui::parts::framed(
+            dialog,
+            ows_ui::cut::cut(name.clone()),
+            f32::from(width) + 48.,
+        )
+        .child(
             div()
                 .relative()
                 .w(width)
