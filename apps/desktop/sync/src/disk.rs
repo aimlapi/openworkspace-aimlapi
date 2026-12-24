@@ -377,12 +377,13 @@ mod system {
         fs::Permissions,
         os::windows::{ffi::OsStrExt, fs::OpenOptionsExt},
         path::{Component, Prefix},
+        ptr,
     };
     use windows_sys::Win32::{
         Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION},
         Storage::FileSystem::{
             DELETE, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-            MOVEFILE_WRITE_THROUGH, MoveFileExW,
+            GetDiskFreeSpaceExW, MOVEFILE_WRITE_THROUGH, MoveFileExW,
         },
         UI::Shell::{
             FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
@@ -494,8 +495,13 @@ mod system {
     pub fn keep_names(_: &Path) -> io::Result<()> {
         Ok(())
     }
-    pub fn room(_: &Path) -> Option<u64> {
-        None
+    pub fn room(path: &Path) -> Option<u64> {
+        let (path, mut room) = (whole(path), 0);
+        // SAFETY: the name ends with a zero, both live until the call returns, and what is not asked for may be null.
+        let told = unsafe {
+            GetDiskFreeSpaceExW(path.as_ptr(), &mut room, ptr::null_mut(), ptr::null_mut())
+        };
+        (told != 0).then_some(room)
     }
     pub fn trash(path: &Path) -> io::Result<()> {
         // The list of names ends with two zeros.
