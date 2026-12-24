@@ -24,6 +24,18 @@ fn dialog(tour: &mut Tour, holds: &str) {
     tour.wait(holds);
     tour.pass(Duration::from_millis(400));
 }
+/// Goes through the pane of a site until something in it is seen: it may be longer than the window.
+fn reach(tour: &mut Tour, name: &str) {
+    for at in 1..60 {
+        if tour.sees(name) {
+            return;
+        }
+        let back = at % 12 == 0;
+        tour.scroll("detail", if back { -3000. } else { 160. });
+        tour.pass(Duration::from_millis(200));
+    }
+    tour.wait(name);
+}
 fn home(tour: &mut Tour) {
     tour.update(|window, cx| ows_ui::open(Route::of(["sites"]), window, cx));
     tour.wait("view all");
@@ -127,13 +139,14 @@ fn publish(tour: &mut Tour, id: &str, address: &str) {
     assert_eq!(project["address"], address);
     let copied = tour.update(|_, cx| cx.read_from_clipboard().and_then(|copied| copied.text()));
     assert!(copied.is_some_and(|link| link.ends_with(&format!("/s/{address}"))));
-    tour.wait("unpublish");
+    reach(tour, "unpublish");
     tour.shot("published");
 }
 
 fn share(tour: &mut Tour, id: &str) {
     const ELENA: &str = "Elena Vance \u{b7} Demo";
     let input = json!({ "site": id });
+    reach(tour, "share");
     tour.click("share");
     dialog(tour, "add-published");
     tour.click("add-published");
@@ -204,7 +217,7 @@ fn releases(tour: &mut Tour, id: &str) {
     });
     call(tour, "sites.release.publish", again);
     // The change comes from elsewhere, and shows by itself.
-    tour.wait("restore 1");
+    reach(tour, "restore 1");
     tour.shot("releases");
     tour.click("restore 1");
     until(
@@ -217,12 +230,13 @@ fn releases(tour: &mut Tour, id: &str) {
     let items = json!([{ "label": "Home", "target": { "page": "index.html" } }]);
     let proposal = json!({ "site": id, "kind": "navigation", "content": { "items": items } });
     call(tour, "sites.proposal.create", proposal);
-    tour.wait("accept navigation");
+    reach(tour, "accept navigation");
     tour.shot("proposal");
     tour.click("accept navigation");
     tour.wait_gone("accept navigation");
     let decided = call(tour, "sites.proposal.list", input.clone());
     assert_eq!(decided[0]["state"], "accepted");
+    reach(tour, "unpublish");
     tour.click("unpublish");
     dialog(tour, "confirm");
     tour.click("confirm");
