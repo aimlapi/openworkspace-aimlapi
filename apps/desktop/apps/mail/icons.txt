@@ -25,7 +25,7 @@ forward
 keyboard_arrow_up
 mark_email_read
 mark_email_unread
-minimize
+remove
 move_to_inbox
 open_in_full
 redo

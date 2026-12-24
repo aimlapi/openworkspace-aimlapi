@@ -72,7 +72,8 @@ impl Composer {
             if small {
                 "keyboard_arrow_up"
             } else {
-                "minimize"
+                // The sign with the line in its middle, as high as those of its neighbors.
+                "remove"
             },
             cx.text(words),
         )
