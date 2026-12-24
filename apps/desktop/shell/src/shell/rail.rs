@@ -47,6 +47,28 @@ fn names(width: Pixels) -> Names {
         _ => Names::Beside,
     }
 }
+/// How far its marks stand from each other, and how many apps have room between the workspace and the foot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Room {
+    gap: f32,
+    holds: usize,
+}
+/// They stand closer before one is left out. What has no room even so is among all apps, whose mark is always there.
+fn room(names: Names, window: Pixels, apps: usize) -> Room {
+    let mark = if names == Names::Under { 56. } else { 36. };
+    let holds = |gap: f32| {
+        // The settings and the person have no name under them.
+        let foot = 9. + mark + 2. * (gap + 36.);
+        let rest = f32::from(window) - super::BAR - (4. + 36. + 8.) - 8. - (8. + foot + 14.);
+        ((rest + gap) / (mark + gap)).floor().max(1.) as usize
+    };
+    let far = if names == Names::Beside { 2. } else { 6. };
+    let gap = if holds(far) < apps { 2. } else { far };
+    Room {
+        gap,
+        holds: holds(gap),
+    }
+}
 /// The width it has in a window. Most of a small window stays the app's, and without names no room is given away.
 pub(super) fn fitting(width: Pixels, window: Pixels) -> Pixels {
     let width = width.min(px(WIDE)).min(window * 0.22);
@@ -100,34 +122,49 @@ struct Mark {
 }
 
 impl Shell {
-    pub(super) fn rail(&self, width: Pixels, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn rail(
+        &self,
+        width: Pixels,
+        window: Pixels,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let paint = cx.paint();
         let entries = self.entries.clone();
         let of = |id: &str| entries.iter().position(|entry| entry.id == id);
         let mut stand: Vec<usize> = self.on_rail().iter().filter_map(|id| of(id)).collect();
         // The one that is open is there as long as it is.
-        if let At::App(open) = self.at
-            && !stand.contains(&open)
-        {
+        let open = match self.at {
+            At::App(open) => Some(open),
+            _ => None,
+        };
+        let more = usize::from(open.is_some_and(|open| !stand.contains(&open)));
+        let Room { gap, holds } = room(names(width), window, stand.len() + more);
+        let mut left = stand.split_off(holds.min(stand.len()));
+        if let Some(open) = open.filter(|open| !stand.contains(open)) {
+            if stand.len() == holds {
+                left.extend(stand.pop());
+            }
+            left.retain(|one| *one != open);
             stand.push(open);
         }
+        let waiting = |at: &usize| self.pages.get(at).map_or(0, |page| page.waiting(cx));
         let marks = stand.into_iter().map(|at| Mark {
             at: At::App(at),
             id: entries[at].id,
             icon: app_shape(entries[at].id),
             filled: app_shape(entries[at].id),
             label: cx.text(entries[at].name),
-            waiting: self.pages.get(&at).map_or(0, |page| page.waiting(cx)),
+            waiting: waiting(&at),
         });
         let marks: Vec<_> = marks.collect();
-        // It stays in sight however many apps stand over it.
+        // It stays in sight however many apps stand over it, and tells of what waits in those that have no room.
         let all = Mark {
             at: At::All,
             id: "all",
             icon: "apps",
             filled: "apps",
             label: cx.text("shell.all"),
-            waiting: 0,
+            waiting: left.iter().map(waiting).sum(),
         };
         let settings = Mark {
             at: At::Settings,
@@ -159,7 +196,7 @@ impl Shell {
                     .min_h_0()
                     .w_full()
                     .items_center()
-                    .gap(px(if beside { 2. } else { 6. }))
+                    .gap(px(gap))
                     .py(px(4.))
                     .overflow_y_scrollbar()
                     .children(marks),
@@ -168,7 +205,7 @@ impl Shell {
                 column()
                     .flex_none()
                     .items_center()
-                    .gap(px(if beside { 2. } else { 6. }))
+                    .gap(px(gap))
                     .pt(px(8.))
                     .border_t_1()
                     .border_color(paint.on_chrome.opacity(0.14))
@@ -191,11 +228,21 @@ impl Shell {
             first.map(|entry| entry.id.to_owned()).collect()
         })
     }
-    /// Puts an app on the rail, or takes it off.
-    pub(super) fn put_on_rail(&mut self, app: &str, on: bool, cx: &mut Context<Self>) {
+    /// Puts an app on the rail, at the end of what is seen there, or takes it off.
+    pub(super) fn put_on_rail(
+        &mut self,
+        app: &str,
+        on: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let mut apps = self.on_rail();
         if on {
-            apps = moved(apps, app, None);
+            let whole = window.viewport_size();
+            let names = names(fitting(self.rail, whole.width));
+            let holds = room(names, whole.height, apps.len() + 1).holds;
+            let before = apps.get(holds - 1).cloned();
+            apps = moved(apps, app, before.as_deref());
         } else {
             apps.retain(|one| one != app);
         }
@@ -227,8 +274,8 @@ impl Shell {
         };
         let (puts, resets) = (shell.clone(), shell.clone());
         menu.item(
-            menu_item("rail-put", icon, cx.text(label)).on_click(move |_, _, cx| {
-                puts.update(cx, |shell, cx| shell.put_on_rail(app, !stands, cx));
+            menu_item("rail-put", icon, cx.text(label)).on_click(move |_, window, cx| {
+                puts.update(cx, |shell, cx| shell.put_on_rail(app, !stands, window, cx));
             }),
         )
         .when(own, |menu| {
@@ -477,6 +524,20 @@ mod tests {
             moved(apps(), "forms", Some("gone")),
             ["chat", "drive", "mail", "forms"]
         );
+    }
+    #[test]
+    fn what_has_no_room_is_left_out() {
+        let at = |names, window: f32, apps| {
+            let room = room(names, px(window), apps);
+            (room.gap, room.holds)
+        };
+        assert_eq!(at(Names::Under, 1000., 10), (6., 11));
+        // Closer first, and only then fewer.
+        assert_eq!(at(Names::Under, 860., 10), (2., 10));
+        assert_eq!(at(Names::Under, 760., 10), (2., 8));
+        assert_eq!(at(Names::None, 760., 10), (6., 12));
+        assert_eq!(at(Names::Beside, 760., 10), (2., 13));
+        assert_eq!(at(Names::Under, 100., 10), (2., 1));
     }
     #[test]
     fn the_names_stand_where_there_is_room() {

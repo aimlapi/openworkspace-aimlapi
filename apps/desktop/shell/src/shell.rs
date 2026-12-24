@@ -729,9 +729,9 @@ impl Shell {
                     };
                     let pin =
                         tiny_icon_button(("pin", at.unwrap_or_default()), icon, cx.text(label))
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
-                                this.put_on_rail(id, !stands, cx);
+                                this.put_on_rail(id, !stands, window, cx);
                             }))
                             .named(format!("pin {id}"));
                     let shell = shell.clone();
@@ -998,7 +998,7 @@ impl Render for Shell {
             .child(self.bar(whole, cx))
             .child(
                 self.with_panel(room, cx)
-                    .child(self.rail(rail, cx))
+                    .child(self.rail(rail, window.viewport_size().height, cx))
                     .child(sheet(
                         match page {
                             Some(page) => page.into_any_element(),
