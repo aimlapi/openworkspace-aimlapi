@@ -11,6 +11,7 @@ mod pretended;
 #[cfg(any(test, feature = "testing"))]
 pub use pretended::pretended;
 mod screen;
+mod telephone;
 mod track;
 mod without_ffmpeg;
 mod without_openh264;
@@ -28,6 +29,7 @@ use ows_calls::{
         Camera, Connection, Device, Engine, Failure, Later, Microphone, Screen, Shareable, Shared,
         Sound, State, Tell, Track, Watch,
     },
+    telephone::{Telephone, Wish},
 };
 use std::{
     future::Future,
@@ -74,6 +76,11 @@ impl Engine for Library {
         told: Tell<State>,
     ) -> Result<Arc<dyn Connection>, Failure> {
         let line = connection::Line::new(&self.factory, self.hold(), servers, relay_only, told)?;
+        Ok(Arc::new(line))
+    }
+
+    fn telephone(&self, wish: Wish, told: Tell<State>) -> Result<Arc<dyn Telephone>, Failure> {
+        let line = telephone::Line::new(&self.factory, self.hold(), &wish, told)?;
         Ok(Arc::new(line))
     }
 

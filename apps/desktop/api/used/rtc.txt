@@ -13,6 +13,10 @@ rtc.participant.admit
 rtc.participant.hand
 rtc.participant.remove
 rtc.participant.restrict
+rtc.phone.control
+rtc.phone.history
+rtc.phone.prepare
+rtc.phone.status
 rtc.relay.get
 rtc.relay.update
 rtc.service.get

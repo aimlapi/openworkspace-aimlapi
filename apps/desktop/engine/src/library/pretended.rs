@@ -12,6 +12,7 @@ use ows_calls::{
         Sound, State, Tell, Track, Watch,
     },
     stand_in::{self, StandIn},
+    telephone::{Telephone, Wish},
 };
 use std::{
     future::ready,
@@ -79,6 +80,9 @@ impl Engine for Pretended {
         told: Tell<State>,
     ) -> Result<Arc<dyn Connection>, Failure> {
         self.library.connection(servers, relay_only, told)
+    }
+    fn telephone(&self, wish: Wish, told: Tell<State>) -> Result<Arc<dyn Telephone>, Failure> {
+        self.library.telephone(wish, told)
     }
     fn without(&self) -> &[&str] {
         self.library.without()

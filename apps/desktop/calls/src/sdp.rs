@@ -172,6 +172,22 @@ impl Section {
                 .strip_prefix(':')
         })
     }
+    /// The first format of the section by its name in small letters: the one that is sent, in an answer.
+    pub(crate) fn first_format(&self) -> Option<String> {
+        // "m=audio 9 UDP/TLS/RTP/SAVPF 0 101": the numbers stand after the protocol.
+        let number: u8 = self.first.split(' ').nth(3)?.parse().ok()?;
+        let named = self.all("rtpmap").filter_map(numbered);
+        let mut named = named.filter(|(payload, _)| *payload == number);
+        let name = named.next().and_then(|(_, name)| name.split('/').next());
+        // Those few that need no name (RFC 3551).
+        let known = || match number {
+            0 => Some("pcmu"),
+            8 => Some("pcma"),
+            9 => Some("g722"),
+            _ => None,
+        };
+        name.or_else(known).map(str::to_lowercase)
+    }
     pub(crate) fn mixes_extensions(&self) -> bool {
         self.has("extmap-allow-mixed")
     }

@@ -143,10 +143,15 @@ pub const PIECE: Duration = Duration::from_millis(10);
 
 /// Ten milliseconds of a tone, from `start` on, counted in samples.
 pub fn tone(hertz: f32, loud: f32, start: u32) -> AudioFrame<'static> {
+    tones(&[hertz], loud, start)
+}
+/// The same of several tones at once, each of them this loud.
+pub fn tones(hertz: &[f32], loud: f32, start: u32) -> AudioFrame<'static> {
     let long = RATE / 100;
     let sample = |at: u32| {
-        let turn = (at as f32 * hertz / RATE as f32).fract();
-        ((turn * TAU).sin() * loud * f32::from(i16::MAX)) as i16
+        let turn = |hertz: &f32| (at as f32 * hertz / RATE as f32).fract();
+        let sum: f32 = hertz.iter().map(|hertz| (turn(hertz) * TAU).sin()).sum();
+        (sum * loud * f32::from(i16::MAX)) as i16
     };
     AudioFrame {
         data: Cow::Owned((start..start + long).map(sample).collect()),

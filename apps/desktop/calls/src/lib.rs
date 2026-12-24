@@ -20,4 +20,5 @@ pub mod session;
 pub mod signaling;
 #[cfg(any(test, feature = "testing"))]
 pub mod stand_in;
+pub mod telephone;
 mod uplink;

@@ -10,6 +10,7 @@
 use crate::{
     contract::IceServer,
     rtp::{Encoding, Kind},
+    telephone::{Telephone, Wish},
 };
 use std::{
     any::Any,
@@ -67,6 +68,11 @@ pub trait Engine: Send + Sync {
         relay_only: bool,
         told: Tell<State>,
     ) -> Result<Arc<dyn Connection>, Failure>;
+
+    /// A connection for a call to a telephone. `Unsupported` where the library has none of the wished formats.
+    fn telephone(&self, _: Wish, _: Tell<State>) -> Result<Arc<dyn Telephone>, Failure> {
+        Err(Failure::Unsupported)
+    }
 
     /// Formats the library names although this computer's system does not have them, as `video/h264`. They are neither
     /// sent nor received.

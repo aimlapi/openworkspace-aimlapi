@@ -63,6 +63,20 @@ pub fn configuration(servers: &[IceServer], relay_only: bool) -> RtcConfiguratio
     configuration
 }
 
+/// `told` hears how a connection is, from now on.
+pub fn tell(peer: &PeerConnection, told: Tell<State>) {
+    peer.on_connection_state_change(Some(Box::new(move |state| {
+        told(match state {
+            PeerConnectionState::New => State::New,
+            PeerConnectionState::Connecting => State::Connecting,
+            PeerConnectionState::Connected => State::Connected,
+            PeerConnectionState::Disconnected => State::Disconnected,
+            PeerConnectionState::Failed => State::Failed,
+            PeerConnectionState::Closed => State::Closed,
+        });
+    })));
+}
+
 impl Line {
     pub fn new(
         factory: &PeerConnectionFactory,
@@ -75,16 +89,7 @@ impl Line {
         let peer = factory
             .create_peer_connection(configuration)
             .map_err(failed)?;
-        peer.on_connection_state_change(Some(Box::new(move |state| {
-            told(match state {
-                PeerConnectionState::New => State::New,
-                PeerConnectionState::Connecting => State::Connecting,
-                PeerConnectionState::Connected => State::Connected,
-                PeerConnectionState::Disconnected => State::Disconnected,
-                PeerConnectionState::Failed => State::Failed,
-                PeerConnectionState::Closed => State::Closed,
-            });
-        })));
+        tell(&peer, told);
         Ok(Self {
             levels: levels::follow(peer.clone()),
             peer,
@@ -314,7 +319,7 @@ impl Transceiver for Section {
     fn delay(&self, _milliseconds: u32) {}
 }
 
-fn statistics(rows: &[RtcStats]) -> Statistics {
+pub fn statistics(rows: &[RtcStats]) -> Statistics {
     let mut all = Statistics::default();
     let mut captured = HashMap::new();
     let mut answers = HashMap::new();
