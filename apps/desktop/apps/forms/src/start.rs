@@ -1,9 +1,12 @@
 //! Starting a form: from nothing, from a template, from the fields of a table, or from a description.
 
-use crate::{Forms, named_button};
+use crate::{
+    Forms,
+    cover::{self, Asked, Cover},
+};
 use gpui::{
-    AnyElement, Context, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, Role,
-    StatefulInteractiveElement, Styled, Window, div, hsla, prelude::FluentBuilder, px, rgb,
+    AnyElement, App, Context, Div, FontWeight, Hsla, SharedString, Stateful, Window, div, hsla,
+    prelude::*, px, rgb,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_api::forms::{
@@ -11,23 +14,37 @@ use ows_api::forms::{
 };
 use ows_ui::{
     Calls, Named, Paints, Route, Words,
-    parts::{column, quiet, row, symbol, toast_problem},
+    parts::{column, lifted, quiet, row, small_button, symbol, toast_problem},
 };
 use serde_json::Value;
 
-/// How many templates stand in the row before the whole gallery is opened.
-const FIRST: usize = 5;
-
+/// How the templates stand beside each other: as many as fit into the width there is, at most a blank form and five.
+pub const GAP: f32 = 16.;
+const MOST: usize = 6;
+const NARROWEST: f32 = 148.;
 /// What the gallery shows of a template.
 pub struct Template {
     pub id: String,
     pub name: String,
     pub category: String,
-    /// What it asks first, for its picture.
-    pub asks: Vec<String>,
     pub count: usize,
-    pub accent: Hsla,
-    pub ground: Hsla,
+    pub cover: Cover,
+}
+
+/// How many cards fit beside each other into a width, and how wide each is then.
+pub fn columns(width: f32, narrowest: f32, most: usize) -> (usize, f32) {
+    let many = (((width + GAP) / (narrowest + GAP)) as usize).clamp(1, most);
+    // Whole pixels: a hair too much would send the last card of a line to the next one.
+    let card = (width - GAP * (many - 1) as f32) / many as f32;
+    (many, card.floor())
+}
+/// How high the picture of a template is, as the page cuts it: four to three.
+fn high(card: f32) -> f32 {
+    (card * 0.72).round()
+}
+/// The height of the strip over the forms.
+pub fn strip(width: f32) -> f32 {
+    16. + 28. + 12. + high(columns(width, NARROWEST, MOST).1) + 46. + 12.
 }
 
 impl Template {
@@ -43,18 +60,19 @@ impl Template {
     fn of(template: &Value) -> Option<Self> {
         let text = |at: &str| template.pointer(at)?.as_str().map(str::to_owned);
         let questions = template["questions"].as_array()?;
+        let name = text("/name")?;
         Some(Self {
             id: text("/id")?,
-            name: text("/name")?,
             category: text("/category")?,
-            asks: questions
-                .iter()
-                .filter_map(|question| Some(question["title"].as_str()?.to_owned()))
-                .take(3)
-                .collect(),
             count: questions.len(),
-            accent: color(text("/theme/accentColor")).unwrap_or(hsla(0.75, 0.42, 0.46, 1.)),
-            ground: color(text("/theme/backgroundColor")).unwrap_or(hsla(0.75, 0.3, 0.96, 1.)),
+            cover: Cover {
+                title: name.clone().into(),
+                accent: color(text("/theme/accentColor")).unwrap_or(hsla(0.75, 0.42, 0.46, 1.)),
+                ground: color(text("/theme/backgroundColor")).unwrap_or(hsla(0.75, 0.3, 0.96, 1.)),
+                picture: text("/theme/headerArtwork").and_then(|name| cover::picture(&name)),
+                asks: questions.iter().filter_map(Asked::of).take(2).collect(),
+            },
+            name,
         })
     }
 }
@@ -88,157 +106,158 @@ impl Forms {
         });
     }
 
-    pub(crate) fn draw_start(&self, cx: &mut Context<Self>) -> AnyElement {
-        let paint = cx.paint();
-        let offered: Vec<_> = self
-            .templates
-            .iter()
-            .filter(|template| !self.hidden.contains(&template.id))
+    fn offered(&self) -> impl Iterator<Item = &Template> {
+        let hidden = |template: &&Template| !self.hidden.contains(&template.id);
+        self.templates.iter().filter(hidden)
+    }
+
+    /// A blank form and the first templates, over the person's own forms.
+    pub(crate) fn draw_start(&self, width: f32, cx: &mut Context<Self>) -> Div {
+        let (many, card) = columns(width, NARROWEST, MOST);
+        let first: Vec<_> = self.offered().take(many - 1).collect();
+        let cards: Vec<_> = first
+            .into_iter()
+            .map(|template| self.draw_template(template, card, cx))
             .collect();
-        let shown = if self.whole_gallery {
-            offered.len()
-        } else {
-            FIRST
-        };
-        let cards: Vec<_> = offered
-            .iter()
-            .take(shown)
-            .map(|template| self.draw_template(template, cx))
-            .collect();
-        let head =
-            row()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(cx.text("forms.startNew")),
-                )
-                .children(self.drafts.then(|| {
-                    named_button("draft", "wand_stars", cx.text("forms.draftWithAi"))
-                        .on_click(cx.listener(|this, _, window, cx| this.draft(window, cx)))
-                        .named("draft")
-                }))
-                .child(
-                    named_button("from-table", "dataset", cx.text("forms.fromTable"))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.ask_for_table(None, None, window, cx)
-                        }))
-                        .named("from-table"),
-                )
-                .children((offered.len() > FIRST).then(|| {
-                    let (icon, text) = if self.whole_gallery {
-                        ("keyboard_arrow_up", "forms.fewerTemplates")
-                    } else {
-                        ("keyboard_arrow_down", "forms.templateGallery")
-                    };
-                    named_button("gallery", icon, cx.text(text))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.whole_gallery = !this.whole_gallery;
-                            cx.notify();
-                        }))
-                        .named("gallery")
-                }));
-        let row_of_cards = row()
-            .items_start()
-            .gap(px(12.))
-            .when(self.whole_gallery, |row| row.flex_wrap())
-            .child(self.draw_blank(cx))
-            .children(cards);
         column()
-            .flex_none()
+            .w_full()
+            .h(px(strip(width)))
+            .pt(px(16.))
             .gap(px(12.))
-            .px(px(20.))
-            .py(px(14.))
-            .bg(paint.surface_container)
-            .child(head)
-            .child(if self.whole_gallery {
-                div()
-                    .h(px(380.))
-                    .child(div().size_full().overflow_y_scrollbar().child(row_of_cards))
-            } else {
-                div().overflow_hidden().child(row_of_cards)
-            })
+            .child(self.draw_start_head(cx))
+            .child(
+                row()
+                    .items_start()
+                    .gap(px(GAP))
+                    .child(self.draw_blank(card, cx))
+                    .children(cards),
+            )
+    }
+
+    /// A blank form and every template, over the whole page.
+    pub(crate) fn draw_gallery(&self, width: f32, cx: &mut Context<Self>) -> AnyElement {
+        let (_, card) = columns(width, NARROWEST, MOST);
+        let all: Vec<_> = self.offered().collect();
+        let cards: Vec<_> = all
+            .into_iter()
+            .map(|template| self.draw_template(template, card, cx))
+            .collect();
+        column()
+            .size_full()
+            .overflow_y_scrollbar()
+            .child(
+                column()
+                    .px(px(crate::home::EDGE))
+                    .pt(px(16.))
+                    .pb(px(32.))
+                    .gap(px(12.))
+                    .child(self.draw_start_head(cx))
+                    .child(
+                        row()
+                            .items_start()
+                            .flex_wrap()
+                            .gap(px(GAP))
+                            .child(self.draw_blank(card, cx))
+                            .children(cards),
+                    ),
+            )
             .into_any_element()
     }
 
-    fn draw_blank(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_start_head(&self, cx: &mut Context<Self>) -> Div {
+        let (icon, text) = if self.whole_gallery {
+            ("keyboard_arrow_up", "forms.fewerTemplates")
+        } else {
+            ("keyboard_arrow_down", "forms.templateGallery")
+        };
+        let title = if self.whole_gallery {
+            "forms.templateGallery"
+        } else {
+            "forms.startNew"
+        };
+        let does = |name: &'static str, icon: &str, text| {
+            small_button(name)
+                .icon(symbol(icon).size(px(16.)))
+                .label(cx.text(text))
+        };
+        let draft = self
+            .drafts
+            .then(|| does("draft", "wand_stars", "forms.draftWithAi"));
+        let table = does("from-table", "dataset", "forms.fromTable");
+        let gallery = does("gallery", icon, text);
+        row()
+            .h(px(28.))
+            .gap(px(8.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::BOLD)
+                    .child(cx.text(title)),
+            )
+            .children(draft.map(|draft| {
+                draft
+                    .on_click(cx.listener(|this, _, window, cx| this.draft(window, cx)))
+                    .named("draft")
+            }))
+            .child(
+                table
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.ask_for_table(None, None, window, cx);
+                    }))
+                    .named("from-table"),
+            )
+            .children((self.offered().count() >= MOST).then(|| {
+                gallery
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.whole_gallery = !this.whole_gallery;
+                        cx.notify();
+                    }))
+                    .named("gallery")
+            }))
+    }
+
+    pub(crate) fn make_blank(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let input = FormCreateInput {
+            title: cx.text("forms.untitled").to_string(),
+            ..Default::default()
+        };
+        self.make(input, window, cx);
+    }
+
+    fn draw_blank(&self, width: f32, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let title = cx.text("forms.blank");
-        card("blank", title.to_string(), cx)
-            .child(
-                column()
-                    .h(px(96.))
-                    .items_center()
-                    .justify_center()
-                    .bg(paint.surface)
-                    .child(symbol("add").size(px(36.)).text_color(paint.primary)),
-            )
-            .child(caption(
-                title.to_string(),
-                cx.text("forms.blankLead").to_string(),
-                cx,
-            ))
-            .on_click(cx.listener(|this, _, window, cx| {
-                let input = FormCreateInput {
-                    title: cx.text("forms.untitled").to_string(),
-                    ..Default::default()
-                };
-                this.make(input, window, cx);
-            }))
+        let sheet = column()
+            .size_full()
+            .items_center()
+            .justify_center()
+            .child(symbol("add").size(px(36.)).text_color(paint.primary));
+        let about = cx.text("forms.blankLead");
+        card("blank", sheet, (title, about), width, cx)
+            .on_click(cx.listener(|this, _, window, cx| this.make_blank(window, cx)))
             .named("template blank")
             .into_any_element()
     }
 
-    fn draw_template(&self, template: &Template, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_template(&self, template: &Template, width: f32, cx: &mut Context<Self>) -> AnyElement {
         let input = FormCreateInput {
             title: template.name.clone(),
             template_id: Some(template.id.clone()),
             ..Default::default()
         };
+        let category = cx.text(&format!("forms.category.{}", template.category));
         let about = cx.text_with(
             "forms.templateAbout",
             &[
-                (
-                    "category",
-                    cx.text(&format!("forms.category.{}", template.category))
-                        .as_ref()
-                        .into(),
-                ),
+                ("category", category.as_ref().into()),
                 ("count", template.count.into()),
             ],
         );
-        // The form as it will look: its colors, its name and what it asks first.
-        let ink = hsla(0., 0., 0.13, 1.);
-        let picture = column()
-            .h(px(96.))
-            .px(px(14.))
-            .pt(px(12.))
-            .bg(template.ground)
-            .child(
-                column()
-                    .flex_1()
-                    .overflow_hidden()
-                    .rounded_t(px(6.))
-                    .border_t_4()
-                    .border_color(template.accent)
-                    .bg(gpui::white())
-                    .px(px(8.))
-                    .py(px(4.))
-                    .gap(px(3.))
-                    .text_color(ink)
-                    .text_size(px(8.))
-                    .line_height(px(11.))
-                    .children(template.asks.iter().map(|asks| {
-                        column()
-                            .child(div().truncate().child(asks.clone()))
-                            .child(div().h(px(1.)).bg(ink.opacity(0.2)))
-                    })),
-            );
-        card(&template.id, template.name.clone(), cx)
-            .child(picture)
-            .child(caption(template.name.clone(), about.to_string(), cx))
+        let sheet = template.cover.draw(width);
+        let name = template.name.clone().into();
+        card(&template.id, sheet, (name, about), width, cx)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.make(input.clone(), window, cx);
             }))
@@ -247,32 +266,54 @@ impl Forms {
     }
 }
 
-fn card(id: &str, name: String, cx: &gpui::App) -> gpui::Stateful<gpui::Div> {
+/// A picture with its name under it, on the ground of the page.
+fn card(
+    id: &str,
+    sheet: Div,
+    (name, about): (SharedString, SharedString),
+    width: f32,
+    cx: &App,
+) -> Stateful<Div> {
     let paint = cx.paint();
     column()
-        .id(gpui::SharedString::from(id.to_owned()))
-        .role(Role::Button)
-        .aria_label(name)
+        .id(SharedString::from(id.to_owned()))
+        .role(gpui::Role::Button)
+        .aria_label(name.clone())
         .tab_index(0)
+        .group("template")
         .relative()
         .flex_none()
-        .w(px(168.))
-        .overflow_hidden()
-        .rounded(px(10.))
-        .border_1()
-        .border_color(paint.outline_variant)
-        .bg(paint.surface)
+        .w(px(width))
         .cursor_pointer()
-        .hover(|card| card.border_color(paint.primary))
-        .focus_visible(|card| card.border_color(paint.primary))
-}
-
-fn caption(name: String, about: String, cx: &gpui::App) -> gpui::Div {
-    column()
-        .px(px(10.))
-        .py(px(7.))
-        .child(div().truncate().text_size(px(13.)).child(name))
-        .child(div().truncate().child(quiet(about, cx)))
+        .child(
+            div()
+                .h(px(high(width)))
+                .overflow_hidden()
+                .rounded(px(8.))
+                .border_1()
+                .border_color(paint.card_outline)
+                .bg(paint.card)
+                .group_hover("template", |sheet| {
+                    sheet.border_color(paint.primary).shadow(lifted())
+                })
+                .child(sheet.rounded(px(7.))),
+        )
+        .child(
+            column()
+                .h(px(46.))
+                .pt(px(6.))
+                .px(px(2.))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(13.))
+                        .line_height(px(20.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(name),
+                )
+                .child(quiet(about, cx).truncate()),
+        )
+        .focus_visible(|card| card.rounded(px(8.)).bg(paint.state_hover))
 }
 
 #[cfg(test)]
@@ -284,5 +325,13 @@ mod tests {
         assert_eq!(color(Some("#ffffff".into())), Some(gpui::white()));
         assert_eq!(color(Some("teal".into())), None);
         assert_eq!(color(None), None);
+    }
+
+    #[test]
+    fn as_many_cards_as_fit_share_the_width() {
+        assert_eq!(columns(1068., NARROWEST, MOST).0, 6);
+        assert_eq!(columns(2000., NARROWEST, MOST).0, 6);
+        assert_eq!(columns(400., NARROWEST, MOST), (2, 192.));
+        assert_eq!(columns(60., NARROWEST, MOST).0, 1);
     }
 }

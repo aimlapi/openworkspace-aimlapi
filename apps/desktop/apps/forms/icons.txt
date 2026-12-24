@@ -1,17 +1,21 @@
 # The forms' views, and what can be done with a form.
 add
 arrow_back
+badge
+close
 content_copy
 dataset
 delete
+domain
 draft
 edit
 edit_note
-keyboard_arrow_up
-keyboard_arrow_down
 fact_check
+grid_view
 group
 inbox
+keyboard_arrow_down
+keyboard_arrow_up
 link
 list_alt
 lock
@@ -20,5 +24,8 @@ open_in_new
 public
 search
 send
+star
+star-fill
 table
+view_list
 wand_stars

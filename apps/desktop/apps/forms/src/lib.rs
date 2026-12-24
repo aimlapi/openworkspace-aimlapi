@@ -2,6 +2,7 @@
 //! them. Building a form, filling it in and reading its answers are the page's own (decision 0138, item 3): the form
 //! somebody fills in is made for the web, and is edited where it is seen. The page's app is `modules/forms/client/`.
 
+mod cover;
 mod draft;
 mod home;
 mod publish;
@@ -10,9 +11,10 @@ mod table;
 
 use gpui::{
     AnyElement, App, AppContext, ClipboardItem, Context, Div, Entity, IntoElement, ParentElement,
-    Render, SharedString, Styled, Subscription, Window, div, px,
+    Pixels, Render, SharedString, Styled, Subscription, Window, div, px,
 };
 use gpui_component::{
+    VirtualListScrollHandle,
     button::Button,
     input::{InputEvent, InputState},
 };
@@ -70,6 +72,10 @@ pub struct Forms {
     view: &'static str,
     search: Entity<InputState>,
     whole_gallery: bool,
+    /// Whether the forms stand in lines, and not as cards with their pictures.
+    in_lines: bool,
+    width: Pixels,
+    scroll: VirtualListScrollHandle,
     shown: Option<Shown>,
     /// A form is being made: a second click makes no second one.
     making: bool,
@@ -103,6 +109,12 @@ impl Forms {
             view: "all",
             search,
             whole_gallery: false,
+            in_lines: Workspace::of(cx)
+                .store
+                .choice(home::IN_LINES)
+                .unwrap_or(false),
+            width: px(0.),
+            scroll: VirtualListScrollHandle::new(),
             shown: None,
             making: false,
             _subscriptions: vec![typed, changed, offered],
@@ -387,6 +399,7 @@ mod tests {
             include_str!("../texts/zh-CN.json"),
             &[
                 include_str!("lib.rs"),
+                include_str!("cover.rs"),
                 include_str!("draft.rs"),
                 include_str!("home.rs"),
                 include_str!("publish.rs"),

@@ -1,20 +1,36 @@
 //! The forms a person has: which ones the side shows, the way to start one, and the list.
 
-use crate::{Forms, place, place_of, start::color};
-use gpui::{
-    AnyElement, App, Context, Div, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
-    Role, SharedString, StatefulInteractiveElement, Styled, Window, div, px, uniform_list,
+use crate::{
+    Forms,
+    cover::Cover,
+    place, place_of,
+    start::{GAP, color, columns, strip},
 };
-use gpui_component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
+use gpui::{
+    AnyElement, App, Context, Div, FontWeight, Hsla, KeyDownEvent, Pixels, Role, SharedString,
+    Size, Stateful, Window, canvas, div, prelude::*, px, size,
+};
+use gpui_component::{
+    button::ButtonVariants,
+    menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
+    scroll::ScrollableElement,
+    tooltip::Tooltip,
+    v_virtual_list,
+};
 use ows_api::forms::form_list::Form;
 use ows_ui::{
-    Loaded, Named, Paints, Route, When, Words,
+    Loaded, Named, Paints, Route, When, Words, Workspace,
+    cards::{Tone, state},
+    look::over,
     parts::{
-        chip, column, count, empty, failed, heading, icon_button, input, main_head, menu_item,
-        quiet, row, side, side_head, side_row, side_section, symbol, waiting_rows,
+        chip, column, count, empty, failed, heading, icon_button, lifted, main_head, menu_item,
+        quiet, row, side, side_head, side_row, side_section, small_button, symbol, waiting_rows,
     },
+    picture::picture,
+    pieces::{finder, segment, segments, soft_tile},
     workspace::open_in_browser,
 };
+use std::{ops::Range, rc::Rc};
 
 /// The views of the side, by what the person may do and by how far the form is.
 const ROLES: [(&str, &str); 4] = [
@@ -28,8 +44,24 @@ const STATES: [(&str, &str); 3] = [
     ("published", "public"),
     ("closed", "lock"),
 ];
-/// The height of a line: a list draws only the lines that are seen.
-const LINE: f32 = 56.;
+/// The space beside what the page holds.
+pub const EDGE: f32 = 16.;
+/// The height of a line, and of a card with its picture: only those that are seen are drawn.
+const LINE: f32 = 60.;
+const PICTURE: f32 = 150.;
+const CARD: f32 = PICTURE + 78.;
+const NARROWEST: f32 = 226.;
+const TITLE: f32 = 40.;
+/// Under which name the client keeps whether forms stand in lines.
+pub const IN_LINES: &str = "forms in lines";
+
+/// What stands under each other on the first page.
+enum Row {
+    Start,
+    Title,
+    Cards(Range<usize>),
+    Line(usize),
+}
 
 fn belongs(form: &Form, view: &str) -> bool {
     match view {
@@ -55,19 +87,31 @@ impl Forms {
 
     pub(crate) fn draw_home(&self, cx: &mut Context<Self>) -> AnyElement {
         let title = cx.text(&format!("forms.view.{}", self.view));
+        let make = small_button("make")
+            .primary()
+            .icon(symbol("add").size(px(16.)))
+            .label(cx.text("forms.create"))
+            .on_click(cx.listener(|this, _, window, cx| this.make_blank(window, cx)))
+            .named("make");
         let head = main_head(cx)
             .child(div().flex_1().min_w_0().child(heading(title)))
-            .child(
-                place(
-                    "search",
-                    input(&self.search, cx)
-                        .cleanable(true)
-                        .prefix(symbol("search").size(px(18.))),
-                )
-                .w(px(240.)),
-            );
-        let searches = !self.search.read(cx).value().trim().is_empty();
-        let start = (self.view == "all" && !searches).then(|| self.draw_start(cx));
+            .child(place("search", finder(&self.search, cx)))
+            .child(self.draw_layouts(cx))
+            .child(make);
+        let view = cx.entity();
+        // How many cards stand beside each other is a matter of the width there is.
+        let measured = canvas(
+            move |bounds, _, cx| {
+                view.update(cx, |this, cx| {
+                    if (this.width - bounds.size.width).abs() > px(1.) {
+                        this.width = bounds.size.width;
+                        cx.notify();
+                    }
+                });
+            },
+            |_, _, _, _| {},
+        );
+        let width = f32::from(self.width) - 2. * EDGE;
         row()
             .size_full()
             .items_stretch()
@@ -76,12 +120,41 @@ impl Forms {
                 column()
                     .flex_1()
                     .min_w_0()
-                    .bg(cx.paint().surface)
+                    .bg(cx.paint().content)
                     .child(head)
-                    .children(start)
-                    .child(div().flex_1().min_h_0().child(self.draw_list(searches, cx))),
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_h_0()
+                            .child(measured.absolute().size_full())
+                            .children((width > 0.).then(|| self.draw_page(width, cx))),
+                    ),
             )
             .into_any_element()
+    }
+
+    /// Whether forms stand as cards or in lines.
+    fn draw_layouts(&self, cx: &mut Context<Self>) -> Div {
+        let layouts = [
+            ("cards", "grid_view", "forms.layoutCards", false),
+            ("lines", "view_list", "forms.layoutLines", true),
+        ];
+        segments(cx).children(layouts.map(|(name, icon, text, in_lines)| {
+            let text = cx.text(text);
+            segment(name, "", self.in_lines == in_lines, cx)
+                .gap_0()
+                .px(px(6.))
+                .aria_label(text.clone())
+                .child(symbol(icon).size(px(18.)))
+                .tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.in_lines = in_lines;
+                    Workspace::of(cx).store.choose(IN_LINES, &in_lines);
+                    cx.notify();
+                }))
+                .named(format!("layout {name}"))
+        }))
     }
 
     fn draw_side(&self, cx: &mut Context<Self>) -> Div {
@@ -119,99 +192,269 @@ impl Forms {
             .into_any_element()
     }
 
-    fn draw_list(&self, searches: bool, cx: &mut Context<Self>) -> AnyElement {
-        match &self.forms {
-            Loaded::Waiting => return waiting_rows(8).into_any_element(),
+    fn draw_page(&self, width: f32, cx: &mut Context<Self>) -> AnyElement {
+        let searches = !self.search.read(cx).value().trim().is_empty();
+        let starts = self.view == "all" && !searches;
+        if starts && self.whole_gallery {
+            return self.draw_gallery(width, cx);
+        }
+        let forms = self.listed(cx);
+        let state = match &self.forms {
+            Loaded::Waiting => Some(waiting_rows(6).into_any_element()),
             Loaded::Failed(error) => {
                 let retry = cx.listener(|this, _, _, cx| {
                     this.forms = Loaded::Waiting;
                     this.read(cx);
                     cx.notify();
                 });
-                return failed(error, retry, cx).into_any_element();
+                Some(failed(error, retry, cx).into_any_element())
             }
-            Loaded::Ready(_) => {}
-        }
-        let forms = self.listed(cx);
-        if forms.is_empty() {
-            let (title, lead) = if searches {
-                ("forms.noneFound", "forms.noneFoundLead")
-            } else {
-                ("forms.none", "forms.noneLead")
-            };
-            return empty("list_alt", cx.text(title), Some(cx.text(lead)), cx)
-                .named("empty")
+            Loaded::Ready(_) if forms.is_empty() => {
+                let (title, lead) = if searches {
+                    ("forms.noneFound", "forms.noneFoundLead")
+                } else {
+                    ("forms.none", "forms.noneLead")
+                };
+                let empty = empty("list_alt", cx.text(title), Some(cx.text(lead)), cx);
+                Some(empty.named("empty").into_any_element())
+            }
+            Loaded::Ready(_) => None,
+        };
+        if let Some(state) = state {
+            let start = starts.then(|| self.draw_start(width, cx));
+            return column()
+                .size_full()
+                .children(start.map(|start| div().flex_none().px(px(EDGE)).child(start)))
+                .child(div().flex_1().min_h_0().child(state))
                 .into_any_element();
         }
-        let lines = forms.len();
-        uniform_list(
+        let (many, card) = columns(width, NARROWEST, usize::MAX);
+        let rows = self.rows(forms.len(), starts, many);
+        let heights: Rc<Vec<Size<Pixels>>> = Rc::new(
+            rows.iter()
+                .map(|row| {
+                    let height = match row {
+                        Row::Start => strip(width),
+                        Row::Title => TITLE,
+                        Row::Cards(_) => CARD + GAP,
+                        Row::Line(_) => LINE,
+                    };
+                    size(px(0.), px(height))
+                })
+                .collect(),
+        );
+        let list = v_virtual_list(
+            cx.entity(),
             "forms",
-            lines,
-            cx.processor(move |this, range: std::ops::Range<usize>, _, cx| {
+            heights,
+            move |this, range, window, cx| {
                 range
-                    .map(|at| this.draw_line(&forms[at], cx))
+                    .map(|at| match &rows[at] {
+                        Row::Start => this.draw_start(width, cx).into_any_element(),
+                        Row::Title => row()
+                            .h(px(TITLE))
+                            .font_weight(FontWeight::BOLD)
+                            .child(cx.text("forms.recent"))
+                            .into_any_element(),
+                        Row::Cards(shown) => {
+                            let cards: Vec<_> = forms[shown.clone()]
+                                .iter()
+                                .map(|form| this.draw_card(form, card, window, cx))
+                                .collect();
+                            row()
+                                .w_full()
+                                .items_start()
+                                .gap(px(GAP))
+                                .children(cards)
+                                .into_any_element()
+                        }
+                        Row::Line(at) => {
+                            let ends = (*at == 0, at + 1 == forms.len());
+                            this.draw_line(&forms[*at], ends, cx)
+                        }
+                    })
                     .collect::<Vec<_>>()
-            }),
+            },
         )
-        .size_full()
-        .on_key_down(|event: &KeyDownEvent, window, cx| {
-            match event.keystroke.key.as_str() {
-                "down" => window.focus_next(cx),
-                "up" => window.focus_prev(cx),
-                _ => return,
-            }
-            cx.stop_propagation();
-        })
-        .into_any_element()
+        .track_scroll(&self.scroll)
+        .px(px(EDGE))
+        .pt(px(if starts { 0. } else { 16. }))
+        .pb(px(24.));
+        div()
+            .id("forms")
+            .size_full()
+            .child(list)
+            .on_key_down(|event: &KeyDownEvent, window, cx| {
+                match event.keystroke.key.as_str() {
+                    "down" => window.focus_next(cx),
+                    "up" => window.focus_prev(cx),
+                    _ => return,
+                }
+                cx.stop_propagation();
+            })
+            .vertical_scrollbar(&self.scroll)
+            .into_any_element()
     }
 
-    fn draw_line(&self, form: &Form, cx: &mut Context<Self>) -> AnyElement {
-        let paint = cx.paint();
-        let accent = color(form.theme_accent_color.clone()).unwrap_or(paint.primary);
-        let (ground, ink) = match form.status.as_str() {
-            "published" => (paint.primary_container, paint.on_primary_container),
-            "closed" => (paint.surface_container_high, paint.on_surface_variant),
-            _ => (paint.surface_container_high, paint.on_surface_variant),
-        };
-        let answers = form
-            .response_count
-            .map(|count| cx.text_with("forms.answers", &[("count", count.into())]));
-        let about = form
-            .description
-            .clone()
-            .filter(|about| !about.trim().is_empty())
-            .unwrap_or_else(|| cx.text(&format!("forms.role.{}", form.role)).to_string());
-        let (this, menu_of) = (cx.entity(), form.clone());
-        let (that, context_of) = (this.clone(), form.clone());
-        let more = div().named(format!("more {}", form.title)).child(
-            icon_button("more", "more_vert", cx.text("forms.more"))
-                .dropdown_menu(move |menu, _, cx| menu_of_form(menu, &this, &menu_of, cx)),
-        );
-        let opened = form.clone();
-        row()
-            .id(SharedString::from(form.id.clone()))
+    fn rows(&self, forms: usize, starts: bool, many: usize) -> Vec<Row> {
+        let mut rows = vec![];
+        if starts {
+            rows.extend([Row::Start, Row::Title]);
+        }
+        if self.in_lines {
+            rows.extend((0..forms).map(Row::Line));
+        } else {
+            let shown = |at: usize| Row::Cards(at..(at + many).min(forms));
+            rows.extend((0..forms).step_by(many).map(shown));
+        }
+        rows
+    }
+
+    /// What every form does wherever it stands: a click opens it, and its menu is under the other button.
+    fn active(&self, stands: Stateful<Div>, form: &Form, cx: &mut Context<Self>) -> AnyElement {
+        let (this, context_of, opened) = (cx.entity(), form.clone(), form.clone());
+        stands
             .role(Role::Button)
             .aria_label(form.title.clone())
             .tab_index(0)
             .relative()
-            .h(px(LINE))
-            .w_full()
-            .px(px(20.))
-            .gap(px(12.))
-            .border_b_1()
-            .border_color(paint.outline_variant.opacity(0.6))
             .cursor_pointer()
-            .hover(|line| line.bg(paint.surface_container))
-            .focus_visible(|line| line.bg(paint.surface_container_high))
+            .on_click(cx.listener(move |this, _, window, cx| this.open(&opened, window, cx)))
+            .context_menu(move |menu, _, cx| menu_of_form(menu, &this, &context_of, cx))
+            .named(format!("form {}", form.title))
+            .into_any_element()
+    }
+
+    fn draw_more(&self, form: &Form, cx: &mut Context<Self>) -> Div {
+        let (this, menu_of) = (cx.entity(), form.clone());
+        let more = div().named(format!("more {}", form.title)).child(
+            icon_button("more", "more_vert", cx.text("forms.more"))
+                .dropdown_menu(move |menu, _, cx| menu_of_form(menu, &this, &menu_of, cx)),
+        );
+        // The menu is its own: a click on it does not open the form behind it.
+        div().flex_none().occlude().child(more)
+    }
+
+    fn draw_card(
+        &self,
+        form: &Form,
+        width: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let paint = cx.paint();
+        let accent = accent_of(form, cx);
+        let id = ows_ui::route::encode(&form.id);
+        let path = format!("/workspace-api/files/{id}/cover?v={}", form.updated_at);
+        // The top of the form is what one knows it by: the picture is cut at its foot.
+        let sheet = match picture(&path, window, cx) {
+            Some(picture) => {
+                let picture = picture.w_full().h(px(width * 0.75)).rounded_t(px(7.));
+                div().size_full().child(picture)
+            }
+            None => Cover {
+                title: form.title.clone().into(),
+                accent,
+                ground: over(accent, 0.12, gpui::white()),
+                picture: None,
+                asks: vec![],
+            }
+            .draw(width),
+        };
+        let card = column()
+            .id(SharedString::from(form.id.clone()))
+            .flex_none()
+            .w(px(width))
+            .h(px(CARD))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(paint.card_outline)
+            .bg(paint.card)
+            .hover(|card| card.bg(paint.card_hover).shadow(lifted()))
+            .focus_visible(|card| card.border_color(paint.focus_ring))
+            .child(
+                div()
+                    .flex_none()
+                    .w_full()
+                    .h(px(PICTURE))
+                    .overflow_hidden()
+                    .border_b_1()
+                    .border_color(paint.divider_soft)
+                    .child(sheet.rounded_t(px(7.))),
+            )
             .child(
                 row()
-                    .flex_none()
-                    .justify_center()
-                    .size(px(32.))
-                    .rounded(px(8.))
-                    .bg(accent.opacity(0.16))
-                    .child(symbol("list_alt").size(px(20.)).text_color(accent)),
-            )
+                    .flex_1()
+                    .pl(px(12.))
+                    .pr(px(8.))
+                    .gap(px(8.))
+                    .child(
+                        column()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(4.))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(form.title.clone()),
+                            )
+                            .child(
+                                row()
+                                    .gap(px(8.))
+                                    .child(state_of(form, cx).flex_none())
+                                    .child(
+                                        quiet(self.about(form, cx), cx)
+                                            .flex_1()
+                                            .min_w_0()
+                                            .truncate(),
+                                    ),
+                            ),
+                    )
+                    .child(self.draw_more(form, cx)),
+            );
+        self.active(card, form, cx)
+    }
+
+    /// How many answered, for those who may read that, and what the person does with the form for the others.
+    fn about(&self, form: &Form, cx: &App) -> SharedString {
+        match form.response_count {
+            Some(count) => cx.text_with("forms.answers", &[("count", count.into())]),
+            None => cx.text(&format!("forms.role.{}", form.role)),
+        }
+    }
+
+    /// The lines are one card together: the first and the last have its corners.
+    fn draw_line(
+        &self,
+        form: &Form,
+        (first, last): (bool, bool),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let paint = cx.paint();
+        let lead = form.description.clone();
+        let lead = lead.filter(|lead| !lead.trim().is_empty());
+        let lead = lead.map_or_else(|| cx.text(&format!("forms.role.{}", form.role)), Into::into);
+        let answers = form
+            .response_count
+            .map(|count| cx.text_with("forms.answers", &[("count", count.into())]));
+        let fact = |wide: f32| row().flex_none().w(px(wide));
+        let line = row()
+            .id(SharedString::from(form.id.clone()))
+            .h(px(LINE))
+            .w_full()
+            .pl(px(16.))
+            .pr(px(8.))
+            .gap(px(12.))
+            .bg(paint.card)
+            .border_x_1()
+            .border_color(paint.card_outline)
+            .when(first, |line| line.border_t_1().rounded_t(px(8.)))
+            .when(last, |line| line.rounded_b(px(8.)))
+            .border_b_1()
+            .hover(|line| line.bg(paint.card_hover))
+            .focus_visible(|line| line.bg(paint.state_hover))
+            .child(soft_tile("list_alt", accent_of(form, cx), 36., cx))
             .child(
                 column()
                     .flex_1()
@@ -219,41 +462,38 @@ impl Forms {
                     .child(
                         row()
                             .gap(px(8.))
-                            .child(div().truncate().child(form.title.clone()))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(form.title.clone()),
+                            )
                             .children(form.quiz_enabled.then(|| {
-                                chip(
-                                    cx.text("forms.quiz"),
-                                    paint.tertiary_container,
-                                    paint.on_surface,
-                                )
+                                let words = cx.text("forms.quiz");
+                                chip(words, paint.tertiary_container, paint.on_surface).flex_none()
                             })),
                     )
-                    .child(div().truncate().child(quiet(about, cx))),
+                    .child(quiet(lead, cx).truncate()),
             )
-            .child(
-                div()
-                    .flex_none()
-                    .w(px(110.))
-                    .children(answers.map(|answers| quiet(answers, cx))),
-            )
-            .child(row().flex_none().w(px(90.)).child(chip(
-                cx.text(&format!("forms.status.{}", form.status)),
-                ground,
-                ink,
-            )))
-            .child(
-                div()
-                    .flex_none()
-                    .w(px(100.))
-                    .child(quiet(cx.clock().short(form.updated_at), cx)),
-            )
-            // The menu is its own: a click on it does not open the form behind it.
-            .child(div().flex_none().occlude().child(more))
-            .on_click(cx.listener(move |this, _, window, cx| this.open(&opened, window, cx)))
-            .context_menu(move |menu, _, cx| menu_of_form(menu, &that, &context_of, cx))
-            .named(format!("form {}", form.title))
-            .into_any_element()
+            .child(fact(96.).children(answers.map(|answers| quiet(answers, cx))))
+            .child(fact(76.).child(state_of(form, cx)))
+            .child(fact(92.).child(quiet(cx.clock().short(form.updated_at), cx)))
+            .child(self.draw_more(form, cx));
+        self.active(line, form, cx)
     }
+}
+
+/// The color its owner gave the form.
+fn accent_of(form: &Form, cx: &App) -> Hsla {
+    color(form.theme_accent_color.clone()).unwrap_or(cx.paint().primary)
+}
+fn state_of(form: &Form, cx: &App) -> Div {
+    let tone = match form.status.as_str() {
+        "published" => Tone::Good,
+        _ => Tone::Plain,
+    };
+    state(cx.text(&format!("forms.status.{}", form.status)), tone, cx)
 }
 
 /// What can be done with a form, by what the person may do.

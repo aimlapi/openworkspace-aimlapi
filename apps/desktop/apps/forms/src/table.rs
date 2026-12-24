@@ -25,8 +25,14 @@ use ows_ui::{
         Ask, column, empty, failed, field, icon_button, input, quiet, row, side_row, symbol,
         waiting_rows,
     },
+    pieces::{app_color, soft_tile},
 };
 use serde_json::json;
+
+/// A smart table's sign, in the color Drive gives it.
+fn sign(cx: &App) -> gpui::Div {
+    soft_tile("dataset", app_color("flows"), 28., cx)
+}
 
 /// The longest title a form takes.
 const TITLE: usize = 160;
@@ -271,7 +277,10 @@ impl FromTable {
             .children(bases.iter().map(|base| {
                 let id = base.id.clone();
                 side_row(SharedString::from(id.clone()), false, cx)
-                    .child(symbol("dataset").size(px(18.)))
+                    .h(px(40.))
+                    .mx(px(0.))
+                    .gap(px(10.))
+                    .child(sign(cx))
                     .child(div().flex_1().truncate().child(base.name.clone()))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.choose_base(id.clone(), window, cx);
@@ -307,7 +316,7 @@ impl FromTable {
         });
         row()
             .gap(px(8.))
-            .child(symbol("dataset").size(px(18.)))
+            .child(sign(cx))
             .child(div().min_w_0().truncate().child(read.name.clone()))
             .child(quiet(read.table_name.clone(), cx))
             .children(choice.map(|choice| div().named("tables").child(choice)))
