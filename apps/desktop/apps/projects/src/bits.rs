@@ -8,12 +8,17 @@ use gpui_component::{
     Sizable,
     button::{Button, ButtonVariants},
 };
+use ows_api::projects::project_get::Project;
 use ows_ui::{
     Named, Paints, Route, Words, open,
     parts::{Pressed, chip, column, icon_button, row, symbol},
 };
+use serde_json::json;
 
-use crate::goal::Goal;
+use crate::{
+    goal::Goal,
+    sources::{self, Item},
+};
 
 /// A section of a project.
 pub fn place(id: &str, section: &str) -> Route {
@@ -54,6 +59,32 @@ pub fn leads(id: &str, section: &'static str, label: &str, cx: &App) -> impl Int
         .icon(symbol("chevron_right").size(px(14.)))
         .on_click(move |_, window, cx| open(to.clone(), window, cx))
         .named(format!("to {section}"))
+}
+/// The way from an event to what it is connected with. One that only its calendar brings along has no such place.
+pub fn event_ties(goal: &Project, event: &Item, cx: &App) -> Option<AnyElement> {
+    let bound = goal.bindings.iter().any(|binding| {
+        binding.resource.r#type == sources::EVENT && binding.resource.id == event.id
+    });
+    if !bound {
+        return None;
+    }
+    let focus = json!([sources::EVENT, event.id]).to_string();
+    let to = place(&goal.id, "graph").with("focus", focus);
+    let button = icon_button(
+        SharedString::from(format!("ties {}", event.id)),
+        "hub",
+        cx.text("projects.plan.relations"),
+    );
+    Some(
+        button
+            .xsmall()
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                open(to.clone(), window, cx);
+            })
+            .named(format!("ties {}", event.title))
+            .into_any_element(),
+    )
 }
 /// One line of a list: an icon or a face, what it is with something under it, and what stands at its end. With a
 /// route it opens that.

@@ -17,7 +17,7 @@ use ows_ui::{
 };
 
 use crate::{
-    bits::{head, leads, line, plain_chip, request_chip, small},
+    bits::{event_ties, head, leads, line, plain_chip, request_chip, small},
     brief::Brief,
     checks::Checks,
     dashboard::change,
@@ -391,7 +391,7 @@ impl Overview {
                 symbol(event.kind.icon()).size(px(18.)),
                 event.title.clone(),
                 Some(small(when, false, cx).into_any_element()),
-                None,
+                event_ties(goal, event, cx),
                 event.route.clone(),
                 cx,
             )
