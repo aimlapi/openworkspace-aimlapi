@@ -7,6 +7,7 @@ use ows_client::{
     Unavailable,
     testing::{CODE, INFO, PERSON, answer, workspace},
 };
+use ows_ui::Look;
 use std::{
     io::{Read, Write},
     net::TcpStream,
@@ -410,10 +411,10 @@ fn pictures() {
         }),
     ];
     let looks = [
-        ("google:light", Language::English, 880.),
-        ("google:dark", Language::Chinese, 880.),
-        ("slack.plum:light", Language::Chinese, 420.),
-        ("slack:dark", Language::English, 420.),
+        ("slack:light", Language::Chinese, 880.),
+        ("slack:dark", Language::English, 880.),
+        ("slack.plum:light", Language::English, 420.),
+        ("slack.emerald:dark", Language::Chinese, 420.),
     ];
     for (look, language, width) in looks {
         // The Mac's platform exists on the main thread alone, and a test runs on another.
@@ -429,6 +430,7 @@ fn pictures() {
         cx.allow_parking();
         cx.update(|cx| {
             gpui_component::init(cx);
+            crate::texts();
             Look::parse(look).unwrap().apply(cx);
         });
         let services = Services {

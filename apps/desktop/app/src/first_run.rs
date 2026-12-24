@@ -3,12 +3,13 @@
 
 use futures_channel::oneshot;
 use gpui::{
-    AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, Render, Role, SharedString,
-    Stateful, Subscription, Window, div, prelude::*, px,
+    AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, Hsla, Render, Role,
+    SharedString, Stateful, Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
+    spinner::Spinner,
 };
 use ows_client::CallError;
 use ows_client::{
@@ -16,9 +17,9 @@ use ows_client::{
     handover::{Answer, PATIENCE, Stop},
 };
 use ows_ui::{
-    Named,
-    look::{Look, hsla},
-    parts,
+    Named, Paints,
+    parts::{self, column, glyph, row, symbol},
+    pieces,
     texts::Language,
 };
 use std::{sync::Arc, thread};
@@ -483,280 +484,282 @@ impl FirstRun {
             .text_with(id, &[("address", address.into())])
     }
 
-    fn head(&self, title: &str, lead: Option<SharedString>, cx: &App) -> Div {
-        let colors = cx.global::<Look>().colors();
+    /// What a step is about: a picture, its title and what it asks, in the middle.
+    fn head(
+        &self,
+        icon: impl IntoElement,
+        title: &str,
+        lead: Option<SharedString>,
+        cx: &App,
+    ) -> Div {
         let title = self.text(title);
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(
-                div()
-                    .id("title")
-                    .role(Role::Heading)
-                    .aria_level(1)
-                    .aria_label(title.clone())
-                    .text_size(px(24.))
-                    .line_height(px(32.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(title),
-            )
+        let heading = div()
+            .id("title")
+            .role(Role::Heading)
+            .aria_level(1)
+            .aria_label(title.clone())
+            .text_size(px(24.))
+            .line_height(px(32.))
+            .font_weight(FontWeight::BOLD)
+            .child(title);
+        column()
+            .items_center()
+            .text_center()
+            .child(icon)
+            .child(heading.mt(px(20.)))
             .children(lead.map(|lead| {
                 div()
-                    .text_color(hsla(colors.on_surface_variant))
+                    .mt(px(8.))
+                    .text_color(cx.paint().on_surface_variant)
                     .child(lead)
             }))
     }
-
-    fn problem(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
-        let problem = self.problem.as_ref()?;
-        let colors = cx.global::<Look>().colors();
-        let text = self.text_at(problem.text, &problem.address);
-        let plain = problem.plain.clone();
-        Some(
-            div()
-                .id("problem")
-                .debug_selector(|| "problem".to_owned())
-                .role(Role::Alert)
-                .aria_label(text.clone())
-                .flex()
-                .flex_col()
-                .gap_2()
-                .items_start()
-                .p_3()
-                .rounded(px(8.))
-                .bg(hsla(colors.error_container))
-                .text_color(hsla(colors.on_error_container))
-                .child(text)
-                .when_some(plain, |this, address| {
-                    this.child(button("plain").label(self.text("plain.connect")).on_click(
-                        cx.listener(move |this, _, _, cx| {
-                            this.go(Step::Plain(address.clone()), cx)
-                        }),
-                    ))
-                }),
-        )
+    fn sign(&self, icon: &str, cx: &App) -> Div {
+        pieces::soft_tile(icon, cx.paint().primary, 48., cx)
     }
 
-    fn actions(&self, cancel: bool, cx: &mut Context<Self>) -> Div {
-        div().flex().justify_end().gap_2().when(cancel, |this| {
-            this.child(
+    /// Words on a ground that says how they are meant, with an icon before them.
+    fn told(
+        id: &'static str,
+        icon: &str,
+        text: SharedString,
+        (ground, ink): (Hsla, Hsla),
+    ) -> Stateful<Div> {
+        row()
+            .id(id)
+            .debug_selector(move || id.to_owned())
+            .aria_label(text.clone())
+            .items_start()
+            .gap(px(10.))
+            .p(px(12.))
+            .rounded(px(8.))
+            .bg(ground)
+            .text_color(ink)
+            .child(symbol(icon).size(px(18.)).flex_none().mt(px(1.)))
+            .child(div().flex_1().min_w_0().child(text))
+    }
+
+    fn problem(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let problem = self.problem.as_ref()?;
+        let paint = cx.paint();
+        let text = self.text_at(problem.text, &problem.address);
+        let colors = (paint.error_container, paint.on_error_container);
+        let told = Self::told("problem", "error", text, colors).role(Role::Alert);
+        let plain = problem.plain.clone().map(|address| {
+            button("plain")
+                .w_full()
+                .label(self.text("plain.connect"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.go(Step::Plain(address.clone()), cx);
+                }))
+        });
+        Some(column().gap(px(12.)).child(told).children(plain))
+    }
+
+    /// The one thing to do, over the whole width, and under it the way back.
+    fn actions(&self, act: Option<Button>, cancel: bool, cx: &mut Context<Self>) -> Div {
+        column()
+            .gap(px(8.))
+            // The quiet button's own air counts as the card's.
+            .when(cancel, |actions| actions.mb(px(-12.)))
+            .children(act.map(|act| act.w_full().h(px(40.))))
+            .children(cancel.then(|| {
                 button("cancel")
                     .ghost()
+                    .w_full()
                     .label(self.text("cancel"))
-                    .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
-            )
-        })
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+            }))
     }
 
-    fn field(&self, label: &str, value: SharedString, cx: &App) -> Div {
-        let colors = cx.global::<Look>().colors();
-        div()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .line_height(px(16.))
-                    .text_color(hsla(colors.on_surface_variant))
-                    .child(self.text(label)),
-            )
-            .child(value)
+    /// What is known of whom and what is connected, one line each.
+    fn facts<const N: usize>(&self, facts: [(&str, Option<SharedString>); N], cx: &App) -> Div {
+        let lines = facts.into_iter().filter_map(|(label, value)| {
+            let value = div().max_w(px(240.)).truncate().child(value?);
+            Some(pieces::choice(self.text(label), None, value, cx).into_any_element())
+        });
+        pieces::group(None, lines.collect(), cx)
     }
 
     fn notice(&self, text: SharedString, cx: &App) -> Stateful<Div> {
-        let colors = cx.global::<Look>().colors();
-        div()
-            .id("notice")
-            .debug_selector(|| "notice".to_owned())
-            .role(Role::Status)
-            .aria_label(text.clone())
-            .p_3()
-            .rounded(px(8.))
-            .bg(hsla(colors.primary_container))
-            .text_color(hsla(colors.on_primary_container))
-            .child(text)
+        let paint = cx.paint();
+        let colors = (paint.primary_container, paint.on_primary_container);
+        Self::told("notice", "info", text, colors).role(Role::Status)
     }
 
     fn body(&self, cx: &mut Context<Self>) -> AnyElement {
-        let column = div().flex().flex_col().gap_6();
+        let page = column().gap(px(24.));
         match &self.step {
-            Step::Address => column
-                .child(self.head("address.title", Some(self.text("address.lead")), cx))
+            Step::Address => {
+                let lead = self.text("address.lead");
+                let field = parts::input(&self.input, cx)
+                    .aria_label(self.text("address.label"))
+                    .prefix(
+                        symbol("language")
+                            .size(px(18.))
+                            .text_color(cx.paint().on_surface_variant),
+                    );
+                let go = button("continue")
+                    .primary()
+                    .label(self.text("address.continue"))
+                    .on_click(cx.listener(|this, _, _, cx| this.submit(cx)));
+                page.child(self.head(parts::brand(48.), "address.title", Some(lead), cx))
+                    .child(
+                        column()
+                            .relative()
+                            .gap(px(6.))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(self.text("address.label")),
+                            )
+                            .child(Styled::h(field, px(40.)))
+                            .named("address"),
+                    )
+                    .children(self.problem(cx))
+                    .child(self.actions(Some(go), self.before.is_some(), cx))
+            }
+            Step::Waiting { text } => page
                 .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(self.text("address.label")),
-                        )
-                        .relative()
-                        .named("address")
-                        .child(
-                            parts::input(&self.input, cx)
-                                .aria_label(self.text("address.label"))
-                                .h(px(40.)),
-                        ),
-                )
-                .children(self.problem(cx))
-                .child(
-                    self.actions(self.before.is_some(), cx).child(
-                        button("continue")
-                            .primary()
-                            .label(self.text("address.continue"))
-                            .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
-                    ),
-                )
-                .into_any_element(),
-            Step::Waiting { text } => column
-                .child(
-                    div()
+                    column()
                         .id("waiting")
                         .role(Role::Status)
                         .aria_label(self.text(text))
-                        .child(self.text(text)),
+                        .items_center()
+                        .gap(px(20.))
+                        .py(px(12.))
+                        .child(parts::brand(48.))
+                        .child(
+                            row()
+                                .gap(px(10.))
+                                .child(Spinner::new().color(cx.paint().primary))
+                                .child(self.text(text)),
+                        ),
                 )
-                .child(self.actions(true, cx))
-                .into_any_element(),
+                .child(self.actions(None, true, cx)),
             Step::Plain(address) => {
                 let to = address.clone();
-                column
-                    .child(self.head(
-                        "plain.title",
-                        Some(self.text_at("plain.lead", &address.name())),
-                        cx,
-                    ))
-                    .child(
-                        self.actions(true, cx).child(
-                            button("connect-plain")
-                                .primary()
-                                .label(self.text("plain.connect"))
-                                .on_click(
-                                    cx.listener(move |this, _, _, cx| this.find(to.clone(), cx)),
-                                ),
-                        ),
-                    )
-                    .into_any_element()
+                let lead = self.text_at("plain.lead", &address.name());
+                let go = button("connect-plain")
+                    .primary()
+                    .label(self.text("plain.connect"))
+                    .on_click(cx.listener(move |this, _, _, cx| this.find(to.clone(), cx)));
+                page.child(self.head(self.sign("lock_open", cx), "plain.title", Some(lead), cx))
+                    .child(self.actions(Some(go), true, cx))
             }
-            Step::Browser { address, page } => {
-                let page = page.clone();
-                column
-                    .child(self.head(
-                        "browser.title",
-                        Some(self.text_at("browser.lead", &address.name())),
-                        cx,
-                    ))
-                    .child(
-                        self.actions(true, cx).child(
-                            button("again")
-                                .label(self.text("browser.again"))
-                                .on_click(move |_, _, cx| cx.open_url(&page)),
-                        ),
-                    )
-                    .into_any_element()
+            Step::Browser { address, page: at } => {
+                let at = at.clone();
+                let lead = self.text_at("browser.lead", &address.name());
+                let again = button("again")
+                    .icon(glyph("open_in_new"))
+                    .label(self.text("browser.again"))
+                    .on_click(move |_, _, cx| cx.open_url(&at));
+                page.child(self.head(
+                    self.sign("open_in_new", cx),
+                    "browser.title",
+                    Some(lead),
+                    cx,
+                ))
+                .child(self.actions(Some(again), true, cx))
             }
             Step::Link(link) => {
                 // Said here and not on a page of its own: a workspace in the office has an address like this every day.
                 let plain = !link.address.is_private();
-                column
-                    .child(self.head("link.title", Some(self.text("link.lead")), cx))
-                    .child(self.field("connected.account", link.account.clone().into(), cx))
-                    .child(self.field("connected.address", link.address.to_string().into(), cx))
-                    .when(plain, |this| {
-                        this.child(
-                            self.notice(self.text_at("plain.lead", &link.address.name()), cx),
-                        )
-                    })
-                    .child(
-                        self.actions(true, cx).child(
-                            button("follow")
-                                .primary()
-                                .label(self.text(if plain {
-                                    "plain.connect"
-                                } else {
-                                    "link.connect"
-                                }))
-                                .on_click(cx.listener(|this, _, _, cx| this.follow_link(cx))),
-                        ),
+                let label = if plain {
+                    "plain.connect"
+                } else {
+                    "link.connect"
+                };
+                let go = button("follow")
+                    .primary()
+                    .label(self.text(label))
+                    .on_click(cx.listener(|this, _, _, cx| this.follow_link(cx)));
+                let lead = self.text("link.lead");
+                let account = Some(link.account.clone().into());
+                let address = Some(link.address.to_string().into());
+                page.child(self.head(self.sign("link", cx), "link.title", Some(lead), cx))
+                    .child(self.facts(
+                        [
+                            ("connected.account", account),
+                            ("connected.address", address),
+                        ],
+                        cx,
+                    ))
+                    .children(
+                        plain.then(|| {
+                            self.notice(self.text_at("plain.lead", &link.address.name()), cx)
+                        }),
                     )
-                    .into_any_element()
+                    .child(self.actions(Some(go), true, cx))
             }
             Step::Connected(connected) => {
                 let person = connected.session.as_ref().map(Session::person);
                 let lead = person.is_none().then(|| self.text("connected.everyone"));
-                column
-                    .child(self.head(
-                        if connected.notice.is_some() {
-                            "connected.title"
-                        } else {
-                            "connected.opening"
-                        },
-                        lead,
+                let title = if connected.notice.is_some() {
+                    "connected.title"
+                } else {
+                    "connected.opening"
+                };
+                let account = person.map(|person| person.account().to_owned().into());
+                let organization = person
+                    .and_then(|person| person.organization())
+                    .map(|name| name.to_owned().into());
+                let other = if person.is_some() {
+                    "connected.signOut"
+                } else {
+                    "connected.other"
+                };
+                let notice = connected.notice;
+                let go = button("open")
+                    .primary()
+                    .loading(notice.is_none())
+                    .label(self.text("connected.open"))
+                    .on_click(cx.listener(|this, _, _, cx| this.again(cx)));
+                page.child(self.head(parts::brand(48.), title, lead, cx))
+                    .child(self.facts(
+                        [
+                            ("connected.account", account),
+                            ("connected.organization", organization),
+                            ("connected.address", Some(connected.address.name().into())),
+                        ],
                         cx,
                     ))
-                    .children(person.map(|person| {
-                        self.field("connected.account", person.account().to_owned().into(), cx)
-                    }))
-                    .children(person.and_then(|person| person.organization()).map(|name| {
-                        self.field("connected.organization", name.to_owned().into(), cx)
-                    }))
-                    .child(self.field("connected.address", connected.address.name().into(), cx))
-                    .children(
-                        connected
-                            .notice
-                            .map(|notice| self.notice(self.text(notice), cx)),
-                    )
+                    .children(notice.map(|notice| self.notice(self.text(notice), cx)))
                     .child(
-                        self.actions(false, cx)
-                            .child(
-                                button("sign-out")
-                                    .ghost()
-                                    .label(self.text(if person.is_some() {
-                                        "connected.signOut"
-                                    } else {
-                                        "connected.other"
-                                    }))
-                                    .on_click(cx.listener(|this, _, _, cx| this.sign_out(cx))),
-                            )
-                            .child(
-                                button("open")
-                                    .primary()
-                                    .loading(connected.notice.is_none())
-                                    .label(self.text("connected.open"))
-                                    .on_click(cx.listener(|this, _, _, cx| this.again(cx))),
-                            ),
+                        self.actions(Some(go), false, cx).mb(px(-12.)).child(
+                            button("sign-out")
+                                .ghost()
+                                .w_full()
+                                .label(self.text(other))
+                                .on_click(cx.listener(|this, _, _, cx| this.sign_out(cx))),
+                        ),
                     )
-                    .into_any_element()
             }
         }
+        .into_any_element()
     }
 }
 
 impl Render for FirstRun {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let colors = cx.global::<Look>().colors();
+        let paint = cx.paint();
         div()
             .size_full()
             .flex()
             .items_center()
             .justify_center()
-            .p_6()
-            .bg(hsla(colors.page))
-            .text_color(hsla(colors.on_surface))
+            .p(px(24.))
+            .bg(paint.content)
+            .text_color(paint.on_surface)
             .text_size(px(14.))
             .line_height(px(20.))
             .child(
-                div()
-                    .w(px(480.))
+                parts::card(cx)
+                    .w(px(440.))
                     .max_w_full()
-                    .p_8()
-                    .rounded(px(16.))
-                    .border_1()
-                    .border_color(hsla(colors.outline_variant))
-                    .bg(hsla(colors.surface))
+                    .p(px(32.))
+                    .rounded(px(12.))
+                    .shadow(parts::lifted())
                     .child(self.body(cx)),
             )
     }
