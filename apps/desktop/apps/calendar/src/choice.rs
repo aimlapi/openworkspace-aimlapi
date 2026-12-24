@@ -2,25 +2,11 @@
 
 use gpui::{AnyElement, App, IntoElement, SharedString, Styled, Window, div, prelude::*, px};
 use gpui_component::{
-    Disableable, Selectable,
-    button::{Button, ButtonVariants},
+    Disableable, StyledExt,
+    button::Button,
     menu::{DropdownMenu, PopupMenuItem},
 };
-use ows_ui::parts::small_button;
-use ows_ui::{Named, Paints};
-
-/// One of several faces of the same thing; the shown one stands out in every look.
-pub fn tab(name: &'static str, label: impl Into<SharedString>, on: bool, cx: &App) -> Button {
-    let paint = cx.paint();
-    small_button(name)
-        .ghost()
-        .selected(on)
-        .label(label)
-        .when(on, |tab| {
-            tab.bg(paint.secondary_container)
-                .text_color(paint.on_secondary_container)
-        })
-}
+use ows_ui::{Named, parts::small_button};
 
 pub fn choice<T: Clone + PartialEq + 'static>(
     id: impl Into<SharedString>,
@@ -30,7 +16,53 @@ pub fn choice<T: Clone + PartialEq + 'static>(
     enabled: bool,
     choose: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
 ) -> AnyElement {
-    let id = id.into();
+    let as_it_is = |button| button;
+    offered(
+        id.into(),
+        label.into(),
+        options,
+        chosen,
+        enabled,
+        choose,
+        as_it_is,
+    )
+}
+/// The same among the fields of a dialog, as high as they are.
+pub fn select<T: Clone + PartialEq + 'static>(
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    options: Vec<(T, SharedString)>,
+    chosen: &T,
+    enabled: bool,
+    choose: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
+) -> AnyElement {
+    let drawn = |button: Button| {
+        button
+            .h(px(36.))
+            .px(px(12.))
+            .text_size(px(14.))
+            .font_normal()
+    };
+    offered(
+        id.into(),
+        label.into(),
+        options,
+        chosen,
+        enabled,
+        choose,
+        drawn,
+    )
+}
+/// The same with a button that is `drawn` in its own way.
+pub fn offered<T: Clone + PartialEq + 'static>(
+    id: SharedString,
+    label: SharedString,
+    options: Vec<(T, SharedString)>,
+    chosen: &T,
+    enabled: bool,
+    choose: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
+    drawn: impl FnOnce(Button) -> Button,
+) -> AnyElement {
     let shown = options
         .iter()
         .find(|(value, _)| value == chosen)
@@ -41,7 +73,7 @@ pub fn choice<T: Clone + PartialEq + 'static>(
         .max_w_full()
         .named(id.clone())
         .child(
-            small_button(id.clone())
+            drawn(small_button(id.clone()))
                 .label(shown)
                 .accessibility_label(label)
                 .dropdown_caret(true)

@@ -1,9 +1,9 @@
 //! Dialogs that show a view, and the small ones of the calendar: a new calendar, calendars to subscribe to.
 
-use crate::{choice::choice, model::color};
+use crate::{choice::select, model::color};
 use gpui::{
-    AppContext, Context, Entity, EventEmitter, Render, SharedString, Subscription, Window, div,
-    prelude::*, px,
+    AppContext, Context, Entity, EventEmitter, FontWeight, Render, SharedString, Subscription,
+    Window, div, prelude::*, px,
 };
 use gpui_component::{
     WindowExt,
@@ -37,7 +37,17 @@ pub fn show<V: Render>(
     window.open_dialog(cx, move |dialog, _, _| {
         dialog
             .w(px(width))
-            .title(title.clone())
+            .p(px(24.))
+            .text_size(px(14.))
+            .line_height(px(20.))
+            .title(
+                div()
+                    .pr(px(28.))
+                    .text_size(px(20.))
+                    .line_height(px(28.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(title.clone()),
+            )
             .child(view.clone())
             .footer(
                 row().w_full().justify_end().child(
@@ -136,7 +146,7 @@ pub fn organization_choice<V: 'static>(
         let text = cx.text(&format!("calendar.organization.{one}"));
         (one.to_owned(), text)
     });
-    choice(
+    select(
         "organization",
         cx.text("calendar.organizationAccess"),
         options.into(),
@@ -156,7 +166,7 @@ impl Render for NewCalendar {
             (false, cx.text("calendar.team.kind.personal")),
             (true, cx.text("calendar.team.kind.team")),
         ];
-        let kind = choice(
+        let kind = select(
             "kind",
             cx.text("calendar.team.calendarKind"),
             kinds,
@@ -183,7 +193,7 @@ impl Render for NewCalendar {
             cx,
         );
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(
                 cx.text("calendar.calendarName"),
                 div()
@@ -337,7 +347,7 @@ impl Render for Discover {
                         } else {
                             "calendar.team.subscribe"
                         }));
-                    let button = if on { button } else { button.primary() };
+                    let button = if on { button.ghost() } else { button };
                     row()
                         .gap(px(12.))
                         .py(px(8.))

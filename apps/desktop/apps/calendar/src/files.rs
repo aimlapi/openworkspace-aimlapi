@@ -1,13 +1,15 @@
 //! What is attached to an event: files of the Drive that are there, and notes that are made for it.
 
-use crate::{form::Form, words::offer};
+use crate::{
+    calm::{self, OUT},
+    form::Form,
+};
 use gpui::{
     AppContext, Context, Div, Entity, Render, SharedString, Subscription, Window, div, prelude::*,
     px,
 };
 use gpui_component::{
     Disableable,
-    button::ButtonVariants,
     input::{InputEvent, InputState},
 };
 use ows_api::{
@@ -101,7 +103,7 @@ impl Files {
                 row.bg(paint.primary_container)
                     .text_color(paint.on_primary_container)
             })
-            .when(!on, |row| row.hover(|row| row.bg(paint.surface_container)))
+            .when(!on, |row| row.hover(|row| row.bg(paint.state_hover)))
             .when(there, |row| row.opacity(0.5))
             .child(symbol(if on { "check" } else { "description" }).size(px(18.)))
             .child(div().flex_1().truncate().child(file.name.clone()))
@@ -223,7 +225,7 @@ impl Form {
                 row()
                     .relative()
                     .gap(px(6.))
-                    .h(px(30.))
+                    .h(px(28.))
                     .pl(px(8.))
                     .rounded(px(6.))
                     .bg(paint.surface_container)
@@ -254,22 +256,17 @@ impl Form {
                 .child(
                     row()
                         .flex_wrap()
-                        .gap(px(8.))
+                        .ml(px(-OUT))
                         .children(services.documents.then(|| {
-                            offer(
-                                "make-notes",
-                                "description",
-                                cx.text("calendar.meetingNotes"),
-                            )
-                            .disabled(self.saving)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.make_notes(window, cx)),
-                            )
-                            .named("make-notes")
+                            calm::act("make-notes", cx.text("calendar.meetingNotes"), cx)
+                                .disabled(self.saving)
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.make_notes(window, cx)),
+                                )
+                                .named("make-notes")
                         }))
                         .children(services.drive.then(|| {
-                            offer("attach", "add", cx.text("calendar.attachFile"))
-                                .ghost()
+                            calm::act("attach", cx.text("calendar.attachFile"), cx)
                                 .on_click(
                                     cx.listener(|this, _, window, cx| this.ask_files(window, cx)),
                                 )

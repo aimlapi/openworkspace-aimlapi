@@ -2,7 +2,7 @@
 
 use crate::{
     Calendar,
-    choice::choice,
+    choice::select,
     layout::add_days,
     model::{Shown, color, instant, iso, own_dates, title_of},
     stage::Full,
@@ -14,7 +14,7 @@ use gpui::{
 };
 use gpui_component::{
     button::ButtonVariants,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
     input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
@@ -23,10 +23,11 @@ use ows_api::calendar::{EventList, EventListInput, event_list::Search as SearchW
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     parts::{
-        column, empty, failed, field, icon_button, input, main_head, quiet, row, small_button,
+        column, empty, failed, field, icon_button, main_head, quiet, row, small_button,
         waiting_rows,
     },
-    pick::{Chosen, People, Someone, date_field},
+    pick::{Chosen, Day, People, Someone, date_field},
+    pieces::finder,
 };
 
 /// The server looks through no more than this at once.
@@ -246,7 +247,7 @@ impl Search {
     fn draw_options(&self, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
         let this = cx.entity();
-        let calendar = choice(
+        let calendar = select(
             "find-calendar",
             cx.text("calendar.find.calendar"),
             self.calendars.clone(),
@@ -268,7 +269,7 @@ impl Search {
         let date = |name: &'static str, state: &Entity<DatePickerState>| {
             div()
                 .relative()
-                .child(DatePicker::new(state).cleanable(true))
+                .child(Day::new(state).cleanable(true))
                 .named(name)
         };
         let half = |part: Div| part.flex_1().min_w_0();
@@ -283,8 +284,8 @@ impl Search {
             .relative()
             .flex_none()
             .gap(px(12.))
-            .px(px(20.))
-            .py(px(14.))
+            .px(px(16.))
+            .py(px(16.))
             .border_b_1()
             .border_color(paint.outline_variant)
             .child(pair(
@@ -353,12 +354,16 @@ impl Search {
         let one = shown.clone();
         let place = shown.it.location.clone();
         row()
+            .w_full()
             .h(px(ROW))
-            .px(px(20.))
+            .px(px(16.))
             .gap(px(12.))
+            .when(first && at > 0, |row| {
+                row.border_t_1().border_color(paint.divider_soft)
+            })
             .child(
                 div()
-                    .w(px(190.))
+                    .w(px(180.))
                     .flex_none()
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
@@ -373,12 +378,12 @@ impl Search {
                     .relative()
                     .flex_1()
                     .min_w_0()
-                    .h(px(34.))
+                    .h(px(32.))
                     .gap(px(12.))
-                    .px(px(10.))
-                    .rounded(px(8.))
+                    .px(px(12.))
+                    .rounded(px(6.))
                     .cursor_pointer()
-                    .hover(|line| line.bg(paint.surface_container))
+                    .hover(|line| line.bg(paint.state_hover))
                     .child(
                         div()
                             .size(px(10.))
@@ -419,8 +424,8 @@ impl Render for Search {
                 div()
                     .relative()
                     .flex_1()
-                    .max_w(px(640.))
-                    .child(input(&self.words, cx).cleanable(true))
+                    .max_w(px(560.))
+                    .child(finder(&self.words, cx).w_full().cleanable(true))
                     .named("find-words"),
             )
             .child(
@@ -477,8 +482,9 @@ impl Render for Search {
                         .child(
                             div()
                                 .relative()
-                                .px(px(20.))
-                                .py(px(8.))
+                                .px(px(16.))
+                                .pt(px(12.))
+                                .pb(px(4.))
                                 .child(quiet(said, cx))
                                 .named("find-count"),
                         )

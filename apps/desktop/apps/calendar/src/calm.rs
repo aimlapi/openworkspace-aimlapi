@@ -1,0 +1,190 @@
+//! Fields that look like what they hold, for the event's card and form: words among other words, that show where they
+//! can be changed under the pointer, and have a frame while they are written in.
+
+use gpui::{
+    AnyElement, App, Div, Entity, FocusHandle, Focusable, Hsla, MouseButton, SharedString,
+    Stateful, Window, div, prelude::*, px,
+};
+use gpui_component::{
+    Sizable, StyledExt,
+    button::{Button, ButtonVariants},
+    date_picker::{DatePicker, DatePickerState},
+    input::{Input, InputState},
+    time_field::{TimeField, TimeFieldState},
+};
+use ows_ui::{
+    Named, Paints,
+    parts::{row, small_button, symbol},
+    pick::People,
+};
+
+/// How far such a field stands out to the left, so that its words begin where the words over it do.
+pub const OUT: f32 = 8.;
+
+/// The place of a field.
+fn place(id: &'static str, writes: bool, cx: &App) -> Stateful<Div> {
+    let paint = cx.paint();
+    row()
+        .id(id)
+        .relative()
+        .rounded(px(6.))
+        .border_1()
+        .map(|field| {
+            if writes {
+                field.border_color(paint.focus_ring)
+            } else {
+                field
+                    .border_color(gpui::transparent_black())
+                    .hover(|field| field.bg(paint.state_hover))
+            }
+        })
+}
+
+/// A line of text.
+pub fn text(id: &'static str, state: &Entity<InputState>, window: &Window, cx: &App) -> Div {
+    let writes = state.focus_handle(cx).is_focused(window);
+    let field = Input::new(state)
+        .appearance(false)
+        .h(px(26.))
+        .px(px(OUT - 1.))
+        .py_0()
+        .text_size(px(14.));
+    div()
+        .relative()
+        .mx(px(-OUT))
+        .child(place(id, writes, cx).h(px(28.)).child(field))
+        .named(id)
+}
+
+/// The title of what is made or changed: the largest words of the form, with no other sign of a field.
+pub fn title(id: &'static str, state: &Entity<InputState>) -> Div {
+    let field = Input::new(state)
+        .appearance(false)
+        .h(px(32.))
+        .p_0()
+        .text_size(px(20.))
+        .line_height(px(28.))
+        .font_bold();
+    div().relative().w_full().child(field).named(id)
+}
+
+/// A date, with the days to choose from under it.
+pub fn date(
+    id: &'static str,
+    state: &Entity<DatePickerState>,
+    label: SharedString,
+    window: &Window,
+    cx: &App,
+) -> Div {
+    let writes = state.focus_handle(cx).contains_focused(window, cx);
+    let picker = DatePicker::new(state)
+        .appearance(false)
+        .small()
+        .cleanable(false)
+        .accessibility_label(label)
+        .text_size(px(14.));
+    let field = place(id, writes, cx).h(px(28.)).w(px(152.)).child(picker);
+    div().relative().flex_none().child(field).named(id)
+}
+
+/// A time of the day.
+pub fn time(id: &'static str, state: &Entity<TimeFieldState>, window: &Window, cx: &App) -> Div {
+    let paint = cx.paint();
+    let writes = state.focus_handle(cx).is_focused(window);
+    let clear = gpui::transparent_black();
+    let field = TimeField::new(state)
+        .small()
+        .text_size(px(14.))
+        .rounded(px(6.))
+        .when(!writes, |field| field.bg(clear).border_color(clear));
+    div()
+        .relative()
+        .flex_none()
+        .rounded(px(6.))
+        .hover(|field| field.bg(paint.state_hover))
+        .child(field)
+        .named(id)
+}
+
+/// The colors of the ground that a field for people lies on.
+#[derive(Clone, Copy)]
+pub struct Ground {
+    pub ground: Hsla,
+    /// The field's own, while nobody writes in it.
+    pub rest: Hsla,
+    pub ink: Hsla,
+    pub hover: Hsla,
+}
+/// The field that finds people says what it is for, and is a field once it is chosen.
+pub fn people(
+    field: &Entity<People>,
+    says: SharedString,
+    icon: Option<&str>,
+    on: Ground,
+    window: &Window,
+    cx: &App,
+) -> Div {
+    let handle: FocusHandle = field.focus_handle(cx);
+    let writes = handle.is_focused(window) || !field.read(cx).typed(cx).is_empty();
+    div()
+        .relative()
+        .child(field.clone())
+        .children((!writes).then(|| {
+            row()
+                .id("says")
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .w_full()
+                .h(px(36.))
+                .bg(on.ground)
+                .child(
+                    row()
+                        .w_full()
+                        .h(px(28.))
+                        .px(px(OUT))
+                        .gap(px(8.))
+                        .rounded(px(6.))
+                        .cursor_text()
+                        .bg(on.rest)
+                        .text_color(on.ink)
+                        .hover(|line| line.bg(on.hover))
+                        .children(icon.map(|icon| symbol(icon).size(px(16.)).flex_none()))
+                        .child(div().truncate().child(says)),
+                )
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    window.prevent_default();
+                    handle.focus(window, cx);
+                })
+        }))
+}
+
+/// A choice in words, with the others in a menu.
+pub fn choice<T: Clone + PartialEq + 'static>(
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    options: Vec<(T, SharedString)>,
+    chosen: &T,
+    enabled: bool,
+    choose: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
+) -> AnyElement {
+    crate::choice::offered(
+        id.into(),
+        label.into(),
+        options,
+        chosen,
+        enabled,
+        choose,
+        |button| button.ghost().px(px(OUT)).text_size(px(14.)).font_normal(),
+    )
+}
+/// What can be added or opened here, in the color of what can be pressed.
+pub fn act(id: &'static str, label: impl Into<SharedString>, cx: &App) -> Button {
+    small_button(id)
+        .ghost()
+        .px(px(OUT))
+        .text_size(px(14.))
+        .font_normal()
+        .text_color(cx.paint().primary)
+        .label(label)
+}

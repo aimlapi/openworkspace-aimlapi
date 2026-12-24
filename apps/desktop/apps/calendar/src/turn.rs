@@ -104,8 +104,9 @@ impl Calendar {
                     .min_w_0()
                     .truncate()
                     .relative()
-                    .text_size(px(18.))
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(px(16.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::BOLD)
                     .child(self.title(cx))
                     .named("title"),
             )

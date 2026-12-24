@@ -1,10 +1,11 @@
 //! Draws an event as it is read.
 
 use crate::{
+    calm::{self, OUT},
     details::{Details, Left},
     fields::{lead_text, reminder},
     model::{color, own_time_text, repeat_text, title_of, when_text},
-    times::line,
+    times::{line, told},
     words,
 };
 use gpui::{
@@ -61,7 +62,7 @@ pub fn draw_history(event: &Event, cx: &gpui::App) -> Option<Div> {
                 .map(|text| span(text));
             let moved = moved.collect::<Vec<_>>().join(" → ");
             column()
-                .child(cx.text_with(id, &[("name", name.into())]))
+                .child(quiet(cx.text_with(id, &[("name", name.into())]), cx))
                 .children((!moved.is_empty()).then(|| quiet(moved, cx)))
                 .children(at.map(|at| quiet(clock.long(at.as_millisecond()), cx)))
         })
@@ -71,7 +72,7 @@ pub fn draw_history(event: &Event, cx: &gpui::App) -> Option<Div> {
         .child(cx.text("calendar.project.history"));
     Some(
         column()
-            .gap(px(6.))
+            .gap(px(4.))
             .child(head)
             .children(rows)
             .relative()
@@ -88,9 +89,10 @@ impl Details {
         let guest = guest.filter(|allowed| allowed.modify || allowed.invite);
         row()
             .justify_end()
-            .gap(px(2.))
-            .px(px(10.))
-            .pt(px(8.))
+            .gap(px(4.))
+            .px(px(12.))
+            .pt(px(12.))
+            .pb(px(4.))
             .children(guest.map(|allowed| {
                 let (icon, id) = if allowed.modify {
                     ("edit", "calendar.editEvent")
@@ -149,7 +151,7 @@ impl Details {
             .gap(px(12.))
             .child(
                 row()
-                    .h(px(30.))
+                    .h(px(28.))
                     .w(px(20.))
                     .justify_center()
                     .flex_none()
@@ -165,6 +167,7 @@ impl Details {
                             .relative()
                             .text_size(px(20.))
                             .line_height(px(28.))
+                            .font_weight(FontWeight::BOLD)
                             .child(title_of(it, cx))
                             .named("details-title"),
                     )
@@ -267,19 +270,19 @@ impl Details {
             let may = self.shown.it.can_edit && Workspace::of(cx).has("meet");
             let event = event.clone();
             return may.then(|| {
-                let add = words::offer("add-meeting", "videocam", cx.text("calendar.meet.add"))
+                let add = calm::act("add-meeting", cx.text("calendar.meet.add"), cx)
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(Left::Edit(Box::new(event.clone()), true));
                     }))
                     .named("add-meeting");
-                line("videocam", row().child(add), cx)
+                line("videocam", row().ml(px(-OUT)).child(add), cx)
             });
         }
         let body = match &self.code {
-            None => quiet(cx.text("calendar.meetingLoading"), cx),
-            Some(Err(())) => quiet(cx.text("calendar.meetingUnavailable"), cx),
+            None => quiet(cx.text("calendar.meetingLoading"), cx).py(px(5.)),
+            Some(Err(())) => quiet(cx.text("calendar.meetingUnavailable"), cx).py(px(5.)),
             Some(Ok(code)) => row()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(
                     small_button("join")
                         .primary()
@@ -332,7 +335,7 @@ impl Details {
                     .font_weight(FontWeight::MEDIUM)
                     .child(cx.text("calendar.privateMeetingBrief"));
                 let body = column().gap(px(4.)).child(head).children(points);
-                return Some(line("draft", body, cx));
+                return Some(told("draft", body, cx));
             }
         }
         let prep = self
@@ -341,6 +344,7 @@ impl Details {
             .filter(|prep| prep.allowed && self.may_prepare())?;
         let body = if prep.enabled {
             quiet(cx.text("calendar.prep.enabled"), cx)
+                .py(px(5.))
                 .relative()
                 .named("prepared")
         } else {
@@ -362,7 +366,7 @@ impl Details {
             if event.auto_decline == Some(true) {
                 said.push(cx.text("calendar.eventKind.autoDeclineShort").to_string());
             }
-            line("event_busy", said.join(" · "), cx)
+            told("event_busy", said.join(" · "), cx)
         });
         let mail = event.mail_source.as_ref().map(|source| {
             let given = [("subject", source.subject.as_str().into())];
@@ -378,7 +382,7 @@ impl Details {
                             .named("to-mail"),
                     )
                 }));
-            line("mail", body, cx)
+            told("mail", body, cx)
         });
         let conference = it.conference_url.clone().map(|address| {
             let link = small_button("conference")
@@ -399,7 +403,7 @@ impl Details {
                 }
                 None => words::draw("words", &crate::marks::read(text, &[]), cx),
             };
-            line("notes", body.relative().named("details-words"), cx)
+            told("notes", body.relative().named("details-words"), cx)
         });
         let files: Vec<_> = self
             .files()
@@ -448,9 +452,9 @@ impl Details {
         let brief = self.draw_brief(cx);
         let guests = self.draw_guests(event, cx);
         let rooms = self.draw_rooms(event, cx);
-        let history = draw_history(event, cx).map(|history| line("history", history, cx));
+        let history = draw_history(event, cx).map(|history| told("history", history, cx));
         column()
-            .gap(px(12.))
+            .gap(px(8.))
             .children(meeting)
             .children(conference)
             .children(
@@ -458,7 +462,7 @@ impl Details {
                     .clone()
                     .filter(|place| !place.is_empty())
                     .map(|place| {
-                        line(
+                        told(
                             "location_on",
                             div().relative().child(place).named("details-place"),
                             cx,
@@ -495,7 +499,7 @@ impl Details {
         if let Some(minutes) = self.reminder.filter(|_| !it.can_edit) {
             said.push(lead_text(minutes, cx).to_string());
         }
-        line("event", said.join(" · "), cx)
+        told("event", said.join(" · "), cx)
     }
 }
 
@@ -522,7 +526,8 @@ impl Render for Details {
             .key_context("Details")
             .track_focus(&self.focus_handle(cx))
             .relative()
-            .text_size(px(13.))
+            .text_size(px(14.))
+            .line_height(px(20.))
             .bg(paint.surface)
             .when(self.marked, |card| {
                 card.border_2().border_color(paint.primary)
@@ -539,8 +544,8 @@ impl Render for Details {
                             .track_scroll(&self.scroll)
                             .px(px(20.))
                             .pb(px(16.))
-                            .gap(px(14.))
-                            .child(self.draw_head(cx))
+                            .gap(px(8.))
+                            .child(self.draw_head(cx).pb(px(4.)))
                             .children(self.draw_clash(cx))
                             .child(body)
                             .child(self.draw_counts(cx)),

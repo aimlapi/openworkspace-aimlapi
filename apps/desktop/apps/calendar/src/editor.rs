@@ -1,21 +1,35 @@
 //! The form of an event: the small one beside its place among the days, and the full one with everything there is.
 
 use crate::{
-    choice::{choice, tab},
+    calm::{OUT, choice},
     facts::draw_history,
     form::{Form, Kind, Said},
-    times::line,
+    times::{line, told},
 };
 use gpui::{
-    AnyElement, Context, Div, FontWeight, KeyDownEvent, Render, Role, Window, div, prelude::*, px,
+    AnyElement, Context, Div, FontWeight, KeyDownEvent, Render, Role, SharedString, Window, div,
+    prelude::*, px,
 };
 use gpui_component::{button::ButtonVariants, checkbox::Checkbox, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{button, column, icon_button, row, tiny_icon_button},
+    parts::{column, heading, icon_button, main_head, row, small_button, tiny_icon_button},
+    pieces::{tab, tabs},
 };
 
+/// Where the words of a [`line`] begin, after its icon.
+const WORDS: f32 = 32.;
+
 impl Form {
+    /// What is done here.
+    fn says(&self, cx: &gpui::App) -> SharedString {
+        cx.text(match (&self.event, self.kind) {
+            (Some(_), _) => "calendar.editEvent",
+            (None, Kind::Task) => "calendar.tasks.newTask",
+            _ => "calendar.newEvent",
+        })
+    }
+
     /// Enter in a field of one line saves, as in the page's form. The command key does so everywhere.
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
@@ -31,11 +45,15 @@ impl Form {
         let task = self.kind == Kind::Task;
         let more = self.event.is_none();
         let body = column()
-            .gap(px(12.))
+            .gap(px(8.))
             .px(px(20.))
-            .pb(px(12.))
-            .child(self.draw_title(cx))
-            .child(self.draw_kinds(more, cx))
+            .pb(px(16.))
+            .child(
+                div()
+                    .pl(px(WORDS))
+                    .pb(px(8.))
+                    .child(self.draw_kinds(more, cx)),
+            )
             .children(self.draw_decline(cx))
             .child(self.draw_times(cx))
             .when(!task, |body| {
@@ -43,9 +61,9 @@ impl Form {
                 let files = (!self.files.is_empty())
                     .then(|| self.draw_files(cx))
                     .flatten();
-                body.child(self.draw_guests(cx))
+                body.child(self.draw_guests(window, cx))
                     .children(meet)
-                    .child(self.draw_location(cx))
+                    .child(self.draw_location(window, cx))
                     .child(self.draw_words(cx))
                     .children(files.map(|files| line("attach_file", files, cx)))
                     .child(if self.settings_open {
@@ -67,8 +85,10 @@ impl Form {
             .gap(px(8.))
             .px(px(20.))
             .py(px(12.))
+            .border_t_1()
+            .border_color(cx.paint().divider_soft)
             .children((!task).then(|| {
-                button("more-options")
+                small_button("more-options")
                     .ghost()
                     .label(cx.text("calendar.moreOptions"))
                     .on_click(cx.listener(|this, _, _, cx| this.go_full(cx)))
@@ -79,11 +99,19 @@ impl Form {
             .flex_1()
             .min_w_0()
             .child(
-                row().flex_none().justify_end().px(px(8.)).pt(px(6.)).child(
-                    icon_button("close-form", "close", cx.text("calendar.close"))
-                        .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Closed)))
-                        .named("close-form"),
-                ),
+                row()
+                    .flex_none()
+                    .gap(px(8.))
+                    .pl(px(20. + WORDS))
+                    .pr(px(12.))
+                    .pt(px(16.))
+                    .pb(px(12.))
+                    .child(div().flex_1().min_w_0().child(self.draw_title()))
+                    .child(
+                        icon_button("close-form", "close", cx.text("calendar.close"))
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Closed)))
+                            .named("close-form"),
+                    ),
             )
             .child(
                 div()
@@ -136,7 +164,7 @@ impl Form {
             .named(name)
     }
 
-    fn draw_details(&mut self, cx: &mut Context<Self>) -> Div {
+    fn draw_details(&mut self, window: &Window, cx: &mut Context<Self>) -> Div {
         let history = self
             .event
             .as_ref()
@@ -166,11 +194,11 @@ impl Form {
         let meet = self.draw_meet(cx);
         let files = self.draw_files(cx);
         column()
-            .gap(px(14.))
+            .gap(px(12.))
             .children(meet)
-            .child(self.draw_location(cx))
+            .child(self.draw_location(window, cx))
             .child(self.draw_settings(cx))
-            .children(history.map(|history| line("history", history, cx)))
+            .children(history.map(|history| told("history", history, cx)))
             .child(self.draw_words(cx))
             .children(files.map(|files| line("attach_file", files, cx)))
             .children(outside)
@@ -205,6 +233,7 @@ impl Form {
             })
             .collect();
         let head = div()
+            .py(px(4.))
             .font_weight(FontWeight::MEDIUM)
             .child(cx.text("calendar.guestPermissions"));
         line(
@@ -286,7 +315,7 @@ impl Form {
                 row()
                     .relative()
                     .gap(px(8.))
-                    .h(px(30.))
+                    .h(px(28.))
                     .child(div().child(name.clone()))
                     .children(taken.then(|| {
                         div()
@@ -311,12 +340,12 @@ impl Form {
             .collect();
         let body = column()
             .gap(px(6.))
-            .child(row().child(menu))
+            .child(row().ml(px(-OUT)).child(menu))
             .children(booked);
         Some(line("apartment", body, cx))
     }
 
-    fn draw_side(&mut self, cx: &mut Context<Self>) -> Div {
+    fn draw_side(&mut self, window: &Window, cx: &mut Context<Self>) -> Div {
         let wish = self.wish(cx);
         let timed = !self.times.read(cx).slot().all_day;
         let suggest = self.services.suggest && timed;
@@ -325,14 +354,14 @@ impl Form {
             self.helper.update(cx, |helper, _| helper.follow(wish));
         }
         let google = self.calendar.starts_with("google-");
-        let guests = self.draw_guests(cx);
+        let guests = self.draw_guests(window, cx);
         let rooms = self.draw_rooms(cx);
         let permissions = (!google && !helping).then(|| self.draw_permissions(cx));
         column()
-            .gap(px(14.))
+            .gap(px(12.))
             .child(
-                row()
-                    .gap(px(4.))
+                tabs(cx)
+                    .px_0()
                     .child(self.draw_tab("tab-guests", "calendar.guests", !helping, cx))
                     .children(suggest.then(|| {
                         self.draw_tab("tab-suggest", "calendar.suggestedTimes", helping, cx)
@@ -344,32 +373,31 @@ impl Form {
             .children(rooms)
     }
 
-    fn draw_full(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let paint = cx.paint();
+    fn draw_full(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let task = self.kind == Kind::Task;
-        let head = row()
-            .flex_none()
-            .gap(px(12.))
-            .px(px(16.))
-            .py(px(10.))
-            .border_b_1()
-            .border_color(paint.outline_variant)
+        let head = main_head(cx)
             .child(
                 icon_button("close-form", "close", cx.text("calendar.close"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Closed)))
                     .named("close-form"),
             )
-            .child(div().flex_1().child(self.draw_title(cx)))
+            .child(heading(self.says(cx)).flex_1().truncate())
             .child(self.draw_save(cx));
+        let over = column()
+            .pl(px(WORDS))
+            .pb(px(4.))
+            .gap(px(12.))
+            .child(self.draw_title())
+            .child(self.draw_kinds(false, cx));
         let top = column()
             .gap(px(12.))
-            .child(self.draw_kinds(false, cx))
+            .child(over)
             .children(self.draw_decline(cx))
             .child(self.draw_times(cx))
             .children(self.draw_problem(cx));
         if task {
             let body = column()
-                .gap(px(14.))
+                .gap(px(12.))
                 .p(px(20.))
                 .max_w(px(760.))
                 .child(top)
@@ -384,8 +412,8 @@ impl Form {
                 .into_any_element();
         }
         let finding = self.finding;
-        let tabs = row()
-            .gap(px(4.))
+        let tabs = tabs(cx)
+            .px_0()
             .child(self.draw_tab("tab-details", "calendar.eventDetails", !finding, cx))
             .child(self.draw_tab("tab-find", "calendar.findTime", finding, cx));
         let left = column().gap(px(12.)).child(tabs).child(if finding {
@@ -394,19 +422,24 @@ impl Form {
                 .child(self.lanes.clone())
                 .into_any_element()
         } else {
-            self.draw_details(cx).into_any_element()
+            self.draw_details(window, cx).into_any_element()
         });
         let body = column()
-            .gap(px(18.))
+            .gap(px(16.))
             .p(px(20.))
-            .max_w(px(1120.))
+            .max_w(px(1080.))
             .child(top)
             .child(
                 row()
                     .items_start()
-                    .gap(px(28.))
+                    .gap(px(32.))
                     .child(div().flex_1().min_w_0().child(left))
-                    .child(div().w(px(360.)).flex_none().child(self.draw_side(cx))),
+                    .child(
+                        div()
+                            .w(px(340.))
+                            .flex_none()
+                            .child(self.draw_side(window, cx)),
+                    ),
             );
         column()
             .size_full()
@@ -425,15 +458,11 @@ impl Form {
 impl Render for Form {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = if self.full {
-            self.draw_full(cx)
+            self.draw_full(window, cx)
         } else {
             self.draw_small(window, cx)
         };
-        let label = cx.text(match (&self.event, self.kind) {
-            (Some(_), _) => "calendar.editEvent",
-            (None, Kind::Task) => "calendar.tasks.newTask",
-            _ => "calendar.newEvent",
-        });
+        let label = self.says(cx);
         div()
             .id("form")
             .role(Role::Form)
@@ -444,7 +473,8 @@ impl Render for Form {
             .relative()
             .w_full()
             .when(self.full, gpui::Styled::h_full)
-            .text_size(px(13.))
+            .text_size(px(14.))
+            .line_height(px(20.))
             .bg(cx.paint().surface)
             .child(body)
             .named("form")

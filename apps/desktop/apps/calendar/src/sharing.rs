@@ -451,7 +451,7 @@ impl Sharing {
                     .justify_between()
                     .child(
                         div()
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(FontWeight::BOLD)
                             .child(cx.text("calendar.sharedWith")),
                     )
                     .children(self.draw_audiences(cx)),
@@ -648,7 +648,7 @@ impl Render for Sharing {
         column()
             .id("sharing")
             .relative()
-            .gap(px(18.))
+            .gap(px(20.))
             .child(self.draw_look(cx))
             .children(problem_text(self.problem.as_ref(), cx))
             .child(self.draw_people(cx))

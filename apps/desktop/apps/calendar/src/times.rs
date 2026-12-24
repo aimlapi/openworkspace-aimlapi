@@ -1,7 +1,7 @@
 //! The part of a form that says when: days, hours, the time zone, and how it repeats.
 
 use crate::{
-    choice::choice,
+    calm::{self, OUT, choice},
     model::{RULE_DAYS, Rule, instant, repeat_choices, repeat_text, rule_day},
     slot::Slot,
 };
@@ -9,12 +9,12 @@ use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, Focusable, Render, Role,
     SharedString, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::time_field::{HourCycle, TimeField, TimeFieldEvent, TimeFieldState};
+use gpui_component::time_field::{HourCycle, TimeFieldEvent, TimeFieldState};
 use gpui_component::{
     Sizable,
     calendar::Date as Picked,
     checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
     input::{InputEvent, InputState},
     select::{SearchableVec, Select, SelectEvent, SelectState},
 };
@@ -25,7 +25,7 @@ use jiff::{
 use ows_ui::{
     Named, Paints, When, Words,
     parts::{column, quiet, row, small_input, symbol},
-    pick::date_field,
+    pick::{Day, date_field},
 };
 
 /// How a series ends.
@@ -367,7 +367,7 @@ impl Times {
         );
         column()
             .gap(px(8.))
-            .child(row().child(menu))
+            .child(row().ml(px(-OUT)).child(menu))
             .children(self.rule.as_ref().map(|rule| self.draw_rule(rule, cx)))
     }
 
@@ -443,7 +443,7 @@ impl Times {
                 div()
                     .relative()
                     .w(px(150.))
-                    .child(DatePicker::new(&self.until).small().cleanable(false))
+                    .child(Day::new(&self.until).small().cleanable(false))
                     .named("until")
             }))
             .children((ending == Ending::After).then(|| {
@@ -522,8 +522,8 @@ pub fn day_chip(
                     .border_color(paint.primary)
                     .text_color(paint.on_primary)
             } else {
-                chip.border_color(paint.outline)
-                    .hover(|chip| chip.bg(paint.surface_container))
+                chip.border_color(paint.outline_variant)
+                    .hover(|chip| chip.bg(paint.state_hover))
             }
         })
         .child(text)
@@ -545,35 +545,28 @@ pub fn line(icon: &str, body: impl IntoElement, cx: &gpui::App) -> Div {
         .child(div().flex_1().min_w_0().child(body))
 }
 
+/// The same for words alone, which stand beside the middle of the icon.
+pub fn told(icon: &str, body: impl IntoElement, cx: &gpui::App) -> Div {
+    line(icon, div().py(px(4.)).child(body), cx)
+}
+
 impl Render for Times {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let all_day = self.slot.all_day;
         let date = |name: &'static str, id: &str, state: &Entity<DatePickerState>| {
-            div()
-                .relative()
-                .w(px(138.))
-                .child(
-                    DatePicker::new(state)
-                        .small()
-                        .cleanable(false)
-                        .accessibility_label(cx.text(id)),
-                )
-                .named(name)
+            calm::date(name, state, cx.text(id), window, cx)
         };
         let time = |name: &'static str, state: &Entity<TimeFieldState>| {
-            div()
-                .relative()
-                .child(TimeField::new(state).small())
-                .named(name)
+            calm::time(name, state, window, cx)
         };
         let wrong = self.slot.range().is_none();
         let first = row()
-            .gap(px(6.))
+            .gap(px(4.))
             .child(date("first", "calendar.startDate", &self.first))
             .children((!all_day).then(|| time("start", &self.start)));
         let last = row()
-            .gap(px(6.))
+            .gap(px(4.))
             .children((!all_day).then(|| time("end", &self.end)))
             .child(date("last", "calendar.endDate", &self.last));
         let whole = Checkbox::new("all-day")
@@ -597,6 +590,8 @@ impl Render for Times {
                 .child(
                     Select::new(&self.zones)
                         .small()
+                        .appearance(false)
+                        .text_size(px(14.))
                         .accessibility_label(cx.text("calendar.timeZone")),
                 )
                 .named("time-zone")
@@ -607,7 +602,8 @@ impl Render for Times {
             .child(
                 row()
                     .flex_wrap()
-                    .gap(px(6.))
+                    .gap(px(4.))
+                    .ml(px(-OUT))
                     .child(first)
                     .child(quiet("\u{2013}", cx))
                     .child(last),
@@ -622,7 +618,8 @@ impl Render for Times {
             }))
             .child(
                 row()
-                    .gap(px(14.))
+                    .h(px(28.))
+                    .gap(px(12.))
                     .child(div().relative().child(whole).named("all-day"))
                     .children(zones),
             )

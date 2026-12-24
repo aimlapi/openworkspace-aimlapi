@@ -1,10 +1,6 @@
 //! Where the person works from: on one day, or on the same days of every week.
 
-use crate::{
-    choice::{choice, tab},
-    dialogs::problem_text,
-    times::day_chip,
-};
+use crate::{choice::select, dialogs::problem_text, times::day_chip};
 use gpui::{
     AppContext, Context, Entity, EventEmitter, Render, SharedString, Subscription, Window, div,
     prelude::*, px,
@@ -24,7 +20,8 @@ use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Words,
     parts::{Ask, column, field, input, row, toast},
-    pick::date_field,
+    pick::{Day, date_field},
+    pieces::{segment, segments},
 };
 
 pub struct PlaceChanged;
@@ -168,7 +165,7 @@ impl Render for WorkPlace {
             ("weekly", "calendar.workloc.weeklyRepeat", true),
         ]
         .map(|(name, text, weekly)| {
-            tab(name, cx.text(text), self.weekly == weekly, cx)
+            segment(name, cx.text(text), self.weekly == weekly, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.weekly = weekly;
                     cx.notify();
@@ -208,7 +205,7 @@ impl Render for WorkPlace {
                 div()
                     .relative()
                     .w(px(180.))
-                    .child(gpui_component::date_picker::DatePicker::new(&self.dates))
+                    .child(Day::new(&self.dates))
                     .named("place-date"),
                 cx,
             )
@@ -222,7 +219,7 @@ impl Render for WorkPlace {
                 (kind.to_owned(), text)
             })
             .collect();
-        let kind = choice(
+        let kind = select(
             "place-kind",
             cx.text("calendar.workloc.location"),
             kinds,
@@ -241,7 +238,7 @@ impl Render for WorkPlace {
             let options = options
                 .map(|one| (Some(one.id.clone()), one.name.clone().into()))
                 .collect();
-            let choice = choice(
+            let choice = select(
                 "building",
                 cx.text("calendar.admin.building"),
                 options,
@@ -264,8 +261,8 @@ impl Render for WorkPlace {
             field(cx.text("calendar.workloc.customLabel"), input, cx)
         });
         column()
-            .gap(px(14.))
-            .child(row().gap(px(4.)).children(modes))
+            .gap(px(16.))
+            .child(row().child(segments(cx).children(modes)))
             .child(when)
             .child(field(cx.text("calendar.workloc.location"), kind, cx))
             .children(building)

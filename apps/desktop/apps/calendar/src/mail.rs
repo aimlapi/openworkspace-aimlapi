@@ -176,7 +176,7 @@ impl Render for FromMail {
                 .named("mail-result")
         });
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(quiet(cx.text("calendar.mail.description"), cx))
             .child(body)
             .children(result)

@@ -6,8 +6,8 @@ use crate::{
     periods::{Spans, on_day},
 };
 use gpui::{
-    AnyElement, Context, Div, Render, Role, ScrollHandle, SharedString, Window, div, point,
-    prelude::*, px,
+    AnyElement, Context, Div, FontWeight, Render, Role, ScrollHandle, SharedString, Window, div,
+    point, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
 use jiff::{Timestamp, civil::Date, tz::TimeZone};
@@ -154,7 +154,7 @@ impl Preview {
                     .right(px(2.))
                     .top(px(start as f32 * HOUR / 60.))
                     .h(px((end - start) as f32 * HOUR / 60.))
-                    .rounded(px(5.))
+                    .rounded(px(4.))
                     .overflow_hidden()
                     .bg(paint.primary_container)
                     .children(lines.collect::<Vec<_>>())
@@ -195,7 +195,7 @@ impl Preview {
             .min_w_0()
             .h_full()
             .border_l_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider_soft)
             .children(bands)
             .children(busy)
     }
@@ -239,7 +239,12 @@ impl Render for Preview {
                 .on_click(turned(1))
                 .named("preview-after"),
             )
-            .child(div().truncate().child(clock.dates(days[0], days[6])));
+            .child(
+                div()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(clock.dates(days[0], days[6])),
+            );
         let names: Vec<_> = days
             .iter()
             .map(|day| {
@@ -251,7 +256,13 @@ impl Render for Preview {
                     .text_size(px(12.))
                     .when(on, |name| name.text_color(paint.primary))
                     .child(clock.weekday(day.weekday(), false))
-                    .child(day.day().to_string())
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .line_height(px(20.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(day.day().to_string()),
+                    )
             })
             .collect();
         let hours: Vec<_> = (1..24)
@@ -260,7 +271,7 @@ impl Render for Preview {
                     .absolute()
                     .right(px(6.))
                     .top(px(hour as f32 * HOUR - 8.))
-                    .text_size(px(10.))
+                    .text_size(px(11.))
                     .text_color(paint.on_surface_variant)
                     .child(clock.hour(hour))
             })
@@ -273,7 +284,7 @@ impl Render for Preview {
                     .right_0()
                     .top(px(hour as f32 * HOUR))
                     .h(px(1.))
-                    .bg(paint.outline_variant)
+                    .bg(paint.divider_soft)
             })
             .collect();
         let columns: Vec<_> = days

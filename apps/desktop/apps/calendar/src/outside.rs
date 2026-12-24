@@ -3,7 +3,7 @@
 
 use crate::{
     Calendar,
-    choice::choice,
+    choice::{choice, select},
     dialogs::{CalendarsChanged, problem_text, show},
 };
 use gpui::{
@@ -550,7 +550,7 @@ impl Outside {
             let text = format!("{} ({kind})", one.display_name);
             (Some(one.id.clone()), text.into())
         });
-        let provider = choice(
+        let provider = select(
             "provider",
             cx.text("calendar.coex.providerSelect"),
             options.collect(),
@@ -639,7 +639,7 @@ impl Outside {
 
 impl Render for Outside {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let head = |id: &str| div().font_weight(FontWeight::MEDIUM).child(cx.text(id));
+        let head = |id: &str| div().font_weight(FontWeight::BOLD).child(cx.text(id));
         let (accounts_head, new_head) = (
             head("calendar.coex.connectedAccounts"),
             head("calendar.coex.connectNew"),
@@ -677,7 +677,7 @@ impl Render for Outside {
             .id("outside")
             .relative()
             .max_h(window.viewport_size().height - px(240.))
-            .gap(px(14.))
+            .gap(px(16.))
             .child(banner("lock", cx.text("calendar.coex.privacyNote"), cx).rounded(px(8.)))
             .children(problem_text(self.problem.as_ref(), cx))
             .children(note)

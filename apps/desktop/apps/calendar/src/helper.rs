@@ -210,7 +210,7 @@ impl Helper {
         Some(
             column()
                 .gap(px(2.))
-                .p(px(10.))
+                .p(px(12.))
                 .rounded(px(8.))
                 .border_1()
                 .border_color(paint.outline_variant)
@@ -266,7 +266,7 @@ impl Render for Helper {
                 column()
                     .gap(px(8.))
                     .p(px(12.))
-                    .rounded(px(10.))
+                    .rounded(px(8.))
                     .bg(paint.surface_container)
                     .child(
                         row()

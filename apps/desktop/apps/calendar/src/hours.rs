@@ -3,14 +3,15 @@
 
 use crate::{
     Calendar, Thing,
-    blocks::todo_color,
     drag::Ghost,
     layout::{self, Block, DAY},
     model::place_text,
+    tones::todo_color,
 };
 use gpui::{
     AnyElement, Bounds, Context, Div, FontWeight, MouseButton, MouseDownEvent, Pixels, Role,
-    SharedString, Stateful, canvas, div, prelude::*, px, relative,
+    SharedString, Stateful, canvas, div, linear_color_stop, linear_gradient, prelude::*, px,
+    relative,
 };
 use gpui_component::scroll::ScrollableElement;
 use jiff::Timestamp;
@@ -27,6 +28,8 @@ pub(crate) const HOUR: f32 = 48.;
 const GUTTER: f32 = 60.;
 /// The height of a bar above the hours, with the space under it.
 const BAR: f32 = 24.;
+/// How many bars are seen at once.
+const MOST: usize = 6;
 /// The height of the label of what is due at a time.
 const LABEL: f32 = 20.;
 
@@ -112,7 +115,8 @@ impl Calendar {
                     .py(px(6.))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
+                            .line_height(px(16.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(if now {
                                 paint.primary
@@ -128,15 +132,16 @@ impl Calendar {
                             .aria_label(SharedString::from(said))
                             .relative()
                             .justify_center()
-                            .size(px(34.))
+                            .size(px(32.))
                             .rounded_full()
                             .cursor_pointer()
-                            .text_size(px(20.))
+                            .text_size(px(18.))
+                            .font_weight(FontWeight::MEDIUM)
                             .map(|date| {
                                 if now {
                                     date.bg(paint.primary).text_color(paint.on_primary)
                                 } else {
-                                    date.hover(|date| date.bg(paint.surface_container))
+                                    date.hover(|date| date.bg(paint.state_hover))
                                 }
                             })
                             .child(day.day().to_string())
@@ -158,7 +163,7 @@ impl Calendar {
                     .justify_end()
                     .pr(px(8.))
                     .pb(px(4.))
-                    .text_size(px(10.))
+                    .text_size(px(11.))
                     .text_color(paint.on_surface_variant)
                     .child(zone)
                     .relative()
@@ -191,11 +196,11 @@ impl Calendar {
                         .gap(px(4.))
                         .h(px(20.))
                         .px(px(6.))
-                        .rounded(px(6.))
+                        .rounded(px(4.))
                         .cursor_pointer()
                         .text_size(px(12.))
                         .text_color(paint.on_surface_variant)
-                        .hover(|badge| badge.bg(paint.surface_container))
+                        .hover(|badge| badge.bg(paint.state_hover))
                         .child(symbol(icon).size(px(14.)).flex_none())
                         .child(div().min_w_0().truncate().child(place_text(at, cx)))
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -237,7 +242,7 @@ impl Calendar {
                 .top(px(lane as f32 * BAR))
                 .h(px(BAR))
                 .pl(px(2.))
-                .pr(px(8.))
+                .pr(px(6.))
                 .pb(px(2.))
         };
         let mut parts: Vec<AnyElement> = vec![];
@@ -282,9 +287,22 @@ impl Calendar {
                 .bottom_0()
                 .left(relative(day as f32 / days))
                 .w(px(1.))
-                .bg(paint.outline_variant)
+                .bg(paint.divider_soft)
         });
         let height = all.max(1) as f32 * BAR + 4.;
+        // What does not fit is under the lower edge, where the last bar fades until it is scrolled to.
+        let left = -self.long.offset().y < self.long.max_offset().y - px(1.);
+        let more = (all > MOST && left).then(|| {
+            let from = linear_color_stop(paint.surface.opacity(0.), 0.);
+            let to = linear_color_stop(paint.surface, 1.);
+            div()
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .w_full()
+                .h(px(BAR))
+                .bg(linear_gradient(180., from, to))
+        });
         row()
             .flex_none()
             .items_stretch()
@@ -296,34 +314,41 @@ impl Calendar {
                     .items_start()
                     .pt(px(4.))
                     .pr(px(8.))
-                    .text_size(px(10.))
+                    .text_size(px(11.))
                     .text_color(paint.on_surface_variant)
                     .child(cx.text("calendar.allDay")),
             )
             .child(
                 div()
-                    .id("long")
+                    .relative()
                     .flex_1()
-                    .max_h(px(6. * BAR + 4.))
-                    .overflow_y_scroll()
+                    .min_w_0()
                     .child(
                         div()
-                            .id("long-days")
-                            .role(Role::Grid)
-                            .aria_label(cx.text("calendar.allDayRow"))
-                            .relative()
-                            .h(px(height))
-                            .child(self.note(|places| &places.long))
-                            .children(lines)
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                                    this.press_days(event.position, cx);
-                                }),
-                            )
-                            .children(parts)
-                            .named("long"),
-                    ),
+                            .id("long")
+                            .max_h(px(MOST as f32 * BAR))
+                            .overflow_y_scroll()
+                            .track_scroll(&self.long)
+                            .child(
+                                div()
+                                    .id("long-days")
+                                    .role(Role::Grid)
+                                    .aria_label(cx.text("calendar.allDayRow"))
+                                    .relative()
+                                    .h(px(height))
+                                    .child(self.note(|places| &places.long))
+                                    .children(lines)
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                                            this.press_days(event.position, cx);
+                                        }),
+                                    )
+                                    .children(parts)
+                                    .named("long"),
+                            ),
+                    )
+                    .children(more),
             )
     }
 
@@ -332,7 +357,7 @@ impl Calendar {
         row()
             .size_full()
             .px(px(8.))
-            .rounded(px(6.))
+            .rounded(px(4.))
             .bg(paint.primary)
             .text_color(paint.on_primary)
             .text_size(px(12.))
@@ -359,7 +384,7 @@ impl Calendar {
                     .right(px(8.))
                     .top(tall(hour * 60) - px(8.))
                     .h(px(16.))
-                    .text_size(px(10.))
+                    .text_size(px(11.))
                     .text_color(paint.on_surface_variant)
                     .child(cx.clock().hour(hour as i8))
             }))
@@ -381,7 +406,7 @@ impl Calendar {
                     .h(tall(block.bottom - block.top) - px(2.))
                     .px(px(6.))
                     .py(px(2.))
-                    .rounded(px(6.))
+                    .rounded(px(4.))
                     .overflow_hidden()
                     .bg(paint.surface_container_high)
                     .text_color(paint.on_surface_variant)
@@ -397,7 +422,7 @@ impl Calendar {
                 .absolute()
                 .left(relative(block.column as f32 * share))
                 .w(relative(share))
-                .pr(px(1.))
+                .pr(px(2.))
                 .top(tall(top))
                 .h(tall(height) - px(2.))
         };
@@ -473,7 +498,7 @@ impl Calendar {
                     .min_w_0()
                     .h_full()
                     .border_l_1()
-                    .border_color(paint.outline_variant)
+                    .border_color(paint.divider_soft)
                     .child(
                         div()
                             .absolute()
@@ -494,7 +519,7 @@ impl Calendar {
                 .right_0()
                 .top(tall(hour * 60))
                 .h(px(1.))
-                .bg(paint.outline_variant)
+                .bg(paint.divider_soft)
         });
         row()
             .id("days")
@@ -536,7 +561,7 @@ impl Calendar {
             .h(tall(bottom - top) - px(2.))
             .px(px(6.))
             .py(px(if short { 0. } else { 3. }))
-            .rounded(px(6.))
+            .rounded(px(4.))
             .overflow_hidden()
             .bg(paint.primary.opacity(0.92))
             .text_color(paint.on_primary)

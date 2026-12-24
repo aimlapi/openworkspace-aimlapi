@@ -3,6 +3,7 @@
 
 mod blocks;
 mod booking;
+mod calm;
 mod choice;
 mod details;
 mod dialogs;
@@ -41,6 +42,7 @@ mod slot;
 mod stage;
 mod tasks;
 mod times;
+mod tones;
 mod turn;
 mod words;
 
@@ -174,6 +176,8 @@ pub struct Calendar {
     drawn: Drawn,
     places: Rc<Places>,
     hours: ScrollHandle,
+    /// How far what lasts all day is scrolled.
+    long: ScrollHandle,
     drag: Option<Drag>,
     /// The last press ended a drag: its click opens nothing.
     dragged: bool,
@@ -237,6 +241,7 @@ impl Calendar {
             drawn: Drawn::default(),
             places: Rc::default(),
             hours,
+            long: ScrollHandle::new(),
             drag: None,
             dragged: false,
             ghost: None,
@@ -651,7 +656,7 @@ impl Render for Calendar {
             .relative()
             .items_stretch()
             .size_full()
-            .child(self.draw_side(cx))
+            .child(self.draw_side(window, cx))
             .child(
                 div()
                     .flex_1()

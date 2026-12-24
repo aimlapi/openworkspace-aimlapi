@@ -2,18 +2,18 @@
 
 use crate::{
     Calendar,
+    calm::{self, Ground},
     form::Kind,
     layout::{View, step},
     model::{color, ink_on, may_manage},
     overview::Small,
 };
-use gpui::{Context, Div, Role, SharedString, Stateful, div, prelude::*, px};
-use gpui_component::{
-    button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
-};
+use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px};
+use gpui_component::{button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement};
 use ows_api::calendar::calendar_list::Calendar as Shared;
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
+    look::over,
     parts::{
         column, glyph, menu_item, row, side, side_button, side_head, side_row, small_button, symbol,
     },
@@ -21,13 +21,13 @@ use ows_ui::{
 use std::rc::Rc;
 
 impl Calendar {
-    pub(crate) fn draw_side(&mut self, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn draw_side(&mut self, window: &Window, cx: &mut Context<Self>) -> Div {
         let body = column()
             .size_full()
             .overflow_y_scrollbar()
             .pb(px(16.))
             .child(self.draw_small_month(cx))
-            .child(self.draw_met(cx))
+            .child(self.draw_met(window, cx))
             .children(self.draw_schedules_line(cx))
             .child(self.draw_insights_line(cx))
             .child(self.draw_calendars("calendar.myCalendars", true, cx))
@@ -173,7 +173,7 @@ impl Calendar {
     }
 
     /// Whom the person wants to meet with. Their busy times stand among the hours.
-    fn draw_met(&self, cx: &mut Context<Self>) -> Div {
+    fn draw_met(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
         let met = self.met.read(cx).chosen().to_vec();
         let lines: Vec<_> = met
@@ -206,26 +206,40 @@ impl Calendar {
                 )
             })
             .collect();
+        // The field lies in the side's own color until it is written in, as the other fields of a side do.
+        let ink = paint.on_chrome_container;
+        let ground = over(ink, 0.12, paint.chrome_container);
+        let on = Ground {
+            ground: paint.chrome_container,
+            rest: ground,
+            ink: ink.opacity(0.86),
+            hover: over(ink, 0.08, ground),
+        };
+        let says = cx.text("calendar.searchPeople");
+        let field = if met.is_empty() {
+            calm::people(&self.met, says, Some("group"), on, window, cx)
+        } else {
+            div()
+                .relative()
+                .p(px(8.))
+                .rounded(px(8.))
+                .bg(paint.surface)
+                .child(self.met.clone())
+        };
+        let field = field.text_color(paint.on_surface);
         column()
             .px(px(12.))
             .pt(px(8.))
-            .gap(px(6.))
+            .gap(px(4.))
             .child(
                 div()
                     .px(px(4.))
                     .text_size(px(12.))
-                    .opacity(0.8)
+                    .font_weight(FontWeight::MEDIUM)
+                    .opacity(0.76)
                     .child(cx.text("calendar.meetWith")),
             )
-            .child(
-                div()
-                    .relative()
-                    .rounded(px(8.))
-                    .bg(paint.surface)
-                    .text_color(paint.on_surface)
-                    .child(self.met.clone())
-                    .named("meet-with"),
-            )
+            .child(field.named("meet-with"))
             .children(lines)
     }
 
@@ -322,7 +336,9 @@ impl Calendar {
                             .rounded(px(6.))
                             .cursor_pointer()
                             .text_size(px(12.))
-                            .hover(|head| head.bg(cx.paint().chrome_hover))
+                            .font_weight(FontWeight::MEDIUM)
+                            .opacity(0.76)
+                            .hover(|head| head.bg(cx.paint().chrome_hover).opacity(1.))
                             .child(symbol(arrow).size(px(16.)))
                             .child(cx.text(title))
                             .on_click(cx.listener(move |this, _, _, cx| {

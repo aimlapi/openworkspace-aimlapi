@@ -22,8 +22,8 @@ use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open_link,
     parts::{
-        chip, column, confirm, empty, failed, icon_button, main_head, quiet, row, small_button,
-        toast, waiting_rows,
+        chip, column, confirm, empty, failed, heading, icon_button, main_head, quiet, row,
+        small_button, toast, waiting_rows,
     },
 };
 
@@ -258,7 +258,6 @@ impl Schedules {
             let made = one.clone();
             actions = actions.child(
                 button("publish", "calendar.schedule.publish")
-                    .primary()
                     .disabled(self.busy || !offers)
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.publish(&made, window, cx)),
@@ -272,7 +271,7 @@ impl Schedules {
             .relative()
             .gap(px(8.))
             .p(px(16.))
-            .rounded(px(12.))
+            .rounded(px(8.))
             .border_1()
             .border_color(paint.outline_variant)
             .child(
@@ -328,6 +327,13 @@ impl Schedules {
                 None::<SharedString>,
                 cx,
             )
+            .child(
+                small_button("empty-create")
+                    .mt(px(8.))
+                    .label(cx.text("calendar.schedule.create"))
+                    .on_click(cx.listener(|this, _, window, cx| this.edit(None, window, cx)))
+                    .named("empty-create"),
+            )
             .into_any_element(),
             Loaded::Ready(rows) => {
                 let rows = rows.clone();
@@ -338,6 +344,7 @@ impl Schedules {
         let body = column()
             .w_full()
             .max_w(px(760.))
+            .mx_auto()
             .p(px(24.))
             .gap(px(16.))
             .children(calendar.map(|choice| row().child(choice)))
@@ -356,10 +363,9 @@ impl Schedules {
                             .named("schedules-close"),
                     )
                     .child(
-                        div()
+                        heading(cx.text("calendar.schedule.pages"))
                             .flex_1()
-                            .text_size(px(18.))
-                            .child(cx.text("calendar.schedule.pages")),
+                            .truncate(),
                     )
                     .child(
                         small_button("new-schedule")

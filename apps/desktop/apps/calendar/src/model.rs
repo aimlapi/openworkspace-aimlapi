@@ -83,15 +83,7 @@ pub fn hex(color: Hsla) -> String {
 }
 /// Black or white, whichever is read better on a color.
 pub fn ink_on(ground: Hsla) -> Hsla {
-    let Rgba { r, g, b, .. } = ground.into();
-    let light = |part: f32| {
-        if part <= 0.04045 {
-            part / 12.92
-        } else {
-            ((part + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let bright = 0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b);
+    let bright = crate::tones::bright(ground);
     if 1.05 / (bright + 0.05) >= (bright + 0.05) / 0.05 {
         gpui::white()
     } else {

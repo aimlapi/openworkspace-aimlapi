@@ -178,33 +178,35 @@ impl Details {
                 let note = given.and_then(|one| one.decline_message.clone());
                 row()
                     .relative()
-                    .gap(px(10.))
-                    .py(px(3.))
+                    .gap(px(12.))
+                    .py(px(4.))
                     .child(
                         div()
                             .relative()
-                            .child(person(&one.id, name.clone(), one.picture.clone(), 28., cx))
+                            .child(person(&one.id, name.clone(), one.picture.clone(), 24., cx))
                             .children(mark.map(|(icon, ink)| {
                                 row()
                                     .absolute()
                                     .right(px(-4.))
                                     .bottom(px(-3.))
-                                    .size(px(15.))
+                                    .size(px(14.))
+                                    .border_1()
+                                    .border_color(paint.surface)
                                     .justify_center()
                                     .rounded_full()
                                     .bg(ink)
                                     .text_color(paint.surface)
-                                    .child(symbol(icon).size(px(11.)))
+                                    .child(symbol(icon).size(px(10.)))
                             })),
                     )
                     .child(
                         column()
                             .flex_1()
                             .min_w_0()
-                            .child(div().truncate().child(name.clone()))
                             .child(
                                 row()
-                                    .gap(px(6.))
+                                    .gap(px(8.))
+                                    .child(div().min_w_0().truncate().child(name.clone()))
                                     .children((response == Some("agent")).then(|| {
                                         chip(
                                             cx.text("calendar.agent.badge"),
@@ -212,7 +214,7 @@ impl Details {
                                             paint.on_surface,
                                         )
                                     }))
-                                    .child(quiet(said, cx).flex_1().min_w_0()),
+                                    .child(quiet(said, cx).flex_none()),
                             )
                             .children(note.map(|note| quiet(note, cx))),
                     )
@@ -222,16 +224,15 @@ impl Details {
         let addresses = outside.into_iter().map(|address| {
             row()
                 .relative()
-                .gap(px(10.))
-                .py(px(3.))
+                .gap(px(12.))
+                .py(px(4.))
                 .child(symbol("mail").flex_none().size(px(20.)))
                 .child(div().flex_1().min_w_0().child(address.clone()))
                 .named(format!("outside {address}"))
         });
         let count = cx.text_with("calendar.guestCount", &[("count", count.into())]);
         let body = column()
-            .gap(px(2.))
-            .child(div().child(count))
+            .child(div().py(px(4.)).child(count))
             .children(rows)
             .children(addresses);
         Some(line("group", body, cx))
@@ -264,7 +265,8 @@ impl Details {
                     )
             })
             .collect();
-        Some(line("apartment", column().gap(px(4.)).children(rooms), cx))
+        let rooms = column().py(px(4.)).gap(px(4.)).children(rooms);
+        Some(line("apartment", rooms, cx))
     }
 
     /// The question whether they take part, for whom is invited.

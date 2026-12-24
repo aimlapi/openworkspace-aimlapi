@@ -136,7 +136,7 @@ impl Calendar {
             name: "year",
             cell: 26.,
             ink: paint.on_surface,
-            hover: paint.surface_container,
+            hover: paint.state_hover,
             chosen: None,
             press: Rc::new(|this, day, window, cx| this.turn(View::Day, day, window, cx)),
         };
@@ -149,7 +149,7 @@ impl Calendar {
                     .child(
                         div()
                             .px(px(8.))
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(FontWeight::BOLD)
                             .child(cx.clock().month_of(first, false)),
                     )
                     .child(self.draw_small(first, &small, cx))
@@ -163,8 +163,8 @@ impl Calendar {
                     .flex_wrap()
                     .items_start()
                     .justify_center()
-                    .gap_x(px(28.))
-                    .gap_y(px(22.))
+                    .gap_x(px(32.))
+                    .gap_y(px(24.))
                     .p(px(20.))
                     .children(months),
             )
@@ -208,27 +208,32 @@ impl Calendar {
                 .role(Role::Button)
                 .aria_label(SharedString::from(clock.day_of(date)))
                 .relative()
-                .gap(px(10.))
+                .gap(px(12.))
                 .cursor_pointer()
                 .child(
                     row()
                         .justify_center()
                         .size(px(32.))
                         .rounded_full()
-                        .text_size(px(17.))
+                        .text_size(px(16.))
+                        .font_weight(FontWeight::MEDIUM)
                         .map(|number| {
                             if today {
                                 number.bg(paint.primary).text_color(paint.on_primary)
                             } else {
-                                number.hover(|number| number.bg(paint.surface_container))
+                                number.hover(|number| number.bg(paint.state_hover))
                             }
                         })
                         .child(date.day().to_string()),
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
-                        .text_color(paint.on_surface_variant)
+                        .text_size(px(12.))
+                        .text_color(if today {
+                            paint.primary
+                        } else {
+                            paint.on_surface_variant
+                        })
                         .child(format!(
                             "{} \u{b7} {}",
                             clock.month_of(date, false),
@@ -242,17 +247,55 @@ impl Calendar {
         });
         let entry = match self.drawn.things[thing] {
             Thing::Event(of) => self.draw_agenda_event(of, cx).into_any_element(),
-            Thing::Plan(of) => self.draw_plan(of, None, cx).into_any_element(),
+            Thing::Plan(of) => self.draw_agenda_plan(of, thing, cx).into_any_element(),
         };
         row()
             .w_full()
             .h(px(40.))
             .px(px(16.))
             .when(first && at > 0, |row| {
-                row.border_t_1().border_color(paint.outline_variant)
+                row.border_t_1().border_color(paint.divider_soft)
             })
-            .child(div().w(px(190.)).flex_none().children(head))
+            .child(div().w(px(180.)).flex_none().children(head))
             .child(div().flex_1().min_w_0().h(px(32.)).child(entry))
+    }
+
+    /// A planned to-do among them: its ring stands where the events have their color.
+    fn draw_agenda_plan(&self, of: usize, thing: usize, cx: &mut Context<Self>) -> Stateful<Div> {
+        let paint = cx.paint();
+        let placed = &self.drawn.placed[thing];
+        let when = if placed.is_long() {
+            cx.text("calendar.allDay")
+        } else {
+            let time = |at: jiff::Timestamp| cx.clock().at(at.as_millisecond()).time();
+            cx.clock()
+                .times(time(placed.start), time(placed.end))
+                .into()
+        };
+        let item = &self.todos[of];
+        let done = item.state == "done";
+        let title = div()
+            .min_w_0()
+            .truncate()
+            .when(done, |title| title.line_through().opacity(0.7))
+            .child(item.title.clone());
+        let ring = self.draw_ring(of, false, cx);
+        self.pressable_plan(of, cx)
+            .gap(px(12.))
+            .px(px(12.))
+            .rounded(px(6.))
+            .hover(|row| row.bg(paint.state_hover))
+            .child(row().size(px(10.)).justify_center().flex_none().child(ring))
+            .child(
+                div()
+                    .w(px(150.))
+                    .flex_none()
+                    .truncate()
+                    .text_size(px(12.))
+                    .text_color(paint.on_surface_variant)
+                    .child(when),
+            )
+            .child(title)
     }
 
     fn draw_agenda_event(&self, of: usize, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -273,8 +316,8 @@ impl Calendar {
             .size_full()
             .gap(px(12.))
             .px(px(12.))
-            .rounded(px(8.))
-            .hover(|row| row.bg(paint.surface_container))
+            .rounded(px(6.))
+            .hover(|row| row.bg(paint.state_hover))
             .child(
                 div()
                     .size(px(10.))

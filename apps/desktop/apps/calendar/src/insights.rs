@@ -91,15 +91,17 @@ impl Insights {
             column()
                 .flex_1()
                 .min_w_0()
-                .gap(px(2.))
-                .p(px(12.))
-                .rounded(px(10.))
+                .gap(px(4.))
+                .p(px(16.))
+                .rounded(px(8.))
                 .bg(paint.surface_container)
                 .child(quiet(head, cx))
                 .child(
                     div()
-                        .text_size(px(18.))
-                        .font_weight(FontWeight::MEDIUM)
+                        .truncate()
+                        .text_size(px(20.))
+                        .line_height(px(28.))
+                        .font_weight(FontWeight::BOLD)
                         .child(value),
                 )
                 .child(quiet(more, cx))
@@ -124,7 +126,7 @@ impl Insights {
         });
         let facts = row()
             .items_stretch()
-            .gap(px(10.))
+            .gap(px(12.))
             .child(fact(
                 cx.text("calendar.insights.totalMeetings"),
                 hours(found.total_meeting_minutes, cx),
@@ -155,7 +157,8 @@ impl Insights {
             .id("breakdown")
             .role(Role::Image)
             .aria_label(cx.text("calendar.insights.breakdown"))
-            .h(px(12.))
+            .h(px(8.))
+            .gap(px(2.))
             .w_full()
             .rounded_full()
             .overflow_hidden()
@@ -168,11 +171,13 @@ impl Insights {
             }));
         let legend = row()
             .flex_wrap()
-            .gap(px(14.))
+            .gap_x(px(16.))
+            .gap_y(px(8.))
+            .text_size(px(13.))
             .children(parts.map(|(id, minutes, ink)| {
                 row()
                     .gap(px(6.))
-                    .child(div().size(px(9.)).rounded_full().bg(ink))
+                    .child(div().size(px(8.)).rounded_full().bg(ink))
                     .child(cx.text(&format!("calendar.insights.{id}")))
                     .child(quiet(hours(minutes, cx), cx))
             }));
@@ -183,7 +188,7 @@ impl Insights {
                 let count = [("count", one.event_count.into())];
                 let count = cx.text_with("calendar.insights.meetingCount", &count);
                 row()
-                    .gap(px(10.))
+                    .gap(px(12.))
                     .py(px(4.))
                     .child(person(&one.id, one.name.clone(), None, 24., cx))
                     .child(div().flex_1().truncate().child(one.name.clone()))
@@ -198,17 +203,23 @@ impl Insights {
                 cx,
             )
         });
-        let head = |id: &str| div().font_weight(FontWeight::MEDIUM).child(cx.text(id));
-        column()
-            .relative()
-            .gap(px(14.))
-            .child(facts)
+        let head = |id: &str| div().font_weight(FontWeight::BOLD).child(cx.text(id));
+        let shares = column()
+            .gap(px(12.))
             .child(head("calendar.insights.breakdown"))
             .child(bar)
-            .child(legend)
-            .child(head("calendar.insights.topCollaborators"))
+            .child(legend);
+        let people = column()
+            .gap(px(4.))
+            .child(head("calendar.insights.topCollaborators").pb(px(4.)))
             .children(people)
-            .children(nobody)
+            .children(nobody);
+        column()
+            .relative()
+            .gap(px(20.))
+            .child(facts)
+            .child(shares)
+            .child(people)
             .named("insights-found")
     }
 }

@@ -269,10 +269,11 @@ impl Lanes {
                         .right(px(2.))
                         .top(px(top as f32 / 60. * HOUR))
                         .h(px((bottom - top) as f32 / 60. * HOUR - 1.))
-                        .px(px(5.))
-                        .rounded(px(5.))
+                        .px(px(6.))
+                        .rounded(px(4.))
                         .overflow_hidden()
-                        .text_size(px(10.))
+                        .text_size(px(11.))
+                        .line_height(px(16.))
                         .map(|block| {
                             if clash {
                                 block
@@ -294,7 +295,7 @@ impl Lanes {
             .min_w(px(110.))
             .h_full()
             .when(at > 0, |lane| {
-                lane.border_l_1().border_color(paint.outline_variant)
+                lane.border_l_1().border_color(paint.divider_soft)
             })
             .when(lane.busy.is_none() && !self.waiting, |lane| {
                 lane.bg(paint.surface_container.opacity(0.6))
@@ -316,9 +317,9 @@ impl Lanes {
         row()
             .flex_1()
             .min_w(px(110.))
-            .gap(px(6.))
-            .px(px(6.))
-            .py(px(6.))
+            .gap(px(8.))
+            .px(px(8.))
+            .py(px(8.))
             .child(person(&lane.id, lane.name.clone(), None, 24., cx))
             .child(
                 column()
@@ -356,7 +357,7 @@ impl Lanes {
             .right_0()
             .top(px(start as f32 / 60. * HOUR))
             .h(px((bottom - start).max(SHORTEST) as f32 / 60. * HOUR))
-            .rounded(px(6.))
+            .rounded(px(4.))
             .border_2()
             .border_color(paint.primary)
             .bg(paint.primary.opacity(0.12))
@@ -476,7 +477,7 @@ impl Render for Lanes {
                     .right(px(6.))
                     .top(px(hour as f32 * HOUR - 8.))
                     .h(px(16.))
-                    .text_size(px(10.))
+                    .text_size(px(11.))
                     .text_color(paint.on_surface_variant)
                     .child(clock.hour(hour as i8))
             })
@@ -492,7 +493,7 @@ impl Render for Lanes {
                 .on_click(cx.listener(|this, _, _, cx| this.turn(-1, cx)))
                 .named("lanes-before"),
             )
-            .child(div().child(day))
+            .child(div().font_weight(gpui::FontWeight::MEDIUM).child(day))
             .child(
                 icon_button("lanes-after", "chevron_right", cx.text("calendar.next.day"))
                     .on_click(cx.listener(|this, _, _, cx| this.turn(1, cx)))
@@ -521,7 +522,7 @@ impl Render for Lanes {
                 .right_0()
                 .top(px(hour as f32 * HOUR))
                 .h(px(1.))
-                .bg(paint.outline_variant)
+                .bg(paint.divider_soft)
         });
         let grid = div()
             .id("lanes-grid")
@@ -548,7 +549,7 @@ impl Render for Lanes {
             .named("lanes-grid");
         column()
             .size_full()
-            .gap(px(6.))
+            .gap(px(8.))
             .child(head)
             .children(self.summary(cx))
             .children(self.draw_openings(cx))
@@ -572,7 +573,7 @@ impl Render for Lanes {
                                     .w(px(GUTTER))
                                     .flex_none()
                                     .justify_center()
-                                    .text_size(px(10.))
+                                    .text_size(px(11.))
                                     .text_color(paint.on_surface_variant)
                                     .child(zone),
                             )

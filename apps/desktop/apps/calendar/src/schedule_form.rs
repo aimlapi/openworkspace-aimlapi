@@ -1,6 +1,7 @@
 //! Draws the form of a booking page, with the week it makes beside it.
 
 use crate::{
+    calm,
     choice::choice,
     dialogs::problem_text,
     periods::{WORKDAY, another},
@@ -13,21 +14,17 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::ButtonVariants,
-    checkbox::Checkbox,
-    date_picker::DatePicker,
-    input::{Input, InputState},
-    scroll::ScrollableElement,
-    select::Select,
+    Disableable, Sizable, button::ButtonVariants, checkbox::Checkbox, input::InputState,
+    scroll::ScrollableElement, select::Select,
 };
 use jiff::civil::Weekday;
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
     parts::{
-        button, column, field, icon_button, input, main_head, quiet, row, small_button,
+        column, field, heading, icon_button, input, main_head, quiet, row, small_button,
         small_input, tiny_icon_button,
     },
+    pick::Day,
 };
 use std::collections::BTreeSet;
 
@@ -351,7 +348,7 @@ impl Schedule {
             .relative()
             .w(px(260.))
             .child(
-                DatePicker::new(&self.another_day)
+                Day::new(&self.another_day)
                     .small()
                     .placeholder(cx.text("calendar.schedule.adjustDate")),
             )
@@ -466,14 +463,16 @@ impl Render for Schedule {
                     .named("schedule-close"),
             )
             .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .child(Input::new(&self.title).large().appearance(false))
-                    .named("schedule-title"),
+                heading(cx.text(if self.schedule.is_some() {
+                    "calendar.schedule.edit"
+                } else {
+                    "calendar.schedule.new"
+                }))
+                .flex_1()
+                .truncate(),
             )
             .child(
-                button("save-schedule")
+                small_button("save-schedule")
                     .primary()
                     .loading(self.sending)
                     .label(cx.text(if public {
@@ -528,7 +527,12 @@ impl Render for Schedule {
         );
         let body = column()
             .p(px(20.))
-            .gap(px(22.))
+            .gap(px(24.))
+            .child(
+                div()
+                    .pl(px(32.))
+                    .child(calm::title("schedule-title", &self.title)),
+            )
             .children(problem_text(self.problem.as_ref(), cx))
             .child(self.draw_duration(cx))
             .child(self.draw_week(cx))
@@ -541,7 +545,8 @@ impl Render for Schedule {
             .id("schedule-form")
             .relative()
             .size_full()
-            .text_size(px(13.))
+            .text_size(px(14.))
+            .line_height(px(20.))
             .bg(paint.surface)
             .child(head)
             .child(
