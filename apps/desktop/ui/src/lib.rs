@@ -7,6 +7,7 @@ pub mod board;
 pub mod cards;
 pub mod cells;
 pub mod cited;
+pub mod collect;
 pub mod drive;
 pub mod fields;
 pub mod files;

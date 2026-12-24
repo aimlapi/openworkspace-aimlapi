@@ -344,6 +344,7 @@ mod tests {
                 include_str!("passage.rs"),
                 include_str!("quiet.rs"),
                 include_str!("cited.rs"),
+                include_str!("collect.rs"),
                 include_str!("board.rs"),
                 include_str!("cards.rs"),
                 include_str!("form.rs"),
