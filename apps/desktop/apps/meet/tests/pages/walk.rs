@@ -149,13 +149,11 @@ async fn leads(walk: &Walk, stages: &Stages) {
     stage.click("previous-slide").await;
     stage.wait("at-slide 2").await;
     stage.click("start-show").await;
-    stage.wait("end-show").await;
+    stage.wait("next-slide-title").await;
     stage.pass(Duration::from_secs(3)).await;
     stage.shot("show").await;
     stage.click("presenter-view").await;
-    stage.wait("next-slide-title").await;
-    stage.pass(Duration::from_millis(900)).await;
-    stage.shot("show-presenter").await;
+    stage.wait_gone("next-slide-title").await;
     stage.click("end-show").await;
     stage.wait("start-show").await;
     stage.click("stop-file").await;
@@ -320,11 +318,9 @@ async fn lectures(walk: &Walk, stages: &Stages) {
 
 pub fn main() {
     play(async move |stages| {
-        let only = std::env::args().skip(1).find(|it| !it.starts_with('-'));
-        let runs = |name: &str| {
-            only.as_ref()
-                .is_none_or(|only| name.contains(only.as_str()))
-        };
+        let args = std::env::args().skip(1);
+        let only: Vec<_> = args.filter(|it| !it.starts_with('-')).collect();
+        let runs = |name: &str| only.is_empty() || only.iter().any(|only| name.contains(only));
         for walk in [
             Walk {
                 look: "google:light",

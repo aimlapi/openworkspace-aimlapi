@@ -119,11 +119,18 @@ fn private(look: &str, language: Language) {
     panel_of(&mut tour, "private-agent");
     tour.wait("private agent");
     tour.click("private stops");
-    tour.wait_gone("private agent does");
+    // What it answered stays to be read again.
+    tour.wait_gone("private-stop");
+    tour.wait("private reply");
     panel_of(&mut tour, "private-agent");
+    tour.opened();
     tour.click("private-search");
-    tour.wait("strip");
-    tour.click("back-to-call");
+    // Copilot is not part of this walk. Its page is told which call it is asked from, and the call goes on.
+    let wanted = format!("copilot/search?call={}", grace.id);
+    tour.pass(Duration::from_millis(400));
+    let opened = tour.opened();
+    assert!(opened.iter().any(|it| it.contains(&wanted)), "{opened:?}");
+    assert!(tour.sees("leave"));
     end_for_all(&mut tour);
     tour.wait("over meet.ended.ended");
 }

@@ -68,14 +68,17 @@ fn decides(look: &str, language: Language) {
     tour.shot("tracks");
 
     let meeting = json!({ "meeting": id });
+    let review = "/postMinutes/reviewBeforePost";
+    let read = ada.call_value("meet.meeting.get", &meeting).unwrap();
+    let was = read.pointer(&format!("/meeting{review}")) == Some(&true.into());
     bring(&mut tour, "review");
     tour.click("review");
     reads(
         &mut tour,
-        "/postMinutes/reviewBeforePost",
+        review,
         "meet.meeting.get",
         meeting.clone(),
-        true.into(),
+        (!was).into(),
     );
     bring(&mut tour, "share-access");
     tour.click("share-access");

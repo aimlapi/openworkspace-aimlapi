@@ -275,8 +275,6 @@ async fn writing(stages: &Stages) {
     stage.close();
 }
 
-const TOOLBAR: &str = "[data-u-comp=workbench-skeleton-toolbar]";
-
 /// A page that is only to be looked at hears of no press and no key, though the person may write in the document.
 async fn watched(stages: &Stages) {
     let route = Route::of(["home"]);
@@ -287,7 +285,7 @@ async fn watched(stages: &Stages) {
     beside(&stage, |beside, window, cx| {
         let part = Part {
             still: true,
-            hides: &["[data-u-comp=headerbar]", TOOLBAR],
+            hides: &[".editor-header"],
         };
         let page = cx.new(|cx| WebPage::within(&["file"], route, part, window, cx));
         beside.page = Some(page);
@@ -299,8 +297,8 @@ async fn watched(stages: &Stages) {
     stage.write("not to be written ").await;
     stage.pass(Duration::from_millis(1500)).await;
     stage.shot("watched").await;
-    let drawn = format!("return getComputedStyle(document.querySelector('{TOOLBAR}')).display");
-    assert_eq!(page.run(&drawn).await, "none");
+    let drawn = "return getComputedStyle(document.querySelector('.editor-header')).display";
+    assert_eq!(page.run(drawn).await, "none");
     assert!(!text_of(&api, &doc).contains("not to be written"));
     trash(&api, &doc);
     stage.close();
