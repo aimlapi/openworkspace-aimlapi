@@ -101,7 +101,8 @@ impl CallView {
         match stand {
             Stand::Lobby | Stand::Joining | Stand::Elsewhere if self.lobby.is_none() => {
                 let room = self.room.clone();
-                if room.read(cx).is_meeting() {
+                // A call the person pressed is entered as it is.
+                if stand == Stand::Lobby || room.read(cx).is_meeting() {
                     self.lobby = Some(cx.new(|cx| Lobby::new(room, window, cx)));
                 }
             }

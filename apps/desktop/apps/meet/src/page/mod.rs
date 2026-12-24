@@ -22,7 +22,7 @@ use gpui::{
 use meetings::Meetings;
 use names::Names;
 use ows_ui::{
-    Entry, Page, Route, page,
+    Entry, Page, Route, enter, page,
     parts::{column, row},
 };
 use settings::Settings;
@@ -246,7 +246,12 @@ impl Page for Meet {
         };
         if let Some(at) = at {
             self.look_at_call(true, cx);
-            call::go(at, route.get("answer").is_some(), window, cx);
+            // Whoever follows a link says no more than where it leads: it opens the lobby.
+            let pressed = match &at {
+                At::Call(call) => enter::pressed(call, cx),
+                At::Meeting(_) => None,
+            };
+            call::go(at, pressed, window, cx);
             return cx.notify();
         }
         if first.is_empty() {
@@ -371,6 +376,7 @@ mod tests {
                 include_str!("../call/panels/questions.rs"),
                 include_str!("../call/panels/used.rs"),
                 include_str!("../call/room.rs"),
+                include_str!("../call/room/before.rs"),
                 include_str!("../call/share.rs"),
                 include_str!("../call/present/draw.rs"),
                 include_str!("../call/present/mod.rs"),

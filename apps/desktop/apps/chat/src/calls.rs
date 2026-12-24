@@ -9,14 +9,9 @@ use gpui::{AnyElement, ClickEvent, Context, IntoElement, ParentElement, Styled, 
 use gpui_component::{Disableable, Sizable};
 use ows_api::chat;
 use ows_ui::{
-    Calls, Named, Route, Words, Workspace, open,
+    Calls, Named, Route, Words, Workspace, enter, open,
     parts::{icon_button, row, toast_problem},
 };
-
-/// Where a call is held.
-pub fn call_route(call: &str) -> Route {
-    Route::of(["meet", "call", call])
-}
 
 /// Where a meeting for the people of a conversation is planned. One other person is invited at once. Of a larger
 /// circle everybody is chosen by hand.
@@ -61,7 +56,7 @@ impl Chat {
         let call = icon_button("call", icon, label)
             .disabled(refused.is_some() || self.calling)
             .on_click(cx.listener(move |this, _, window, cx| match &huddle {
-                Some(call) => open(call_route(call), window, cx),
+                Some(call) => enter::join(call, window, cx),
                 None => this.call(&id, false, window, cx),
             }))
             .named("call");
@@ -123,7 +118,7 @@ impl Chat {
             });
             let huddle = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
                 match &running {
-                    Some(call) => open(call_route(call), window, cx),
+                    Some(call) => enter::join(call, window, cx),
                     None => this.call(&id, true, window, cx),
                 }
             };
@@ -145,7 +140,7 @@ impl Chat {
         cx.call_in::<chat::CallStart>(window, input, |this, answer, window, cx| {
             this.calling = false;
             match answer {
-                Ok(started) => open(call_route(&started.call.id), window, cx),
+                Ok(started) => enter::join(started.call.id, window, cx),
                 Err(error) => toast_problem(&error, window, cx),
             }
             cx.notify();

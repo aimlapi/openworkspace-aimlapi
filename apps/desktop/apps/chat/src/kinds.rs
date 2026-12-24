@@ -21,7 +21,7 @@ use gpui_component::{
 use ows_api::{chat, todos};
 use ows_client::{Api, transfer};
 use ows_ui::{
-    Calls, Named, Paints, When, Words, Workspace, open, open_link,
+    Calls, Named, Paints, When, Words, Workspace, enter, open, open_link,
     parts::{Parts, chip, column, quiet, row, symbol},
     voice::Player,
     when,
@@ -53,11 +53,16 @@ pub fn from_to(start: Option<&str>, end: Option<&str>, cx: &App) -> Option<Strin
 /// Where a link to a meeting leads: into Meet of the workspace, whichever address the workspace gave it, or to the
 /// address itself.
 pub fn join(id: String, link: String, cx: &App) -> AnyElement {
-    let meets = Workspace::of(cx).has("meet");
     let link = match link.split_once("#/") {
         Some((_, route)) => format!("#/{route}"),
         None => link,
     };
+    join_by(id, move |window, cx| open_link(&link, window, cx), cx)
+}
+
+/// The button of all of them.
+fn join_by(id: String, go: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> AnyElement {
+    let meets = Workspace::of(cx).has("meet");
     Button::new(SharedString::from(id))
         .primary()
         .small()
@@ -65,7 +70,7 @@ pub fn join(id: String, link: String, cx: &App) -> AnyElement {
         .label(cx.text("chat.join"))
         .disabled(!meets)
         .when(!meets, |join| join.tooltip(cx.text("chat.meetingWaits")))
-        .on_click(move |_, window, cx| open_link(&link, window, cx))
+        .on_click(move |_, window, cx| go(window, cx))
         .named("join-meeting")
         .into_any_element()
 }
@@ -106,11 +111,9 @@ pub fn call(post: &Post, notice: &Notice, cx: &App) -> AnyElement {
     let missed = matches!(state, "missed" | "noAnswer" | "cancelled") && !huddle;
     let link = notice.call.clone().filter(|_| runs);
     let link = link.map(|call| {
-        join(
-            format!("join {}", post.id),
-            format!("#/meet/call/{call}"),
-            cx,
-        )
+        let id = format!("join {}", post.id);
+        // Whoever presses it wants to be in the call, and not only to see its lobby.
+        join_by(id, move |window, cx| enter::join(&call, window, cx), cx)
     });
     let body = row()
         .relative()

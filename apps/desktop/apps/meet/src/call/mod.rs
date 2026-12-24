@@ -2,7 +2,7 @@
 //! app shows it in its content, it may have a window of its own, and while the person is elsewhere a strip under the
 //! other apps keeps it at hand. What the rest of the app needs of it:
 //!
-//! - `go` leads into the lobby of a meeting, or into a call,
+//! - `go` leads into the lobby of a meeting or a call, or into a call that was pressed,
 //! - `Desk` says which call there is, for what shows it or leads back to it,
 //! - `CallView` shows it in all its states,
 //! - `ringing` is what shows incoming calls and the strip, over every app.
@@ -37,7 +37,7 @@ pub use window::{bring_back, open_apart};
 use crate::phone::Phone;
 use gpui::{AnyWindowHandle, App, AppContext, Context, Entity, Global, Subscription, Task, Window};
 use ows_calls::engine::{Device, DeviceKind, Engine, Watch};
-use ows_ui::{Words, parts::confirm, work};
+use ows_ui::{Words, enter::Pressed, parts::confirm, work};
 use std::{cell::OnceCell, sync::Arc};
 
 /// The call of this client, and what the computer has for it.
@@ -171,20 +171,24 @@ pub fn use_engine(engine: Arc<dyn Engine>, cx: &mut App) {
     });
 }
 
-/// Goes to the lobby of a meeting, or into a call. Somebody who is in another call is asked first: a device is in one
-/// call at a time.
-pub fn go(at: At, answers: bool, window: &mut Window, cx: &mut App) {
+/// Goes to the lobby of a meeting or a call, or into a call the person pressed. Somebody who is in another call is asked
+/// first: a device is in one call at a time.
+pub fn go(at: At, pressed: Option<Pressed>, window: &mut Window, cx: &mut App) {
     let desk = Desk::of(cx);
     if let Some(room) = desk.read(cx).room.clone() {
         let now = room.read(cx);
         let over = matches!(now.stand, Stand::Over(_));
         if now.at == at && !over {
+            let looks = now.stand == Stand::Lobby && !now.is_meeting();
+            if let Some(pressed) = pressed.filter(|_| looks) {
+                room.update(cx, |room, cx| room.press(pressed, cx));
+            }
             return;
         }
         if now.goes_on() {
             let then = move |_: &mut Window, cx: &mut App| {
                 room.update(cx, |room, cx| room.leave(false, cx));
-                enter(at.clone(), answers, cx);
+                enter(at.clone(), pressed, cx);
             };
             return leave_first(then, window, cx);
         }
@@ -193,11 +197,11 @@ pub fn go(at: At, answers: bool, window: &mut Window, cx: &mut App) {
     if phone.read(cx).talks() {
         let then = move |_: &mut Window, cx: &mut App| {
             phone.update(cx, |phone, cx| phone.hang_up(cx));
-            enter(at.clone(), answers, cx);
+            enter(at.clone(), pressed, cx);
         };
         return leave_first(then, window, cx);
     }
-    enter(at, answers, cx);
+    enter(at, pressed, cx);
 }
 
 fn leave_first(then: impl Fn(&mut Window, &mut App) + 'static, window: &mut Window, cx: &mut App) {
@@ -206,8 +210,8 @@ fn leave_first(then: impl Fn(&mut Window, &mut App) + 'static, window: &mut Wind
     confirm(title, lead, action, false, then, window, cx);
 }
 
-fn enter(at: At, answers: bool, cx: &mut App) {
-    let room = cx.new(|cx| Room::new(at, answers, cx));
+fn enter(at: At, pressed: Option<Pressed>, cx: &mut App) {
+    let room = cx.new(|cx| Room::new(at, pressed, cx));
     Desk::of(cx).update(cx, |desk, cx| desk.take(Some(room), cx));
 }
 

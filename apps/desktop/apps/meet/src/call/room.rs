@@ -1,10 +1,13 @@
 //! A meeting or a call this client is about to enter, is in, or has left: what is known of it, and what the person
 //! can do. It draws nothing, so that the app, a window of its own and the strip under other apps show the same call.
 
+mod before;
 mod interpreted;
 mod live;
 mod seat;
 pub mod translated;
+
+pub use before::There;
 
 use self::{interpreted::Interpreter, seat::Seat};
 use super::joining::{self, At, Joined, Way};
@@ -29,7 +32,7 @@ use ows_calls::{
     signaling::Place,
 };
 use ows_client::api::Answer;
-use ows_ui::{Calls as _, Loaded, Words};
+use ows_ui::{Calls as _, Loaded, Words, enter::Pressed};
 use std::{
     collections::{BTreeSet, HashMap},
     sync::Arc,
@@ -96,6 +99,8 @@ pub struct Room {
     pub at: At,
     pub stand: Stand,
     pub meeting: Loaded<Meeting>,
+    /// Whether it is known what a call without a meeting tells before it is entered.
+    looked: Loaded<()>,
     pub joined: Option<Joined>,
     pub roster: Option<CallGetOutput>,
     /// Whether the roster names everyone. The stage needs only some of a large meeting.
@@ -152,9 +157,9 @@ pub struct Rising {
 }
 
 impl Room {
-    /// A meeting begins in its lobby. A call that rang, or that a link names, is entered at once, with every device
-    /// off: opening a link turns nothing on.
-    pub fn new(at: At, answers: bool, cx: &mut Context<Self>) -> Self {
+    /// A meeting begins in its lobby, and so does a call that only an address led to. One the person pressed is entered
+    /// at once, with every device off.
+    pub fn new(at: At, pressed: Option<Pressed>, cx: &mut Context<Self>) -> Self {
         let followed = cx.follow(&["rtc.", "meet."], Self::changed);
         let ticks = cx.spawn(async move |room, cx| {
             loop {
@@ -171,6 +176,7 @@ impl Room {
             at,
             stand: Stand::Lobby,
             meeting: Loaded::Waiting,
+            looked: Loaded::Waiting,
             joined: None,
             roster: None,
             complete: false,
@@ -209,17 +215,20 @@ impl Room {
             _ticks: ticks,
             _followed: followed,
         };
-        match &room.at {
-            At::Meeting(_) => room.read_meeting(cx),
-            At::Call(_) => {
-                let way = Way {
-                    answers,
-                    ..Way::default()
-                };
-                room.enter(way, vec![], Choice::default(), cx);
-            }
+        match pressed.filter(|_| !room.is_meeting()) {
+            Some(pressed) => room.press(pressed, cx),
+            None => room.look(cx),
         }
         room
+    }
+
+    /// The person wants to be in it, or says yes to whoever rings.
+    pub(super) fn press(&mut self, pressed: Pressed, cx: &mut Context<Self>) {
+        let way = Way {
+            answers: pressed == Pressed::Answer,
+            ..Way::default()
+        };
+        self.enter(way, vec![], Choice::default(), cx);
     }
 
     // What is known.
@@ -506,7 +515,8 @@ impl Room {
 
     fn changed(&mut self, cx: &mut Context<Self>) {
         match self.stand {
-            Stand::Lobby | Stand::Elsewhere => self.read_meeting(cx),
+            Stand::Lobby => self.look(cx),
+            Stand::Elsewhere => self.read_meeting(cx),
             Stand::In | Stand::Waiting => {
                 self.read_meeting(cx);
                 self.read(cx);
@@ -568,7 +578,7 @@ impl Room {
         };
         let own = roster.participants.iter().find(|it| it.id == self.you());
         let admission = own.map_or("", |own| own.admission.as_str());
-        if matches!(roster.call.state.as_str(), "ended" | "failed") {
+        if before::is_over(&roster) {
             return self.finish(Ending::Ended);
         }
         match admission {
@@ -599,7 +609,7 @@ impl Room {
         let due = |at: Option<Instant>, every| at.is_none_or(|at| now - at >= every);
         if self.stand == Stand::Lobby {
             if due(self.read_at, LOBBY) {
-                self.read_meeting(cx);
+                self.look(cx);
             }
             return;
         }

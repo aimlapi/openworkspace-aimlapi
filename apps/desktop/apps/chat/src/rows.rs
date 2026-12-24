@@ -2,7 +2,6 @@
 
 use crate::{
     Chat,
-    calls::call_route,
     faces::room_face,
     place::RoomPlace,
     secretary,
@@ -16,7 +15,7 @@ use gpui::{
 use gpui_component::{Sizable, tooltip::Tooltip};
 use ows_api::chat;
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Words, Workspace, open,
+    Calls, Loaded, Named, Paints, Words, Workspace, enter, open,
     parts::{
         Parts, chip, count, quiet, side_button, side_row, side_row_button, symbol, waiting_rows,
     },
@@ -246,7 +245,7 @@ impl Chat {
             .small()
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
-                open(call_route(&call), window, cx);
+                enter::join(&call, window, cx);
             })
             .named(format!("huddle {name}"))
         });

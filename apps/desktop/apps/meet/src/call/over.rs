@@ -20,7 +20,7 @@ use ows_api::{
 };
 use ows_calls::local::{Control, Held};
 use ows_ui::{
-    Calls as _, Named, Paints, Words, open,
+    Calls as _, Named, Paints, Words, enter, open,
     parts::{column, row, symbol, toast_problem},
     people::person,
 };
@@ -75,8 +75,9 @@ impl Over {
     fn read(&mut self, cx: &mut Context<Self>) {
         cx.call::<CallRinging>(joining::ringing(), |over, answer, cx| {
             let Ok(answer) = answer else { return };
-            // The call the person is in, or is entering, does not ring them.
+            // The call the person is in, or is entering, does not ring them. The lobby of one that rings does not answer it.
             let room = over.desk.read(cx).room.clone();
+            let room = room.filter(|room| room.read(cx).stand != Stand::Lobby);
             let here = room.and_then(|room| room.read(cx).id().map(str::to_owned));
             let rings = answer.invitations.into_iter();
             over.rings = rings.filter(|it| Some(&it.call) != here.as_ref()).collect();
@@ -152,7 +153,7 @@ impl Over {
 
     fn accept(&mut self, call: String, window: &mut Window, cx: &mut Context<Self>) {
         self.gone(&call, window, cx);
-        open(At::Call(call).route().with("answer", "1"), window, cx);
+        enter::answer(call, window, cx);
     }
 
     fn decline(&mut self, call: String, window: &mut Window, cx: &mut Context<Self>) {

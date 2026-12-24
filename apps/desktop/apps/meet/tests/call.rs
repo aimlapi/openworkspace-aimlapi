@@ -14,6 +14,7 @@ use ows_ui::{Language, Route, tour::Tour};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -422,6 +423,74 @@ fn an_incoming_call() {
     tour.shot("gone");
     tour.click("home");
     tour.wait("new-meeting");
+}
+
+/// An address leads to a call, and no further: it joins none and answers nobody, whatever else it says.
+#[test]
+#[ignore = "needs a workspace with a media service"]
+fn a_link_joins_nothing() {
+    let Some(place) = Workspace::known() else {
+        return;
+    };
+    let grace = place.api("grace");
+    let session: Value = place.api("ada").get("/workspace-api/session").unwrap();
+    let ada = &session["principal"]["user"]["id"];
+    let started = |capability: &str, input: Value| {
+        let started = grace.call_value(capability, &input).unwrap();
+        started["call"]["id"].as_str().unwrap().to_owned()
+    };
+    // Whether Ada is in the call, as Grace is told.
+    let is_in = |call: &str| {
+        let input = json!({ "call": call });
+        let call = grace.call_value("rtc.call.get", &input).unwrap();
+        let mut people = call["participants"].as_array().unwrap().iter();
+        people.any(|it| it["user"]["id"] == *ada && it["admission"] == "admitted")
+    };
+    let mut tour = place.tour("led", "google:light", Language::Chinese, SIZE);
+    let enters = |tour: &mut Tour, call: &str| {
+        tour.wait("leave");
+        tour.until("Ada is in the call", |_| is_in(call).then_some(()));
+    };
+    let follow = |tour: &mut Tour, call: &str| {
+        // What a link in a message or of the system's browser leads to.
+        let link = format!("{}/#/meet/call/{call}?answer=1", place.relay.address.at(""));
+        let link = link.replace("//#", "/#");
+        tour.update(|window, cx| ows_ui::workspace::open_link(&link, window, cx));
+        tour.wait("lobby");
+        tour.pass(Duration::from_millis(2500));
+        assert!(tour.sees("lobby") && tour.sees("join") && !tour.sees("leave"));
+        assert!(!is_in(call), "a link joined the call");
+    };
+
+    // Somebody rings: the ringing is shown, and goes on.
+    let rings = started("meet.call.start", json!({ "users": [ada] }));
+    tour.wait("ring");
+    follow(&mut tour, &rings);
+    assert!(tour.sees("ring"));
+    tour.shot("rings");
+    tour.click("accept");
+    enters(&mut tour, &rings);
+    tour.click("leave");
+    tour.wait("over meet.ended.left");
+
+    // A huddle rings nobody, and says nothing of itself before somebody is in it.
+    let room = json!({ "kind": "direct", "people": [ada] });
+    let room = grace.call_value("chat.conversation.create", &room).unwrap();
+    let room = room["conversation"]["id"].as_str().or(room["id"].as_str());
+    let huddle = json!({ "conversation": room.unwrap(), "huddle": true });
+    let huddle = started("chat.call.start", huddle);
+    follow(&mut tour, &huddle);
+    tour.shot("huddle");
+    tour.click("join");
+    enters(&mut tour, &huddle);
+    // What the person presses goes in at once.
+    tour.click("leave");
+    tour.wait("over meet.ended.left");
+    let pressed = huddle.clone();
+    tour.update(|window, cx| ows_ui::enter::join(pressed, window, cx));
+    enters(&mut tour, &huddle);
+    tour.click("leave");
+    let _ = grace.call_value("rtc.call.end", &json!({ "call": huddle }));
 }
 
 /// Who quits the client in the middle of a call has left it, and is not waited for.

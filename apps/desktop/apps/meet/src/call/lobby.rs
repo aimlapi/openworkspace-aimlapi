@@ -1,4 +1,4 @@
-//! The lobby of a meeting: how the person looks and sounds before anyone sees or hears them. Every device is off until
+//! The lobby of a meeting or a call: how the person looks and sounds before anyone sees or hears them. Every device is off until
 //! the person turns it on (docs/ui/meet.md, "The green room").
 
 use super::{
@@ -8,6 +8,7 @@ use super::{
     look::{self, Tone, dark, round},
     panels::mark,
     picture::{Manner, Picture},
+    room::There,
 };
 use crate::meeting::Agents;
 use gpui::{
@@ -26,7 +27,7 @@ use ows_calls::{
 use ows_ui::{
     Loaded, Named, Paints, Words, Workspace,
     parts::{avatar, column, failed, row, symbol, toast, waiting},
-    people::{Face, agent, person},
+    people::{agent, person},
 };
 use std::{sync::Arc, time::Duration};
 
@@ -104,15 +105,7 @@ impl Lobby {
     /// Whoever goes in knows before that an agent hears them, and whether it writes down what they say.
     fn heard(&self, cx: &App) -> Vec<Div> {
         let paint = cx.paint();
-        let meeting = self.room.read(cx).meeting.ready();
-        let call = meeting.and_then(|meeting| meeting.call.as_ref());
-        let ears = call.and_then(|call| call.listening.as_deref());
-        let ears = ears.unwrap_or_default().iter().map(|ear| {
-            let face = ear.face.as_ref().map(|face| Face {
-                shape: face.shape.clone(),
-                color: face.color.clone(),
-                eyes: face.eyes.clone(),
-            });
+        let ears = self.room.read(cx).ears().into_iter().map(|ear| {
             let name = SharedString::from(ear.name.clone().unwrap_or_default());
             row()
                 .relative()
@@ -120,7 +113,7 @@ impl Lobby {
                 .p(px(10.))
                 .rounded(px(12.))
                 .bg(paint.surface_container)
-                .child(agent(&ear.participant, name, face, "listening", 24.))
+                .child(agent(&ear.participant, name, ear.face, "listening", 24.))
                 .child(mark(cx))
                 .child(
                     div()
@@ -409,17 +402,15 @@ impl Lobby {
     }
 
     /// Who is there already, in a sentence and their faces.
-    fn others(&self, cx: &App) -> Div {
+    fn others(&self, cx: &App) -> Option<Div> {
         let paint = cx.paint();
-        let room = self.room.read(cx);
-        let meeting = room.meeting.ready();
-        let there = meeting.and_then(|meeting| meeting.lobby.as_ref());
-        let people = there.map_or(&[][..], |lobby| &lobby.people);
-        let total = there.map_or(0, |lobby| lobby.count.max(0) as usize);
-        let started = meeting.and_then(|meeting| meeting.call.as_ref()?.state.as_deref());
-        let started = started.is_some_and(|state| !["ended", "failed"].contains(&state));
+        let There {
+            people,
+            total,
+            started,
+        } = self.room.read(cx).there()?;
         let first = &people[..people.len().min(3)];
-        let names = first.iter().map(|it| it.name.clone()).collect::<Vec<_>>();
+        let names = first.iter().map(|it| it.0.clone()).collect::<Vec<_>>();
         let names = names.join(&cx.text("meet.lobby.between"));
         let more = total.saturating_sub(first.len());
         let text = if first.is_empty() && !started {
@@ -437,8 +428,8 @@ impl Lobby {
         };
         let faces = first
             .iter()
-            .map(|it| avatar(it.name.clone(), it.picture.clone(), 32.));
-        column()
+            .map(|it| avatar(it.0.clone(), it.1.clone(), 32.));
+        let there = column()
             .items_center()
             .gap(px(8.))
             .children((!first.is_empty()).then(|| row().gap(px(4.)).children(faces)))
@@ -447,7 +438,8 @@ impl Lobby {
                     .text_center()
                     .text_color(paint.on_surface_variant)
                     .child(text),
-            )
+            );
+        Some(there)
     }
 
     fn enter(&self, cx: &mut Context<Self>) -> Div {
@@ -527,7 +519,7 @@ impl Lobby {
                             .child(title),
                     ),
             )
-            .child(self.others(cx))
+            .children(self.others(cx))
             .children(self.heard(cx))
             .child(ways)
             .children(problem.map(|problem| {
@@ -556,11 +548,11 @@ fn meter(level: f32, on: gpui::Hsla, off: gpui::Hsla) -> Div {
 impl Render for Lobby {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let room = self.room.clone();
-        match &self.room.read(cx).meeting {
+        match &self.room.read(cx).is_known() {
             Loaded::Waiting => return div().size_full().child(waiting(cx)).into_any_element(),
             Loaded::Failed(error) => {
                 let again = move |_: &_, _: &mut Window, cx: &mut App| {
-                    room.update(cx, Room::read_meeting);
+                    room.update(cx, Room::look);
                 };
                 let failed = failed(error, again, cx);
                 return div().size_full().child(failed).into_any_element();

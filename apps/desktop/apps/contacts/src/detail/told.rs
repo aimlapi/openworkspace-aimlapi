@@ -59,7 +59,9 @@ impl Facts {
                         // Nothing is dialed by this: the number is looked at first, where calls are made.
                         ows_ui::telephone::dial(dialed.clone(), window, cx);
                     });
-                    div().relative().child(button.named(format!("call {value}")))
+                    div()
+                        .relative()
+                        .child(button.named(format!("call {value}")))
                 });
                 let label = match label {
                     Label::Text(id) => cx.text(id),

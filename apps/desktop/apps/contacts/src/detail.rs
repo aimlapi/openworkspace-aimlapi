@@ -19,7 +19,7 @@ use ows_api::contacts::{
     OtherPromoteInput,
 };
 use ows_ui::{
-    Answer, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
+    Answer, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, enter, open,
     parts::{
         avatar, card, chip, column, confirm, empty, failed, icon_button, main_head, quiet, row,
         symbol, toast, toast_problem, waiting,
@@ -418,14 +418,11 @@ impl Contacts {
             move |_, answer, cx| {
                 let _ = window.update(cx, |_, window, cx| match answer {
                     Ok(made) => {
-                        let route = match made["call"]["id"].as_str() {
-                            Some(call) => Route::of(["meet", "call", call]),
-                            None => {
-                                let id = made["id"].as_str().unwrap_or_default();
-                                Route::of(["chat", "c", id])
-                            }
-                        };
-                        open(route, window, cx);
+                        if let Some(call) = made["call"]["id"].as_str() {
+                            return enter::join(call, window, cx);
+                        }
+                        let id = made["id"].as_str().unwrap_or_default();
+                        open(Route::of(["chat", "c", id]), window, cx);
                     }
                     Err(error) => toast_problem(&error, window, cx),
                 });
