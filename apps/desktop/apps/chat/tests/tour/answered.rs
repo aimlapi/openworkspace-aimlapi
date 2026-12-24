@@ -66,8 +66,10 @@ fn answered(look: &str, language: Language, mark: &str) {
     tour.wait_gone("answer corrected");
 
     // The question is settled, and its answer kept for the next one who asks.
+    // A notice of either lies over the buttons of the thread for a while.
+    tour.pass(Duration::from_secs(8));
     tour.click("resolve-thread");
-    tour.pass(Duration::from_millis(500));
+    tour.pass(Duration::from_secs(8));
     tour.click("close-thread");
     tour.wait_gone("thread");
     tour.click("space-agent");
