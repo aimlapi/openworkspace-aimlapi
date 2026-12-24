@@ -5,13 +5,13 @@ use crate::{
     route::Route,
     texts::{Given, Language},
     when::Clock,
-    work,
+    work::{self, Found, found},
 };
-use futures_channel::mpsc;
+use futures_channel::{mpsc, oneshot};
 use futures_util::StreamExt;
 use gpui::{
-    AnyView, App, AppContext, Context, Entity, EntityId, EventEmitter, Global, SharedString,
-    Subscription, Window,
+    AnyView, App, AppContext, AsyncApp, AsyncWindowContext, Context, Entity, EntityId,
+    EventEmitter, Global, SharedString, Subscription, WeakEntity, Window,
 };
 use ows_api::Capability;
 use ows_client::{
@@ -461,6 +461,101 @@ pub trait Calls<V: 'static> {
     );
 }
 
+/// What a view does with an answer, without and with the window. These and what is made of them know no answer and no
+/// view by its type, or only the view: it is written once, and not for each of the thousands of calls.
+type Then<V> = Box<dyn FnMut(&mut V, Found, &mut Context<V>)>;
+type ThenIn<V> = Box<dyn FnOnce(&mut V, Found, &mut Window, &mut Context<V>)>;
+
+/// Hands every answer on. It ends with the answers, or once `then` says that nobody waits any more.
+fn hand(
+    mut answers: mpsc::UnboundedReceiver<Found>,
+    mut then: Box<dyn FnMut(Found, &mut AsyncApp) -> bool>,
+    cx: &App,
+) {
+    cx.spawn(async move |cx| {
+        while let Some(answer) = answers.next().await {
+            if !then(answer, cx) {
+                break;
+            }
+        }
+    })
+    .detach();
+}
+fn hand_in(
+    answer: oneshot::Receiver<Found>,
+    then: Box<dyn FnOnce(Found, &mut AsyncWindowContext)>,
+    window: &Window,
+    cx: &App,
+) {
+    window
+        .spawn(cx, async move |cx| {
+            if let Ok(answer) = answer.await {
+                then(answer, cx);
+            }
+        })
+        .detach();
+}
+
+/// Does the work aside, and tells the view of everything it finds.
+fn tell<V: 'static>(
+    work: Box<dyn FnOnce(&mpsc::UnboundedSender<Found>) + Send>,
+    mut then: Then<V>,
+    cx: &Context<V>,
+) {
+    let view = cx.weak_entity();
+    let (send, answers) = mpsc::unbounded();
+    drop(work::aside(
+        Box::new(move || work(&send)) as Box<dyn FnOnce() + Send>
+    ));
+    let then = move |answer, cx: &mut AsyncApp| {
+        let told = view.update(cx, |view, cx| {
+            then(view, answer, cx);
+            cx.notify();
+        });
+        told.is_ok()
+    };
+    hand(answers, Box::new(then), cx);
+}
+fn tell_in<V: 'static>(work: work::Finds, then: ThenIn<V>, window: &Window, cx: &Context<V>) {
+    let view = cx.weak_entity();
+    let then = move |answer, cx: &mut AsyncWindowContext| {
+        let _ = view.update_in(cx, |view, window, cx| {
+            then(view, answer, window, cx);
+            cx.notify();
+        });
+    };
+    hand_in(work::aside(work), Box::new(then), window, cx);
+}
+
+/// Calls `again` once for a burst of what concerns it.
+fn heeds<V: 'static>(
+    kinds: &'static [&'static str],
+    again: Rc<dyn Fn(&mut V, &mut Context<V>)>,
+    cx: &mut Context<V>,
+) -> Subscription {
+    let soon = Rc::new(Cell::new(false));
+    let hub = Workspace::hub(cx);
+    cx.subscribe(&hub, move |_, _, news, cx| {
+        let concerns = match news {
+            News::Event(event) => kinds.iter().any(|kind| event.kind.starts_with(kind)),
+            News::Reread => true,
+            News::Online(_) | News::SignedOut => false,
+        };
+        if !concerns || soon.replace(true) {
+            return;
+        }
+        let (again, soon) = (again.clone(), soon.clone());
+        cx.spawn(async move |view: WeakEntity<V>, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(150))
+                .await;
+            soon.set(false);
+            let _ = view.update(cx, |view, cx| again(view, cx));
+        })
+        .detach();
+    })
+}
+
 impl<V: 'static> Calls<V> for Context<'_, V> {
     fn call<C: Capability>(
         &mut self,
@@ -512,31 +607,22 @@ impl<V: 'static> Calls<V> for Context<'_, V> {
             .global_mut::<Workspace>()
             .shown
             .insert((view, name.clone()));
-        let (send, mut answers) = mpsc::unbounded();
-        let done = work::aside(move || {
+        let work = move |send: &mpsc::UnboundedSender<Found>| {
             if first && let Some(kept) = store.answer::<C::Output>(&account, &name) {
-                let _ = send.unbounded_send(Ok(kept));
+                let _ = send.unbounded_send(Box::new(Answer::Ok(kept)));
             }
             let answer = api.call::<C>(&input);
             if let Ok(answer) = &answer {
                 store.keep(&account, &name, answer);
             }
-            let _ = send.unbounded_send(answer);
-        });
-        self.spawn(async move |view, cx| {
-            while let Some(answer) = answers.next().await {
-                let told = view.update(cx, |view, cx| {
-                    heed(&answer, cx);
-                    then(view, answer, cx);
-                    cx.notify();
-                });
-                if told.is_err() {
-                    break;
-                }
-            }
-            drop(done);
-        })
-        .detach();
+            let _ = send.unbounded_send(Box::new(answer));
+        };
+        let then = move |view: &mut V, answer, cx: &mut Context<V>| {
+            let answer: Answer<C::Output> = found(answer);
+            heed(&answer, cx);
+            then(view, answer, cx);
+        };
+        tell(Box::new(work), Box::new(then), self);
     }
 
     fn follow(
@@ -544,28 +630,7 @@ impl<V: 'static> Calls<V> for Context<'_, V> {
         kinds: &'static [&'static str],
         again: impl Fn(&mut V, &mut Context<V>) + 'static,
     ) -> Subscription {
-        let again = Rc::new(again);
-        let soon = Rc::new(Cell::new(false));
-        let hub = Workspace::hub(self);
-        self.subscribe(&hub, move |_, _, news, cx| {
-            let concerns = match news {
-                News::Event(event) => kinds.iter().any(|kind| event.kind.starts_with(kind)),
-                News::Reread => true,
-                News::Online(_) | News::SignedOut => false,
-            };
-            if !concerns || soon.replace(true) {
-                return;
-            }
-            let (again, soon) = (again.clone(), soon.clone());
-            cx.spawn(async move |view, cx| {
-                cx.background_executor()
-                    .timer(Duration::from_millis(150))
-                    .await;
-                soon.set(false);
-                let _ = view.update(cx, |view, cx| again(view, cx));
-            })
-            .detach();
-        })
+        heeds(kinds, Rc::new(again), self)
     }
 
     fn usable(
@@ -593,16 +658,16 @@ impl<V: 'static> Calls<V> for Context<'_, V> {
         then: impl FnOnce(&mut V, T, &mut Context<V>) + 'static,
     ) {
         let api = Workspace::of(self).api.clone();
-        let answer = work::aside(move || work(api));
-        self.spawn(async move |view, cx| {
-            if let Ok(answer) = answer.await {
-                let _ = view.update(cx, |view, cx| {
-                    then(view, answer, cx);
-                    cx.notify();
-                });
+        let work = move |send: &mpsc::UnboundedSender<Found>| {
+            let _ = send.unbounded_send(Box::new(work(api)));
+        };
+        let mut then = Some(then);
+        let then = move |view: &mut V, answer, cx: &mut Context<V>| {
+            if let Some(then) = then.take() {
+                then(view, found(answer), cx);
             }
-        })
-        .detach();
+        };
+        tell(Box::new(work), Box::new(then), self);
     }
 
     fn work_in<T: Send + 'static>(
@@ -612,16 +677,11 @@ impl<V: 'static> Calls<V> for Context<'_, V> {
         then: impl FnOnce(&mut V, T, &mut Window, &mut Context<V>) + 'static,
     ) {
         let api = Workspace::of(self).api.clone();
-        let answer = work::aside(move || work(api));
-        self.spawn_in(window, async move |view, cx| {
-            if let Ok(answer) = answer.await {
-                let _ = view.update_in(cx, |view, window, cx| {
-                    then(view, answer, window, cx);
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
+        let work = move || Box::new(work(api)) as Found;
+        let then = move |view: &mut V, answer, window: &mut Window, cx: &mut Context<V>| {
+            then(view, found(answer), window, cx);
+        };
+        tell_in(Box::new(work), Box::new(then), window, self);
     }
 }
 

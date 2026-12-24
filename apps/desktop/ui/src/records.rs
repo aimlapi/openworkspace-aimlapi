@@ -447,11 +447,19 @@ impl<R: Send + Clone + 'static> Records<R> {
             && let Some(column) = self.columns.get(column)
         {
             match &column.rank {
-                Some(rank) => shown.sort_by(|a, b| {
-                    let (a, b) = (rank(&rows[*a]), rank(&rows[*b]));
-                    a.partial_cmp(&b).unwrap_or(Ordering::Equal)
-                }),
-                None => shown.sort_by_cached_key(|at| (column.text)(&rows[*at], cx).to_lowercase()),
+                Some(rank) => {
+                    let ranks: Vec<_> = rows.iter().map(|row| rank(row)).collect();
+                    let order = |a: usize, b: usize| {
+                        let order = ranks[a].partial_cmp(&ranks[b]);
+                        order.unwrap_or(Ordering::Equal)
+                    };
+                    sort(&mut shown, &order);
+                }
+                None => {
+                    let words = rows.iter().map(|row| (column.text)(row, cx));
+                    let words: Vec<_> = words.map(|words| words.to_lowercase()).collect();
+                    sort(&mut shown, &|a, b| words[a].cmp(&words[b]));
+                }
             }
             if falling {
                 shown.reverse();
@@ -852,6 +860,11 @@ impl<R: Send + Clone + 'static> Records<R> {
         .size_full()
         .into_any_element()
     }
+}
+
+/// Sorting is a good deal of code, and is there once for the tables of everything.
+fn sort(shown: &mut [usize], order: &dyn Fn(usize, usize) -> Ordering) {
+    shown.sort_by(|a, b| order(*a, *b));
 }
 
 /// The place of a column in a row.

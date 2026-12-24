@@ -467,9 +467,17 @@ pub fn toast_with(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let (action, then) = (action.into(), Rc::new(then));
+    offer_toast(text.into(), action.into(), Rc::new(then), window, cx);
+}
+fn offer_toast(
+    text: SharedString,
+    action: SharedString,
+    then: Then,
+    window: &mut Window,
+    cx: &mut App,
+) {
     struct Last;
-    let note = Notification::success(text.into())
+    let note = Notification::success(text)
         .id::<Last>()
         .action(move |_, _, cx| {
             let then = then.clone();
@@ -508,29 +516,9 @@ pub fn confirm(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let lead = lead.into();
-    let then = std::rc::Rc::new(then);
-    let ask = Ask {
-        title: title.into(),
-        action: action.into(),
-        width: 440.,
-        danger,
-        careful: false,
-        closes: false,
-        unsaved: None,
-        ready: None,
-    };
-    ask.open(
-        move |_, _| div().child(lead.clone()).into_any_element(),
-        move |window, cx| {
-            // The dialog gives the focus back as it closes. What follows comes after it, and may put it elsewhere.
-            let then = then.clone();
-            window.defer(cx, move |window, cx| then(window, cx));
-            true
-        },
-        window,
-        cx,
-    );
+    let mut ask = Ask::new(title, action).width(440.);
+    ask.danger = danger;
+    ask.sure(lead.into(), Rc::new(then), window, cx);
 }
 
 /// A dialog that asks for something: a title, what is asked, and a button that does it beside Cancel. Enter does it
@@ -550,6 +538,10 @@ pub struct Ask {
     /// Whether there is something to do yet. Until then the button waits.
     pub ready: Option<Ready>,
 }
+/// What a dialog is made of, whatever it asks: the dialog itself is then there once, and not for every question.
+type Body = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+type Agreed = dyn Fn(&mut Window, &mut App) -> bool;
+type Then = Rc<dyn Fn(&mut Window, &mut App)>;
 pub type Unsaved = Rc<dyn Fn(&App) -> bool>;
 pub type Ready = Rc<dyn Fn(&App) -> bool>;
 impl Ask {
@@ -616,8 +608,26 @@ impl Ask {
         window: &mut Window,
         cx: &mut App,
     ) {
+        self.show(Box::new(body), Rc::new(then), window, cx);
+    }
+
+    /// Asks whether something is to be done, and does it.
+    fn sure(self, lead: SharedString, then: Then, window: &mut Window, cx: &mut App) {
+        self.open(
+            move |_, _| div().child(lead.clone()).into_any_element(),
+            move |window, cx| {
+                // The dialog gives the focus back as it closes. What follows comes after it, and may put it elsewhere.
+                let then = then.clone();
+                window.defer(cx, move |window, cx| then(window, cx));
+                true
+            },
+            window,
+            cx,
+        );
+    }
+
+    fn show(self, body: Body, then: Rc<Agreed>, window: &mut Window, cx: &mut App) {
         let cancel = cx.text("ui.cancel");
-        let then = Rc::new(then);
         window.open_dialog(cx, move |dialog, window, cx| {
             let (entered, clicked) = (then.clone(), then.clone());
             let (left, escaped) = (self.unsaved.clone(), self.unsaved.clone());

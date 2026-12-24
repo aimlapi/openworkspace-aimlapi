@@ -3,6 +3,7 @@
 
 use futures_channel::oneshot;
 use std::{
+    any::Any,
     sync::{Arc, LazyLock, Mutex, mpsc},
     thread,
 };
@@ -33,6 +34,20 @@ static JOBS: LazyLock<mpsc::Sender<Job>> = LazyLock::new(|| {
     }
     send
 });
+
+/// What came of some work, whatever it is. The client asks for thousands of different answers. What carries them from
+/// one thread to another is there once for all of them, which keeps the program small.
+pub type Found = Box<dyn Any + Send>;
+
+/// Work whose answer is of the kind that whoever asked for it knows.
+pub type Finds = Box<dyn FnOnce() -> Found + Send>;
+
+/// An answer as what it was before.
+pub fn found<T: 'static>(found: Found) -> T {
+    *found
+        .downcast()
+        .expect("an answer is of the kind that was asked for")
+}
 
 /// Does `work` on one of the threads. The answer is an error where the work panicked.
 pub fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> oneshot::Receiver<T> {

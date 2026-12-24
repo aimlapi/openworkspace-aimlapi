@@ -26,7 +26,7 @@ use ows_api::contacts::{
     AddressbookResolve, AddressbookResolveInput, AddressbookSearch, AddressbookSearchInput,
     addressbook_search::Result as Found,
 };
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, rc::Rc, time::Duration};
 
 /// The list under a field is there only while the field has the focus: whatever dialog is open is its own, and it
 /// stands over that one.
@@ -686,29 +686,41 @@ pub fn choice_button<T: Clone + PartialEq + 'static>(
     choices: Vec<(T, SharedString)>,
     chosen: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
 ) -> Div {
-    let (id, value) = (id.into(), value.clone());
-    let label = choices
+    let (choices, names): (Vec<T>, Vec<_>) = choices.into_iter().unzip();
+    let names = choices
         .iter()
-        .find(|(choice, _)| *choice == value)
-        .map(|(_, label)| label.clone())
-        .unwrap_or_default();
+        .map(|choice| choice == value)
+        .zip(names)
+        .collect();
+    let chosen =
+        move |at: usize, window: &mut Window, cx: &mut App| chosen(choices[at].clone(), window, cx);
+    choice_of(id.into(), names, Rc::new(chosen))
+}
+/// The same for the names alone: it is there once, and not for every kind of choice.
+fn choice_of(
+    id: SharedString,
+    names: Vec<(bool, SharedString)>,
+    chosen: Rc<dyn Fn(usize, &mut Window, &mut App)>,
+) -> Div {
+    let label = names.iter().find(|(is_chosen, _)| *is_chosen);
+    let label = label.map(|(_, name)| name.clone()).unwrap_or_default();
     div().relative().named(id.clone()).child(
         Button::new(id)
             .label(label)
             .dropdown_caret(true)
             .dropdown_menu(move |menu, _, _| {
                 let menu = menu.scrollable(true).max_h(px(320.));
-                choices.iter().fold(menu, |menu, (choice, label)| {
-                    let (choice, chosen) = (choice.clone(), chosen.clone());
-                    let shown = label.clone();
+                let choices = names.iter().enumerate();
+                choices.fold(menu, |menu, (at, (is_chosen, label))| {
+                    let (chosen, shown) = (chosen.clone(), label.clone());
                     let name = format!("choose {label}");
                     menu.item(
                         PopupMenuItem::element(move |_, _| {
                             div().relative().child(shown.clone()).named(name.clone())
                         })
                         .accessibility_label(label.clone())
-                        .checked(choice == value)
-                        .on_click(move |_, window, cx| chosen(choice.clone(), window, cx)),
+                        .checked(*is_chosen)
+                        .on_click(move |_, window, cx| chosen(at, window, cx)),
                     )
                 })
             }),

@@ -5,7 +5,7 @@ use crate::{
     look::Paints,
     parts::{Ask, Named, column, quiet, row, symbol},
     pick::{People, Someone, choice_button},
-    work,
+    work::{self, Found, found},
     workspace::{Calls, Words, Workspace},
 };
 use gpui::{
@@ -881,7 +881,26 @@ pub fn ask<T: Send + 'static>(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let (work, then, shown) = (Arc::new(work), Rc::new(then), form.clone());
+    let work = move |api: &Api, given: &Given| {
+        let answer = work(api, given)?;
+        Ok(Box::new(answer) as Found)
+    };
+    let then = move |answer, window: &mut Window, cx: &mut App| then(found(answer), window, cx);
+    ask_for(ask, form, Arc::new(work), Rc::new(then), window, cx);
+}
+type Sends = Arc<dyn Fn(&Api, &Given) -> Answer<Found> + Send + Sync>;
+type Then = Rc<dyn Fn(Found, &mut Window, &mut App)>;
+
+/// The same without the answer's type: it is there once, and not for every form.
+fn ask_for(
+    ask: Ask,
+    form: Entity<Form>,
+    work: Sends,
+    then: Then,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let shown = form.clone();
     let most = window.viewport_size().height - px(220.);
     form.update(cx, |form, _| form.most = Some(most));
     ask.open(
