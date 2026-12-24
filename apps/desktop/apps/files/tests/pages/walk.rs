@@ -214,6 +214,70 @@ async fn kinds(stages: &Stages) {
     stage.close();
 }
 
+/// What a comment says goes into a project from the page itself, which has the button and the dialog for it. The way to
+/// the project leaves the page, and the client opens it.
+async fn evidence(stages: &Stages) {
+    let stage = at(stages, "slack:light", language()).await;
+    let api = api(&stage);
+    let (doc, name) = make(&api, "doc");
+    let input = json!({ "id": doc, "text": "The crane comes at ten." });
+    call(&api, "office.doc.write", input);
+    let made = call(&api, "projects.project.create", json!({ "title": name }));
+    let project = made["id"].as_str().unwrap();
+    // The project the file belongs to is chosen already when the dialog opens.
+    let file = json!({ "workspace": "default", "type": "drive.file", "id": doc });
+    let input =
+        json!({ "projectId": project, "resource": file, "bindingRole": "primary_artifact" });
+    call(&api, "projects.project.bind", input);
+    let input = json!({ "id": doc, "quote": "crane", "text": "Is ten too early?" });
+    let said = call(&api, "office.comment.add", input);
+    let comment = said["commentId"].as_str().unwrap();
+    go(&stage, Route::of(["file", &doc]).with("commentId", comment));
+    let page = stage.page().await;
+    page.wait("document.body.innerText.includes('Is ten too early?')")
+        .await;
+    stage.pass(Duration::from_millis(800)).await;
+    // The editor shows what can be done with a comment while the mouse is over it: its menu is the last of them.
+    let said = "document.querySelector('[id^=PANEL-] .univer-max-h-80 > :first-child')";
+    page.click(said).await;
+    let menu = format!("[...({said}?.querySelectorAll('button[aria-haspopup]') ?? [])].pop()");
+    page.click(&menu).await;
+    let offer = "document.querySelector('[data-testid=office-comment-use-as-evidence]')";
+    page.wait(offer).await;
+    stage.shot("comment-menu").await;
+    page.click(offer).await;
+    let add = "document.querySelector('.psect-primary:not(:disabled)')";
+    page.wait(add).await;
+    stage.shot("comment-to-project").await;
+    page.click(add).await;
+    let there = "document.querySelector('.psect-dialog a')";
+    page.wait(there).await;
+    stage.shot("comment-added").await;
+    let kept = call(
+        &api,
+        "projects.project.get",
+        json!({ "projectId": project }),
+    );
+    let mut kept = kept["bindings"].as_array().unwrap().iter();
+    assert!(
+        kept.any(|one| one["communication"]["anchor"]["quote"]["exact"] == "Is ten too early?")
+    );
+    browsed();
+    page.click(there).await;
+    let address = format!("/#/projects/p/{project}?section=communication");
+    let left = stage
+        .until("the way to the project", async || browsed().pop())
+        .await;
+    assert!(left.ends_with(&address), "{left}");
+
+    let input = json!({ "projectId": project });
+    let version = call(&api, "projects.project.archive", input)["version"].take();
+    let input = json!({ "projectId": project, "expectedVersion": version });
+    call(&api, "projects.project.remove", input);
+    trash(&api, &doc);
+    stage.close();
+}
+
 pub fn main() {
     let part = std::env::args().nth(1);
     play(async move |stages| {
@@ -225,6 +289,6 @@ pub fn main() {
                 }
             )*};
         }
-        run!(tabs kinds);
+        run!(tabs kinds evidence);
     });
 }
