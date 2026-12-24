@@ -95,6 +95,8 @@ pub struct Composer {
     pub busy: bool,
     /// Why nothing can be asked, where that is so.
     pub closed: Option<SharedString>,
+    /// What the empty field says.
+    asks: SharedString,
     /// Takes what the person says, in their own thread with their agent.
     recorder: Option<Entity<Recorder>>,
     /// Who turns it into words, and in which language.
@@ -162,6 +164,7 @@ impl Composer {
             place: Arc::default(),
             busy: false,
             closed: None,
+            asks: SharedString::default(),
             recorder: None,
             voice: None,
             dictates: None,
@@ -283,7 +286,9 @@ impl Composer {
     pub fn text(&self, cx: &gpui::App) -> String {
         self.field.read(cx).value().to_string()
     }
+    /// What the empty field says, which is also what it is called.
     pub fn hint(&mut self, hint: SharedString, window: &mut Window, cx: &mut Context<Self>) {
+        self.asks = hint.clone();
         self.field
             .update(cx, |field, cx| field.set_placeholder(hint, window, cx));
     }
@@ -740,7 +745,7 @@ impl Render for Composer {
         let field = Textarea::new(&self.field)
             .appearance(false)
             .bordered(false)
-            .aria_label(cx.text("copilot.askPlaceholder"))
+            .aria_label(self.asks.clone())
             .on_paste(move |item, window, cx| {
                 view.update(cx, |this, cx| this.paste(item, window, cx))
             });
