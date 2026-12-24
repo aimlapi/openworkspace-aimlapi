@@ -15,7 +15,7 @@ use ows_ui::{
         Ask, card, column, failed, field, glyph, quiet, row, small_button, symbol, tiny_button,
         waiting_rows,
     },
-    pick::{Day, choice_button, time_button},
+    pick::{Day, choice_button, date_field, time_button},
 };
 use serde_json::json;
 
@@ -169,10 +169,7 @@ fn ask(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
     let hint = cx.text("projects.workspace.watchPlaceholder");
     let words = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
     words.update(cx, |words, cx| words.focus(window, cx));
-    let day = cx.new(|cx| DatePickerState::new(window, cx));
-    if let Ok(tomorrow) = cx.clock().now().date().tomorrow() {
-        day.update(cx, |day, cx| day.set_date(tomorrow, window, cx));
-    }
+    let day = date_field(cx.clock().now().date().tomorrow().ok(), window, cx);
     let reminder = cx.new(|_| Reminder {
         words,
         file: String::new(),

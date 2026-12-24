@@ -1,8 +1,7 @@
 //! From when until when: two days and two times. Moving the beginning keeps how long it takes.
 
 use gpui::{
-    AppContext, Context, Entity, EventEmitter, IntoElement, Render, Subscription, Window, div,
-    prelude::*, px,
+    Context, Entity, EventEmitter, IntoElement, Render, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     calendar::Date as Chosen,
@@ -15,7 +14,7 @@ use jiff::{
 use ows_ui::{
     Named, Words,
     parts::{column, quiet, row},
-    pick::{Day, time_button},
+    pick::{Day, date_field, time_button},
 };
 
 /// Another time is chosen.
@@ -53,8 +52,8 @@ impl Span {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let first = cx.new(|cx| DatePickerState::new(window, cx));
-        let last = cx.new(|cx| DatePickerState::new(window, cx));
+        let first = date_field(None, window, cx);
+        let last = date_field(None, window, cx);
         let heard = [
             cx.subscribe_in(
                 &first,

@@ -23,7 +23,7 @@ use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Named, Paints, When, Words,
     parts::{Ask, column, field, quiet, row, small_button, toast, toast_problem},
-    pick::{Day, choice_button},
+    pick::{Day, choice_button, date_field},
 };
 use serde_json::json;
 use std::sync::Arc;
@@ -97,7 +97,7 @@ pub fn create(goal: &Entity<Goal>, draft: Draft, window: &mut Window, cx: &mut A
             title,
             span,
             extras,
-            due: cx.new(|cx| DatePickerState::new(window, cx)),
+            due: date_field(None, window, cx),
             owner: me(cx),
             occupied: false,
             made: None,

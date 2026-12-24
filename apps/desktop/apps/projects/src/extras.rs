@@ -20,7 +20,7 @@ use ows_ui::{
     parts::{
         Pressed, column, glyph, quiet, row, small_button, small_input, symbol, tiny_icon_button,
     },
-    pick::Day,
+    pick::{Day, date_field},
 };
 
 use crate::{form::written, goal::Record, groups::fresh, plan::turns_back, sources::Item};
@@ -132,12 +132,7 @@ impl Extras {
         let plan = goal.plan();
         let value = Place::of(&plan, task);
         let day = |text: &str, window: &mut Window, cx: &mut Context<Self>| {
-            let value = text.parse::<Date>().ok();
-            cx.new(|cx| {
-                let mut state = DatePickerState::new(window, cx);
-                state.set_date(Chosen::Single(value), window, cx);
-                state
-            })
+            date_field(text.parse().ok(), window, cx)
         };
         let (first, last) = (day(&value.start, window, cx), day(&value.end, window, cx));
         let mark = day("", window, cx);

@@ -26,7 +26,7 @@ use ows_api::minutes::{
 use ows_ui::{
     Calls, Named, Paints, Route, Words, open,
     parts::{card, chip, column, field, icon_button, quiet, row, small_button, toast_problem},
-    pick::{Day, People, Someone},
+    pick::{Day, People, Someone, date_field},
 };
 
 /// A point that is being changed.
@@ -76,13 +76,7 @@ impl Minutes {
                 .having(owner.into_iter().collect())
         });
         let day = item.due_date.as_deref().and_then(|day| day.parse().ok());
-        let due = cx.new(|cx| {
-            let mut due = DatePickerState::new(window, cx);
-            if let Some(day) = day {
-                due.set_date(day, window, cx);
-            }
-            due
-        });
+        let due = date_field(day, window, cx);
         let picked = cx.subscribe(&due, |this, _, event, cx| {
             let DatePickerEvent::Change(value) = event;
             if let Some(draft) = &mut this.draft {

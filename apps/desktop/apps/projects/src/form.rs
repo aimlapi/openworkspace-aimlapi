@@ -23,7 +23,7 @@ use ows_ui::{
     Calls, Named, Off, Paints, Route, When, Words, Workspace, open,
     parts::{Ask, Pressed, column, field, input, pointed, quiet, row, toast, toast_problem},
     people::person,
-    pick::{Day, People, time_button},
+    pick::{Day, People, date_field, time_button},
 };
 use serde_json::json;
 
@@ -120,14 +120,11 @@ impl Form {
         let summary = lines(about.unwrap_or_default(), 3, window, cx);
         let objective = line(plan.objective.unwrap_or_default(), window, cx);
         let criteria = lines(plan.criteria.unwrap_or_default(), 2, window, cx);
-        let day = cx.new(|cx| DatePickerState::new(window, cx));
-        let due = said.and_then(|goal| goal.deadline());
-        let mut time = Time::constant(18, 0, 0, 0);
-        if let Some(due) = due {
-            let at = cx.clock().at(due).datetime();
-            time = at.time();
-            day.update(cx, |day, cx| day.set_date(at.date(), window, cx));
-        }
+        let due = said
+            .and_then(|goal| goal.deadline())
+            .map(|due| cx.clock().at(due).datetime());
+        let time = due.map_or(Time::constant(18, 0, 0, 0), |due| due.time());
+        let day = date_field(due.map(|due| due.date()), window, cx);
         let me = goal::me(cx);
         let hint = cx.text("projects.team.add");
         let people = cx.new(|cx| People::new(hint, window, cx).patient().without([me]));

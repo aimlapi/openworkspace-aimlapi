@@ -18,7 +18,7 @@ use ows_ui::{
         Pressed, card, chip, column, empty, failed, glyph, heading, main_head, quiet, row,
         small_button, small_input, symbol, toast_problem, waiting_rows,
     },
-    pick::Day,
+    pick::{Day, date_field},
 };
 use serde_json::json;
 
@@ -37,7 +37,7 @@ pub struct Policies {
 }
 impl Policies {
     pub fn new(wanted: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let day = cx.new(|cx| DatePickerState::new(window, cx));
+        let day = date_field(None, window, cx);
         let hint = cx.text("projects.policies.askPlaceholder");
         let question = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let heard = [

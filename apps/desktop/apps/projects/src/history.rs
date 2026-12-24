@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, Render, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    AnyElement, App, Context, Entity, IntoElement, Render, SharedString, Subscription, Window, div,
+    prelude::*, px,
 };
 use gpui_component::{
     button::ButtonVariants,
@@ -16,7 +16,7 @@ use ows_client::{Api, api::Answer};
 use ows_ui::{
     Calls, Named, Paints, When, Words,
     parts::{column, field, glyph, quiet, row, small_button, waiting_rows},
-    pick::{Day, choice_button},
+    pick::{Day, choice_button, date_field},
 };
 use serde_json::json;
 
@@ -207,7 +207,7 @@ impl History {
         if !self.open || self.day.is_some() {
             return;
         }
-        let day = cx.new(|cx| DatePickerState::new(window, cx));
+        let day = date_field(None, window, cx);
         self._heard = Some(cx.subscribe(&day, |this, _, event, cx| {
             let DatePickerEvent::Change(date) = event;
             let end = date.start().map(|date| date.date().saturating_add(1.day()));

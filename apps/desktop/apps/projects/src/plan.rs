@@ -25,7 +25,7 @@ use ows_ui::{
         Ask, Pressed, button, card, column, field, glyph, icon_button, input, pointed, quiet, row,
         small_input, symbol, toast,
     },
-    pick::Day,
+    pick::{Day, date_field},
     pieces::{app_color, soft_tile},
 };
 
@@ -286,11 +286,7 @@ pub fn milestone(goal: &Entity<Goal>, of: Option<Milestone>, window: &mut Window
     });
     let mark = cx.new(|cx| {
         let title = cx.new(|cx| InputState::new(window, cx).default_value(of.title.clone()));
-        let day = cx.new(|cx| {
-            let mut day = DatePickerState::new(window, cx);
-            day.set_date(of.date.parse::<Date>().unwrap_or(today), window, cx);
-            day
-        });
+        let day = date_field(Some(of.date.parse().unwrap_or(today)), window, cx);
         let hint = cx.text("projects.plan.find");
         let find = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         title.update(cx, |title, cx| title.focus(window, cx));

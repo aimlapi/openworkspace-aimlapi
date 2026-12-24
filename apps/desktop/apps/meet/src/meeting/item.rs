@@ -19,7 +19,7 @@ use ows_api::meet::{
 use ows_ui::{
     Named, Paints, When, Words,
     parts::{card, chip, column, field, input, quiet, row, small_button, symbol},
-    pick::{Day, People, Someone, choice_button},
+    pick::{Day, People, Someone, choice_button, date_field},
 };
 
 /// A day as the capabilities write it, as the reader reads it.
@@ -193,7 +193,7 @@ impl Outcome {
                 .one()
                 .having(owner.into_iter().collect())
         });
-        let due = cx.new(|cx| DatePickerState::new(window, cx));
+        let due = date_field(None, window, cx);
         let subscriptions = vec![
             cx.subscribe(&due, |this, _, event, _| {
                 let DatePickerEvent::Change(value) = event;
