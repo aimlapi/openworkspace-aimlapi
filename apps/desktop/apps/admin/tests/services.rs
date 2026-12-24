@@ -191,9 +191,12 @@ fn releases((look, language): (&str, Language)) {
         tour.click("done");
     }
     if tour.first("promote ").is_some() {
+        // Under the list of releases, which every walk makes longer.
+        assert!(tour.reach("roll-out"), "how releases are rolled out");
         tour.step("roll-out", "confirm", "roll-out");
         tour.click("cancel");
         tour.wait_gone("cancel");
+        tour.scroll("parts", -9000.);
         let button = tour.first("promote ").expect("a release that passed");
         tour.step(&button, "confirm", "promote");
         tour.agree();
@@ -203,6 +206,7 @@ fn releases((look, language): (&str, Language)) {
         tour.agree();
         tour.later("rolled-back");
     }
+    assert!(tour.reach("guards"), "how releases are rolled out");
     tour.click("guards");
     tour.later("guards");
 }
