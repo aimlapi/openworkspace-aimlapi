@@ -103,9 +103,12 @@ fn publish(tour: &mut Tour, name: &str) {
     let state = |tour: &mut Tour| form(tour, name).unwrap()["status"].clone();
     open(tour);
     tour.shot("publish");
-    tour.click("audience users");
-    tour.click("confirm");
-    tour.wait("nobody");
+    for some in ["org_roles", "departments", "users"] {
+        tour.click(&format!("audience {some}"));
+        tour.wait_gone("nobody");
+        tour.click("confirm");
+        tour.wait("nobody");
+    }
     assert_eq!(state(tour), "draft", "nobody was chosen");
     tour.click("people");
     tour.write("el");
