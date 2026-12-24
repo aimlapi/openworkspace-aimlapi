@@ -59,7 +59,7 @@ for (const engine of ["sqlite", "postgres"] as const) test(`${engine}: a busy wo
         ...step, id: `${id}-step`, requestId: id, assignedUserIds: ["bob"], assignedMeta: [{ userId: "bob" }], ap3RequestId: null, decisions: [],
       });
     }
-    // Finished more than a year ago.
+    // Finished more than a year ago, which is what a sweep of the retention rules looks for.
     for (let i = 0; i < 3; i++) {
       const at = now - 400 * DAY + i;
       await store.putRequest({ ...model, id: `past-${i}`, requesterId: "ada", copyToUserIds: [], status: "approved", createdAt: at, updatedAt: at, completedAt: at });
@@ -105,6 +105,11 @@ for (const engine of ["sqlite", "postgres"] as const) test(`${engine}: a busy wo
     await submit("Newer two");
     const { items } = await listed({ view: "awaiting_me", kind: "access", limit: 1 }, grace);
     assert.deepEqual(items.map(item => item.subjectRefId), [access.id]);
+  });
+
+  await t.test("a sweep of the retention rules looks at the oldest", async () => {
+    const swept = await ok<{ inspected: number; purged: number }>("approvals.retention.sweep", { olderThanDays: 365, dryRun: true }, ada);
+    assert.deepEqual([swept.inspected, swept.purged], [3, 3]);
   });
 
   await t.test("the report has every request, and the template can be saved after it", async () => {

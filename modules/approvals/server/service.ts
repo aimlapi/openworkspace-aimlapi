@@ -3937,10 +3937,13 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     const cutoff = now() - olderThanDays * 86_400_000;
     const dryRun = input.dryRun === true;
 
-    const candidates = (await repository.listRequests(context.workspace, { limit: 500 })).filter((r) =>
-      (r.status === "approved" || r.status === "declined" || r.status === "withdrawn" || r.status === "expired") &&
-      (r.completedAt ?? r.createdAt) <= cutoff,
-    );
+    const candidates: StoredApprovalRequest[] = [];
+    for await (const page of requestPages(context.workspace, {})) {
+      candidates.push(...page.filter((r) =>
+        (r.status === "approved" || r.status === "declined" || r.status === "withdrawn" || r.status === "expired") &&
+        (r.completedAt ?? r.createdAt) <= cutoff,
+      ));
+    }
 
     let preserved = 0;
     let purged = 0;
