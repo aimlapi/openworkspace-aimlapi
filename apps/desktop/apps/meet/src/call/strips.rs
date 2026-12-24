@@ -1,5 +1,7 @@
 //! What stands over the stage: what the person has to know now, and what they can do about it.
 
+mod rooms;
+
 use super::{
     CallView, Room,
     look::{self, dark, filled},
@@ -226,6 +228,7 @@ impl CallView {
                     .named("someone-waits"),
             );
         }
+        strips.extend(self.room_strips(cx));
         strips.extend(self.led(cx));
         strips.extend(self.private_strips(cx));
         strips

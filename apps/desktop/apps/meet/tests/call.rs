@@ -32,6 +32,8 @@ mod other;
 mod panels;
 #[path = "call/phone.rs"]
 mod phone;
+#[path = "call/rooms.rs"]
+mod rooms;
 #[path = "call/spoken.rs"]
 mod spoken;
 #[path = "call/stand_in.rs"]

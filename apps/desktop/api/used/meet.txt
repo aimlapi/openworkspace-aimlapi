@@ -19,6 +19,12 @@ meet.attendance.set
 meet.attendee.agent.availability
 meet.attendee.agent.set
 meet.attendee.notes.list
+meet.breakout.broadcast
+meet.breakout.close
+meet.breakout.create
+meet.breakout.get
+meet.breakout.help
+meet.breakout.open
 meet.call.answer.agent
 meet.call.start
 meet.captions.list

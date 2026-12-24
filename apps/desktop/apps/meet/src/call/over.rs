@@ -304,7 +304,7 @@ impl Over {
         let now = room.read(cx);
         let title = now.title(cx);
         let waits = now.stand == Stand::Waiting;
-        let place = now.at.route();
+        let place = now.place().route();
         let device = |control: Control, cx: &mut Context<Self>| {
             let now = room.read(cx);
             let on = now.own.held(control) == Held::On;

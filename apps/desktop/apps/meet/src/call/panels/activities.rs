@@ -1,6 +1,6 @@
-//! What the people in a call do together: polls, questions and quizzes.
+//! What the people in a call do together: polls, questions, breakout rooms and quizzes.
 
-use super::{super::Room, polls::Polls, questions::Questions};
+use super::{super::Room, polls::Polls, questions::Questions, rooms::Rooms};
 use crate::page::parts::tab;
 use gpui::{
     AnyView, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window,
@@ -11,25 +11,29 @@ use ows_ui::{
     parts::{column, row, symbol},
 };
 
-const TABS: [(&str, &str); 3] = [
+const TABS: [(&str, &str); 4] = [
     ("polls", "bar_chart"),
     ("qa", "help"),
+    ("breakout", "grid_view"),
     ("quizzes", "checklist"),
 ];
 
 pub struct Activities {
     open: usize,
-    tabs: [AnyView; 3],
+    tabs: [AnyView; 4],
 }
 
 impl Activities {
     pub fn new(room: Entity<Room>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let polls = cx.new(|cx| Polls::new(room.clone(), false, window, cx));
         let quizzes = cx.new(|cx| Polls::new(room.clone(), true, window, cx));
+        // Where the meeting is split into rooms, they are what one comes for.
+        let open = if room.read(cx).rooms.are_open() { 2 } else { 0 };
+        let rooms = cx.new(|cx| Rooms::new(room.clone(), window, cx));
         let questions = cx.new(|cx| Questions::new(room, window, cx));
         Self {
-            open: 0,
-            tabs: [polls.into(), questions.into(), quizzes.into()],
+            open,
+            tabs: [polls.into(), questions.into(), rooms.into(), quizzes.into()],
         }
     }
 }

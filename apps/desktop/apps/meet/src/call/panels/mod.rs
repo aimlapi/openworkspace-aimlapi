@@ -16,6 +16,7 @@ mod people;
 mod polls;
 mod questions;
 mod recording;
+mod rooms;
 mod used;
 
 pub use agenda::Agenda;

@@ -2,24 +2,25 @@
 //! can do. It draws nothing, so that the app, a window of its own and the strip under other apps show the same call.
 
 mod before;
+mod breakout;
+mod does;
 mod interpreted;
 mod live;
 mod seat;
 pub mod translated;
 
 pub use before::There;
+pub use breakout::Rooms;
 
-use self::{interpreted::Interpreter, seat::Seat};
+use self::{breakout::Main, interpreted::Interpreter, seat::Seat};
 use super::joining::{self, At, Joined, Way};
-use futures_channel::{mpsc::unbounded, oneshot};
+use futures_channel::mpsc::unbounded;
 use futures_util::StreamExt;
 use gpui::{Context, SharedString, Subscription, Task};
 use ows_api::{
-    Capability,
     meet::{MeetingGet, MeetingGetInput, TranslationGetOutput, meeting_get::Meeting},
     rtc::{
-        CallEnd, CallEndInput, CallGet, CallGetInput, CallGetOutput, CallLeave, CallLeaveInput,
-        ParticipantHand, ParticipantHandInput,
+        CallGet, CallGetInput, CallGetOutput,
         call_get::{Invitee, Participant},
     },
 };
@@ -125,9 +126,19 @@ pub struct Room {
     /// What the agents in the call do, by their participants.
     pub agents: HashMap<String, String>,
     pub problem: Option<SharedString>,
+    /// Why the person is back from a breakout room, to be said once they are in the meeting again.
+    told_of: Option<SharedString>,
     /// A file somebody asked an agent to give a lecture about, until its person is asked which one they mean.
     pub wished: Option<Wish>,
     seat: Seat,
+    /// The breakout rooms of the meeting.
+    pub rooms: Rooms,
+    /// The meeting behind the breakout room the person is in.
+    main: Option<Main>,
+    /// The person goes from the meeting to a room of it, or back: nothing of that is a lobby or an end.
+    pub moves: bool,
+    /// What was on when the call was last seen alive, to be on again after such a move.
+    had_on: Vec<Control>,
     call: Option<Call>,
     whole: bool,
     reading: bool,
@@ -144,7 +155,7 @@ pub struct Room {
     began: Instant,
     _told: Option<Task<()>>,
     _ticks: Task<()>,
-    _followed: Subscription,
+    _followed: [Subscription; 2],
 }
 
 /// A reaction on its way up the stage.
@@ -160,7 +171,10 @@ impl Room {
     /// A meeting begins in its lobby, and so does a call that only an address led to. One the person pressed is entered
     /// at once, with every device off.
     pub fn new(at: At, pressed: Option<Pressed>, cx: &mut Context<Self>) -> Self {
-        let followed = cx.follow(&["rtc.", "meet."], Self::changed);
+        let followed = [
+            cx.follow(&["rtc.", "meet."], Self::changed),
+            cx.follow(&["meet.breakout."], Self::read_rooms),
+        ];
         let ticks = cx.spawn(async move |room, cx| {
             loop {
                 cx.background_executor().timer(TICK).await;
@@ -196,8 +210,13 @@ impl Room {
             reactions_on: true,
             agents: HashMap::new(),
             problem: None,
+            told_of: None,
             wished: None,
             seat: Seat::default(),
+            rooms: Rooms::default(),
+            main: None,
+            moves: false,
+            had_on: vec![],
             call: None,
             whole: false,
             reading: false,
@@ -238,7 +257,7 @@ impl Room {
     }
     /// Whether leaving the client's view of it would leave something behind: the person is in it, or asked to be.
     pub fn goes_on(&self) -> bool {
-        matches!(self.stand, Stand::In | Stand::Waiting)
+        matches!(self.stand, Stand::In | Stand::Waiting) || self.moves
     }
     pub fn id(&self) -> Option<&str> {
         match (&self.joined, &self.at) {
@@ -260,6 +279,9 @@ impl Room {
 
     pub fn title(&self, cx: &gpui::App) -> SharedString {
         let named = |name: &Option<String>| name.clone().filter(|name| !name.trim().is_empty());
+        if let Some(room) = self.room_apart() {
+            return room.name.clone().into();
+        }
         let meeting = self.meeting.ready();
         meeting
             .and_then(|meeting| named(&meeting.title).or_else(|| Some(meeting.code.clone())))
@@ -411,9 +433,28 @@ impl Room {
     }
 
     fn entered(&mut self, answer: Answer<Joined>, elsewhere: bool, cx: &mut Context<Self>) {
+        self.moves = false;
+        if self.stand != Stand::Joining {
+            // The person left while the answer was on its way.
+            if let Ok(joined) = answer {
+                breakout::leave(joined, cx);
+            }
+            return;
+        }
         let joined = match answer {
+            Ok(joined) if self.is_apart() && joined.admission.outcome == "deny" => {
+                self.go_back(cx);
+                self.told_of = Some(cx.text(Ending::Denied.text()));
+                return;
+            }
             Ok(joined) => joined,
             Err(_) if elsewhere => return self.stand = Stand::Elsewhere,
+            // The room is not there any more, or not for them. The meeting is.
+            Err(error) if self.is_apart() => {
+                self.go_back(cx);
+                self.told_of = Some(cx.problem(&error));
+                return;
+            }
             Err(error) => {
                 self.problem = Some(cx.problem(&error));
                 // The lobby is still there to try again from.
@@ -435,6 +476,8 @@ impl Room {
             self.start(cx);
             self.sync_reactions(cx);
             self.read_translation(cx);
+            self.read_rooms(cx);
+            self.problem = self.told_of.take();
         }
         self.read_meeting(cx);
         self.read(cx);
@@ -495,6 +538,9 @@ impl Room {
                 let before = self.media.phase;
                 self.media = call.media();
                 self.own = call.own();
+                if self.media.phase == Phase::Live {
+                    self.had_on = self.on_now();
+                }
                 if self.media.phase == Phase::Live && before != Phase::Live {
                     self.allow();
                     self.read(cx);
@@ -551,9 +597,16 @@ impl Room {
             call: joined.call.id.clone(),
             stage: stage.then_some(true),
         };
+        let asked = joined.call.id.clone();
         cx.call::<CallGet>(input, move |room, answer, cx| {
             room.reading = false;
-            room.took(answer, !stage, cx);
+            // The person may have gone on to another call meanwhile.
+            let here = room.joined.as_ref().map(|it| &it.call.id) == Some(&asked);
+            if here {
+                room.took(answer, !stage, cx);
+            } else {
+                room.again = true;
+            }
             if std::mem::take(&mut room.again) {
                 room.read(cx);
             }
@@ -569,7 +622,7 @@ impl Room {
             Ok(roster) => roster,
             Err(error) => {
                 if ["unauthenticated", "forbidden", "not_found"].contains(&error.code()) {
-                    self.finish(Ending::NoAccess);
+                    self.end(Ending::NoAccess, cx);
                 } else if !error.passes() {
                     self.problem = Some(cx.problem(&error));
                 }
@@ -579,11 +632,11 @@ impl Room {
         let own = roster.participants.iter().find(|it| it.id == self.you());
         let admission = own.map_or("", |own| own.admission.as_str());
         if before::is_over(&roster) {
-            return self.finish(Ending::Ended);
+            return self.end(Ending::Ended, cx);
         }
         match admission {
-            "removed" => return self.finish(Ending::Removed),
-            "denied" => return self.finish(Ending::Denied),
+            "removed" => return self.end(Ending::Removed, cx),
+            "denied" => return self.end(Ending::Denied, cx),
             "admitted" if self.stand == Stand::Waiting => {
                 let (on, choice) = (std::mem::take(&mut self.on), self.choice.clone());
                 self.enter(Way::default(), on, choice, cx);
@@ -620,6 +673,7 @@ impl Room {
         if due(self.read_at, ROSTER) && (few || self.media.phase != Phase::Live) {
             self.read(cx);
         }
+        self.count_down(now, cx);
         if self.captions_on && due(self.synced_at, CAPTIONS) {
             self.sync_captions(cx);
         }
@@ -632,6 +686,13 @@ impl Room {
     }
 
     fn finish(&mut self, ending: Ending) {
+        self.forget();
+        (self.main, self.moves, self.rooms) = (None, false, Rooms::default());
+        self.stand = Stand::Over(ending);
+    }
+
+    /// Lets go of the call that was, and of what was known of it.
+    fn forget(&mut self) {
         // Dropping it ends the capture and the connection.
         self.call = None;
         self._told = None;
@@ -643,120 +704,6 @@ impl Room {
         self.translation = None;
         self.reactions.clear();
         self.speaking.clear();
-        self.stand = Stand::Over(ending);
-    }
-
-    // What the person does.
-
-    pub fn toggle(&self, control: Control) {
-        if let Some(call) = &self.call {
-            call.toggle(control);
-        }
-    }
-    /// A screen or window by the engine's name of it, or nothing where the system asks the person itself.
-    pub fn share(&self, screen: Option<String>) {
-        if let Some(call) = &self.call {
-            call.share(screen);
-        }
-    }
-    pub fn stop_sharing(&self) {
-        if let Some(call) = &self.call {
-            call.stop_sharing();
-        }
-    }
-    pub fn choose(&self, control: Control, device: Option<String>) {
-        if let Some(call) = &self.call {
-            call.choose(control, device);
-        }
-    }
-    pub fn play_on(&self, speaker: Option<String>) {
-        if let Some(call) = &self.call {
-            call.play_on(speaker);
-        }
-    }
-    /// Says over the stage what went wrong.
-    pub fn say(&mut self, problem: SharedString, cx: &mut Context<Self>) {
-        self.problem = Some(problem);
-        cx.notify();
-    }
-    /// The person read what went wrong.
-    pub fn forgive(&mut self, cx: &mut Context<Self>) {
-        self.problem = None;
-        if let Some(call) = &self.call {
-            call.forgive();
-        }
-        cx.notify();
-    }
-
-    /// Does something in the call, reads it again, and says what went wrong.
-    pub fn act<C: Capability>(&mut self, input: C::Input, cx: &mut Context<Self>) {
-        self.problem = None;
-        cx.call::<C>(input, |room, answer, cx| {
-            if let Err(error) = answer {
-                room.problem = Some(cx.problem(&error));
-            }
-            room.read_meeting(cx);
-            room.read(cx);
-        });
-    }
-
-    pub fn hand(&mut self, cx: &mut Context<Self>) {
-        let raised = self.yourself().is_some_and(|own| own.hand.is_some());
-        let Some(call) = self.id().map(str::to_owned) else {
-            return;
-        };
-        let input = ParticipantHandInput {
-            call,
-            raised: !raised,
-        };
-        self.act::<ParticipantHand>(input, cx);
-    }
-
-    /// Leaves, or ends the call for everyone. Capture stops at once, whatever the server answers.
-    pub fn leave(&mut self, everyone: bool, cx: &mut Context<Self>) {
-        let Some(joined) = &self.joined else {
-            return self.finish(Ending::Left);
-        };
-        let call = joined.call.id.clone();
-        if everyone {
-            cx.call::<CallEnd>(CallEndInput { call }, |room, answer, cx| match answer {
-                Ok(_) => room.finish(Ending::Ended),
-                Err(error) => room.problem = Some(cx.problem(&error)),
-            });
-            return;
-        }
-        let endpoint = joined.endpoint.clone();
-        cx.call::<CallLeave>(CallLeaveInput { call, endpoint }, |_, _, _| {});
-        self.finish(Ending::Left);
-        cx.notify();
-    }
-
-    /// Leaves because the client ends. The answer is not looked at.
-    pub(super) fn quit(&mut self, cx: &mut Context<Self>) -> Option<oneshot::Receiver<()>> {
-        let joined = self.joined.take().filter(|_| self.goes_on())?;
-        self.finish(Ending::Left);
-        let api = ows_ui::Workspace::of(cx).api.clone();
-        let (call, endpoint) = (joined.call.id, joined.endpoint);
-        let input = CallLeaveInput { call, endpoint };
-        Some(ows_ui::work::aside(move || {
-            let _ = api.call::<CallLeave>(&input);
-        }))
-    }
-
-    /// Back to where the call was entered from, after it ended for this person.
-    pub fn rejoin(&mut self, cx: &mut Context<Self>) {
-        self.joined = None;
-        self.roster = None;
-        self.problem = None;
-        self.voices.clear();
-        self.leading = None;
-        match self.at {
-            At::Meeting(_) => {
-                self.stand = Stand::Lobby;
-                self.read_meeting(cx);
-            }
-            At::Call(_) => self.enter(Way::default(), vec![], Choice::default(), cx),
-        }
-        cx.notify();
+        self.agents.clear();
     }
 }

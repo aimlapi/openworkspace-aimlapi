@@ -178,7 +178,7 @@ pub fn go(at: At, pressed: Option<Pressed>, window: &mut Window, cx: &mut App) {
     if let Some(room) = desk.read(cx).room.clone() {
         let now = room.read(cx);
         let over = matches!(now.stand, Stand::Over(_));
-        if now.at == at && !over {
+        if (now.at == at || *now.place() == at) && !over {
             let looks = now.stand == Stand::Lobby && !now.is_meeting();
             if let Some(pressed) = pressed.filter(|_| looks) {
                 room.update(cx, |room, cx| room.press(pressed, cx));

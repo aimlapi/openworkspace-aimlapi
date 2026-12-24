@@ -24,9 +24,24 @@ pub struct Other {
 impl Other {
     pub fn joins(api: Api, code: &str, on: &[Control], handover: bool) -> Self {
         let input = json!({ "code": code, "clientKind": "page", "handover": handover });
-        let mut joined = api.call_value("meet.session.join", &input).unwrap();
-        let joined = joined["join"].take();
-        let again = (api.clone(), code.to_owned(), joined["endpoint"].clone());
+        Self::comes(api, "meet.session.join", input, on)
+    }
+    /// Into a call that is no meeting by itself, such as a breakout room.
+    pub fn enters(api: Api, call: &str, on: &[Control]) -> Self {
+        let input = json!({ "call": call, "clientKind": "page" });
+        Self::comes(api, "rtc.call.join", input, on)
+    }
+
+    fn comes(api: Api, way: &'static str, mut input: Value, on: &[Control]) -> Self {
+        // A meeting says what it is beside it.
+        let read = |mut said: Value| match said["join"].take() {
+            Value::Null => said,
+            joined => joined,
+        };
+        let joined = read(api.call_value(way, &input).unwrap());
+        input["endpoint"] = joined["endpoint"].clone();
+        input["handover"] = false.into();
+        let asks = api.clone();
         let id = joined["call"]["id"].as_str().unwrap().to_owned();
         let start = Start {
             api: api.clone(),
@@ -40,15 +55,12 @@ impl Other {
             servers: vec![],
             meeting: true,
             again: Arc::new(move || {
-                let (api, code, endpoint) = &again;
-                let input = json!({ "code": code, "clientKind": "page", "endpoint": endpoint });
-                let joined = api.call_value("meet.session.join", &input);
+                let joined = asks.call_value(way, &input);
                 let joined = joined
                     .map_err(|error| Refused::new("unavailable", None, &error.to_string()))?;
-                let epoch = joined["join"]["call"]["mediaEpoch"]
-                    .as_u64()
-                    .unwrap_or_default();
-                let grant = joined["join"]["grant"].as_str();
+                let joined = read(joined);
+                let epoch = joined["call"]["mediaEpoch"].as_u64().unwrap_or_default();
+                let grant = joined["grant"].as_str();
                 Ok(grant.map(|grant| (grant.to_owned(), epoch)))
             }),
             on: on.to_vec(),
