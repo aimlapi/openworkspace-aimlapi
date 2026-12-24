@@ -280,7 +280,7 @@ impl Shell {
                 .collect(),
         );
         let hub = Workspace::hub(cx);
-        let search = cx.new(|cx| Search::new(entries.clone(), administers, window, cx));
+        let search = cx.new(|cx| Search::new(entries.clone(), window, cx));
         let has_cards = entries
             .iter()
             .any(|entry| entry.routes.contains(&"notifications"));

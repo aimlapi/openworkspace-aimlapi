@@ -3,7 +3,6 @@
 use crate::{
     composer::{Action, Composer},
     drawn::WIDTH,
-    mode::Mode,
     on_screen::{self, OnScreen},
     talk::Talk,
     who::Who,
@@ -16,7 +15,6 @@ use gpui_component::tooltip::Tooltip;
 use ows_ui::{
     Named, Paints, Route, Words, Workspace, beside,
     parts::{column, row, symbol},
-    pieces::tile,
 };
 use std::rc::Rc;
 
@@ -269,7 +267,6 @@ fn draw(start: Start, id: SharedString, cx: &App) -> Stateful<Div> {
 
 impl Render for Welcome {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
         let talk = self.talk.read(cx);
         let beside = talk.beside;
         let size = if beside { 44. } else { 56. };

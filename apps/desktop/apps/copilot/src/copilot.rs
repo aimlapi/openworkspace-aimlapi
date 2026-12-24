@@ -19,7 +19,7 @@ use gpui::{
     Subscription, Window, div, prelude::*, px, uniform_list,
 };
 use ows_ui::{
-    Loaded, Named, Page, Route, When, Words, Workspace, inside, open, page,
+    Loaded, Named, Page, Route, When, Words, Workspace, inside, open,
     parts::{
         column, heading, main_head, row, side, side_head, side_row, side_row_button, side_section,
         symbol, waiting_rows,

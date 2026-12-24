@@ -2,10 +2,10 @@
 
 use crate::{
     looks,
-    support::{answers, call, entry, fill, go, script, stamp, start, trash, until, upload},
+    support::{call, entry, fill, go, script, stamp, start, trash, until, upload},
 };
 use ows_ui::Language;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::time::Duration;
 
 const SOON: Duration = Duration::from_millis(600);

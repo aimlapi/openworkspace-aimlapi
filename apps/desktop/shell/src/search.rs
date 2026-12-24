@@ -73,7 +73,6 @@ fn one_line(text: &str) -> String {
 
 pub struct Search {
     entries: Rc<Vec<Entry>>,
-    administers: bool,
     input: Entity<InputState>,
     here: Vec<Found>,
     /// The answer of each part of the workspace, in the order they are shown.
@@ -87,12 +86,7 @@ pub struct Search {
 }
 
 impl Search {
-    pub fn new(
-        entries: Rc<Vec<Entry>>,
-        administers: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(entries: Rc<Vec<Entry>>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let placeholder = cx.text("shell.find.placeholder");
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let _subscription = cx.subscribe_in(
@@ -106,7 +100,6 @@ impl Search {
         );
         Self {
             entries,
-            administers,
             input,
             here: vec![],
             there: vec![],
