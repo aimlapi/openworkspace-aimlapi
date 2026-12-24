@@ -426,7 +426,7 @@ impl Render for Picker {
             .text_color(paint.on_surface)
             .border_1()
             .border_color(paint.outline_variant)
-            .rounded(px(10.))
+            .rounded(px(8.))
             .shadow_lg()
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(DismissEvent)))
             .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {

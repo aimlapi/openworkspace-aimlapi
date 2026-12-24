@@ -143,7 +143,10 @@ pub fn open_agent(room: &Room, window: &mut Window, cx: &mut App) {
         } else {
             "chat.spaceAgent.title"
         });
-        dialog.w(px(640.)).title(title).child(view.clone())
+        dialog
+            .w(px(640.))
+            .title(crate::frame::dialog_title(title))
+            .child(view.clone())
     });
 }
 

@@ -6,11 +6,11 @@ use gpui::{
     AnyElement, App, AppContext, Context, FontWeight, IntoElement, ParentElement, Render,
     SharedString, Styled, Window, div, px,
 };
-use gpui_component::{Disableable, button::ButtonVariants};
+use gpui_component::Disableable;
 use ows_api::{Capability, chat};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, open,
-    parts::{card, column, glyph, icon_button, quiet, row, small_button, symbol, tiny_button},
+    parts::{column, glyph, icon_button, quiet, row, small_button, symbol, tiny_button},
 };
 use serde_json::Value;
 use std::time::Duration;
@@ -109,7 +109,11 @@ impl CatchUp {
         } else {
             "chat.catchUp.offer"
         });
+        let paint = cx.paint();
         let button = small_button("catch-up")
+            .rounded(px(14.))
+            .bg(paint.secondary_container)
+            .text_color(paint.on_secondary_container)
             .icon(glyph("wand_stars"))
             .label(label)
             .disabled(self.busy || !ready)
@@ -130,7 +134,10 @@ impl CatchUp {
                 let number = number as i64 + 1;
                 let label = cx.text_with("chat.catchUp.source", &[("number", number.into())]);
                 tiny_button(("catch-up-link", at * 100 + number as usize))
-                    .ghost()
+                    .h(px(18.))
+                    .rounded(px(9.))
+                    .bg(paint.surface)
+                    .text_color(paint.primary)
                     .label(number.to_string())
                     .tooltip(label)
                     .on_click(move |_, window, cx| open(place.route(), window, cx))
@@ -179,10 +186,14 @@ impl CatchUp {
                     .min_w_0(),
             )
             .child(close);
-        card(cx)
+        div()
             .relative()
             .w_full()
-            .p(px(12.))
+            .max_w(px(680.))
+            .px(px(16.))
+            .py(px(12.))
+            .rounded(px(12.))
+            .bg(paint.surface_container)
             .child(
                 column()
                     .gap(px(8.))
@@ -214,7 +225,13 @@ impl Render for CatchUp {
             }
             _ => self.offer(cx),
         };
-        div().w_full().px(px(20.)).py(px(6.)).child(body)
+        // It stands over the words of the messages, not over their pictures.
+        div()
+            .w_full()
+            .pl(px(66.))
+            .pr(px(20.))
+            .py(px(6.))
+            .child(body)
     }
 }
 

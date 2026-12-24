@@ -2,6 +2,7 @@
 
 use crate::{
     form::Form,
+    marks,
     place::RoomPlace,
     task_card,
     wire::{Room, SendPost},
@@ -10,16 +11,12 @@ use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    scroll::ScrollableElement,
-};
+use gpui_component::{button::ButtonVariants, checkbox::Checkbox, scroll::ScrollableElement};
 use ows_api::{chat, todos};
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
     parts::{
-        button, chip, column, confirm, empty, failed, glyph, icon_button, quiet, row, small_button,
+        column, confirm, empty, failed, glyph, icon_button, quiet, row, small_button,
         toast_problem, waiting,
     },
     people::person,
@@ -461,14 +458,15 @@ impl Render for Tasks {
         let (done, open_ones): (Vec<_>, Vec<_>) =
             board.items.iter().partition(|item| item.state == "done");
         let add = board.can_create.then(|| {
-            button("add-task")
+            small_button("add-task")
                 .icon(glyph("add"))
                 .label(cx.text("chat.tasks.new"))
                 .on_click(cx.listener(|this, _, window, cx| this.edit(None, window, cx)))
                 .named("add-task")
         });
-        let all = Button::new("all-tasks")
-            .link()
+        let all = small_button("all-tasks")
+            .ghost()
+            .text_color(cx.paint().primary)
             .label(cx.text("chat.tasks.openInTasks"))
             .on_click(|_, window, cx| open(Route::of(["tasks"]), window, cx));
         let pending = board.pending.iter().map(|item| self.proposal(item, cx));
@@ -481,11 +479,7 @@ impl Render for Tasks {
                 .pt(px(8.))
                 .gap(px(6.))
                 .child(words)
-                .child(chip(
-                    cx.text("chat.tasks.onlyYou"),
-                    cx.paint().surface_container_high,
-                    cx.paint().on_surface_variant,
-                ))
+                .child(marks::note(cx.text("chat.tasks.onlyYou"), cx))
         });
         let nothing = open_ones
             .is_empty()
@@ -498,7 +492,7 @@ impl Render for Tasks {
             } else {
                 "chevron_right"
             };
-            button("show-done")
+            small_button("show-done")
                 .ghost()
                 .icon(glyph(icon))
                 .label(words)
@@ -540,8 +534,10 @@ impl Render for Tasks {
             .child(
                 row()
                     .justify_between()
-                    .px(px(12.))
-                    .py(px(8.))
+                    .pl(px(16.))
+                    .pr(px(8.))
+                    .pt(px(12.))
+                    .pb(px(4.))
                     .children(add)
                     .child(all),
             )
@@ -550,12 +546,24 @@ impl Render for Tasks {
             .children(nothing)
             .children(open_ones)
             .children(toggle)
-            .children(done)
-            .child(div().px(px(12.)).py(px(12.)).child(private));
-        div()
+            .children(done);
+        // How one is reminded holds for all of them: it stands below the list, which moves over it.
+        let foot = row()
+            .flex_none()
+            .px(px(16.))
+            .py(px(12.))
+            .border_t_1()
+            .border_color(cx.paint().divider_soft)
+            .child(private);
+        column()
             .size_full()
-            .child(body)
-            .overflow_y_scrollbar()
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(div().size_full().child(body).overflow_y_scrollbar()),
+            )
+            .child(foot)
             .into_any_element()
     }
 }

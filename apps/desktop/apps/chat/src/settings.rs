@@ -3,13 +3,14 @@
 use crate::{Chat, book::Book};
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, Window, div, px,
+    Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{Disableable, WindowExt};
 use ows_api::{chat, translation};
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{column, quiet, row, switch, toast_problem},
+    parts::{column, switch, toast_problem},
+    pieces,
 };
 
 /// Whether conversations open beside the list of Home.
@@ -24,7 +25,7 @@ impl Chat {
         window.open_dialog(cx, move |dialog, _, _| {
             dialog
                 .w(px(560.))
-                .title(title.clone())
+                .title(crate::frame::dialog_title(title.clone()))
                 .child(settings.clone())
         });
     }
@@ -63,21 +64,8 @@ impl Settings {
             .disabled(fixed)
             .accessibility_label(label.clone())
             .on_click(cx.listener(move |this, on: &bool, window, cx| turn(this, *on, window, cx)));
-        row()
-            .items_start()
-            .gap(px(16.))
-            .py(px(10.))
-            .border_b_1()
-            .border_color(cx.paint().outline_variant)
-            .child(
-                column()
-                    .flex_1()
-                    .min_w_0()
-                    .child(label)
-                    .child(quiet(lead, cx)),
-            )
-            .child(div().relative().flex_none().child(switch).named(name))
-            .into_any_element()
+        let control = div().relative().child(switch).named(name);
+        pieces::choice(label, Some(lead), control, cx).into_any_element()
     }
     fn prefer(&self, change: chat::PreferenceUpdateInput, window: &Window, cx: &mut Context<Self>) {
         self.book
@@ -181,10 +169,12 @@ impl Render for Settings {
             },
             cx,
         );
-        column()
-            .child(split)
-            .child(receipts)
-            .children(automatic)
-            .child(outside)
+        let lines = [split, receipts].into_iter().chain(automatic);
+        let lines = lines.chain([outside]).enumerate().map(|(at, line)| {
+            let edge = cx.paint().divider_soft;
+            let between = move |line: gpui::Div| line.border_t_1().border_color(edge);
+            div().when(at > 0, between).child(line)
+        });
+        column().children(lines.collect::<Vec<_>>())
     }
 }

@@ -4,6 +4,7 @@
 use crate::{
     Chat,
     agent::small,
+    frame::quiet_action,
     new::{Finds, Recipients},
     sending::new_id,
     wire::{ListPosts, Post, Room},
@@ -14,7 +15,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, WindowExt,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     checkbox::Checkbox,
     input::{InputEvent, InputState},
 };
@@ -160,7 +161,7 @@ impl Chat {
         window.open_dialog(cx, move |dialog, _, cx| {
             dialog
                 .w(px(600.))
-                .title(cx.text("chat.rules.title"))
+                .title(crate::frame::dialog_title(cx.text("chat.rules.title")))
                 .child(view.clone())
         });
     }
@@ -433,12 +434,11 @@ impl Forwarding {
                 };
                 let label = cx.text_with(label, &[("name", (&place.name).into())]);
                 let (entry, id) = (entry.clone(), place.recipient.id.clone());
-                let button = Button::new(SharedString::from(format!("people {}", key.1)))
-                    .link()
-                    .label(label)
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                let button = quiet_action(format!("people {}", key.1), label, cx).on_click(
+                    cx.listener(move |this, _, window, cx| {
                         this.read_people(&entry, &id, window, cx);
-                    }));
+                    }),
+                );
                 lines.push(row().child(button).into_any_element());
             }
         }
@@ -449,9 +449,7 @@ impl Forwarding {
         if let Some(flow) = &entry.flow {
             let route = Route::of(["flows", "f", flow]);
             lines.push(if manages {
-                let button = Button::new("open-flow")
-                    .link()
-                    .label(cx.text("chat.rules.openFlow"))
+                let button = quiet_action("open-flow", cx.text("chat.rules.openFlow"), cx)
                     .on_click(move |_, window, cx| {
                         window.close_dialog(cx);
                         open(route.clone(), window, cx);

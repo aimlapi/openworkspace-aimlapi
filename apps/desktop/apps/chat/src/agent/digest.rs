@@ -11,7 +11,7 @@ use gpui_component::{Disableable, WindowExt, checkbox::Checkbox, radio::Radio};
 use ows_api::{Capability, chat};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, open,
-    parts::{chip, column, field, icon_button, quiet, row, toast_problem},
+    parts::{column, field, icon_button, quiet, row, toast_problem},
     pick::choice_button,
 };
 use serde_json::{Value, json};
@@ -137,7 +137,7 @@ impl Digest {
                 })
                 .named(format!("digest-thread {}", at + 1));
             let kind = cx.text(&format!("chat.digest.kind.{}", item.kind));
-            let kind = chip(kind, paint.surface_container_high, paint.on_surface_variant);
+            let kind = crate::marks::state(kind, cx);
             row()
                 .gap(px(8.))
                 .child(kind.flex_none())
@@ -145,8 +145,11 @@ impl Digest {
                 .child(link)
         });
         let period = [("period", (&own.period).into())];
-        ows_ui::parts::card(cx)
-            .p(px(12.))
+        gpui::div()
+            .px(px(16.))
+            .py(px(12.))
+            .rounded(px(12.))
+            .bg(paint.surface_container)
             .child(
                 column()
                     .gap(px(8.))

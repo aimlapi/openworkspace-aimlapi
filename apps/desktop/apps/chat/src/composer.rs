@@ -26,7 +26,7 @@ use gpui_component::{
 use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{chip, column, icon_button, menu_item, quiet, row, symbol},
+    parts::{column, icon_button, menu_item, quiet, row, symbol},
 };
 use std::{collections::HashMap, time::Duration};
 
@@ -713,7 +713,7 @@ impl Render for Composer {
                 row()
                     .gap(px(4.))
                     .pt(px(6.))
-                    .child(chip(words, paint.surface_container, paint.on_surface))
+                    .child(crate::marks::state(words, cx))
                     .child(leave.named("no-meeting"))
             }))
     }

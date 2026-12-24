@@ -1,13 +1,14 @@
 //! What an agent does for someone who asked it here: how far it is, what it asks back, and its answer.
 
+use crate::frame::quiet_action;
 use crate::{timeline::Timeline, wire::Post};
 use gpui::{
     AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
+    Disableable, WindowExt,
+    button::ButtonVariants,
     input::{Textarea, TextareaState},
 };
 use ows_api::chat;
@@ -62,7 +63,10 @@ pub fn open_run(id: &str, window: &mut Window, cx: &mut gpui::App) {
     let id = id.to_owned();
     let run = cx.new(|cx| Run::new(id, window, cx));
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog.w(px(560.)).title(title.clone()).child(run.clone())
+        dialog
+            .w(px(560.))
+            .title(crate::frame::dialog_title(title.clone()))
+            .child(run.clone())
     });
 }
 
@@ -315,10 +319,7 @@ impl Timeline {
         } else {
             "chat.task.open"
         };
-        let there = Button::new(SharedString::from(format!("task {id}")))
-            .link()
-            .small()
-            .label(cx.text(label))
+        let there = quiet_action(format!("task {id}"), cx.text(label), cx)
             .on_click(move |_, window, cx| open_run(&shown, window, cx))
             .named("open-task");
         let stop = (runs && task.can_cancel && task.requester == *me).then(|| {

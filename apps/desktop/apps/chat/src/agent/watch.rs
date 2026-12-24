@@ -8,8 +8,8 @@ use gpui::{
 };
 use ows_api::chat;
 use ows_ui::{
-    Calls, Paints, Words,
-    parts::{chip, column, quiet, row, toast_problem},
+    Calls, Words,
+    parts::{column, quiet, row, toast_problem},
     people::person,
 };
 use serde::Deserialize;
@@ -186,16 +186,11 @@ impl Watch {
             };
             let face = person(&request.asker.id, name.clone(), None::<String>, 24., cx);
             let advice = request.shown.advice.as_ref().map(|advice| {
-                let paint = cx.paint();
                 let by = [("agent", (&advice.agent).into())];
                 let by = cx.text_with("chat.governance.adviceBy", &by);
                 column()
                     .gap(px(4.))
-                    .child(div().flex().child(chip(
-                        by,
-                        paint.surface_container_high,
-                        paint.on_surface_variant,
-                    )))
+                    .child(div().flex().child(crate::marks::state(by, cx)))
                     .child(quiet(advice.summary.clone(), cx))
             });
             let decide = |what: &str| json!({ "id": request.id, "decision": what });

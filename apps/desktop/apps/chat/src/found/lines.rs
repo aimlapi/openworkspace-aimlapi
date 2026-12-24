@@ -10,13 +10,11 @@ use crate::wire::{JoinRoom, Post};
 use gpui::prelude::*;
 use gpui::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    px,
+    px, relative,
 };
 use gpui_component::button::ButtonVariants;
 use ows_api::chat;
-use ows_ui::parts::{
-    chip, column, count, icon_button, quiet, row, small_button, symbol, toast_problem,
-};
+use ows_ui::parts::{column, icon_button, quiet, row, small_button, symbol, toast_problem};
 use ows_ui::{Calls, Named, Paints, When, Words, open};
 
 impl Found {
@@ -35,8 +33,11 @@ impl Found {
             Line::Heading(words) => div()
                 .px(px(16.))
                 .pt(px(16.))
-                .pb(px(6.))
-                .font_weight(FontWeight::BOLD)
+                .pb(px(4.))
+                .text_size(px(12.))
+                .line_height(px(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(cx.paint().on_surface_variant)
                 .child(cx.text(words))
                 .into_any_element(),
             Line::Nothing(words) => {
@@ -110,14 +111,14 @@ impl Found {
                 "chat.replies",
                 &[("count", state.replies.unwrap_or(0).into())],
             );
-            let resolved = state.resolved.is_some().then(|| {
-                chip(
-                    cx.text("chat.thread.resolved"),
-                    paint.surface_container_high,
-                    paint.on_surface_variant,
-                )
+            let resolved = state
+                .resolved
+                .is_some()
+                .then(|| crate::marks::note(cx.text("chat.thread.resolved"), cx));
+            let followed = (state.following == Some(true)).then(|| {
+                let star = symbol("star-fill").size(px(14.));
+                star.text_color(paint.on_surface_variant)
             });
-            let followed = (state.following == Some(true)).then(|| symbol("star").size(px(13.)));
             row()
                 .gap(px(6.))
                 .children(followed)
@@ -153,13 +154,23 @@ impl Found {
             .gap(px(8.))
             .child(
                 div()
+                    .flex_none()
+                    .max_w(relative(0.6))
                     .font_weight(FontWeight::BOLD)
                     .truncate()
                     .child(post.sender.name.clone()),
             )
-            .child(quiet(cx.clock().short(at), cx).flex_none())
-            .children(new.then(|| div().size(px(8.)).rounded_full().bg(paint.error)))
-            .children(count(usize::try_from(unread).unwrap_or(0), cx));
+            .children(where_it_is.map(|place| place.min_w_0()))
+            .child(div().flex_1())
+            .children(crate::marks::new(unread, cx))
+            .children(new.then(|| {
+                div()
+                    .size(px(8.))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(paint.primary)
+            }))
+            .child(quiet(cx.clock().short(at), cx).flex_none());
         row()
             .id(SharedString::from(post.id.clone()))
             .relative()
@@ -169,13 +180,12 @@ impl Found {
             .px(px(16.))
             .py(px(8.))
             .cursor_pointer()
-            .hover(|line| line.bg(paint.surface_hover))
-            .child(sender_face(&post.sender, 32., cx))
+            .hover(|line| line.bg(paint.state_hover))
+            .child(sender_face(&post.sender, 36., cx))
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .children(where_it_is)
                     .child(who)
                     .child(div().line_clamp(2).child(words.clone()))
                     .children(matched)
@@ -200,7 +210,7 @@ impl Found {
             .px(px(16.))
             .py(px(8.))
             .cursor_pointer()
-            .hover(|line| line.bg(cx.paint().surface_hover))
+            .hover(|line| line.bg(cx.paint().state_hover))
             .child(room_face(room, 32., cx))
             .child(div().flex_1().truncate().child(name.clone()))
             .child(quiet(cx.clock().short(room.last_at()), cx))

@@ -170,13 +170,8 @@ impl Timeline {
                     }))
                     .named(format!("confirm-slot {slot_now}"))
             });
-            let taken = chosen.then(|| {
-                chip(
-                    cx.text("chat.meeting.chosen"),
-                    paint.primary_container,
-                    paint.on_primary_container,
-                )
-            });
+            let taken =
+                chosen.then(|| chip(cx.text("chat.meeting.chosen"), paint.surface, paint.primary));
             row()
                 .flex_wrap()
                 .gap(px(8.))

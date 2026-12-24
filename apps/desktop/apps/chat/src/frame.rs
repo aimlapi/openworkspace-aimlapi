@@ -10,7 +10,7 @@ use gpui::{
 use gpui_component::button::{Button, ButtonVariants};
 use ows_ui::{
     Paints, Words,
-    parts::{column, quiet, row, small_button, symbol},
+    parts::{column, quiet, row, small_button, symbol, tiny_button},
 };
 
 /// The frame of a card in a conversation: what it is, a state where it has one, and what stands below.
@@ -80,6 +80,27 @@ pub fn quiet_action(
         .ghost()
         .text_color(cx.paint().primary)
         .label(label.into())
+}
+
+/// The same among the words of a message.
+pub fn inline_action(
+    id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    cx: &App,
+) -> Button {
+    tiny_button(id.into())
+        .ghost()
+        .text_color(cx.paint().primary)
+        .label(label.into())
+}
+/// The title of a dialog that has no form, as `parts::Ask` draws that of one.
+pub fn dialog_title(title: impl Into<SharedString>) -> Div {
+    div()
+        .pr(px(28.))
+        .text_size(px(20.))
+        .line_height(px(28.))
+        .font_weight(FontWeight::BOLD)
+        .child(title.into())
 }
 
 /// A card of one line: a thing, whose it is, and what can be done about it.

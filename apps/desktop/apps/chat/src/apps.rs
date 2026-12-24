@@ -90,7 +90,9 @@ impl Chat {
                 .named("connections");
             dialog
                 .w(px(480.))
-                .title(cx.text("chat.appsAndIntegrations"))
+                .title(crate::frame::dialog_title(
+                    cx.text("chat.appsAndIntegrations"),
+                ))
                 .child(
                     column()
                         .gap(px(12.))

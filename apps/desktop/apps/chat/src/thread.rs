@@ -5,8 +5,8 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, px};
 use gpui_component::button::ButtonVariants;
 use ows_api::chat;
 use ows_ui::{
-    Calls, Named, Paints, Words, Workspace,
-    parts::{chip, glyph, row, small_button},
+    Calls, Named, Words, Workspace,
+    parts::{glyph, row, small_button},
 };
 
 impl Timeline {
@@ -22,12 +22,8 @@ impl Timeline {
         };
         let resolve = match &state.resolved {
             Some(_) => {
-                let (paint, words) = (cx.paint(), cx.text("chat.thread.resolved"));
-                let done = chip(
-                    words,
-                    paint.surface_container_high,
-                    paint.on_surface_variant,
-                );
+                let words = cx.text("chat.thread.resolved");
+                let done = crate::marks::state(words, cx);
                 Some(done.into_any_element())
             }
             None => may.then(|| {

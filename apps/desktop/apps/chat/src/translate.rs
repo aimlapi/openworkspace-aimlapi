@@ -2,14 +2,11 @@
 //! translation stands in place of the words, and the original is one click away.
 
 use crate::{
+    frame::inline_action,
     timeline::Timeline,
     wire::{Post, again, named},
 };
-use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Window, prelude::*};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Window, prelude::*};
 use ows_api::{chat, translation};
 use ows_ui::{
     Calls, Named, Words, Workspace,
@@ -157,11 +154,8 @@ impl Timeline {
             None => cx.text("chat.viewOriginal"),
         };
         let id = post.id.clone();
-        let toggle = Button::new(SharedString::from(format!("original {id}")))
-            .link()
-            .small()
+        let toggle = inline_action(format!("original {id}"), label, cx)
             .icon(glyph("language"))
-            .label(label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(Read::Translated { original, .. }) = this.read_in.get_mut(&id) {
                     *original = !*original;

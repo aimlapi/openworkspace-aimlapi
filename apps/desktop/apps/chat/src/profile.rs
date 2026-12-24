@@ -9,7 +9,7 @@ use gpui_component::{WindowExt, button::ButtonVariants};
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open,
-    parts::{Parts, button, chip, column, failed, glyph, quiet, row, symbol, waiting},
+    parts::{Parts, button, column, failed, glyph, quiet, row, symbol, waiting},
     people::person,
 };
 use serde::Deserialize;
@@ -120,19 +120,12 @@ impl Profile {
     }
 
     fn head(&self, entry: &Entry, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let paint = cx.paint();
         let gone = match entry.member_state.as_deref() {
             Some("departed") => Some("chat.formerMember"),
             Some("erased") => Some("chat.deletedUser"),
             _ => entry.guest.then_some("chat.external"),
         };
-        let gone = gone.map(|id| {
-            chip(
-                cx.text(id),
-                paint.surface_container,
-                paint.on_surface_variant,
-            )
-        });
+        let gone = gone.map(|id| crate::marks::state(cx.text(id), cx));
         let name = row()
             .gap(px(8.))
             .child(

@@ -10,7 +10,7 @@ use ows_api::chat;
 use ows_client::transfer;
 use ows_ui::{
     Named, Paints, Route, Words, Workspace, files, open,
-    parts::{column, lifted, quiet, row, symbol, tiny_icon_button, toast, toast_problem},
+    parts::{column, lifted, quiet, row, tiny_icon_button, toast, toast_problem},
     picture::picture,
     when, work,
 };
@@ -115,21 +115,21 @@ pub fn line(file: &chat::message_get::File, lead: SharedString, cx: &App) -> Sta
     let name = name_of(file, cx);
     let opened = file.clone();
     let there = has(file);
-    let icon = crate::attach::icon_of(&name);
+    let icon = resource::icon(&card_of(file), 20., cx);
     let saves = (there && is_upload(file)).then(|| save_button(file, cx));
     row()
         .id(SharedString::from(format!("file {} {lead}", file.id)))
         .relative()
         .w_full()
-        .gap(px(10.))
-        .px(px(12.))
+        .gap(px(12.))
+        .px(px(16.))
         .py(px(6.))
         .when(there, |line| {
             line.cursor_pointer()
-                .hover(|line| line.bg(cx.paint().surface_hover))
+                .hover(|line| line.bg(cx.paint().state_hover))
                 .on_click(move |_: &ClickEvent, window, cx| open_file(&opened, window, cx))
         })
-        .child(symbol(icon).size(px(22.)))
+        .child(icon)
         .child(
             column()
                 .flex_1()
@@ -160,6 +160,8 @@ fn machine_mark(file: &Attachment, cx: &App) -> Option<AnyElement> {
     let means = cx.text("chat.aiDisclosure.fileMeans");
     file.machine_made().then(|| {
         let mark = marks::note(cx.text("chat.aiDisclosure.containsAi"), cx)
+            .bg(cx.paint().secondary_container)
+            .text_color(cx.paint().on_secondary_container)
             .id("machine-made")
             .relative()
             .tooltip(move |window, cx| Tooltip::new(means.clone()).build(window, cx))
@@ -177,7 +179,7 @@ fn fitted(path: &str, most: (f32, f32), window: &mut Window, cx: &mut App) -> Op
 }
 
 /// What the card says of a file that has none of its own.
-fn card_of(file: &Attachment) -> chat::message_get::Card {
+fn card_of(file: &chat::message_get::File) -> chat::message_get::Card {
     if let Some(card) = &file.card {
         return card.clone();
     }

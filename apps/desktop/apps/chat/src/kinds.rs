@@ -4,7 +4,8 @@
 use crate::{
     actions::now,
     card::is_sound,
-    frame, marks,
+    frame::{self, inline_action},
+    marks,
     place::RoomPlace,
     timeline::Timeline,
     wire::{Approval, Notice, Post},
@@ -14,11 +15,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Div, FontWeight, IntoElement, ParentElement,
     SharedString, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    tooltip::Tooltip,
-};
+use gpui_component::{Disableable, Selectable, button::ButtonVariants, tooltip::Tooltip};
 use ows_api::{chat, todos};
 use ows_client::{Api, transfer};
 use ows_ui::{
@@ -177,12 +174,13 @@ pub fn origin(post: &Post, cx: &App) -> Option<Div> {
         Some(place.message(source.message.as_ref()?).route())
     });
     let there = there.map(|route| {
-        Button::new(SharedString::from(format!("original {}", post.id)))
-            .link()
-            .small()
-            .label(cx.text("chat.forward.original"))
-            .on_click(move |_, window, cx| open(route.clone(), window, cx))
-            .named("open-original")
+        inline_action(
+            format!("original {}", post.id),
+            cx.text("chat.forward.original"),
+            cx,
+        )
+        .on_click(move |_, window, cx| open(route.clone(), window, cx))
+        .named("open-original")
     });
     // The words and the link wrap beside the sign, not below it.
     let said = row().flex_1().min_w_0().flex_wrap().gap_x(px(6.));
@@ -544,7 +542,8 @@ impl Timeline {
                 }))
                 .named("complete-reminder")
         });
-        let state = done.then(|| marks::state(cx.text("chat.task.completed"), cx));
+        let state =
+            done.then(|| marks::state(cx.text("chat.task.completed"), cx).bg(cx.paint().surface));
         let end = state.map(IntoElement::into_any_element);
         let end = end.into_iter();
         let end = end.chain(complete.map(IntoElement::into_any_element));
@@ -604,7 +603,11 @@ impl Timeline {
             ]
         } else {
             let state = cx.text(&format!("chat.approvalCard.status.{}", request.status));
-            vec![marks::state(state, cx).into_any_element()]
+            vec![
+                marks::state(state, cx)
+                    .bg(cx.paint().surface)
+                    .into_any_element(),
+            ]
         };
         end.push(there.into_any_element());
         let about = said_of("", &request.requester_name, request.summary.clone(), cx);

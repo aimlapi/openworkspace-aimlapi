@@ -27,6 +27,7 @@ use ows_ui::{
         Parts, button, column, empty, failed, heading, icon_button, main_head, quiet, row,
         side_row, symbol, toast_problem, waiting,
     },
+    pieces::{app_color, soft_tile},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -251,11 +252,19 @@ pub fn card(
         })
         .named(format!("mark {}", notice.title))
     };
+    let dot = new.then(|| {
+        div()
+            .size(px(8.))
+            .flex_none()
+            .rounded_full()
+            .bg(paint.primary)
+    });
     let head = row()
         .gap(px(8.))
-        .child(symbol(icon).size(px(18.)))
-        .child(div().font_weight(FontWeight::MEDIUM).child(name))
+        .child(soft_tile(icon, app_color(&notice.app), 24., cx))
+        .child(quiet(name, cx).font_weight(FontWeight::MEDIUM))
         .child(quiet(cx.short(notice.at), cx))
+        .children(dot)
         .child(div().flex_1())
         .child(mark);
     let id = notice.id.clone();
@@ -268,16 +277,16 @@ pub fn card(
         .w_full()
         .p(px(12.))
         .gap(px(4.))
-        .rounded(px(10.))
+        .rounded(px(8.))
         .border_1()
         .border_color(paint.outline_variant)
-        .when(new, |card| card.bg(paint.surface_container))
+        .bg(paint.surface)
         .cursor_pointer()
-        .hover(|card| card.bg(paint.surface_hover))
+        .hover(|card| card.border_color(paint.outline))
         .child(head)
         .child(
             div()
-                .when(new, |title| title.font_weight(FontWeight::SEMIBOLD))
+                .when(new, |title| title.font_weight(FontWeight::BOLD))
                 .child(notice.title.clone()),
         )
         .children(notice.body.clone().map(|body| quiet(body, cx)))
@@ -470,7 +479,7 @@ impl Render for Feed {
             .map_or("chat.feedUnavailable", |teller| teller.name);
         let filter = |name: &'static str, label: &str, unread: bool, cx: &mut Context<Self>| {
             let on = self.only_unread == unread;
-            sieve_button(name, cx.text(label), on)
+            sieve_button(name, cx.text(label), on, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.only_unread = unread;
                     this.notices = Loaded::Waiting;

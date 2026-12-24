@@ -6,8 +6,8 @@ use crate::form::Form;
 use gpui::{Context, IntoElement, ParentElement, Render, Styled, Subscription, Window, px};
 use ows_api::chat;
 use ows_ui::{
-    Calls, Paints, Words,
-    parts::{chip, column, quiet, row, toast_problem},
+    Calls, Words,
+    parts::{column, quiet, row, toast_problem},
 };
 use serde_json::{Value, json};
 
@@ -111,16 +111,11 @@ impl Questions {
 }
 impl Render for Questions {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
         let entries = self.entries.clone().into_iter().map(|entry| {
             let proposed = entry.state == "proposed";
             let mark = proposed.then(|| {
                 let words = cx.text("chat.faq.proposed");
-                chip(
-                    words,
-                    paint.surface_container_high,
-                    paint.on_surface_variant,
-                )
+                crate::marks::state(words, cx)
             });
             let mut buttons = vec![];
             if self.manages {

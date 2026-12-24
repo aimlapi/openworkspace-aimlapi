@@ -8,7 +8,7 @@ use gpui::{
 use gpui_component::{
     Disableable, WindowExt, calendar,
     checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerState},
+    date_picker::DatePickerState,
     input::{InputState, Textarea, TextareaState},
 };
 use jiff::civil::Date;
@@ -17,7 +17,7 @@ use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Named, Paints, Words,
     parts::{Ask, column, field, input, quiet},
-    pick::{People, Someone, choice_button},
+    pick::{self, People, Someone, choice_button},
 };
 use serde_json::json;
 use std::collections::HashSet;
@@ -338,7 +338,7 @@ impl Form {
                 field(label, lines, cx).into_any_element()
             }
             Kind::Day(state) => {
-                let day = DatePicker::new(state).cleanable(true);
+                let day = pick::Day::new(state).cleanable(true);
                 let day = div().relative().w(px(220.)).child(day).named(name);
                 field(label, day, cx).into_any_element()
             }

@@ -8,8 +8,8 @@ use gpui::{
 };
 use gpui_component::{button::ButtonVariants, input::InputState};
 use ows_ui::{
-    Calls, Named, Paints, Words,
-    parts::{chip, column, confirm, input, quiet, row, small_button, toast_problem},
+    Calls, Named, Words,
+    parts::{column, confirm, input, quiet, row, small_button, toast_problem},
     pick::choice_button,
 };
 use serde::Deserialize;
@@ -187,14 +187,9 @@ impl Notes {
 }
 impl Render for Notes {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
         let notes = self.notes.clone().into_iter().map(|note| {
             let words = cx.text(&format!("chat.spaceMemory.category.{}", note.category));
-            let kind = chip(
-                words,
-                paint.surface_container_high,
-                paint.on_surface_variant,
-            );
+            let kind = crate::marks::state(words, cx);
             let mut buttons = vec![];
             if self.manages {
                 let of = note.clone();

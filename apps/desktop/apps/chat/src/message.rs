@@ -1,14 +1,13 @@
 //! One message as it stands in a timeline: who wrote it and when, what it says and carries, and what people did with it.
 
 use crate::{
-    actions::who, agent::agent_mark, card, kinds, links, place::RoomPlace, profile::open_person,
-    rich, sending::Unsent, stickers, timeline::Timeline, wire::Post,
+    actions::who, agent::agent_mark, card, frame::inline_action, kinds, links, place::RoomPlace,
+    profile::open_person, rich, sending::Unsent, stickers, timeline::Timeline, wire::Post,
 };
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled,
     Window, div, prelude::*, px,
 };
-use gpui_component::button::{Button, ButtonVariants};
 use ows_api::chat;
 use ows_ui::{
     Named, Paints, When, Words, Workspace, open,
@@ -152,6 +151,11 @@ pub fn draw(
                 head.child(crate::marks::outside(cx.text("chat.external"), cx))
             })
             .child(quiet(cx.clock().time(post.sent_at), cx))
+            .when(post.starred == Some(true) && post.is_whole(), |head| {
+                let star = symbol("star-fill").size(px(14.));
+                let star = div().relative().child(star.text_color(paint.primary));
+                head.child(star.named("starred"))
+            })
     });
     let voice = timeline.voice(post, cx);
     let words = if !post.is_whole() {
@@ -274,10 +278,7 @@ fn files(
 /// A message of someone one has blocked: it stays hidden until it is asked for.
 fn hidden(post: &Post, cx: &mut Context<Timeline>) -> AnyElement {
     let id = post.id.clone();
-    let show = Button::new(SharedString::from(format!("show {id}")))
-        .link()
-        .compact()
-        .label(cx.text("chat.dm.showPost"))
+    let show = inline_action(format!("show {id}"), cx.text("chat.dm.showPost"), cx)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.revealed.insert(id.clone());
             this.measure(&id, cx);
@@ -310,10 +311,7 @@ fn gone(timeline: &Timeline, post: &Post, cx: &mut Context<Timeline>) -> Div {
         cx.text_with("chat.recalledBy", &name)
     };
     let again = timeline.recalled.get(&post.id).cloned().map(|draft| {
-        Button::new(SharedString::from(format!("again {}", post.id)))
-            .link()
-            .compact()
-            .label(cx.text("chat.reedit"))
+        inline_action(format!("again {}", post.id), cx.text("chat.reedit"), cx)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.write(draft.clone(), window, cx);
             }))
@@ -511,21 +509,19 @@ pub fn draw_unsent(
                 .child(cx.text("chat.notSent"))
                 .child(problem.clone())
                 .child(
-                    Button::new(SharedString::from(format!("drop {}", unsent.id)))
-                        .link()
-                        .compact()
-                        .label(cx.text("chat.deleteMessage"))
-                        .on_click(cx.listener({
-                            let id = unsent.id.clone();
-                            move |this, _, _, cx| this.drop_unsent(&id, cx)
-                        }))
-                        .named(format!("drop-unsent {}", unsent.draft.text)),
+                    inline_action(
+                        format!("drop {}", unsent.id),
+                        cx.text("chat.deleteMessage"),
+                        cx,
+                    )
+                    .on_click(cx.listener({
+                        let id = unsent.id.clone();
+                        move |this, _, _, cx| this.drop_unsent(&id, cx)
+                    }))
+                    .named(format!("drop-unsent {}", unsent.draft.text)),
                 )
                 .child(
-                    Button::new(SharedString::from(format!("retry {id}")))
-                        .link()
-                        .compact()
-                        .label(cx.text("chat.retry"))
+                    inline_action(format!("retry {id}"), cx.text("chat.retry"), cx)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.deliver(vec![id.clone()], cx);
                         }))

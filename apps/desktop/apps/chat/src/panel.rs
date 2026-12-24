@@ -4,6 +4,7 @@ use crate::{
     board::Board,
     book::Book,
     found::{Found, Of},
+    marks,
     place::RoomPlace,
     tasks::Tasks,
     wire::Room,
@@ -15,9 +16,9 @@ use gpui::{
 use gpui_component::{Sizable, input::InputState, menu::DropdownMenu, scroll::ScrollableElement};
 use ows_api::chat;
 use ows_ui::{
-    Calls, Loaded, Named, Paints, When, Words, Workspace, open,
+    Calls, Loaded, Named, When, Words, Workspace, open,
     parts::{
-        Parts, button, chip, column, empty, failed, glyph, icon_button, menu_item, quiet, row,
+        Parts, column, empty, failed, glyph, icon_button, menu_item, quiet, row, small_button,
         toast_problem, waiting,
     },
     people::person,
@@ -151,7 +152,6 @@ impl Panel {
     }
 
     fn members(&self, members: &[chat::member_list::Member], cx: &mut Context<Self>) -> AnyElement {
-        let paint = cx.paint();
         let me = Workspace::of(cx).me.user.id.clone();
         let roles = self.room.allows("manageRoles");
         let removes = self.room.allows("removeMembers");
@@ -222,7 +222,7 @@ impl Panel {
             row()
                 .w_full()
                 .gap(px(10.))
-                .px(px(12.))
+                .px(px(16.))
                 .py(px(6.))
                 .child(person(
                     &member.id,
@@ -244,13 +244,7 @@ impl Panel {
                         )
                         .children(sources.map(|words| quiet(words, cx).truncate())),
                 )
-                .children(outside.then(|| {
-                    chip(
-                        cx.text("chat.external"),
-                        paint.warning_container,
-                        paint.on_warning_container,
-                    )
-                }))
+                .children(outside.then(|| marks::outside(cx.text("chat.external"), cx)))
                 .children(role.map(|role| quiet(cx.text(role), cx)))
                 .children(menu)
                 .into_any_element()
@@ -258,7 +252,7 @@ impl Panel {
         let lines: Parts = lines.collect();
         let room = self.room.clone();
         let add = (self.room.is_group() && self.room.allows("addMembers")).then(|| {
-            let button = button("add-people")
+            let button = small_button("add-people")
                 .icon(glyph("person_add"))
                 .label(cx.text("chat.addPeople"));
             button
@@ -266,8 +260,7 @@ impl Panel {
                 .named("panel-add-people")
         });
         column()
-            .gap(px(4.))
-            .children(add.map(|add| div().px(px(12.)).py(px(6.)).child(add)))
+            .children(add.map(|add| row().px(px(16.)).pt(px(12.)).pb(px(4.)).child(add)))
             .children(crate::agent::agent_member(&self.room, cx))
             .children(lines)
             .into_any_element()
@@ -356,6 +349,7 @@ impl Panel {
                 .into_any_element()
         });
         column()
+            .py(px(8.))
             .children(lines.collect::<Vec<_>>())
             .into_any_element()
     }

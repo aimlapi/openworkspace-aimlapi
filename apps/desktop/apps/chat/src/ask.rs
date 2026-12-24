@@ -85,7 +85,7 @@ pub fn open(room: &Room, agent: &str, window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, move |dialog, _, _| {
         dialog
             .w(px(560.))
-            .title(title.clone())
+            .title(crate::frame::dialog_title(title.clone()))
             .child(question.clone())
     });
     line.update(cx, |line, cx| line.focus(window, cx));

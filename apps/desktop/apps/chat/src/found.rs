@@ -22,8 +22,10 @@ use ows_api::{
     chat,
     notifications::{NotificationList, NotificationListInput, notification_list::Notification},
 };
-use ows_ui::parts::{column, empty, failed, heading, input, main_head, symbol, waiting};
-use ows_ui::{CallError, Calls, Loaded, Named, When, Words, open};
+use ows_ui::parts::{
+    column, empty, failed, heading, input, main_head, small_input, symbol, waiting,
+};
+use ows_ui::{CallError, Calls, Loaded, Named, Paints, When, Words, open};
 use std::collections::HashSet;
 
 /// What the list is of.
@@ -369,12 +371,15 @@ impl Found {
         if later {
             return (next, lines);
         }
-        if lines.is_empty() {
-            lines.push(Line::Nothing("chat.noStarredMessages"));
-        }
         let rooms = self.book.read(cx).all().iter();
         let rooms = rooms.filter(|room| room.starred == Some(true));
         let mut rooms: Vec<Line> = rooms.map(|room| Line::Room(room.id.clone())).collect();
+        if lines.is_empty() && rooms.is_empty() {
+            return (next, lines);
+        }
+        if lines.is_empty() {
+            lines.push(Line::Nothing("chat.noStarredMessages"));
+        }
         if rooms.is_empty() {
             rooms.push(Line::Nothing("chat.noStarred"));
         }
@@ -452,7 +457,7 @@ impl Found {
                 "chat.noMentions",
                 Some("chat.noMentionsHint"),
             ),
-            Of::Starred => ("star", "chat.noStarredMessages", None),
+            Of::Starred => ("star", "chat.noStarredMessages", Some("chat.noStarred")),
             Of::Browse => ("travel_explore", "chat.noSpacesToBrowse", None),
             Of::Threads(_) if self.sieve == Sieve::default() => ("forum", "chat.noThreads", None),
             Of::Threads(_) => ("forum", "chat.thread.noMatches", None),
@@ -518,8 +523,14 @@ impl Render for Found {
         let head = (!in_pane).then(|| main_head(cx).child(heading(cx.text(title))));
         let writes = matches!(self.of, Of::Search(_) | Of::Threads(_) | Of::Browse);
         let field = writes.then(|| {
-            let input = input(&self.words, cx)
-                .prefix(symbol("search").size(px(18.)))
+            let field = if in_pane {
+                small_input(&self.words, cx)
+            } else {
+                input(&self.words, cx)
+            };
+            let icon = symbol("search").size(px(16.));
+            let input = field
+                .prefix(icon.text_color(cx.paint().on_surface_variant))
                 .cleanable(true);
             div()
                 .relative()

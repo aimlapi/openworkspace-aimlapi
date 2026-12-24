@@ -18,7 +18,7 @@ use gpui_component::{
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open,
-    parts::{chip, column, empty, failed, input, quiet, row, toast_problem, waiting},
+    parts::{column, empty, failed, input, quiet, row, toast_problem, waiting},
     people::person,
     pick::{People, Someone},
 };
@@ -278,7 +278,10 @@ impl Chat {
         let kept = std::rc::Rc::new(picked);
         window.open_dialog(cx, move |dialog, _, _| {
             let _ = &kept;
-            dialog.w(px(520.)).title(label.clone()).child(find.clone())
+            dialog
+                .w(px(520.))
+                .title(crate::frame::dialog_title(label.clone()))
+                .child(find.clone())
         });
     }
 }
@@ -499,7 +502,7 @@ impl Render for Recipients {
                     let outside = hit.external == Some(true);
                     let mark = outside.then(|| {
                         let words = cx.text("chat.external");
-                        chip(words, paint.warning_container, paint.on_warning_container)
+                        crate::marks::outside(words, cx)
                     });
                     row()
                         .id(at)

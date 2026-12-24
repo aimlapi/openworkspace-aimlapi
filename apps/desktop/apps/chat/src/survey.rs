@@ -12,7 +12,7 @@ use gpui::{
 };
 use gpui_component::{
     WindowExt,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     checkbox::Checkbox,
     input::{InputState, Textarea, TextareaState},
     radio::Radio,
@@ -189,9 +189,7 @@ impl Draft {
             });
             let options: Vec<_> = options.collect();
             let more = (question.options.len() < CHOICES).then(|| {
-                Button::new(SharedString::from(format!("more {at}")))
-                    .link()
-                    .label(cx.text("chat.poll.addOption"))
+                quiet_action(format!("more {at}"), cx.text("chat.poll.addOption"), cx)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let option = cx.new(|cx| InputState::new(window, cx));
                         option.update(cx, |option, cx| option.focus(window, cx));
@@ -248,9 +246,7 @@ impl Render for Draft {
             .map(|at| self.draw(at, cx))
             .collect();
         let more = (self.questions.len() < QUESTIONS).then(|| {
-            Button::new("add-question")
-                .link()
-                .label(cx.text("chat.survey.addQuestion"))
+            quiet_action("add-question", cx.text("chat.survey.addQuestion"), cx)
                 .on_click(cx.listener(|this, _, window, cx| {
                     let question = Self::question(false, window, cx);
                     this.questions.push(question);

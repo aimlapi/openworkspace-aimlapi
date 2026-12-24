@@ -18,7 +18,7 @@ use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace, open, open_link,
     parts::{
-        column, empty, glyph, icon_button, input, quiet, row, small_button, symbol, toast,
+        column, empty, glyph, icon_button, quiet, row, small_button, small_input, symbol, toast,
         toast_problem,
     },
 };
@@ -87,10 +87,13 @@ impl Panel {
         let may_pin = mine.is_none_or(|person| person.external != Some(true));
         let title = |words: &str| {
             div()
-                .px(px(12.))
-                .pt(px(12.))
+                .px(px(16.))
+                .pt(px(16.))
                 .pb(px(4.))
-                .font_weight(FontWeight::BOLD)
+                .text_size(px(12.))
+                .line_height(px(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(paint.on_surface_variant)
                 .child(cx.text(words))
         };
         let pins = board.pins.iter().map(|pin| {
@@ -142,10 +145,10 @@ impl Panel {
                 .w_full()
                 .items_start()
                 .gap(px(10.))
-                .px(px(12.))
+                .px(px(16.))
                 .py(px(8.))
                 .cursor_pointer()
-                .hover(|line| line.bg(paint.surface_hover))
+                .hover(|line| line.bg(paint.state_hover))
                 .child(sender_face(&pin.sender, 28., cx))
                 .child(
                     column()
@@ -177,14 +180,22 @@ impl Panel {
                 .id(SharedString::from(format!("offer {message}")))
                 .relative()
                 .gap(px(8.))
-                .px(px(12.))
+                .px(px(16.))
                 .py(px(6.))
-                .child(symbol(icon).size(px(18.)))
+                .child(
+                    symbol(icon)
+                        .size(px(18.))
+                        .text_color(paint.on_surface_variant),
+                )
                 .child(div().flex_1().truncate().child(words.clone()))
                 .when(may_pin, |line| {
                     line.cursor_pointer()
-                        .hover(|line| line.bg(paint.surface_hover))
-                        .child(symbol("add").size(px(18.)))
+                        .hover(|line| line.bg(paint.state_hover))
+                        .child(
+                            symbol("add")
+                                .size(px(18.))
+                                .text_color(paint.on_surface_variant),
+                        )
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.pin(message.clone(), false, window, cx)
                         }))
@@ -194,7 +205,7 @@ impl Panel {
         let offers: Vec<_> = offers.collect();
         let none = offers
             .is_empty()
-            .then(|| quiet(cx.text("chat.board.empty"), cx).px(px(12.)));
+            .then(|| quiet(cx.text("chat.board.empty"), cx).px(px(16.)));
         // What the pinned messages lead to, without the messages around it.
         let leads = board.pins.iter().flat_map(|pin| {
             let links = text::addresses(&pin.text)
@@ -227,7 +238,7 @@ impl Panel {
                     this.pin(message.clone(), true, window, cx);
                 }));
             div()
-                .px(px(12.))
+                .px(px(16.))
                 .pt(px(8.))
                 .child(again.named("board-again"))
         });
@@ -237,14 +248,14 @@ impl Panel {
                 .label(cx.text("chat.board.post"));
             let send = send.on_click(cx.listener(|this, _, window, cx| this.share(window, cx)));
             column()
-                .px(px(12.))
+                .px(px(16.))
                 .py(px(8.))
                 .gap(px(6.))
                 .child(quiet(cx.text("chat.board.disclose"), cx))
                 .child(
                     div()
                         .relative()
-                        .child(input(&self.link, cx))
+                        .child(small_input(&self.link, cx))
                         .named("board-link"),
                 )
                 .child(
@@ -283,11 +294,15 @@ impl Panel {
             )))
             .relative()
             .gap(px(10.))
-            .px(px(12.))
+            .px(px(16.))
             .py(px(6.))
             .cursor_pointer()
-            .hover(|line| line.bg(cx.paint().surface_hover))
-            .child(symbol("link").size(px(22.)))
+            .hover(|line| line.bg(cx.paint().state_hover))
+            .child(
+                symbol("link")
+                    .size(px(20.))
+                    .text_color(cx.paint().on_surface_variant),
+            )
             .child(
                 div()
                     .flex_1()

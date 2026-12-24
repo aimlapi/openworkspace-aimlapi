@@ -2,6 +2,7 @@
 //! get before anything is sent.
 
 use crate::{
+    frame::inline_action,
     new::{Finds, Recipients},
     sending::new_id,
     timeline::Timeline,
@@ -12,8 +13,8 @@ use gpui::{
     Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
+    Disableable, WindowExt,
+    button::ButtonVariants,
     checkbox::Checkbox,
     input::{Textarea, TextareaState},
 };
@@ -74,7 +75,7 @@ impl Timeline {
         window.open_dialog(cx, move |dialog, _, _| {
             dialog
                 .w(px(540.))
-                .title(title.clone())
+                .title(crate::frame::dialog_title(title.clone()))
                 .child(forward.clone())
         });
     }
@@ -322,15 +323,16 @@ impl Forward {
                         .filter(|_| file.can_share == Some(true));
                     let grant = room.map(|room| {
                         let file = file.id.clone();
-                        Button::new(SharedString::from(format!("grant {at} {file}")))
-                            .link()
-                            .small()
-                            .label(cx.text("chat.forward.grantViewer"))
-                            .disabled(self.busy)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.grant(&room, &file, window, cx);
-                            }))
-                            .named("grant-viewer")
+                        inline_action(
+                            format!("grant {at} {file}"),
+                            cx.text("chat.forward.grantViewer"),
+                            cx,
+                        )
+                        .disabled(self.busy)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.grant(&room, &file, window, cx);
+                        }))
+                        .named("grant-viewer")
                     });
                     row()
                         .flex_wrap()

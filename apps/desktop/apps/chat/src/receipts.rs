@@ -2,6 +2,7 @@
 //! in front, and the mark at a message opens the list of its readers.
 
 use crate::{
+    frame::quiet_action,
     new::reach,
     timeline::{Row, Timeline},
     wire::Post,
@@ -11,11 +12,7 @@ use gpui::{
     SharedString, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Selectable,
-    button::{Button, ButtonVariants},
-    input::Escape,
-    scroll::ScrollableElement,
-    tooltip::Tooltip,
+    Selectable, button::ButtonVariants, input::Escape, scroll::ScrollableElement, tooltip::Tooltip,
 };
 use ows_api::chat;
 use ows_ui::{
@@ -306,12 +303,9 @@ impl Render for Readers {
                 });
                 let rows: Vec<_> = rows.collect();
                 let more = self.next.clone().map(|next| {
-                    Button::new("more-readers")
-                        .link()
-                        .label(cx.text("chat.loadMore"))
-                        .on_click(
-                            cx.listener(move |this, _, _, cx| this.read(Some(next.clone()), cx)),
-                        )
+                    quiet_action("more-readers", cx.text("chat.loadMore"), cx).on_click(
+                        cx.listener(move |this, _, _, cx| this.read(Some(next.clone()), cx)),
+                    )
                 });
                 column().children(rows).children(more).into_any_element()
             }
@@ -322,7 +316,7 @@ impl Render for Readers {
             .relative()
             .occlude()
             .w(px(280.))
-            .rounded(px(10.))
+            .rounded(px(8.))
             .border_1()
             .border_color(paint.outline_variant)
             .bg(paint.surface)

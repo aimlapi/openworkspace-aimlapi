@@ -43,7 +43,7 @@ pub fn ask(
         let _ = &kept;
         dialog
             .w(px(520.))
-            .title(cx.text("chat.addFromDrive"))
+            .title(crate::frame::dialog_title(cx.text("chat.addFromDrive")))
             .child(search.clone())
     });
 }
