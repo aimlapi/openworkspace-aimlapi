@@ -2,15 +2,14 @@
 //! once, and the message waits for them. Before it goes, whoever could not open them is named.
 
 use crate::{
+    access,
     composer::Composer,
     draft::{Draft, File},
     drive, viewer,
 };
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, Image, IntoElement, ParentElement, Styled,
-    Window, div, prelude::*, px,
+    AnyElement, Context, Image, IntoElement, ParentElement, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::radio::{Radio, RadioGroup};
 use ows_api::chat;
 use ows_client::{
     CallError,
@@ -18,8 +17,7 @@ use ows_client::{
 };
 use ows_ui::{
     Answer, Calls, Named, Paints, When, Words, Workspace, files,
-    parts::{Ask, column, icon_button, quiet, row, symbol, toast, toast_problem},
-    pick::choice_button,
+    parts::{column, icon_button, quiet, row, symbol, toast, toast_problem},
     when, work,
 };
 use serde_json::json;
@@ -34,7 +32,6 @@ use std::{
 
 /// As many as one message carries.
 const MOST: usize = 20;
-const ROLES: [&str; 3] = ["viewer", "commenter", "editor"];
 
 #[derive(Default)]
 struct Progress {
@@ -362,58 +359,19 @@ impl Composer {
             this.busy = false;
             match answer {
                 Ok(found) => {
-                    let shut = |file: &chat::file_check::File| {
-                        file.cannot_open
-                            .as_ref()
-                            .is_some_and(|people| !people.is_empty())
-                    };
-                    if found.external || found.files.iter().any(shut) {
-                        this.ask_access(draft, found, window, cx);
-                    } else {
-                        this.let_go(draft, window, cx);
-                    }
+                    let room = this.room.clone();
+                    access::settle(
+                        found,
+                        &room,
+                        move |this: &mut Self, window, cx| this.let_go(draft.clone(), window, cx),
+                        this,
+                        window,
+                        cx,
+                    );
                 }
                 Err(error) => toast_problem(&error, window, cx),
             }
         });
-    }
-
-    fn ask_access(
-        &mut self,
-        draft: Draft,
-        found: chat::FileCheckOutput,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let title = if found.external {
-            "chat.externalWarningTitle"
-        } else {
-            "chat.shareFilesTitle"
-        };
-        let ask = Ask::new(cx.text(title), cx.text("chat.send")).width(520.);
-        let access = cx.new(|_| Access::new(found, self.room.external == Some(true)));
-        let (shown, view) = (access.clone(), cx.entity());
-        ask.open(
-            move |_, _| shown.clone().into_any_element(),
-            move |window, cx| {
-                let grant = access.read(cx).grant(&view, cx);
-                let draft = draft.clone();
-                view.update(cx, |this, cx| {
-                    let Some(input) = grant else {
-                        return this.let_go(draft, window, cx);
-                    };
-                    cx.call_in::<chat::FileGrant>(window, input, |this, answer, window, cx| {
-                        match answer {
-                            Ok(_) => this.let_go(draft, window, cx),
-                            Err(error) => toast_problem(&error, window, cx),
-                        }
-                    });
-                });
-                true
-            },
-            window,
-            cx,
-        );
     }
 
     /// Asks for files of Drive, found by name.
@@ -458,123 +416,5 @@ pub fn icon_of(name: &str) -> &'static str {
         Some("video") => "videocam",
         Some("audio") => "volume_up",
         _ => "description",
-    }
-}
-
-/// Who cannot open the files of a message, and what to do about it.
-struct Access {
-    found: chat::FileCheckOutput,
-    guests: bool,
-    /// `conversation`, `members`, or nothing for sending without sharing.
-    to: Option<&'static str>,
-    role: &'static str,
-}
-impl Access {
-    fn new(found: chat::FileCheckOutput, guests: bool) -> Self {
-        let mut this = Self {
-            found,
-            guests,
-            to: None,
-            role: "viewer",
-        };
-        this.to = (!this.shareable().is_empty()).then_some("conversation");
-        this
-    }
-    fn shut(
-        &self,
-    ) -> impl Iterator<
-        Item = (
-            &chat::file_check::File,
-            &[chat::conversation_get::AvatarPeopleItem],
-        ),
-    > {
-        self.found.files.iter().filter_map(|file| {
-            let people = file
-                .cannot_open
-                .as_deref()
-                .filter(|people| !people.is_empty())?;
-            Some((file, people))
-        })
-    }
-    fn shareable(&self) -> Vec<String> {
-        let can = self.shut().filter(|(file, _)| file.can_share == Some(true));
-        can.filter_map(|(file, _)| Some(file.file.as_ref()?.id.clone()))
-            .collect()
-    }
-    fn grant(&self, composer: &Entity<Composer>, cx: &App) -> Option<chat::FileGrantInput> {
-        Some(chat::FileGrantInput {
-            conversation: composer.read(cx).room.id.clone(),
-            files: Some(self.shareable()),
-            to: Some(self.to?.to_owned()),
-            role: Some(self.role.to_owned()),
-            ..Default::default()
-        })
-    }
-}
-impl Render for Access {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let shut = self.shut().map(|(file, people)| {
-            let names: Vec<_> = people.iter().map(|person| person.name.as_str()).collect();
-            let name = file
-                .file
-                .as_ref()
-                .and_then(|file| file.name.clone())
-                .unwrap_or_default();
-            cx.text_with(
-                "chat.cannotOpenFile",
-                &[
-                    ("count", (people.len() as i64).into()),
-                    ("name", (&name).into()),
-                    ("people", (&names.join(", ")).into()),
-                ],
-            )
-        });
-        let shut: Vec<_> = shut.collect();
-        let can = !self.shareable().is_empty();
-        let ways = [
-            (
-                Some("conversation"),
-                "access-room",
-                "chat.shareWithConversation",
-            ),
-            (Some("members"), "access-people", "chat.shareWithPeople"),
-            (None, "access-none", "chat.sendAnyway"),
-        ];
-        let at = ways.iter().position(|way| way.0 == self.to);
-        let choices = RadioGroup::vertical("access")
-            .selected_index(at)
-            .children(ways.map(|(_, name, label)| Radio::new(name).label(cx.text(label))))
-            .on_click(cx.listener(move |this, at: &usize, _, cx| {
-                this.to = ways[*at].0;
-                cx.notify();
-            }));
-        let roles = ROLES.map(|role| (role, cx.text(&format!("chat.role.{role}"))));
-        let view = cx.entity();
-        let role = choice_button(
-            "access-role",
-            &self.role,
-            roles.into(),
-            move |role, _, cx| {
-                view.update(cx, |this, cx| {
-                    this.role = role;
-                    cx.notify();
-                });
-            },
-        );
-        let role = row()
-            .gap(px(8.))
-            .child(cx.text("chat.accessRole"))
-            .child(role);
-        column()
-            .relative()
-            .gap(px(12.))
-            .children(self.found.external.then(|| cx.text("chat.externalWarning")))
-            .children(self.guests.then(|| quiet(cx.text("chat.guestPolicy"), cx)))
-            .children(shut.into_iter().map(|words| div().child(words)))
-            .when(can, |form| form.child(choices).child(role))
-            .when(!can && self.shut().next().is_some(), |form| {
-                form.child(quiet(cx.text("chat.cannotShare"), cx))
-            })
-            .named("access")
     }
 }

@@ -1,5 +1,6 @@
 //! Chat: conversations on the left, the one that is open on the right. The page's app is `modules/chat/client`.
 
+mod access;
 mod actions;
 mod agent;
 mod answers;
@@ -8,6 +9,7 @@ mod arrange;
 mod ask;
 mod attach;
 mod banner;
+mod board;
 mod book;
 mod calls;
 mod card;

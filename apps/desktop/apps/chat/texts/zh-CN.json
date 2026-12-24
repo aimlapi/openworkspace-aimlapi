@@ -50,6 +50,8 @@
   "chat.board.invalid": "请输入 http 或 https 链接。",
   "chat.board.link": "链接（https://…）",
   "chat.board.post": "发送并置顶",
+  "chat.board.resources": "置顶资源",
+  "chat.board.retry": "已发送至会话，请重试置顶。",
   "chat.board.saved": "已添加到置顶板",
   "chat.board.suggestions": "推荐资源",
   "chat.bold": "粗体",

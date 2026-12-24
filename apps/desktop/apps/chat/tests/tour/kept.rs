@@ -14,6 +14,9 @@ fn kept(look: &str, language: Language, mark: &str) {
     let map = sample.say(&sample.other, "The map of the campus");
     let input = json!({ "conversation": sample.room, "message": map["id"] });
     ask(&sample.other, "chat.message.pin", input);
+    let plan = format!("Seating {}", sample.name);
+    let document = json!({ "name": plan, "kind": "doc" });
+    ask(&sample.me, "office.document.create", document);
     let mut tour = open("chat-kept", look, language).unwrap();
     let room = format!("room {}", sample.name);
     tour.wait(&room);
@@ -50,6 +53,18 @@ fn kept(look: &str, language: Language, mark: &str) {
     tour.click("board-post");
     let link = "pin https://example.invalid/packing-list";
     tour.wait(link);
+    tour.wait("resource https://example.invalid/packing-list");
+    // So does a file of Drive, which is asked for by its name.
+    tour.click("board-drive");
+    tour.wait("drive-search");
+    tour.write(&plan);
+    tour.wait(&format!("drive {plan}"));
+    tour.pass(Duration::from_millis(400));
+    tour.click(&format!("drive {plan}"));
+    tour.wait("access");
+    tour.click("confirm");
+    tour.wait(&format!("resource {plan}"));
+    tour.pass(Duration::from_millis(500));
     tour.shot("board");
     tour.click("unpin The map of the campus");
     tour.wait_gone("pin The map of the campus");
@@ -72,7 +87,8 @@ fn kept(look: &str, language: Language, mark: &str) {
     tour.click(starred);
     tour.wait_gone(starred);
 
-    // Something to do, from the field.
+    // Something to do, from the field, once the word that a message was starred no longer lies over it.
+    tour.pass(Duration::from_secs(5));
     tour.click(&room);
     tour.wait("composer");
     tour.click("add");

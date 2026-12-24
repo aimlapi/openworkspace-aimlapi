@@ -50,6 +50,8 @@
   "chat.board.invalid": "Enter an http or https link.",
   "chat.board.link": "Link (https://…)",
   "chat.board.post": "Share and pin",
+  "chat.board.resources": "Pinned resources",
+  "chat.board.retry": "Shared in chat. Try pinning again.",
   "chat.board.saved": "Pinned to board",
   "chat.board.suggestions": "Resource suggestions",
   "chat.bold": "Bold",

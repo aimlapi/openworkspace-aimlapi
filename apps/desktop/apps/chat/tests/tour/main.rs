@@ -142,15 +142,19 @@ impl Sample {
 
 impl Drop for Sample {
     fn drop(&mut self) {
-        // What was sent lies in a folder of the person's own Drive that is called like the conversation.
-        let asked = json!({ "query": self.name });
-        let found = self.me.call_value("drive.file.search", &asked);
-        let found = found
-            .map(|found| found["files"].clone())
-            .unwrap_or_default();
-        for folder in found.as_array().into_iter().flatten() {
-            if folder["kind"] == "folder" && folder["name"] == self.name.as_str() {
-                ask(&self.me, "drive.file.trash", json!({ "id": folder["id"] }));
+        // What was sent lies in a folder of the person's own Drive that is called like the conversation, and what a walk
+        // made there carries the name, too. Each finds what the other shared as well, and clears away their own alone.
+        for who in [&self.me, &self.other] {
+            let asked = json!({ "query": self.name });
+            let found = who.call_value("drive.file.search", &asked);
+            let found = found
+                .map(|found| found["files"].clone())
+                .unwrap_or_default();
+            for file in found.as_array().into_iter().flatten() {
+                let name = file["name"].as_str().unwrap_or_default();
+                if name.contains(&self.name) {
+                    let _ = who.call_value("drive.file.trash", &json!({ "id": file["id"] }));
+                }
             }
         }
         for who in [&self.me, &self.other] {
