@@ -13,6 +13,7 @@ This applies together with the [repository guide](../../AGENTS.md). [README.md](
 | `web` (`ows-web`) | Pages of the workspace and given text in the system's web view. The only place that opens one |
 | `computer` (`ows-computer`) | What the client does with the computer it runs on: starting with it, links and file types, updates, reports. No window |
 | `sync` (`ows-sync`) | The sync folder without a window. `apps/sync` shows it |
+| `sound` (`ows-sound`) | The microphone and the speaker for a voice message. Only `app` names it: everything else speaks to `ows_ui::voice` |
 | `calls` (`ows-calls`), `engine` (`ows-engine`) | A call without a window, and the devices, formats and connections it runs on. `apps/meet` shows it |
 | `apps/<name>` (`ows-<name>`) | One app each. It depends on `ows-ui` and `ows-api`, on `ows-client` for files, on `ows-web` for web content, and on no other app |
 | `command` (`ows-command`) | The command line `ows`. Change `apps/cli` with it: its tests hold both |

@@ -151,6 +151,7 @@ fn main() {
         cx.set_app_identity(ID, "Open Workspace");
         texts();
         ows_shell::init();
+        ows_ui::voice::use_sound(ows_sound::devices(), cx);
         ows_shell::keys(cx);
         // A computer whose disk takes nothing still runs the client: it only forgets.
         let store = Store::open(&folder).unwrap_or_else(|_| Store::in_memory());
