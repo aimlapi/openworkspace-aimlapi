@@ -189,6 +189,8 @@ struct Begun {
     revision: i64,
     size: u64,
     hash: Sha256,
+    /// What the hash of the whole has to be, where some of it is from another start and only taken to be this version.
+    wanted: Option<String>,
 }
 
 /// What the jobs share. Cheap to clone.
@@ -350,7 +352,7 @@ impl Carrier {
             let begun =
                 begun.filter(|begun| (begun.revision, begun.size) == (entry.revision, before.size));
             if let Some(begun) = begun.filter(|_| *go_on) {
-                (from, hash) = (begun.size, begun.hash);
+                (from, hash, wanted) = (begun.size, begun.hash, begun.wanted);
             } else {
                 if *go_on && before.size > 0 && before.size <= entry.size {
                     wanted = self.remote.hash(&entry.id, entry.revision)?;
@@ -404,6 +406,7 @@ impl Carrier {
                     revision,
                     size: out.size,
                     hash: out.hash.clone(),
+                    wanted: wanted.clone(),
                 };
                 let kept = || lock(&self.begun).insert(name.clone(), begun);
                 self.gate.pass(kept);

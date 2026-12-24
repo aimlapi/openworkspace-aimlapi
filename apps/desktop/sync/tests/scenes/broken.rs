@@ -1,6 +1,6 @@
 //! Transfers whose connection breaks in the middle.
 
-use crate::{desk, drive, even, even_but_for, with};
+use crate::{desk, drive, even, even_but_for, happened, with};
 use ows_sync::{
     remote::{Id, MINE},
     report::{State, Why},
@@ -40,6 +40,40 @@ fn a_file_goes_on_where_it_stood() {
         let broke = parts.load(Ordering::SeqCst) / 3;
         assert_eq!(parts.load(Ordering::SeqCst) - broke, PARTS);
     }
+}
+
+/// The connection breaks in one version, before the first byte of the next one, and in the middle of that.
+#[test]
+fn a_file_is_never_put_together_from_two_versions() {
+    let next: String = BYTES.chars().rev().collect();
+    let mut desk = with(&[("Large.txt", "small")]);
+    let id = desk.there("Large.txt").unwrap();
+    let (cloud, saved, mut breaks) = (
+        desk.cloud.clone(),
+        next.clone(),
+        vec!["part", "hash", "part"],
+    );
+    let mut parts = 0;
+    *desk.fuse.meanwhile.lock().unwrap() = Some(Box::new(move |now| {
+        parts += usize::from(now == "part");
+        let is_now = breaks.last() == Some(&now) && (now == "hash" || parts == 3);
+        if is_now {
+            breaks.pop();
+            parts = 0;
+            if breaks.len() == 2 {
+                cloud.save(&id, saved.as_bytes());
+            }
+        }
+        cloud.options.lock().unwrap().offline = is_now;
+    }));
+    // Both sides changed it, so Drive is asked for a hash first.
+    desk.cloud
+        .save(&desk.there("Large.txt").unwrap(), BYTES.as_bytes());
+    desk.save("My files/Large.txt", "mine");
+    even(&mut desk);
+    assert_eq!(desk.text("My files/Large.txt").unwrap(), next);
+    assert_eq!(drive(&desk, "Large.txt").unwrap(), next);
+    assert_eq!(happened(&mut desk).len(), 1);
 }
 
 #[test]
