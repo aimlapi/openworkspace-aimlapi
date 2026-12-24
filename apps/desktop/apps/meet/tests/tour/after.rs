@@ -135,10 +135,10 @@ fn reading(style: Style) {
     tour.shot("transcript-menu");
     tour.click("subtitles");
     assert!(written(&mut tour, &file).starts_with(b"WEBVTT"));
+    // The app with the files is not here, so that the address shows itself.
     tour.click("play");
     let address = handed(&mut tour);
-    assert!(address.contains(&many), "{address}");
-    tour.shot("plays-in-browser");
+    assert!(address.contains(&format!("#/file/{many}")), "{address}");
     // Letting someone else have it.
     open(&mut tour, &format!("recording/{ready}"));
     tour.wait("point 0");

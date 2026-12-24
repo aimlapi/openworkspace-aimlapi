@@ -278,6 +278,24 @@ async fn evidence(stages: &Stages) {
     stage.close();
 }
 
+/// A recording of a meeting, which a walk cannot make by itself: `OWS_TOUR_RECORDING` names one that is there to be read.
+async fn recording(stages: &Stages) {
+    let Ok(id) = std::env::var("OWS_TOUR_RECORDING") else {
+        return;
+    };
+    let stage = at(stages, "slack:light", language()).await;
+    go(&stage, Route::of(["file", &id]));
+    let page = stage.page().await;
+    let media = "document.querySelector('video, audio')";
+    page.wait(media).await;
+    stage.pass(Duration::from_millis(1500)).await;
+    stage.shot("recording").await;
+    page.wait(&format!("(() => {{ const it = {media}; it.muted = true; it.play().catch(() => 0); return it.currentTime > 0.2 }})()"))
+        .await;
+    stage.shot("recording-plays").await;
+    stage.close();
+}
+
 pub fn main() {
     let part = std::env::args().nth(1);
     play(async move |stages| {
@@ -289,6 +307,6 @@ pub fn main() {
                 }
             )*};
         }
-        run!(tabs kinds evidence);
+        run!(tabs kinds evidence recording);
     });
 }
