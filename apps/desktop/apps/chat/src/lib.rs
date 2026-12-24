@@ -696,4 +696,116 @@ mod tests {
             &["chat."],
         );
     }
+
+    /// The texts whose ids the code puts together while it runs: how each begins, and all that can follow. The rest
+    /// comes from the code's own lists and from what the contracts of the server allow.
+    const PUT_TOGETHER: &[(&str, &str)] = &[
+        (
+            "chat.approvalCard.status.",
+            "pending returned approved declined withdrawn expired",
+        ),
+        (
+            "chat.",
+            "edit.expiredMinutes edit.expiredHours edit.expiredDays recall.expiredMinutes recall.expiredHours recall.expiredDays delete.expiredMinutes delete.expiredHours delete.expiredDays",
+        ),
+        (
+            "chat.call.",
+            "calling incoming active ended missed noAnswer declined cancelled",
+        ),
+        ("chat.card.role.", "viewer commenter editor manager"),
+        (
+            "chat.cardAccess.",
+            "space.viewer space.commenter space.editor direct.viewer direct.commenter direct.editor group.viewer group.commenter group.editor",
+        ),
+        ("chat.cardAccess.can.", "viewer commenter editor"),
+        ("chat.color.", "black red blue green yellow grey"),
+        ("chat.digest.", "off daily weekly posted private"),
+        ("chat.digest.goes.", "posted private"),
+        ("chat.digest.is.", "daily weekly"),
+        ("chat.digest.kind.", "question decision action file"),
+        (
+            "chat.emoji.",
+            "faces people nature food travel activities objects symbols flags",
+        ),
+        ("chat.forward.", "sent queued refused"),
+        (
+            "chat.forward.refusal.",
+            "encrypted guest platform policy unavailable copyPolicy copyUnsupported copyUnavailable textLimit",
+        ),
+        ("chat.history.", "none last all"),
+        (
+            "chat.kind.",
+            "doc smartdoc sheet slide pdf board base form site event meeting message task upload folder",
+        ),
+        (
+            "chat.language.",
+            "ar de en es fr hi id it ja ko nl pl pt ru th tr uk vi zh",
+        ),
+        (
+            "chat.meeting.state.",
+            "proposed scheduled completed cancelled",
+        ),
+        ("chat.notify.", "on all default none"),
+        ("chat.poll.state.", "open closed"),
+        ("chat.role.", "viewer commenter editor"),
+        ("chat.rules.state.", "active paused stopped"),
+        (
+            "chat.rules.why.",
+            "targetRemoved connectionOff encrypted guests policy other",
+        ),
+        ("chat.searchType.", "all text image video link file"),
+        ("chat.shared.", "viewer editor"),
+        (
+            "chat.spaceAgent.act.",
+            "chat_agent_decision chat_agent_welcome chat_conversation_update chat_join_admit chat_member_remove chat_message_pin chat_message_unpin",
+        ),
+        (
+            "chat.spaceAgent.duty.",
+            "answering welcoming housekeeping todos polls standups summaries meetings",
+        ),
+        ("chat.spaceAgent.mode.", "managed mentioned"),
+        (
+            "chat.spaceMemory.category.",
+            "decision action_item parked preference rule faq contact open_item note",
+        ),
+        (
+            "chat.task.",
+            "queued running waiting_for_input completed failed cancelled",
+        ),
+        ("chat.task.kept.", "audience files"),
+        (
+            "chat.why.",
+            "adminsOnly agentEncrypted agentsNotInstalled callsOff departed direct directUnavailable encrypted ephemeral ephemeralEnded ephemeralOff externalMessagingOff externalSpacesOff fileSharingExternalOff fileSharingOff groupManagers guest guestsNobody guestsOff historyLocked later managers noGuests notEphemeral notGroupOrSpace notSpace owners self spaceNoGuests thirdPartyAppsOff voiceMessagesOff",
+        ),
+    ];
+
+    #[test]
+    fn every_text_that_is_put_together_is_there() {
+        let texts: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(include_str!("../texts/en.json")).unwrap();
+        for (begins, all) in PUT_TOGETHER {
+            for follows in all.split_whitespace() {
+                let id = format!("{begins}{follows}");
+                assert!(texts.contains_key(&id), "there is no text {id}");
+            }
+        }
+        // One that comes later has to be added here, or it would be missed only by whoever reads the bare id.
+        let mut code = vec![];
+        read(
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+            &mut code,
+        );
+        for word in code
+            .iter()
+            .flat_map(|code| code.split('"').skip(1).step_by(2))
+        {
+            let id = word.split_once('{').map(|(begins, _)| begins);
+            let id =
+                id.filter(|begins| begins.starts_with("chat.") && !begins.contains([' ', '/']));
+            if let Some(begins) = id {
+                let known = PUT_TOGETHER.iter().any(|(known, _)| *known == begins);
+                assert!(known, "what can follow {begins} is not written down");
+            }
+        }
+    }
 }
