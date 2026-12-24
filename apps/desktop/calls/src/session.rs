@@ -29,6 +29,7 @@ use crate::{
     run::{Queue, Timer, Turns},
     signaling::{Dial, Line, Method, Place, Said, Soon},
 };
+use futures_channel::oneshot;
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
@@ -189,6 +190,9 @@ pub struct Options {
     pub waits: Waits,
 }
 
+/// How long the end of this device's own producer is waited for before its track is sent again. The server says it at
+/// once: this only keeps a lost word from holding up the rest.
+const END_WAIT: Duration = Duration::from_secs(2);
 const RETRIES: [Duration; 3] = [
     Duration::from_secs(1),
     Duration::from_secs(2),
@@ -234,6 +238,10 @@ struct Published {
     /// Kept to publish it again after the media was placed again.
     track: RefCell<Arc<dyn Track>>,
     paused: Cell<bool>,
+    /// It is to be sent in another format and has no producer now. To the person it is still on.
+    closed: Cell<bool>,
+    /// How often that failed.
+    tries: Cell<usize>,
 }
 
 #[derive(Default)]
@@ -261,6 +269,8 @@ struct Known {
     replaced: HashMap<Source, String>,
     /// Producers this device closed to put another one in their place.
     given_up: HashSet<String>,
+    /// By producer: told once the server said that it is gone.
+    ending: HashMap<String, oneshot::Sender<()>>,
     /// A track is kept that the server has no producer of: the next connection sets everything up again.
     unfinished: bool,
     /// Sources that are published muted: the server is told with the producer, so that not one packet is forwarded.
@@ -314,6 +324,16 @@ impl Trouble {
     }
     fn because(&self, reason: &str) -> bool {
         matches!(self, Self::Refused(refused) if refused.because(reason))
+    }
+    /// Whether it may be gone in a moment, as while the media is placed again.
+    fn passes(&self) -> bool {
+        let Self::Refused(refused) = self else {
+            return false;
+        };
+        let codes = ["unavailable", "not_found"];
+        refused.retryable == Some(true)
+            || codes.contains(&refused.code.as_str())
+            || refused.because("stale_epoch")
     }
 }
 
@@ -407,7 +427,7 @@ impl Session {
                     "This device has no format calls use to send this.",
                 )));
             }
-            let published = inner.produce(source, track, false).await;
+            let published = inner.produce(source, track, false, None).await;
             inner.changed();
             published
         })
@@ -441,7 +461,7 @@ impl Session {
             local.paused.set(true);
             inner.changed();
             let producer = local.producer.borrow().clone();
-            let open = inner.known.borrow().channel.is_some();
+            let open = inner.known.borrow().channel.is_some() && !local.closed.get();
             if open && !producer.is_empty() {
                 let payload = json!({ "producer": producer });
                 inner.ask(Method::PauseProducer, payload).await?;
@@ -461,6 +481,13 @@ impl Session {
                 if known.phase != Phase::Live || known.channel.is_none() {
                     return Err(unavailable());
                 }
+            }
+            if local.closed.get() {
+                // It has no producer to resume. The server hears of it when the track is sent again.
+                local.track.borrow().enable(true);
+                local.paused.set(false);
+                inner.convert().await;
+                return Ok(());
             }
             let producer = local.producer.borrow().clone();
             if !producer.is_empty() {
@@ -482,8 +509,14 @@ impl Session {
     pub fn replace(&self, source: Source, track: Arc<dyn Track>) -> Soon<Result<(), Trouble>> {
         self.queued(move |inner| async move {
             let local = inner.local(source).ok_or_else(unavailable)?;
-            local.device.replace(track.clone()).await?;
+            if local.closed.get() {
+                track.enable(!local.paused.get());
+            } else {
+                local.device.replace(track.clone()).await?;
+            }
             *local.track.borrow_mut() = track;
+            // The formats may have changed while the camera before had ended: that waited for this one.
+            inner.convert().await;
             Ok(())
         })
     }
@@ -587,12 +620,14 @@ impl Inner {
     }
 
     /// Publishes a track: the device connects the sending transport when it first needs it, then asks for the
-    /// producer.
+    /// producer. `before` is the format it went out in until now. It keeps that where everyone can still show it, so
+    /// that people who come and go do not change it back and forth.
     async fn produce(
         self: &Rc<Self>,
         source: Source,
         track: Arc<dyn Track>,
         paused: bool,
+        before: Option<String>,
     ) -> Result<(), Trouble> {
         {
             let mut known = self.known.borrow_mut();
@@ -604,7 +639,12 @@ impl Inner {
             }
         }
         let send = self.sending().await?;
-        let formats = self.known.borrow().formats.clone();
+        let mut formats = self.known.borrow().formats.clone();
+        if let Some(before) = before
+            && formats.iter().any(|it| it.eq_ignore_ascii_case(&before))
+        {
+            formats = vec![before];
+        }
         let made = send.transport.produce(track.clone(), source, formats);
         let device = made.await?;
         if paused {
@@ -617,6 +657,8 @@ impl Inner {
             device,
             track: RefCell::new(track),
             paused: Cell::new(paused),
+            closed: Cell::new(false),
+            tries: Cell::new(0),
         };
         known.published.insert(source, Rc::new(published));
         known.stopped.remove(&source);
@@ -667,12 +709,9 @@ impl Inner {
         // What this device was publishing is published again, muted if it was.
         let before = std::mem::take(&mut self.known.borrow_mut().published);
         for (source, local) in before {
-            let track = local.track.borrow().clone();
-            if self
-                .produce(source, track, local.paused.get())
-                .await
-                .is_err()
-            {
+            let (track, before) = (local.track.borrow().clone(), local.device.format());
+            let made = self.produce(source, track, local.paused.get(), Some(before));
+            if made.await.is_err() {
                 let mut known = self.known.borrow_mut();
                 known.stopped.insert(source, "failed".into());
             }

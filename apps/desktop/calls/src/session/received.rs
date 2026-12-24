@@ -188,6 +188,8 @@ impl Inner {
             (gone, received, given_up)
         };
         self.forget(producer);
+        // Told last: whoever waits for it finds everything as it is now.
+        let ending = self.known.borrow_mut().ending.remove(producer);
         let Some(gone) = gone else { return };
         if freed && gone.kind == Kind::Video {
             // Cameras and screens have their own places. One that waits may fit now.
@@ -225,6 +227,9 @@ impl Inner {
             if reason != "closed" {
                 known.stopped.insert(gone.source, reason);
             }
+        }
+        if let Some(ending) = ending {
+            let _ = ending.send(());
         }
     }
 

@@ -345,13 +345,7 @@ impl Handlers for Watching {
             let session = session.upgrade().ok_or_else(lost)?;
             let replaced = session.known.borrow_mut().replaced.remove(&source);
             if let Some(replaced) = replaced {
-                let payload = json!({ "producer": replaced });
-                session.known.borrow_mut().given_up.insert(replaced);
-                let _ = session.ask(Method::CloseProducer, payload).await;
-                // A host may have stopped it meanwhile: then it does not come back by itself.
-                if !session.known.borrow().published.contains_key(&source) {
-                    return Err(unavailable());
-                }
+                session.give_up(source, replaced).await?;
             }
             let mut payload =
                 json!({ "transport": transport, "source": source, "rtpParameters": sent });

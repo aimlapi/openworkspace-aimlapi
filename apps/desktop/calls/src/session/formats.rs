@@ -11,7 +11,7 @@ impl Inner {
         self.step(|inner| async move { inner.convert().await });
     }
 
-    /// Sends every picture again whose format the call no longer shares.
+    /// Sends every picture again whose format the call no longer shares, and those that are still to be sent again.
     pub(super) async fn convert(self: &Rc<Self>) {
         let Some(device) = &self.options.device else {
             return;
@@ -24,9 +24,13 @@ impl Inner {
             };
             // Sent again it would be no better where this device has none of them.
             let able = known.formats.iter().any(|format| device.sends(format));
-            let ready = able && known.channel.is_some() && known.send.is_some();
+            let ready = known.channel.is_some() && known.send.is_some();
             let pictures = known.published.iter().filter(|(source, local)| {
-                ready && source.kind() == Kind::Video && !shared(&local.device.format())
+                let picture = ready && source.kind() == Kind::Video;
+                // A camera that ended is about to be replaced, and looks here again then.
+                let runs = !local.track.borrow().ended();
+                let strange = able && !shared(&local.device.format());
+                picture && runs && (local.closed.get() || strange)
             });
             pictures
                 .map(|(source, local)| (*source, local.clone()))
@@ -45,31 +49,91 @@ impl Inner {
                 return;
             }
             // A device has one producer of a source: the old one is closed right before the new one is asked for.
-            let old = local.producer.borrow().clone();
-            known.replaced.insert(source, old);
+            if !local.closed.get() {
+                let old = local.producer.borrow().clone();
+                known.replaced.insert(source, old);
+            }
             known.channel.as_ref().map(|channel| channel.number)
         };
-        let track = local.track.borrow().clone();
-        let made = self.produce(source, track, local.paused.get()).await;
+        let (track, before) = (local.track.borrow().clone(), local.device.format());
+        let made = self.produce(source, track, local.paused.get(), Some(before));
+        let made = made.await;
         let mut known = self.known.borrow_mut();
-        let closed = known.replaced.remove(&source).is_none();
-        if made.is_err() && !closed {
+        let asked = known.replaced.remove(&source).is_none();
+        if made.is_err() && !asked {
             // Nothing was asked of the server: the old one goes on for whoever can show it.
             return;
         }
         let still = known.published.get(&source);
-        if made.is_err() && still.is_some_and(|still| Rc::ptr_eq(still, local)) {
+        let still = still.is_some_and(|still| Rc::ptr_eq(still, local));
+        let mut again = None;
+        if let Some(trouble) = made.err().filter(|_| still) {
             let same = known.channel.as_ref().map(|channel| channel.number) == number;
-            if same && known.send.is_some() {
-                known.published.remove(&source);
-                known.stopped.insert(source, "failed".into());
-            } else {
+            let tries = local.tries.get();
+            if !same || known.send.is_none() {
                 // The connection was lost on the way. The track is kept and published when it is set up again.
                 known.unfinished = true;
+            } else if trouble.passes() && tries < RETRIES.len() {
+                local.tries.set(tries + 1);
+                again = Some(RETRIES[tries]);
+            } else {
+                let stopped = trouble.because("stopped");
+                let why = if stopped { "policy" } else { "failed" };
+                known.published.remove(&source);
+                known.stopped.insert(source, why.into());
             }
         }
         drop(known);
-        local.device.close();
+        if !local.closed.replace(true) {
+            local.device.close();
+        }
+        if let Some(wait) = again {
+            let inner = Rc::downgrade(self);
+            self.turns.after(wait, move || {
+                if let Some(inner) = inner.upgrade() {
+                    inner.step(|inner| async move { inner.convert().await });
+                }
+            });
+        }
         self.changed();
+    }
+
+    /// Closes this device's own producer right before another one of the same track takes its place. Its end is waited
+    /// for, and not only the answer: a host may have stopped it in that moment, and that is not undone here.
+    pub(super) async fn give_up(
+        self: &Rc<Self>,
+        source: Source,
+        producer: String,
+    ) -> Result<(), Trouble> {
+        let told = {
+            let mut known = self.known.borrow_mut();
+            let (tell, told) = oneshot::channel();
+            // One the server never told of ends without a word as well.
+            if known.producers.iter().any(|it| it.id == producer) {
+                known.ending.insert(producer.clone(), tell);
+            }
+            known.given_up.insert(producer.clone());
+            told
+        };
+        let payload = json!({ "producer": producer });
+        let closed = self.ask(Method::CloseProducer, payload).await;
+        if closed.is_ok() {
+            let (inner, late) = (Rc::downgrade(self), producer.clone());
+            let timer = self.turns.after(END_WAIT, move || {
+                if let Some(inner) = inner.upgrade() {
+                    inner.known.borrow_mut().ending.remove(&late);
+                }
+            });
+            let _ = told.await;
+            self.turns.stop(timer);
+        }
+        let mut known = self.known.borrow_mut();
+        known.ending.remove(&producer);
+        closed?;
+        if known.published.contains_key(&source) {
+            Ok(())
+        } else {
+            Err(unavailable())
+        }
     }
 }
