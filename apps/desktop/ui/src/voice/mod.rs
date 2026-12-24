@@ -15,6 +15,7 @@ mod wav;
 pub use dictation::{Dictated, Dictation};
 pub use player::{Player, silence};
 pub use recorder::{Recorded, Recorder};
+pub use wav::level;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use futures_channel::oneshot;
@@ -130,7 +131,8 @@ impl Global for Used {}
 pub fn use_sound(sound: Arc<dyn Sound>, cx: &mut App) {
     cx.set_global(Used(sound));
 }
-fn sound(cx: &App) -> Option<Arc<dyn Sound>> {
+/// The devices, for who listens or speaks without a [`Recorder`] or a [`Player`].
+pub fn sound(cx: &App) -> Option<Arc<dyn Sound>> {
     let used = cx.try_global::<Used>().map(|used| used.0.clone());
     #[cfg(feature = "testing")]
     let used = used.or_else(|| Some(Arc::new(pretended::Pretended::default())));
