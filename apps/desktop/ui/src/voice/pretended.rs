@@ -8,13 +8,24 @@ use std::{
     time::Instant,
 };
 
-#[derive(Default)]
 pub struct Pretended {
     mute: Option<Mute>,
     /// The microphone goes away after this long.
     goes: Option<Duration>,
     /// Whether the person hums now. Without it they always do.
     hums: Option<Arc<AtomicBool>>,
+    /// How many times longer a recording takes here than it is.
+    slow: u32,
+}
+impl Default for Pretended {
+    fn default() -> Self {
+        Self {
+            mute: None,
+            goes: None,
+            hums: None,
+            slow: 1,
+        }
+    }
 }
 impl Pretended {
     pub fn without(mute: Mute) -> Self {
@@ -38,6 +49,11 @@ impl Pretended {
             hums,
             ..Self::default()
         }
+    }
+    /// Plays this many times slower, so that there is time to do something meanwhile, even on a busy computer.
+    pub fn slowly(mut self, slow: u32) -> Self {
+        self.slow = slow;
+        self
     }
 }
 
@@ -87,15 +103,25 @@ impl Sound for Pretended {
     }
 
     fn play(&self, sound: Arc<Samples>, from: Duration) -> Opened<Box<dyn Playing>> {
-        struct Clock(Instant, Duration, Duration);
+        struct Clock {
+            began: Instant,
+            slow: u32,
+            from: Duration,
+            length: Duration,
+        }
         impl Playing for Clock {
             fn at(&self) -> Option<Duration> {
-                let at = self.0.elapsed() + self.1;
-                (at < self.2).then_some(at)
+                let at = self.began.elapsed() / self.slow + self.from;
+                (at < self.length).then_some(at)
             }
         }
         let (answer, opened) = oneshot::channel();
-        let playing: Box<dyn Playing> = Box::new(Clock(Instant::now(), from, sound.length()));
+        let playing: Box<dyn Playing> = Box::new(Clock {
+            began: Instant::now(),
+            slow: self.slow,
+            from,
+            length: sound.length(),
+        });
         let _ = answer.send(match self.mute.clone() {
             Some(Mute::Missing) => Err(Mute::Missing),
             _ => Ok(playing),
