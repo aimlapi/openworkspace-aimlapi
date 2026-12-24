@@ -3567,7 +3567,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
   async function syncReporting(
     context: ExecutionContext,
     input: { templateId: string; baseFileId?: string; tableId?: string; tableName?: string },
-  ): Promise<BaseReportingSyncResult> {
+  ): Promise<Omit<BaseReportingSyncResult, "recordIdByExternalKey">> {
     const template = await repository.getTemplate(context.workspace, input.templateId);
     if (!template) throw new WorkspaceError("not_found", await message(context, "approvals.error.templateMissing"));
     const isTemplateAdmin = template.templateAdminIds.includes(context.actor.id);
@@ -3635,7 +3635,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       };
     });
 
-    const result = await basePort.syncApprovalRecords(context, {
+    const { recordIdByExternalKey, ...result } = await basePort.syncApprovalRecords(context, {
       fileId,
       ...(input.tableId || template.reportingBaseTableId ? { tableId: input.tableId ?? template.reportingBaseTableId! } : {}),
       tableName: input.tableName ?? `${template.name} Report`,
@@ -3644,32 +3644,38 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       lockReadOnly: true,
     });
 
+    // Writing the table takes a while, so the template and the requests are read again: what someone changed meanwhile
+    // stays. Where the report is kept is no edit of the design, so its revision stays too and whoever has the template
+    // open can still save it.
     if (template.reportingBaseFileId !== result.fileId || template.reportingBaseTableId !== result.tableId) {
-      await repository.putTemplate({
-        ...template,
-        reportingBaseFileId: result.fileId,
-        reportingBaseTableId: result.tableId,
-        updatedAt: now(),
+      await repository.atomically(async (store) => {
+        const current = await store.getTemplate(context.workspace, template.id, true);
+        if (current) await store.putTemplate({ ...current, reportingBaseFileId: result.fileId, reportingBaseTableId: result.tableId });
       });
     }
 
     // Persist locked Base record IDs on each synced approval request so live WebSocket collaboration locks survive restarts!
-    if (result.readOnlyLocked && result.recordIdByExternalKey) {
+    if (result.readOnlyLocked && recordIdByExternalKey) {
+      const syncOf = (req: StoredApprovalRequest) =>
+        (req.resolvedChain.reportingSync as Record<string, { tableId: string; recordId: string }> | undefined) ?? {};
       for (const req of reqs) {
-        const recId = result.recordIdByExternalKey[req.id];
+        const recId = recordIdByExternalKey[req.id];
         if (!recId) continue;
-        const prevSync = (req.resolvedChain.reportingSync as Record<string, { tableId: string; recordId: string }> | undefined) ?? {};
-        const existingEntry = prevSync[result.fileId];
+        const existingEntry = syncOf(req)[result.fileId];
         if (existingEntry?.tableId === result.tableId && existingEntry?.recordId === recId) continue;
-        await repository.putRequest({
-          ...req,
-          resolvedChain: {
-            ...req.resolvedChain,
-            reportingSync: {
-              ...prevSync,
-              [result.fileId]: { tableId: result.tableId, recordId: recId },
+        await repository.atomically(async (store) => {
+          const current = await store.getRequest(context.workspace, req.id, "update");
+          if (!current) return;
+          await store.putRequest({
+            ...current,
+            resolvedChain: {
+              ...current.resolvedChain,
+              reportingSync: {
+                ...syncOf(current),
+                [result.fileId]: { tableId: result.tableId, recordId: recId },
+              },
             },
-          },
+          });
         });
       }
     }

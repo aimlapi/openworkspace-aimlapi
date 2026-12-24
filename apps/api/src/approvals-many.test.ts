@@ -106,4 +106,16 @@ for (const engine of ["sqlite", "postgres"] as const) test(`${engine}: a busy wo
     const { items } = await listed({ view: "awaiting_me", kind: "access", limit: 1 }, grace);
     assert.deepEqual(items.map(item => item.subjectRefId), [access.id]);
   });
+
+  await t.test("a template can be saved after its report was written", async () => {
+    const report = await ok<{ id: string }>("office.document.create", { name: "Purchases", kind: "base" }, ada);
+    const { template: { updatedAt } } = await ok<{ template: ApprovalTemplateView }>("approvals.template.get", { id: template.id }, ada);
+    assert.equal(updatedAt, template.updatedAt);
+    const synced = await ok<{ tableId: string; syncedCount: number }>("approvals.reporting.sync", { templateId: template.id, baseFileId: report.id }, ada);
+    const saved = await ok<ApprovalTemplateView>("approvals.template.update", { id: template.id, expectedRevision: updatedAt, description: "Anything above 100" }, ada);
+    assert.deepEqual([saved.reportingBaseFileId, saved.reportingBaseTableId], [report.id, synced.tableId]);
+    // Another administrator's edit since then is still refused.
+    const stale = await api.capability("approvals.template.update", { id: template.id, expectedRevision: updatedAt, description: "Another" }, ada);
+    assert.equal(stale.status, 409, JSON.stringify(stale.body));
+  });
 });
