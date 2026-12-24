@@ -86,6 +86,12 @@ fn reach(tour: &mut Tour, name: &str) {
         if tour.sees(name) {
             return;
         }
+        // A card shows its first lines, and the rest when asked.
+        for more in ["pending-more", "agenda-more"] {
+            if at % 3 == 0 && tour.sees(more) {
+                tour.click(more);
+            }
+        }
         let back = at % 12 == 0;
         tour.scroll("overview", if back { -3000. } else { 200. });
         tour.pass(Duration::from_millis(200));

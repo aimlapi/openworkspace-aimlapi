@@ -3,17 +3,56 @@
 use crate::{
     data::Row,
     overview::Overview,
-    rows::{aside, card, copy, head, line, note},
+    rows::{aside, card, copy, foot, head, line, note},
 };
-use gpui::{App, Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
+use gpui::{
+    App, Bounds, Context, Div, FontWeight, Hsla, PathBuilder, Pixels, Role, SharedString, Stateful,
+    Window, canvas, div, point, prelude::*, px,
+};
 use gpui_component::{button::ButtonVariants, menu::DropdownMenu};
 use ows_ui::{
-    Loaded, Named, Paints, When, Words, open_link,
+    Loaded, Named, Paints, When, Words,
+    look::over,
+    open_link,
     parts::{
         column, glyph, icon_button, menu_item, quiet, row, small_button, symbol, waiting_rows,
     },
     people::person,
+    pieces::{app_color, ink_of, soft_tile},
 };
+
+/// How much of the week is shown at first.
+pub const AGENDA: usize = 6;
+
+/// What holds a whole day, what is met about by video, and what else is on have a color each.
+fn sort_of(row: &Row) -> Hsla {
+    app_color(match (&row.meeting, row.end) {
+        (Some(_), _) => "meet",
+        (None, None) => "sites",
+        _ => "calendar",
+    })
+}
+/// Rings that run out from the corner of a card.
+fn circles(bounds: Bounds<Pixels>, color: Hsla, window: &mut Window) {
+    const STEPS: usize = 40;
+    let middle = point(bounds.right() - px(8.), bounds.top() + px(4.));
+    for ring in 1..8 {
+        let far = 18. * ring as f32;
+        let mut path = PathBuilder::stroke(px(1.));
+        for step in 0..=STEPS {
+            let turn = std::f32::consts::TAU * step as f32 / STEPS as f32;
+            let at = middle + point(px(far * turn.cos()), px(far * turn.sin()));
+            if step == 0 {
+                path.move_to(at);
+            } else {
+                path.line_to(at);
+            }
+        }
+        if let Ok(path) = path.build() {
+            window.paint_path(path, color);
+        }
+    }
+}
 
 /// When something is: its day, or its hours with the day.
 pub fn when(start: i64, end: Option<i64>, cx: &App) -> String {
@@ -59,37 +98,44 @@ impl Overview {
                 .tab_index(0)
                 .flex_1()
                 .items_center()
-                .py(px(6.))
+                .pt(px(4.))
+                .pb(px(6.))
                 .gap(px(2.))
-                .rounded(px(8.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .bg(paint.surface_container_low)
                 .cursor_pointer()
-                .hover(|one| one.bg(paint.surface_container))
-                .focus_visible(|one| one.border_1().border_color(paint.focus_ring))
+                .hover(|one| one.bg(paint.surface_container_high))
+                .focus_visible(|one| one.border_color(paint.focus_ring))
                 .when(on, |one| {
-                    one.bg(paint.secondary_container)
-                        .text_color(paint.on_secondary_container)
+                    one.bg(paint.primary_container)
+                        .text_color(paint.on_primary_container)
                 })
                 .child(
-                    div()
-                        .text_size(px(11.))
-                        .child(cx.clock().weekday(day.weekday(), true)),
+                    quiet(cx.clock().weekday(day.weekday(), true), cx)
+                        .when(on, |one| one.text_color(paint.on_primary_container)),
                 )
                 .child(
-                    div()
-                        .text_size(px(15.))
+                    row()
+                        .justify_center()
+                        .size(px(24.))
+                        .rounded_full()
                         .font_weight(FontWeight::MEDIUM)
-                        .when(is_today && !on, |day| day.text_color(paint.primary))
+                        .when(is_today, |day| {
+                            day.bg(paint.primary).text_color(paint.on_primary)
+                        })
                         .child(day.day().to_string()),
                 )
                 .child(
                     div()
-                        .size(px(5.))
+                        .size(px(4.))
                         .rounded_full()
                         .when(busy, |dot| dot.bg(paint.primary)),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.day = (!on).then_some(day);
-                    this.agenda_limit = 12;
+                    this.agenda_limit = AGENDA;
                     cx.notify();
                 }))
                 .named(format!("ahead {day}"))
@@ -112,8 +158,17 @@ impl Overview {
                     None => cx.clock().date(start),
                 };
                 line(("event", at), &row.link, cx)
-                    .min_h(px(36.))
-                    .child(aside(when, false, cx).w(px(112.)))
+                    .min_h(px(32.))
+                    .gap(px(8.))
+                    .child(aside(when, false, cx).w(px(92.)))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(3.))
+                            .h(px(16.))
+                            .rounded_full()
+                            .bg(ink_of(sort_of(row), cx)),
+                    )
                     .child(copy(self.title_of(row, cx), None, cx))
                     .named(format!("next {}", row.title))
             })
@@ -159,42 +214,51 @@ impl Overview {
                 Loaded::Waiting => card.child(waiting_rows(3)),
                 Loaded::Failed(_) => card.child(note(cx.text("workbench.unavailable"), cx)),
                 Loaded::Ready(_) => card
-                    .child(row().w_full().gap(px(2.)).children(days))
+                    .child(row().w_full().gap(px(4.)).children(days))
                     .children(shown.is_empty().then(|| {
                         let said = if chosen.is_some() {
                             "workbench.noDay"
                         } else {
                             "workbench.empty.calendar"
                         };
-                        row()
-                            .gap(px(8.))
-                            .child(symbol("schedule").size(px(18.)))
-                            .child(note(cx.text(said), cx))
+                        column()
+                            .flex_1()
+                            .items_center()
+                            .justify_center()
+                            .py(px(24.))
+                            .gap(px(12.))
+                            .child(soft_tile("schedule", paint.primary, 44., cx))
+                            .child(note(cx.text(said), cx).text_center())
                             .relative()
                             .named("free")
                     }))
                     .children(first)
-                    .children(rest)
-                    .children(left.then(|| {
-                        small_button("agenda-more")
-                            .ghost()
-                            .label(cx.text("workbench.loadMore"))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.agenda_limit += 12;
-                                cx.notify();
+                    .child(column().children(rest))
+                    .child(
+                        foot()
+                            .justify_start()
+                            .ml(px(-10.))
+                            .children(left.then(|| {
+                                small_button("agenda-more")
+                                    .ghost()
+                                    .label(cx.text("workbench.loadMore"))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.agenda_limit += 12;
+                                        cx.notify();
+                                    }))
+                                    .named("agenda-more")
                             }))
-                            .named("agenda-more")
-                    }))
-                    .children(chosen.map(|_| {
-                        small_button("show-week")
-                            .ghost()
-                            .label(cx.text("workbench.showWeek"))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.day = None;
-                                cx.notify();
-                            }))
-                            .named("show-week")
-                    })),
+                            .children(chosen.map(|_| {
+                                small_button("show-week")
+                                    .ghost()
+                                    .label(cx.text("workbench.showWeek"))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.day = None;
+                                        cx.notify();
+                                    }))
+                                    .named("show-week")
+                            })),
+                    ),
             })
     }
 
@@ -226,12 +290,29 @@ impl Overview {
             .then(|| cx.text_with("workbench.guests", &[("count", guests.len().into())]));
         let to = next.link.clone();
         let title = self.title_of(next, cx);
+        let (ground, ink) = (paint.primary_container, paint.on_primary_container);
+        let rings = over(paint.primary, 0.12, ground);
         column()
+            .relative()
+            .flex_none()
             .w_full()
             .p(px(12.))
             .gap(px(8.))
             .rounded(px(8.))
-            .bg(paint.surface_container)
+            .overflow_hidden()
+            .bg(ground)
+            .text_color(ink)
+            .child(
+                canvas(
+                    |_, _, _| {},
+                    move |bounds, _, window, _| circles(bounds, rings, window),
+                )
+                .absolute()
+                .top_0()
+                .right_0()
+                .h_full()
+                .w(px(160.)),
+            )
             .child(
                 column()
                     .id("next")
@@ -239,6 +320,7 @@ impl Overview {
                     .relative()
                     .tab_index(0)
                     .gap(px(4.))
+                    .rounded(px(6.))
                     .cursor_pointer()
                     .focus_visible(|one| one.border_1().border_color(paint.focus_ring))
                     .on_click(move |_, window, cx| open_link(&to, window, cx))
@@ -246,19 +328,28 @@ impl Overview {
                         row()
                             .gap(px(6.))
                             .text_size(px(12.))
-                            .text_color(paint.on_surface_variant)
-                            .child(symbol("schedule").size(px(15.)))
+                            .line_height(px(18.))
+                            .child(symbol("schedule").size(px(16.)))
                             .child(when(next.at.unwrap_or_default(), next.end, cx)),
                     )
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(16.))
+                            .line_height(px(22.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(title),
+                    )
                     .named(format!("next {}", next.title)),
             )
             .child(
                 row()
+                    .relative()
                     .gap(px(6.))
                     .children(faces)
                     .child(
                         quiet(who.unwrap_or_else(|| next.detail.clone().into()), cx)
+                            .text_color(ink)
                             .flex_1()
                             .min_w_0()
                             .truncate(),
@@ -272,7 +363,11 @@ impl Overview {
                             .named("join")
                             .into_any_element(),
                         None => {
-                            crate::rows::link("details", cx.text("workbench.details"), &next.link)
+                            let to = next.link.clone();
+                            small_button("details")
+                                .primary()
+                                .label(cx.text("workbench.details"))
+                                .on_click(move |_, window, cx| open_link(&to, window, cx))
                                 .named("details")
                                 .into_any_element()
                         }
@@ -290,26 +385,23 @@ impl Overview {
             return None;
         }
         let share = meetings as f32 / (meetings + focus) as f32;
-        let one = |label: &str, minutes: i64, color: gpui::Hsla| {
+        let one = |label: &str, minutes: i64, color: Hsla| {
             row()
-                .gap(px(7.))
-                .child(div().size(px(7.)).rounded_full().bg(color))
-                .child(div().flex_1().child(cx.text(label)))
+                .gap(px(8.))
+                .child(div().size(px(8.)).rounded_full().bg(color))
+                .child(div().flex_1().min_w_0().truncate().child(cx.text(label)))
                 .child(
                     div()
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .font_weight(FontWeight::MEDIUM)
                         .child(length(minutes, cx)),
                 )
         };
-        let (busy, own) = (
-            paint.primary,
-            crate::rows::tone(crate::activity::Kind::Calendar, cx),
-        );
+        let (busy, own) = (paint.primary, paint.success);
         let range = &self.range;
         Some(
             card("time", cx)
                 .child(head(cx.text("workbench.periodTime"), None, cx))
-                .child(quiet(cx.clock().dates(range.first(), range.last()), cx).text_size(px(12.)))
+                .child(quiet(cx.clock().dates(range.first(), range.last()), cx).mt(px(-8.)))
                 .child(one("workbench.meetingTime", meetings, busy))
                 .child(one("workbench.focusTime", focus, own))
                 .child(

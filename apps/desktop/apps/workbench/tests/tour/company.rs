@@ -69,7 +69,7 @@ fn others(look: (&str, Language)) {
     let made = call(&ada, "organization.group.create", json!({ "name": group }));
 
     let (told, waits) = (format!("message {room}"), format!("pending {request}"));
-    tour.wait(&waits);
+    reach(tour, &waits);
     tour.shot("approval");
     tour.click(&waits);
     assert!(led(tour).contains("#/approvals"));

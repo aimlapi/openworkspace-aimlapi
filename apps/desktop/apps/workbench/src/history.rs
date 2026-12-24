@@ -8,7 +8,7 @@ use crate::{
     overview::Overview,
     period::Period,
     report,
-    rows::{arrow, aside, card, copy, head, line, mark, note, tab, tag, tone},
+    rows::{arrow, aside, card, copy, head, line, note, tag, tone},
 };
 use gpui::{AnyElement, Context, Div, Role, SharedString, Stateful, div, prelude::*, px};
 use gpui_component::{
@@ -21,6 +21,7 @@ use ows_ui::{
     Named, Paints, When, Words, Workspace,
     parts::{column, glyph, quiet, row, small_button, symbol, tiny_button, waiting_rows},
     people::person,
+    pieces::{filter, ink_of, soft_tile},
     texts::grouped,
 };
 use std::collections::BTreeMap;
@@ -70,12 +71,12 @@ impl Overview {
                 let id = kind.map_or("all", Kind::id);
                 let dot = kind.map(|kind| {
                     div()
-                        .size(px(7.))
+                        .size(px(8.))
                         .rounded_full()
-                        .bg(tone(kind, cx))
+                        .bg(ink_of(tone(kind), cx))
                         .into_any_element()
                 });
-                tab(
+                filter(
                     id,
                     cx.text(&format!("workbench.feed.{id}")),
                     self.feed.kind == kind,
@@ -96,7 +97,7 @@ impl Overview {
         card("history", cx)
             .child(self.mark_history())
             .child(head(cx.text("workbench.updates"), None, cx))
-            .child(row().flex_wrap().gap(px(4.)).children(tabs))
+            .child(row().flex_wrap().gap(px(8.)).children(tabs))
             .child(self.draw_feed(Which::Board, cx))
     }
 
@@ -111,7 +112,7 @@ impl Overview {
                 .relative()
                 .tab_index(0)
                 .max_w(px(280.))
-                .h(px(26.))
+                .h(px(24.))
                 .px(px(10.))
                 .gap(px(6.))
                 .rounded_full()
@@ -120,7 +121,7 @@ impl Overview {
                 .hover(|one| one.bg(paint.surface_container_high))
                 .focus_visible(|one| one.border_1().border_color(paint.focus_ring))
                 .text_size(px(12.))
-                .child(symbol("folder").size(px(14.)).flex_none())
+                .child(symbol("folder").size(px(16.)).flex_none())
         };
         if let Some(link) = &feed.project {
             let project = all.iter().find(|project| project.link == *link)?;
@@ -129,7 +130,7 @@ impl Overview {
                     shortcut("project-off".into())
                         .child(div().min_w_0().truncate().child(project.title.clone()))
                         .child(quiet(cx.text("workbench.clearFilter"), cx).flex_none())
-                        .child(symbol("close").size(px(14.)).flex_none())
+                        .child(symbol("close").size(px(16.)).flex_none())
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.feed.project = None;
                             cx.notify();
@@ -147,7 +148,7 @@ impl Overview {
             row()
                 .flex_wrap()
                 .gap(px(6.))
-                .child(quiet(cx.text("workbench.related"), cx).text_size(px(12.)))
+                .child(quiet(cx.text("workbench.related"), cx))
                 .children(some.into_iter().map(|(at, of)| {
                     let project = &all[*at];
                     let link = project.link.clone();
@@ -284,7 +285,7 @@ impl Overview {
                 (found.is_empty() && !loading && !partial)
                     .then(|| self.draw_quiet(which, nothing, active.is_some(), cx)),
             )
-            .children(rows)
+            .child(column().children(rows))
             .child(
                 row()
                     .gap(px(8.))
@@ -300,18 +301,16 @@ impl Overview {
         chosen: Option<&str>,
         cx: &mut Context<Self>,
     ) -> Div {
-        let paint = cx.paint();
         let sorts = sorts.iter().map(|(sort, count)| {
-            let (icon, color) = look(sort);
+            let (icon, color) = look(sort, cx);
             let on = chosen == Some(*sort);
             let name = cx.text(&format!("workbench.sort.{}", known_sort(sort)));
             let sort = (*sort).to_owned();
             let named = format!("sort {sort}");
-            tab(SharedString::from(named.clone()), name, on, cx)
-                .border_1()
-                .border_color(paint.outline_variant)
-                .child(symbol(icon).size(px(15.)).text_color(color))
-                .child(quiet(grouped(*count as i64), cx).text_size(px(12.)))
+            filter(SharedString::from(named.clone()), "", on, cx)
+                .child(symbol(icon).size(px(16.)).text_color(ink_of(color, cx)))
+                .child(name)
+                .child(quiet(grouped(*count as i64), cx))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let sort = sort.clone();
                     this.change_feed(which, |feed| {
@@ -328,7 +327,7 @@ impl Overview {
         });
         row()
             .flex_wrap()
-            .gap(px(6.))
+            .gap(px(8.))
             .children(sorts.collect::<Vec<_>>())
     }
 
@@ -359,7 +358,7 @@ impl Overview {
         row()
             .flex_wrap()
             .gap(px(8.))
-            .children((count > 0).then(|| quiet(said, cx).text_size(px(12.))))
+            .children((count > 0).then(|| quiet(said, cx)))
             .children(narrowed.then(|| {
                 tiny_button("whole")
                     .ghost()
@@ -415,7 +414,7 @@ impl Overview {
             .gap(px(12.))
             .p(px(16.))
             .rounded(px(8.))
-            .bg(paint.surface_container)
+            .bg(paint.surface_container_low)
             .child(copy(cx.text(title), hint, cx))
             .children(last_week.then(|| {
                 small_button("review-last")
@@ -464,13 +463,13 @@ impl Overview {
         let in_panel = which == Which::Panel;
         let face: AnyElement = match (&record.file, &record.who) {
             (Some(sort), _) => {
-                let (icon, color) = look(sort);
-                mark(icon, color, 30.).into_any_element()
+                let (icon, color) = look(sort, cx);
+                soft_tile(icon, color, 28., cx).into_any_element()
             }
             (None, Some(who)) => {
-                person(&who.id, who.name.clone(), None, 30., cx).into_any_element()
+                person(&who.id, who.name.clone(), None, 28., cx).into_any_element()
             }
-            _ => mark(kind.icon(), tone(kind, cx), 30.).into_any_element(),
+            _ => soft_tile(kind.icon(), tone(kind), 28., cx).into_any_element(),
         };
         let all = self.data.projects.ready().map_or(&[][..], |all| all);
         let project = self.feed.project.is_none().then(|| {
@@ -502,12 +501,12 @@ impl Overview {
             &record.link,
             cx,
         )
-        .min_h(px(52.))
+        .min_h(px(48.))
         .child(face)
         .children(record.unread.then(|| {
             div()
                 .flex_none()
-                .size(px(7.))
+                .size(px(8.))
                 .rounded_full()
                 .bg(paint.primary)
         }))
@@ -516,17 +515,17 @@ impl Overview {
             row()
                 .flex_none()
                 .max_w(px(200.))
-                .gap(px(5.))
-                .px(px(7.))
-                .h(px(22.))
-                .rounded(px(5.))
+                .gap(px(4.))
+                .px(px(8.))
+                .h(px(20.))
+                .rounded(px(4.))
                 .bg(paint.surface_container)
                 .text_size(px(12.))
                 .text_color(paint.on_surface_variant)
-                .child(symbol("folder").size(px(13.)).flex_none())
+                .child(symbol("folder").size(px(14.)).flex_none())
                 .child(div().min_w_0().truncate().child(project))
         }))
-        .children(reopened.then(|| tag(cx.text("workbench.reopened"), tone(Kind::Tasks, cx), cx)))
+        .children(reopened.then(|| tag(cx.text("workbench.reopened"), tone(Kind::Tasks), cx)))
         .children((!timed).then(|| aside(cx.short(record.at), false, cx)))
         .children(in_panel.then(|| arrow(cx)))
         .named(name)
@@ -563,7 +562,7 @@ impl Overview {
                 .flex_1()
                 .justify_end()
                 .gap(px(8.))
-                .children(count.map(|count| quiet(count, cx).text_size(px(12.))))
+                .children(count.map(|count| quiet(count, cx)))
                 .child(
                     div().relative().named("reports").child(
                         small_button("reports")

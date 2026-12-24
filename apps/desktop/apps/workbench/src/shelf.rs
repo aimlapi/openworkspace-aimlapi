@@ -2,9 +2,10 @@
 
 use crate::{
     activity::Kind,
+    cover::drawn,
     data::Row,
     file::{File, look, recent},
-    overview::Overview,
+    overview::{Overview, WIDE},
     report::counted,
     rows::{card, head, tone},
 };
@@ -17,20 +18,28 @@ use ows_client::transfer::{self, Destination};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, files, open, open_link,
     parts::{
-        column, glyph, icon_button, menu_item, quiet, row, small_button, symbol, toast_problem,
+        column, icon_button, lifted, menu_item, quiet, row, small_button, symbol, toast_problem,
         waiting_rows,
     },
     picture::picture,
+    pieces::ink_of,
 };
 use std::collections::HashMap;
 
-/// How many covers stand side by side.
-const COVERS: usize = 3;
+/// How wide a cover is at least. As many as fit stand side by side.
+const COVER: f32 = 190.;
 
 impl Overview {
     pub(crate) fn draw_files(&self, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let all = self.data.files.ready().map_or(&[][..], |files| files);
-        let opened = recent(all, COVERS);
+        // The board's third column is beside the files in a wide window.
+        let width = window.viewport_size().width.as_f32();
+        let width = if width >= WIDE {
+            width * 0.62
+        } else {
+            width - 120.
+        };
+        let opened = recent(all, ((width / COVER) as usize).clamp(3, 6));
         let covers: Vec<_> = opened
             .iter()
             .map(|file| self.draw_cover(file, window, cx))
@@ -59,7 +68,7 @@ impl Overview {
                 Loaded::Ready(_) if none => card.child(self.draw_way(
                     "to-drive",
                     "description",
-                    tone(Kind::Drive, cx),
+                    tone(Kind::Drive),
                     [
                         cx.text("workbench.openDrive"),
                         cx.text("workbench.empty.drive"),
@@ -67,7 +76,9 @@ impl Overview {
                     "#/files",
                     cx,
                 )),
-                Loaded::Ready(_) => card.child(row().w_full().gap(px(12.)).children(covers)),
+                Loaded::Ready(_) => {
+                    card.child(row().w_full().items_start().gap(px(12.)).children(covers))
+                }
             })
     }
 
@@ -78,7 +89,7 @@ impl Overview {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let paint = cx.paint();
-        let (icon, color) = look(file.sort());
+        let (icon, color) = look(file.sort(), cx);
         let cover = file.cover().and_then(|path| picture(&path, window, cx));
         let to = file.link();
         let opened = file.opened_at.map(|at| cx.short(at as i64));
@@ -86,39 +97,54 @@ impl Overview {
             .id(SharedString::from(file.id.clone()))
             .role(Role::Link)
             .aria_label(file.name.clone())
+            .group("cover")
             .relative()
             .tab_index(0)
             .flex_1()
             .min_w_0()
             .gap(px(8.))
-            .p(px(10.))
             .rounded(px(8.))
-            .border_1()
-            .border_color(paint.outline_variant)
             .cursor_pointer()
-            .hover(|one| one.bg(paint.surface_container))
-            .focus_visible(|one| one.border_color(paint.focus_ring))
+            .focus_visible(|one| one.bg(paint.state_hover))
             .on_click(move |_, window, cx| open_link(&to, window, cx))
             .child(
-                row()
-                    .gap(px(7.))
-                    .child(symbol(icon).size(px(17.)).flex_none().text_color(color))
-                    .child(div().min_w_0().truncate().child(file.name.clone())),
+                div()
+                    .h(px(120.))
+                    .w_full()
+                    .rounded(px(8.))
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(paint.outline_variant)
+                    .group_hover("cover", |place| {
+                        place.border_color(paint.primary).shadow(lifted())
+                    })
+                    .map(|place| match cover {
+                        Some(cover) => place.child(cover.size_full().object_fit(ObjectFit::Cover)),
+                        None => {
+                            let words = file.preview.as_deref();
+                            place.child(drawn(file.sort(), &file.name, words, (icon, color), cx))
+                        }
+                    }),
             )
             .child(
                 row()
-                    .h(px(104.))
-                    .w_full()
-                    .justify_center()
-                    .rounded(px(6.))
-                    .overflow_hidden()
-                    .bg(paint.surface_container)
-                    .map(|place| match cover {
-                        Some(cover) => place.child(cover.size_full().object_fit(ObjectFit::Cover)),
-                        None => place.child(symbol(icon).size(px(38.)).text_color(color)),
-                    }),
+                    .gap(px(8.))
+                    .child(
+                        symbol(icon)
+                            .size(px(18.))
+                            .flex_none()
+                            .text_color(ink_of(color, cx)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(file.name.clone()),
+                    )
+                    .children(opened.map(|opened| quiet(opened, cx).flex_none())),
             )
-            .children(opened.map(|opened| quiet(opened, cx).text_size(px(12.))))
             .named(format!("recent {}", file.name))
     }
 
@@ -202,13 +228,19 @@ impl Overview {
         div().relative().named(name).child(
             Popover::new(name)
                 .anchor(gpui::Anchor::TopRight)
-                .trigger(small_button(name).ghost().label(format!("{label} {count}")))
+                .trigger(
+                    small_button(name)
+                        .ghost()
+                        .text_color(cx.paint().on_surface_variant)
+                        .label(format!("{label} {count}")),
+                )
                 .content(move |_, _, cx| {
                     let paint = cx.paint();
                     let lines = rows.iter().enumerate().map(|(at, (title, to, when))| {
                         let name = format!("{name} {title}");
                         crate::rows::line(("made", at), to, cx)
-                            .min_h(px(34.))
+                            .mx_0()
+                            .min_h(px(32.))
                             .child(div().flex_1().min_w_0().truncate().child(title.clone()))
                             .child(crate::rows::aside(when.clone(), false, cx))
                             .named(name)
@@ -216,11 +248,17 @@ impl Overview {
                     column()
                         .w(px(340.))
                         .p(px(12.))
-                        .gap(px(6.))
+                        .gap(px(4.))
                         .text_color(paint.on_surface)
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child(label.clone()))
+                        .child(
+                            div()
+                                .text_size(px(15.))
+                                .line_height(px(22.))
+                                .font_weight(FontWeight::BOLD)
+                                .child(label.clone()),
+                        )
                         .child(quiet(said.clone(), cx))
-                        .child(quiet(dates.clone(), cx).text_size(px(12.)))
+                        .child(quiet(dates.clone(), cx))
                         .child(
                             column()
                                 .id("made")
@@ -228,7 +266,12 @@ impl Overview {
                                 .overflow_y_scroll()
                                 .children(lines.collect::<Vec<_>>()),
                         )
-                        .child(row().child(crate::rows::link("counter-all", all.clone(), to)))
+                        .child(row().justify_end().child(crate::rows::way(
+                            "counter-all",
+                            all.clone(),
+                            to,
+                            cx,
+                        )))
                         .relative()
                         .named(format!("{name}-list"))
                 }),
@@ -260,12 +303,8 @@ impl Overview {
         let this = cx.entity();
         Some(
             div().relative().named("new-file").child(
-                small_button("new-file")
-                    .ghost()
-                    .icon(glyph("add"))
+                icon_button("new-file", "add", cx.text("workbench.newFile"))
                     .loading(self.making)
-                    .accessibility_label(cx.text("workbench.newFile"))
-                    .tooltip(cx.text("workbench.newFile"))
                     .dropdown_menu(move |menu, _, _| {
                         kinds.iter().fold(menu, |menu, (kind, name, icon, label)| {
                             let (this, kind) = (this.clone(), *kind);

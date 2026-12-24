@@ -2,6 +2,7 @@
 //! they answer for. The page's app is `modules/workbench/client/Workbench.tsx`.
 
 mod activity;
+mod cover;
 mod data;
 mod duties;
 mod file;
@@ -116,6 +117,7 @@ mod tests {
                 include_str!("piles.rs"),
                 include_str!("projects.rs"),
                 include_str!("report.rs"),
+                include_str!("rows.rs"),
                 include_str!("search.rs"),
                 include_str!("shelf.rs"),
                 include_str!("tasks.rs"),

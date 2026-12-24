@@ -3,14 +3,15 @@
 use crate::{
     activity::{Kind, Record},
     overview::Overview,
-    rows::{card, copy, head, line, note, tab},
+    rows::{card, copy, head, line, note},
 };
-use gpui::{Context, Div, SharedString, Stateful, div, prelude::*, px};
+use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
 use gpui_component::menu::DropdownMenu;
 use ows_ui::{
     Loaded, Named, Paints, When, Words, open_link,
-    parts::{column, icon_button, menu_item, row, waiting_rows},
+    parts::{column, icon_button, menu_item, quiet, row, waiting_rows},
     people::person,
+    pieces::{segment, segments},
     route::encode,
 };
 
@@ -51,7 +52,7 @@ impl Overview {
             .map(|channel| {
                 let id = channel.map_or("all", Kind::id);
                 let label = cx.text(&format!("workbench.inbox.{id}"));
-                tab(id, label, self.channel == channel, cx)
+                segment(id, label, self.channel == channel, cx)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.channel = channel;
                         cx.notify();
@@ -71,13 +72,13 @@ impl Overview {
                 head(cx.text("workbench.contact"), None, cx)
                     .child(self.draw_contact(chat, mail, cx)),
             )
-            .children((!tabs.is_empty()).then(|| row().gap(px(4.)).children(tabs)))
+            .children((!tabs.is_empty()).then(|| row().child(segments(cx).children(tabs))))
             .children(is_out.then(|| note(cx.text("workbench.unavailable"), cx)))
             .children((empty && !is_out && waits).then(|| waiting_rows(3)))
             .children(
                 (empty && !is_out && !waits).then(|| note(cx.text("workbench.contactEmpty"), cx)),
             )
-            .children(rows)
+            .child(column().children(rows))
     }
 
     fn draw_message(&self, at: usize, one: &Record, cx: &Context<Self>) -> Stateful<Div> {
@@ -107,17 +108,19 @@ impl Overview {
         });
         let id = who.map_or("", |who| &who.id);
         line(("message", at), &one.link, cx)
-            .min_h(px(52.))
+            .min_h(px(48.))
             .child(person(id, sender, None, 32., cx))
             .child(copy(first, Some(second), cx))
             .child(
                 column()
                     .flex_none()
                     .items_end()
-                    .text_size(px(12.))
-                    .text_color(paint.on_surface_variant)
-                    .child(cx.short(one.at))
-                    .children(state.map(|state| div().text_color(paint.primary).child(state))),
+                    .child(quiet(cx.short(one.at), cx))
+                    .children(state.map(|state| {
+                        quiet(state, cx)
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(paint.primary)
+                    })),
             )
             .named(name)
     }

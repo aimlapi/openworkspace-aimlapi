@@ -10,6 +10,7 @@ use gpui::{Context, Div, Role, SharedString, div, prelude::*, px, relative};
 use ows_ui::{
     Named, Paints, When, Words,
     parts::{column, row},
+    pieces::ink_of,
     texts::grouped,
 };
 
@@ -59,7 +60,7 @@ impl Overview {
                         div()
                             .w_full()
                             .h(px((PILE * of as f32 / most).max(2.)))
-                            .bg(tone(kind, cx))
+                            .bg(ink_of(tone(kind), cx))
                     })
                 });
                 let parts: Vec<_> = parts.collect();
@@ -77,17 +78,18 @@ impl Overview {
                     .items_center()
                     .justify_end()
                     .pt(px(6.))
-                    .rounded(px(5.))
+                    .rounded(px(6.))
                     .cursor_pointer()
-                    .hover(|pile| pile.bg(paint.surface_container))
-                    .focus_visible(|pile| pile.border_1().border_color(paint.focus_ring))
-                    .when(on, |pile| pile.bg(paint.secondary_container))
+                    .hover(|pile| pile.bg(paint.state_hover))
+                    .focus_visible(|pile| pile.bg(paint.state_active))
+                    .when(on, |pile| pile.bg(paint.primary_container))
                     .tooltip(move |window, cx| {
                         gpui_component::tooltip::Tooltip::new(hint.clone()).build(window, cx)
                     })
                     .children((few && count > 0).then(|| {
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
+                            .line_height(px(18.))
                             .text_color(paint.on_surface_variant)
                             .child(grouped(count as i64))
                     }))
@@ -95,7 +97,7 @@ impl Overview {
                         column()
                             .w(relative(0.62))
                             .max_w(px(26.))
-                            .rounded(px(3.))
+                            .rounded(px(4.))
                             .overflow_hidden()
                             .children(parts),
                     )
@@ -104,7 +106,8 @@ impl Overview {
                         div()
                             .h(px(18.))
                             .whitespace_nowrap()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
+                            .line_height(px(18.))
                             .text_color(paint.on_surface_variant)
                             .children(dated.then_some(short)),
                     )
@@ -125,7 +128,7 @@ impl Overview {
             .collect();
         row()
             .w_full()
-            .h(px(PILE + 44.))
+            .h(px(PILE + 48.))
             .items_stretch()
             .gap(px(if few { 6. } else { 1. }))
             .children(bars)

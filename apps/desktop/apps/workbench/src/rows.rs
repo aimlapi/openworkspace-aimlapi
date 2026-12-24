@@ -2,71 +2,75 @@
 
 use crate::activity::Kind;
 use gpui::{
-    App, Div, ElementId, FontWeight, Hsla, Role, SharedString, Stateful, div, prelude::*, px, rgb,
+    App, Div, ElementId, FontWeight, Hsla, Role, SharedString, Stateful, div, prelude::*, px,
 };
 use gpui_component::button::{Button, ButtonVariants};
 use ows_ui::{
-    Named, Paints, open_link,
-    parts::{column, row, small_button, symbol},
+    Named, Paints,
+    look::{hsla, over},
+    open_link,
+    palette::AVATARS,
+    parts::{self, chip, column, quiet, row, small_button, symbol},
+    pieces::{ink_of, tint_of},
 };
 
-/// The color an app's things have here, wherever they stand.
-pub fn tone(kind: Kind, cx: &App) -> Hsla {
-    let paint = cx.paint();
-    match kind {
-        Kind::Tasks => paint.success,
-        Kind::Calendar => rgb(0x14b3a5).into(),
-        Kind::Drive => paint.primary,
-        Kind::Mail => rgb(0xe08a00).into(),
-        Kind::Chat => rgb(0xec4899).into(),
-        Kind::Approvals => rgb(0x8b5cf6).into(),
-    }
+/// The color an app's things have here, wherever they stand. Six of them lie in one chart, so none has another's.
+pub fn tone(kind: Kind) -> Hsla {
+    hsla(
+        AVATARS[match kind {
+            Kind::Tasks => 2,
+            Kind::Calendar => 4,
+            Kind::Drive => 0,
+            Kind::Mail => 3,
+            Kind::Chat => 5,
+            Kind::Approvals => 6,
+        }],
+    )
 }
-
-/// An icon on a ground of its own color.
-pub fn mark(icon: &str, tone: Hsla, size: f32) -> Div {
-    row()
-        .flex_none()
-        .justify_center()
-        .size(px(size))
-        .rounded(px(size / 4.))
-        .bg(tone.opacity(0.14))
-        .child(symbol(icon).size(px(size * 0.58)).text_color(tone))
+/// The colors of what is no app of the history.
+pub fn of_projects() -> Hsla {
+    hsla(AVATARS[3])
+}
+pub fn of_flows() -> Hsla {
+    hsla(AVATARS[4])
+}
+pub fn of_groups() -> Hsla {
+    hsla(AVATARS[2])
 }
 
 /// A card of the board: its head, with what may be done there, and what it holds.
 pub fn card(name: &'static str, cx: &App) -> Stateful<Div> {
-    let paint = cx.paint();
-    column()
+    parts::card(cx)
         .id(name)
         .relative()
-        .w_full()
+        .min_w_0()
         .p(px(16.))
         .gap(px(8.))
-        .rounded(px(10.))
-        .border_1()
-        .border_color(paint.outline_variant)
-        .bg(paint.surface)
         .named(name)
 }
 pub fn head(title: impl Into<SharedString>, count: Option<String>, cx: &App) -> Div {
     let paint = cx.paint();
-    row().min_h(px(28.)).gap(px(6.)).child(
+    row().flex_none().h(px(28.)).gap(px(4.)).child(
         row()
             .flex_1()
             .min_w_0()
-            .gap(px(7.))
+            .gap(px(8.))
             .child(
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(16.))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(15.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::BOLD)
                     .child(title.into()),
             )
             .children(count.map(|count| {
-                div()
+                row()
                     .flex_none()
+                    .h(px(20.))
+                    .px(px(8.))
+                    .rounded_full()
+                    .bg(paint.surface_container)
                     .text_size(px(12.))
                     .text_color(paint.on_surface_variant)
                     .child(count)
@@ -74,7 +78,8 @@ pub fn head(title: impl Into<SharedString>, count: Option<String>, cx: &App) -> 
     )
 }
 
-/// A row that leads somewhere.
+/// A row that leads somewhere. Its content begins under the card's title, and what shows that the pointer is over it
+/// reaches out on both sides.
 pub fn line(id: impl Into<ElementId>, link: &str, cx: &App) -> Stateful<Div> {
     let paint = cx.paint();
     let link = link.to_owned();
@@ -82,59 +87,46 @@ pub fn line(id: impl Into<ElementId>, link: &str, cx: &App) -> Stateful<Div> {
         .id(id)
         .role(Role::Link)
         .relative()
+        .flex_none()
         .tab_index(0)
-        .w_full()
         .min_h(px(44.))
-        .px(px(6.))
-        .py(px(4.))
-        .gap(px(10.))
-        .rounded(px(7.))
+        .mx(px(-8.))
+        .px(px(7.))
+        .py(px(2.))
+        .gap(px(12.))
+        .rounded(px(6.))
+        .border_1()
+        .border_color(gpui::transparent_black())
         .cursor_pointer()
-        .hover(|line| line.bg(paint.surface_container))
-        .focus_visible(|line| line.border_1().border_color(paint.focus_ring))
+        .hover(|line| line.bg(paint.state_hover))
+        .focus_visible(|line| line.border_color(paint.focus_ring))
         .on_click(move |_, window, cx| open_link(&link, window, cx))
 }
 /// What it is called, and a quieter line under it.
 pub fn copy(title: impl Into<SharedString>, under: Option<SharedString>, cx: &App) -> Div {
-    let paint = cx.paint();
     column()
         .flex_1()
         .min_w_0()
         .child(div().truncate().child(title.into()))
-        .children(under.filter(|under| !under.is_empty()).map(|under| {
-            div()
-                .truncate()
-                .text_size(px(12.))
-                .text_color(paint.on_surface_variant)
-                .child(under)
-        }))
+        .children(
+            under
+                .filter(|under| !under.is_empty())
+                .map(|under| quiet(under, cx).truncate()),
+        )
 }
 /// A few quiet words at the end of a row.
 pub fn aside(text: impl Into<SharedString>, late: bool, cx: &App) -> Div {
-    let paint = cx.paint();
-    div()
+    quiet(text, cx)
         .flex_none()
         .max_w(px(190.))
         .truncate()
-        .text_size(px(12.))
-        .text_color(if late {
-            paint.error
-        } else {
-            paint.on_surface_variant
-        })
-        .child(text.into())
+        .when(late, |aside| aside.text_color(cx.paint().error))
 }
-/// A word on the ground of its color.
+/// A word on a quiet ground of its color.
 pub fn tag(text: impl Into<SharedString>, tone: Hsla, cx: &App) -> Div {
-    row()
-        .flex_none()
-        .h(px(20.))
-        .px(px(7.))
-        .rounded(px(5.))
-        .bg(tone.opacity(0.14))
-        .text_size(px(12.))
-        .text_color(cx.paint().on_surface)
-        .child(text.into())
+    // On its own tint the pure color is a little too light for small letters.
+    let ink = over(cx.paint().on_surface, 0.2, ink_of(tone, cx));
+    chip(text, tint_of(tone, cx), ink)
 }
 /// The arrow at the end of what opens something larger.
 pub fn arrow(cx: &App) -> impl IntoElement {
@@ -152,46 +144,52 @@ pub fn link(name: &'static str, label: impl Into<SharedString>, to: &str) -> But
         .label(label)
         .on_click(move |_, window, cx| open_link(&to, window, cx))
 }
-/// One of a few faces of a list. The shown one stands out in every look.
-pub fn tab(
-    id: impl Into<ElementId>,
+/// The quiet words at the foot of a card that lead to where there is more.
+pub fn way(
+    name: &'static str,
     label: impl Into<SharedString>,
-    on: bool,
+    to: &str,
     cx: &App,
 ) -> Stateful<Div> {
     let paint = cx.paint();
-    let label = label.into();
+    let to = to.to_owned();
     row()
-        .id(id)
-        .role(Role::Tab)
-        .aria_selected(on)
+        .id(name)
+        .role(Role::Link)
         .relative()
-        .tab_index(0)
         .flex_none()
+        .tab_index(0)
         .h(px(28.))
-        .px(px(10.))
-        .gap(px(6.))
-        .rounded_full()
+        .pl(px(8.))
+        .pr(px(4.))
+        .gap(px(2.))
+        .rounded(px(6.))
+        .border_1()
+        .border_color(gpui::transparent_black())
         .cursor_pointer()
         .text_size(px(13.))
-        .focus_visible(|tab| tab.border_1().border_color(paint.focus_ring))
-        .map(|tab| {
-            if on {
-                tab.bg(paint.secondary_container)
-                    .text_color(paint.on_secondary_container)
-            } else {
-                tab.text_color(paint.on_surface_variant)
-                    .hover(|tab| tab.bg(paint.surface_container))
-            }
-        })
-        .child(label)
+        .text_color(paint.on_surface_variant)
+        .hover(|way| way.bg(paint.state_hover).text_color(paint.on_surface))
+        .focus_visible(|way| way.border_color(paint.focus_ring))
+        .on_click(move |_, window, cx| open_link(&to, window, cx))
+        .child(label.into())
+        .child(symbol("chevron_right").size(px(16.)))
+        .named(name)
+}
+/// The last line of a card, at its foot however high the card beside it is.
+pub fn foot() -> Div {
+    row()
+        .flex_none()
+        .mt_auto()
+        .justify_end()
+        .gap(px(4.))
+        .mr(px(-4.))
 }
 /// Why a list is empty, or what else is to be said about it.
 pub fn note(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .w_full()
         .py(px(4.))
-        .text_size(px(13.))
         .text_color(cx.paint().on_surface_variant)
         .child(text.into())
 }

@@ -6,14 +6,17 @@ use crate::{
     data::Row,
     history::{Feed, Which, said_of},
     overview::Overview,
-    rows::{arrow, aside, copy, line, link, mark, note, tab, tone},
+    rows::{arrow, aside, copy, line, link, tone, way},
     week,
 };
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px};
 use gpui_component::{Disableable, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{button, column, glyph, icon_button, quiet, row, small_button, symbol, waiting_rows},
+    parts::{
+        card, column, glyph, icon_button, lifted, quiet, row, small_button, symbol, waiting_rows,
+    },
+    pieces::{filter, ink_of, soft_tile},
     texts::grouped,
 };
 
@@ -213,18 +216,38 @@ impl Overview {
         cx.notify();
     }
 
-    pub(crate) fn draw_metrics(&self, cx: &mut Context<Self>) -> Div {
+    /// All the numbers, as the parts of one card.
+    pub(crate) fn draw_metrics(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let kinds = self.kinds(cx);
-        let cards: Vec<_> = kinds
-            .iter()
-            .map(|kind| self.draw_metric(*kind, cx))
-            .collect();
-        row()
+        let line = cx.paint().outline_variant;
+        // Where six do not fit side by side, two rows of three do.
+        let across = if window.viewport_size().width < px(1080.) {
+            3
+        } else {
+            kinds.len().max(1)
+        };
+        let mut rows = vec![];
+        for (at, kinds) in kinds.chunks(across).enumerate() {
+            let mut parts = vec![];
+            for (at, kind) in kinds.iter().enumerate() {
+                if at > 0 {
+                    let line = div().flex_none().w(px(1.)).my(px(12.)).bg(line);
+                    parts.push(line.into_any_element());
+                }
+                parts.push(self.draw_metric(*kind, cx).into_any_element());
+            }
+            rows.push(
+                row()
+                    .w_full()
+                    .items_stretch()
+                    .when(at > 0, |row| row.border_t_1().border_color(line))
+                    .children(parts),
+            );
+        }
+        card(cx)
             .w_full()
-            .flex_wrap()
-            .items_stretch()
-            .gap(px(12.))
-            .children(cards)
+            .p(px(4.))
+            .children(rows)
             .relative()
             .named("metrics")
     }
@@ -254,18 +277,27 @@ impl Overview {
             .collect();
         let most = values.iter().copied().max().unwrap_or(1).max(1) as f32;
         let lively = values.iter().filter(|value| **value > 0).count() > 1;
+        let ink = ink_of(tone(kind), cx);
+        // A few days stand as bars side by side, and a month's as a close row of them.
+        let (wide, gap) = if values.len() <= 7 {
+            (6., 4.)
+        } else {
+            (3., 1.)
+        };
         let spark = (status == Status::Ready && lively).then(|| {
             row()
-                .h(px(22.))
+                .h(px(28.))
+                .min_w_0()
+                .overflow_hidden()
                 .items_end()
-                .gap(px(2.))
+                .gap(px(gap))
                 .children(values.iter().map(|value| {
                     div()
-                        .flex_1()
-                        .max_w(px(8.))
-                        .h(px((22. * *value as f32 / most).max(2.)))
-                        .rounded(px(1.))
-                        .bg(tone(kind, cx).opacity(if *value > 0 { 0.85 } else { 0.2 }))
+                        .flex_none()
+                        .w(px(wide))
+                        .h(px((28. * *value as f32 / most).max(wide.min(4.))))
+                        .rounded(px(wide / 2.))
+                        .bg(ink.opacity(if *value > 0 { 1. } else { 0.25 }))
                 }))
         });
         let slices = self.slices(kind, cx);
@@ -294,11 +326,13 @@ impl Overview {
                     .tab_index(0)
                     .flex_none()
                     .rounded(px(4.))
-                    .px(px(3.))
+                    .px(px(4.))
                     .cursor_pointer()
-                    .hover(|part| part.bg(paint.surface_container_high))
-                    .focus_visible(|part| part.border_1().border_color(paint.focus_ring))
-                    .when(late, |part| part.text_color(paint.error))
+                    .hover(|part| part.bg(paint.state_hover).text_color(paint.on_surface))
+                    .focus_visible(|part| part.bg(paint.state_hover))
+                    .when(late, |part| {
+                        part.text_color(paint.error).font_weight(FontWeight::MEDIUM)
+                    })
                     .child(slice.label)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
@@ -311,54 +345,59 @@ impl Overview {
             .id(kind.id())
             .role(Role::Button)
             .aria_label(format!("{label} {count}"))
+            .group(kind.id())
             .relative()
             .tab_index(0)
             .flex_1()
-            .min_w(px(150.))
-            .p(px(14.))
+            .min_w_0()
+            .px(px(12.))
+            .py(px(11.))
             .gap(px(6.))
-            .rounded(px(10.))
+            .rounded(px(6.))
             .border_1()
-            .border_color(paint.outline_variant)
+            .border_color(gpui::transparent_black())
             .cursor_pointer()
-            .hover(|card| card.bg(paint.surface_container))
-            .focus_visible(|card| card.border_color(paint.focus_ring))
+            .hover(|part| part.bg(paint.state_hover))
+            .focus_visible(|part| part.border_color(paint.focus_ring))
             .on_click(cx.listener(move |this, _, _, cx| this.inspect(kind, None, None, cx)))
             .child(
                 row()
                     .gap(px(8.))
-                    .child(mark(kind.icon(), tone(kind, cx), 28.))
+                    .child(soft_tile(kind.icon(), tone(kind), 28., cx))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .text_size(px(13.))
-                            .line_height(px(16.))
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
                             .child(label),
-                    ),
+                    )
+                    .child(arrow(cx)),
             )
             .child(
                 row()
-                    .items_end()
-                    .gap(px(10.))
+                    .h(px(36.))
+                    .justify_between()
+                    .gap(px(12.))
                     .child(
                         div()
                             .flex_none()
                             .text_size(px(28.))
-                            .line_height(px(32.))
-                            .font_weight(FontWeight::SEMIBOLD)
+                            .line_height(px(36.))
+                            .font_weight(FontWeight::BOLD)
                             .child(count),
                     )
-                    .children(spark.map(|spark| spark.flex_1().justify_end())),
+                    .children(spark),
             )
             .child(
                 row()
                     .flex_wrap()
-                    .gap(px(4.))
-                    .ml(px(-3.))
+                    .min_h(px(18.))
+                    .ml(px(-4.))
                     .text_size(px(12.))
+                    .line_height(px(18.))
                     .text_color(paint.on_surface_variant)
-                    .children(said.map(|said| div().min_w_0().px(px(3.)).child(said)))
+                    .children(said.map(|said| div().min_w_0().px(px(4.)).child(said)))
                     .children(parts),
             )
             .named(format!("metric {}", kind.id()))
@@ -383,7 +422,7 @@ impl Overview {
                 .map(|(at, (label, count))| {
                     let on = at == chosen.map_or(0, |slice| slice + 1);
                     let label = SharedString::from(format!("{} {label}", grouped(count as i64)));
-                    tab(("tab", at), label, on, cx)
+                    filter(("tab", at), label, on, cx)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.inspect(kind, at.checked_sub(1), None, cx);
                         }))
@@ -408,17 +447,19 @@ impl Overview {
             cx.clock().dates(range.first(), range.last()).into()
         };
         let head = row()
+            .flex_none()
             .p(px(16.))
             .gap(px(12.))
-            .child(mark(kind.icon(), tone(kind, cx), 40.))
+            .child(soft_tile(kind.icon(), tone(kind), 40., cx))
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
                     .child(
                         div()
-                            .text_size(px(18.))
-                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_size(px(16.))
+                            .line_height(px(22.))
+                            .font_weight(FontWeight::BOLD)
                             .child(title),
                     )
                     .child(quiet(under, cx)),
@@ -435,17 +476,18 @@ impl Overview {
         let body = self.draw_inside(kind, status, slice, total, limit, cx);
         let foot = (status != Status::Missing).then(|| {
             row()
-                .p(px(12.))
+                .flex_none()
+                .justify_end()
+                .px(px(12.))
+                .py(px(10.))
                 .border_t_1()
                 .border_color(paint.outline_variant)
-                .child(
-                    link(
-                        "open-app",
-                        cx.text(&format!("workbench.open.{}", kind.id())),
-                        kind.link(),
-                    )
-                    .named("open-app"),
-                )
+                .child(way(
+                    "open-app",
+                    cx.text(&format!("workbench.open.{}", kind.id())),
+                    kind.link(),
+                    cx,
+                ))
         });
         Some(
             div()
@@ -458,7 +500,7 @@ impl Overview {
                     div()
                         .id("panel-ground")
                         .size_full()
-                        .bg(gpui::black().opacity(0.28))
+                        .bg(paint.scrim)
                         .on_click(cx.listener(|this, _, window, cx| this.close_panel(window, cx))),
                 )
                 .child(
@@ -468,20 +510,21 @@ impl Overview {
                         .top_0()
                         .right_0()
                         .h_full()
-                        .w(px(510.))
+                        .w(px(480.))
                         .max_w_full()
                         .occlude()
                         .bg(paint.surface)
                         .border_l_1()
                         .border_color(paint.outline_variant)
-                        .shadow_lg()
+                        .shadow(lifted())
                         .child(head)
                         .children((status == Status::Ready).then(|| {
                             row()
                                 .flex_wrap()
+                                .flex_none()
                                 .px(px(16.))
-                                .pb(px(8.))
-                                .gap(px(4.))
+                                .pb(px(12.))
+                                .gap(px(8.))
                                 .children(tabs)
                         }))
                         .child(
@@ -517,7 +560,7 @@ impl Overview {
         cx: &mut Context<Self>,
     ) -> Div {
         let retry = |cx: &mut Context<Self>| {
-            button("retry")
+            small_button("retry")
                 .label(cx.text("workbench.refresh"))
                 .disabled(self.is_reading())
                 .on_click(cx.listener(|this, _, _, cx| this.read_all(cx)))
@@ -531,8 +574,14 @@ impl Overview {
                 .gap(px(10.))
                 .items_center()
                 .text_center()
-                .child(mark(kind.icon(), tone(kind, cx), 48.))
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                .child(soft_tile(kind.icon(), tone(kind), 48., cx))
+                .child(
+                    div()
+                        .text_size(px(16.))
+                        .line_height(px(22.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(title),
+                )
                 .children(hint.map(|hint| quiet(hint, cx).max_w(px(360.))))
         };
         match status {
@@ -577,7 +626,7 @@ impl Overview {
                     nothing(title, Some(told), cx)
                         .when(act && kind == Kind::Tasks, |none| {
                             none.child(
-                                button("add-task")
+                                small_button("add-task")
                                     .icon(glyph("add"))
                                     .label(cx.text("workbench.newTask"))
                                     .on_click(cx.listener(|this, _, window, cx| {
@@ -597,17 +646,23 @@ impl Overview {
                     column()
                         .w_full()
                         .gap(px(4.))
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child(label))
+                        .child(div().font_weight(FontWeight::MEDIUM).child(label))
                         .children(self.draw_current(kind, &rows, 3, cx))
                 }));
         }
+        let paint = cx.paint();
         let shaky = status == Status::Failed || (kind == Kind::Mail && status == Status::Partial);
         body.child(
             row()
                 .items_start()
                 .gap(px(8.))
-                .child(symbol("info").size(px(16.)).flex_none().mt(px(5.)))
-                .child(note(told, cx)),
+                .px(px(12.))
+                .py(px(8.))
+                .rounded(px(6.))
+                .bg(paint.surface_container_low)
+                .text_color(paint.on_surface_variant)
+                .child(symbol("info").size(px(16.)).flex_none().mt(px(1.)))
+                .child(quiet(told, cx).flex_1().min_w_0()),
         )
         .map(|body| match slice.and_then(|slice| slice.rows) {
             Some(rows) => {
@@ -657,8 +712,8 @@ impl Overview {
                 row.title.clone().into()
             };
             line(("current", at), &row.link, cx)
-                .min_h(px(52.))
-                .child(mark(kind.icon(), tone(kind, cx), 30.))
+                .min_h(px(48.))
+                .child(soft_tile(kind.icon(), tone(kind), 28., cx))
                 .child(
                     copy(title.clone(), Some(detail.into()), cx)
                         .when(row.overdue, |copy| copy.text_color(cx.paint().error)),

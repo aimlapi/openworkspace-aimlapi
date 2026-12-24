@@ -2,11 +2,11 @@
 
 use crate::{
     held::{Duty, Held, Source, read},
-    rows::{arrow, card, copy, head, line, link, mark, note, tag},
+    rows::{arrow, card, copy, head, line, note, way},
 };
 use gpui::{
-    App, AppContext, Context, Div, Entity, FocusHandle, Hsla, KeyDownEvent, ScrollHandle,
-    SharedString, Stateful, Subscription, Window, div, prelude::*, px,
+    App, AppContext, Context, Div, Entity, FocusHandle, KeyDownEvent, ScrollHandle, SharedString,
+    Stateful, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
@@ -17,9 +17,8 @@ use gpui_component::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, Workspace, open,
-    parts::{
-        column, glyph, icon_button, quiet, row, small_button, small_input, symbol, waiting_rows,
-    },
+    parts::{column, heading, icon_button, main_head, quiet, row, small_button, waiting_rows},
+    pieces::{app_color, finder, page, soft_tile},
     texts::grouped,
 };
 
@@ -127,12 +126,11 @@ impl Duties {
         } else {
             duty.title.clone().into()
         };
-        let tone: Hsla = gpui::rgb(color).into();
         line(SharedString::from(duty.link.clone()), &duty.link, cx)
-            .min_h(px(54.))
-            .child(mark(icon, tone, 34.))
+            .min_h(px(48.))
+            .child(soft_tile(icon, color, 32., cx))
             .child(copy(title.clone(), Some(under.into()), cx))
-            .child(tag(role, tone, cx))
+            .child(quiet(role, cx).flex_none())
             .child(arrow(cx))
             .named(format!("duty {title}"))
     }
@@ -155,6 +153,7 @@ impl Duties {
             .collect();
         div().relative().named("duty-filter").child(
             small_button("duty-filter")
+                .ghost()
                 .label(label)
                 .accessibility_label(cx.text("workbench.manage.filter"))
                 .dropdown_caret(true)
@@ -235,21 +234,23 @@ impl Duties {
                 )
                 .children((shown.len() > 1).then(|| self.draw_filter(&shown, cx))),
             )
-            .children(lines)
+            .child(column().children(lines))
             .children(left.then(|| {
-                small_button("duties-more")
-                    .ghost()
-                    .label(cx.text("workbench.loadMore"))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.limit += PAGE;
-                        cx.notify();
-                    }))
-                    .named("duties-more")
+                row().ml(px(-10.)).child(
+                    small_button("duties-more")
+                        .ghost()
+                        .label(cx.text("workbench.loadMore"))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.limit += PAGE;
+                            cx.notify();
+                        }))
+                        .named("duties-more"),
+                )
             }))
             .children((waits && rows.is_empty()).then(|| waiting_rows(4)))
             .children(nothing.then(|| {
-                let none = column().w_full().items_center().py(px(28.)).gap(px(12.));
-                let none = none.child(mark("assignment", cx.paint().primary, 48.));
+                let none = column().w_full().items_center().py(px(32.)).gap(px(12.));
+                let none = none.child(soft_tile("assignment", cx.paint().primary, 48., cx));
                 if words.is_empty() {
                     none.child(quiet(cx.text("workbench.manage.empty"), cx))
                         .child(
@@ -257,12 +258,11 @@ impl Duties {
                                 .gap(px(8.))
                                 .children(has(Source::Groups).then(|| {
                                     let label = cx.text("workbench.manage.openGroups");
-                                    link("browse-groups", label, "#/groups").named("browse-groups")
+                                    way("browse-groups", label, "#/groups", cx)
                                 }))
                                 .children(has(Source::Projects).then(|| {
                                     let label = cx.text("workbench.manage.openProjects");
-                                    link("browse-projects", label, "#/projects")
-                                        .named("browse-projects")
+                                    way("browse-projects", label, "#/projects", cx)
                                 })),
                         )
                 } else {
@@ -291,7 +291,7 @@ impl Duties {
             }))
             .children(more.then(|| {
                 let label = cx.text("workbench.manage.moreProjects");
-                row().child(link("all-projects", label, "#/projects").named("all-projects"))
+                row().child(way("all-projects", label, "#/projects", cx))
             }))
     }
 
@@ -326,7 +326,7 @@ impl Duties {
                         head(cx.text("workbench.manage.pending"), None, cx).children(
                             has(Source::Requests).then(|| {
                                 let label = cx.text("workbench.manage.requests");
-                                link("all-requests", label, "#/requests").named("all-requests")
+                                way("all-requests", label, "#/requests", cx)
                             }),
                         ),
                     )
@@ -335,16 +335,12 @@ impl Duties {
                     .children(clear.then(|| {
                         row()
                             .gap(px(8.))
-                            .child(
-                                symbol("check_circle")
-                                    .size(px(18.))
-                                    .text_color(paint.success),
-                            )
+                            .child(soft_tile("check_circle", paint.success, 28., cx))
                             .child(note(cx.text("workbench.manage.clear"), cx))
                     }))
                     .children(more.then(|| {
                         let label = cx.text("workbench.manage.moreRequests");
-                        row().child(link("more-requests", label, "#/requests"))
+                        row().child(way("more-requests", label, "#/requests", cx))
                     }))
             }))
             .children(hands_over.then(|| {
@@ -355,15 +351,18 @@ impl Duties {
                     .children(none.then(|| note(cx.text("workbench.manage.noTransfer"), cx)))
             }))
             .children(admin.map(|admin| {
-                line("admin", &admin, cx)
-                    .min_h(px(52.))
-                    .px(px(14.))
-                    .border_1()
-                    .border_color(paint.outline_variant)
-                    .child(symbol("admin_panel_settings").size(px(20.)))
-                    .child(copy(cx.text("workbench.manage.admin"), None, cx))
-                    .child(arrow(cx))
-                    .named("admin")
+                card("to-admin", cx).py(px(8.)).child(
+                    line("admin", &admin, cx)
+                        .child(soft_tile(
+                            "admin_panel_settings",
+                            app_color("admin"),
+                            28.,
+                            cx,
+                        ))
+                        .child(copy(cx.text("workbench.manage.admin"), None, cx))
+                        .child(arrow(cx))
+                        .named("admin"),
+                )
             }))
     }
 }
@@ -374,32 +373,21 @@ impl Render for Duties {
         let back = |window: &mut Window, cx: &mut App| {
             open(Route::of(["workbench"]), window, cx);
         };
-        let top = row()
-            .gap(px(10.))
+        let top = main_head(cx)
             .child(
                 icon_button("back", "arrow_back", cx.text("workbench.overview"))
                     .on_click(move |_, window, cx| back(window, cx))
                     .named("back"),
             )
+            .child(heading(cx.text("workbench.manage.title")).flex_1())
             .child(
                 div()
-                    .text_size(px(24.))
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child(cx.text("workbench.manage.title")),
-            )
-            .child(div().flex_1())
-            .child(
-                div().w(px(260.)).relative().named("duty-search").child(
-                    small_input(&self.query, cx)
-                        .prefix(symbol("search").size(px(16.)))
-                        .cleanable(true),
-                ),
+                    .relative()
+                    .named("duty-search")
+                    .child(finder(&self.query, cx).cleanable(true)),
             )
             .child(
-                small_button("refresh")
-                    .ghost()
-                    .icon(glyph("refresh"))
-                    .label(cx.text("workbench.refresh"))
+                icon_button("refresh", "refresh", cx.text("workbench.refresh"))
                     .loading(self.reading > 0)
                     .disabled(self.reading > 0)
                     .on_click(cx.listener(|this, _, _, cx| this.read(cx)))
@@ -433,26 +421,25 @@ impl Render for Duties {
             }))
             .relative()
             .size_full()
+            .flex()
+            .flex_col()
+            .child(top)
             .child(
                 div()
-                    .id("duties-scroll")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .bg(cx.paint().content)
                     .child(
-                        column()
-                            .w_full()
-                            .max_w(px(1500.))
-                            .mx_auto()
-                            .px(px(24.))
-                            .pt(px(18.))
-                            .pb(px(28.))
-                            .gap(px(16.))
-                            .child(top)
-                            .child(body),
-                    ),
+                        div()
+                            .id("duties-scroll")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                            .child(page(1240.).child(body)),
+                    )
+                    .vertical_scrollbar(&self.scroll),
             )
-            .vertical_scrollbar(&self.scroll)
             .named("management")
     }
 }

@@ -3,13 +3,14 @@
 use crate::{
     activity::Kind,
     overview::Overview,
-    rows::{card, copy, head, line, note, tag},
+    rows::{card, copy, head, line, note, of_flows, of_groups, of_projects, tone},
 };
-use gpui::{Context, Div, SharedString, div, prelude::*, px};
+use gpui::{Context, Div, Hsla, SharedString, prelude::*, px};
 use ows_api::knowledge::{Search, SearchInput};
 use ows_ui::{
-    Calls, Loaded, Named, Paints, When, Words,
-    parts::{column, row, waiting_rows},
+    Calls, Loaded, Named, When, Words,
+    parts::{column, quiet, waiting_rows},
+    pieces::{app_color, soft_tile},
 };
 use std::time::Duration;
 
@@ -147,9 +148,11 @@ impl Overview {
         let names: Vec<_> = names
             .map(|(at, one)| {
                 let place = cx.text(&format!("workbench.title.{}", one.place));
+                let (icon, color) = face(one.place);
                 line(("found", at), &one.link, cx)
+                    .child(soft_tile(icon, color, 28., cx))
                     .child(copy(one.title.clone(), None, cx))
-                    .child(tag(place, cx.paint().primary, cx))
+                    .child(quiet(place, cx).flex_none())
                     .named(format!("found {}", one.title))
             })
             .collect();
@@ -164,6 +167,7 @@ impl Overview {
                 let text: SharedString = one.text.replace('\n', " ").into();
                 line(("passage", at), &one.link, cx)
                     .min_h(px(48.))
+                    .child(soft_tile("article", app_color("files"), 28., cx))
                     .child(copy(text, Some(cx.short(one.at)), cx))
                     .named(format!("passage {at}"))
             })
@@ -178,19 +182,30 @@ impl Overview {
                     .child(head(cx.text("workbench.results"), None, cx))
                     .children(reading.then(|| waiting_rows(3)))
                     .children((none && !reading).then(|| note(cx.text("workbench.noMatch"), cx)))
-                    .children(names),
+                    .child(column().children(names)),
             )
             .children((waits || failed || !said.is_empty()).then(|| {
                 card("passages", cx)
                     .child(head(cx.text("workbench.passages"), None, cx))
                     .children(waits.then(|| waiting_rows(3)))
-                    .children(failed.then(|| {
-                        row()
-                            .gap(px(8.))
-                            .child(div().child(cx.text("workbench.unavailable")))
-                    }))
-                    .children(said)
+                    .children(failed.then(|| note(cx.text("workbench.unavailable"), cx)))
+                    .child(column().children(said))
             }))
+    }
+}
+
+/// What stands for the card something was found in.
+fn face(place: &str) -> (&'static str, Hsla) {
+    match place {
+        "tasks" => ("check", tone(Kind::Tasks)),
+        "approvals" => ("assignment", tone(Kind::Approvals)),
+        "calendar" => ("calendar_month", tone(Kind::Calendar)),
+        "chat" => ("forum", tone(Kind::Chat)),
+        "mail" => ("mail", tone(Kind::Mail)),
+        "projects" => ("folder", of_projects()),
+        "flows" => ("account_tree", of_flows()),
+        "groups" => ("group", of_groups()),
+        _ => ("description", tone(Kind::Drive)),
     }
 }
 

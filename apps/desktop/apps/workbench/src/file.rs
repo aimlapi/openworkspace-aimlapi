@@ -1,7 +1,7 @@
 //! The files a person opened, as far as an overview shows them. Drive has the rest.
 
-use gpui::Hsla;
-use ows_ui::route::encode;
+use gpui::{App, Hsla};
+use ows_ui::{Paints, look::hsla, palette::AVATARS, pieces::app_color, route::encode};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
@@ -20,6 +20,8 @@ pub struct File {
     pub saved_at: Option<f64>,
     pub media_type: Option<String>,
     pub size: Option<f64>,
+    /// Its first words.
+    pub preview: Option<String>,
     pub source: Option<Source>,
     pub first_day_sample: Option<bool>,
     pub template_id: Option<String>,
@@ -101,24 +103,24 @@ impl File {
 }
 
 /// The icon of a sort of file, and its color.
-pub fn look(sort: &str) -> (&'static str, Hsla) {
-    let (icon, color) = match sort {
-        "doc" => ("description", 0x4285f4),
-        "smartdoc" => ("article", 0x02a5b9),
-        "sheet" => ("table", 0x1f9d57),
-        "slide" => ("slideshow", 0xd99b00),
-        "base" => ("database", 0x9b5de5),
-        "board" => ("draw", 0xf0772b),
-        "pdf" => ("picture_as_pdf", 0xe2574c),
-        "form" => ("ballot", 0x7746c0),
-        "site" => ("web", 0x5069ca),
-        "flow" => ("account_tree", 0x3f8f8b),
-        "image" => ("image", 0xc7547a),
-        "video" => ("movie", 0xc7473f),
-        "folder" => ("folder", 0x7a8699),
-        _ => ("draft", 0x7a8699),
-    };
-    (icon, gpui::rgb(color).into())
+pub fn look(sort: &str, cx: &App) -> (&'static str, Hsla) {
+    let paint = cx.paint();
+    match sort {
+        "doc" => ("description-fill", paint.file_icon_document),
+        "smartdoc" => ("article-fill", paint.file_icon_media),
+        "sheet" => ("table-fill", paint.file_icon_sheet),
+        "slide" => ("slideshow-fill", paint.file_icon_slide),
+        "base" => ("database-fill", hsla(AVATARS[4])),
+        "board" => ("draw-fill", hsla(AVATARS[3])),
+        "pdf" => ("picture_as_pdf-fill", paint.file_icon_pdf),
+        "form" => ("ballot-fill", app_color("forms")),
+        "site" => ("web-fill", app_color("sites")),
+        "flow" => ("account_tree-fill", hsla(AVATARS[5])),
+        "image" => ("image-fill", paint.file_icon_media),
+        "video" => ("movie-fill", paint.file_icon_media),
+        "folder" => ("folder-fill", hsla(AVATARS[7])),
+        _ => ("draft-fill", hsla(AVATARS[7])),
+    }
 }
 
 /// The files that are not in the trash, nor in a folder that is.

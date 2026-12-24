@@ -51,8 +51,9 @@ fn tasks(look: (&str, Language)) {
     let made = made.into_iter().find(|item| item.title == title);
     let made = made.expect("the to-do was made");
     let name = format!("pending {title}");
-    tour.wait(&name);
+    reach(tour, &name);
     tour.shot("made");
+    tour.scroll("overview", -3000.);
 
     // Another client gives it a day and finishes it: the numbers follow by themselves.
     let today = tour.update(|_, cx| cx.clock().now().date());

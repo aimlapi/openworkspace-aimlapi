@@ -1,14 +1,17 @@
 //! What the person answers for in each app, read as them.
 
 use crate::{
+    activity::Kind,
     data::{each, listed, room_name, waiting_requests},
     file::{self, File},
+    rows::{of_flows, of_groups, of_projects, tone},
 };
+use gpui::Hsla;
 use ows_api::{
     OrId, admin, approvals, automation, calendar, chat, identity, organization, projects,
 };
 use ows_client::Api;
-use ows_ui::{Answer, route::encode};
+use ows_ui::{Answer, pieces::app_color, route::encode};
 use serde::Deserialize;
 
 /// The apps that have something to answer for.
@@ -39,18 +42,33 @@ impl Source {
         Self::Admin,
     ];
     /// The end of its text's id, its icon, its color, and the module that answers.
-    pub fn face(self) -> (&'static str, &'static str, u32, &'static str) {
+    pub fn face(self) -> (&'static str, &'static str, Hsla, &'static str) {
         match self {
-            Self::Requests => ("requests", "verified_user", 0x2563eb, "authorization"),
-            Self::Agents => ("agents", "smart_toy", 0x7c5cff, "identity"),
-            Self::Groups => ("groups", "group", 0x7c5cff, "organization"),
-            Self::Chat => ("chat", "forum", 0xec4899, "chat"),
-            Self::Calendar => ("calendar", "calendar_month", 0x14b3a5, "calendar"),
-            Self::Drive => ("drive", "folder_shared", 0x2563eb, "drive"),
-            Self::Approvals => ("approvals", "assignment", 0x8b5cf6, "approvals"),
-            Self::Flows => ("flows", "account_tree", 0x3f8f8b, "automation"),
-            Self::Projects => ("projects", "folder", 0x7c5cff, "projects"),
-            Self::Admin => ("admin", "admin_panel_settings", 0x2563eb, "admin"),
+            Self::Requests => (
+                "requests",
+                "verified_user",
+                app_color("drive"),
+                "authorization",
+            ),
+            Self::Agents => ("agents", "smart_toy", app_color("agent"), "identity"),
+            Self::Groups => ("groups", "group", of_groups(), "organization"),
+            Self::Chat => ("chat", "forum", tone(Kind::Chat), "chat"),
+            Self::Calendar => (
+                "calendar",
+                "calendar_month",
+                tone(Kind::Calendar),
+                "calendar",
+            ),
+            Self::Drive => ("drive", "folder_shared", tone(Kind::Drive), "drive"),
+            Self::Approvals => (
+                "approvals",
+                "assignment",
+                tone(Kind::Approvals),
+                "approvals",
+            ),
+            Self::Flows => ("flows", "account_tree", of_flows(), "automation"),
+            Self::Projects => ("projects", "folder", of_projects(), "projects"),
+            Self::Admin => ("admin", "admin_panel_settings", app_color("admin"), "admin"),
         }
     }
     pub fn id(self) -> &'static str {

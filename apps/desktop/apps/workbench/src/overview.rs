@@ -7,12 +7,14 @@ use crate::{
     history::Feed,
     metrics::Panel,
     period::{Period, Range, add, earliest},
+    rows::card,
     search::Found,
-    tasks::NewTask,
+    tasks::{NewTask, PENDING},
+    week::AGENDA,
 };
 use gpui::{
     App, AppContext, Context, Div, Entity, FocusHandle, IntoElement, KeyDownEvent, Pixels, Render,
-    ScrollHandle, Subscription, Window, canvas, div, point, prelude::*, px,
+    ScrollHandle, Stateful, Subscription, Window, canvas, div, point, prelude::*, px,
 };
 use gpui_component::{
     button::{Button, ButtonVariants},
@@ -27,8 +29,9 @@ use ows_api::{
 };
 use ows_client::Api;
 use ows_ui::{
-    Answer, Calls, Loaded, Named, News, Route, When, Words, Workspace, open,
-    parts::{button, column, glyph, input, quiet, row, symbol},
+    Answer, Calls, Loaded, Named, News, Paints, Route, When, Words, Workspace, beside,
+    parts::{column, glyph, input, quiet, row},
+    pieces::{app_color, filter, soft_tile},
 };
 use std::{
     cell::Cell,
@@ -36,6 +39,9 @@ use std::{
     rc::Rc,
     time::Duration,
 };
+
+/// The window that has room for the cards in three columns.
+pub const WIDE: f32 = 1160.;
 
 /// How long changes gather before what they touch is read again. A document being typed in changes every second.
 const GATHER: Duration = Duration::from_secs(2);
@@ -142,11 +148,11 @@ impl Overview {
             may_project: false,
             state: None,
             only: None,
-            pending_limit: 12,
+            pending_limit: PENDING,
             task: None,
             day: None,
-            agenda_limit: 12,
-            project_limit: 12,
+            agenda_limit: AGENDA,
+            project_limit: 4,
             channel: None,
             feed: Feed::default(),
             panel: None,
@@ -221,7 +227,7 @@ impl Overview {
     pub(crate) fn choose_period(&mut self, period: Period, cx: &mut Context<Self>) {
         self.period = period;
         self.state = None;
-        self.pending_limit = 12;
+        self.pending_limit = PENDING;
         self.feed = Feed::default();
         // What the last period had says nothing about this one.
         self.data.evidence = Loaded::Waiting;
@@ -484,47 +490,114 @@ impl Overview {
         cx.notify();
     }
 
+    /// The cards. In a wide window what waits and what comes stand side by side, so that both are seen at once; in a
+    /// smaller one they are two columns, and in a narrow one a single one.
     fn draw_board(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let kinds = self.kinds(cx);
         let has = |module: &str| Workspace::of(cx).has(module);
         let (tasks, approvals, calendar) = (has("todos"), has("approvals"), has("calendar"));
         let (drive, projects, flows) = (has("drive"), has("projects"), has("automation"));
         let (mail, chat, groups) = (has("mail"), has("chat"), has("organization"));
         let copilot = has("copilot");
-        let main = column()
-            .gap(px(16.))
-            .min_w_0()
-            .when(tasks || approvals, |main| main.child(self.draw_pending(cx)))
-            .when(drive, |main| main.child(self.draw_files(window, cx)))
-            .when(projects, |main| main.child(self.draw_projects(cx)))
-            .when(approvals || flows, |main| {
-                main.child(self.draw_processes(cx))
-            })
-            .when(!kinds.is_empty(), |main| main.child(self.draw_history(cx)))
-            .when(copilot, |main| main.child(self.draw_secretary(cx)));
-        let side = column()
-            .gap(px(16.))
-            .min_w_0()
-            .when(tasks, |side| side.child(self.draw_states(cx)))
-            .when(calendar, |side| side.child(self.draw_week(cx)))
-            .when(mail || chat, |side| side.child(self.draw_inbox(cx)))
-            .when(calendar, |side| side.children(self.draw_time(cx)))
-            .when(groups, |side| side.child(self.draw_groups(cx)));
-        if window.viewport_size().width < px(940.) {
-            column().gap(px(16.)).child(main).child(side)
-        } else {
-            let third = gpui::relative(0.34);
+        let history = !self.kinds(cx).is_empty();
+        let mut states = tasks.then(|| self.draw_states(cx));
+        let mut time = calendar.then(|| self.draw_time(cx)).flatten();
+        let mut pending = (tasks || approvals).then(|| self.draw_pending(cx));
+        let mut week = calendar.then(|| self.draw_week(cx));
+        let mut files = drive.then(|| self.draw_files(window, cx));
+        let mut inbox = (mail || chat).then(|| self.draw_inbox(cx));
+        let mut projects = projects.then(|| self.draw_projects(cx));
+        let mut processes = (approvals || flows).then(|| self.draw_processes(cx));
+        let mut history = history.then(|| self.draw_history(cx));
+        let mut groups = groups.then(|| self.draw_groups(cx));
+        let mut secretary = copilot.then(|| self.draw_secretary(cx));
+        let gap = px(16.);
+        let pile = || column().gap(gap).min_w_0();
+        let width = window.viewport_size().width.as_f32();
+        if width >= WIDE {
+            let line = || row().w_full().items_stretch().gap(gap);
+            // The outer columns keep their widths from line to line.
+            let left = gpui::relative(0.25);
+            let right = gpui::relative(0.3);
+            pile()
+                .child(
+                    line()
+                        .when(tasks, |line| {
+                            line.child(
+                                pile()
+                                    .flex_none()
+                                    .w(left)
+                                    .children(states.take().map(|card| card.flex_1()))
+                                    .children(time.take()),
+                            )
+                        })
+                        .children(pending.take().map(|card| card.flex_1()))
+                        .children(week.take().map(|card| card.flex_none().w(right)))
+                        .children(time.take().map(|card| card.flex_none().w(left))),
+                )
+                .child(
+                    line()
+                        .children(files.take().map(|card| card.flex_1()))
+                        .children(inbox.take().map(|card| card.flex_none().w(right))),
+                )
+                .child(
+                    line()
+                        .children(projects.take().map(|card| card.flex_1()))
+                        .children(processes.take().map(|card| card.flex_1())),
+                )
+                .child(
+                    line()
+                        .children(history.take().map(|card| card.flex_1()))
+                        .child(
+                            pile()
+                                .flex_none()
+                                .w(right)
+                                .children(groups.take().map(|card| card.flex_1()))
+                                .children(secretary.take()),
+                        ),
+                )
+        } else if width >= 940. {
             row()
                 .items_start()
-                .gap(px(16.))
-                .child(main.flex_1())
-                .child(side.flex_none().w(third))
+                .gap(gap)
+                .child(
+                    pile()
+                        .flex_1()
+                        .children(pending.take())
+                        .children(files.take())
+                        .children(projects.take())
+                        .children(processes.take())
+                        .children(history.take()),
+                )
+                .child(
+                    pile()
+                        .flex_none()
+                        .w(gpui::relative(0.36))
+                        .children(states.take())
+                        .children(week.take())
+                        .children(inbox.take())
+                        .children(time.take())
+                        .children(secretary.take())
+                        .children(groups.take()),
+                )
+        } else {
+            pile()
+                .children(states.take())
+                .children(pending.take())
+                .children(week.take())
+                .children(files.take())
+                .children(inbox.take())
+                .children(projects.take())
+                .children(processes.take())
+                .children(history.take())
+                .children(time.take())
+                .children(secretary.take())
+                .children(groups.take())
         }
     }
 
     /// Goes to the person's secretary with something written, which they may change before it is sent.
     pub(crate) fn tell_secretary(text: String, window: &mut Window, cx: &mut App) {
-        open(Route::of(["copilot"]).with("prompt", text), window, cx);
+        beside::ask(Route::of(["copilot"]).with("prompt", text), window, cx);
     }
     fn ask_secretary(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let words = self.secretary.read(cx).value().trim().to_owned();
@@ -537,35 +610,43 @@ impl Overview {
             .update(cx, |field, cx| field.set_value("", window, cx));
         Self::tell_secretary(words, window, cx);
     }
-    fn draw_secretary(&self, cx: &mut Context<Self>) -> Div {
+    fn draw_secretary(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let blank = self.secretary.read(cx).value().trim().is_empty();
-        row()
-            .w_full()
-            .gap(px(8.))
+        card("ask", cx)
+            .flex_none()
             .child(
-                div()
-                    .flex_1()
-                    .relative()
-                    .named("secretary")
-                    .child(input(&self.secretary, cx).prefix(symbol("smart_toy").size(px(18.)))),
+                row()
+                    .gap(px(8.))
+                    .child(soft_tile("smart_toy", app_color("copilot"), 36., cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .relative()
+                            .named("secretary")
+                            .child(input(&self.secretary, cx)),
+                    )
+                    .child(
+                        Button::new("ask-secretary")
+                            .primary()
+                            .size(px(36.))
+                            .p_0()
+                            .icon(glyph("arrow_upward"))
+                            .accessibility_label(cx.text("workbench.openDraft"))
+                            .tooltip(cx.text("workbench.openDraft"))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.ask_secretary(window, cx)),
+                            )
+                            .named("ask-secretary"),
+                    ),
             )
             .children(blank.then(|| {
-                button("plan")
-                    .label(cx.text("workbench.plan"))
-                    .on_click(cx.listener(|this, _, window, cx| this.ask_secretary(window, cx)))
-                    .named("plan")
+                row().pl(px(44.)).child(
+                    filter("plan", cx.text("workbench.plan"), false, cx)
+                        .on_click(cx.listener(|this, _, window, cx| this.ask_secretary(window, cx)))
+                        .named("plan"),
+                )
             }))
-            .child(
-                Button::new("ask-secretary")
-                    .primary()
-                    .size(px(36.))
-                    .p_0()
-                    .icon(glyph("arrow_upward"))
-                    .accessibility_label(cx.text("workbench.openDraft"))
-                    .tooltip(cx.text("workbench.openDraft"))
-                    .on_click(cx.listener(|this, _, window, cx| this.ask_secretary(window, cx)))
-                    .named("ask-secretary"),
-            )
     }
 
     /// Notes where the history stands whenever it is drawn.
@@ -613,7 +694,7 @@ impl Render for Overview {
         } else if nothing {
             quiet(cx.text("workbench.noApps"), cx)
         } else {
-            let metrics = self.draw_metrics(cx);
+            let metrics = self.draw_metrics(window, cx);
             let board = self.draw_board(window, cx);
             column().w_full().gap(px(16.)).child(metrics).child(board)
         };
@@ -624,6 +705,7 @@ impl Render for Overview {
             .on_key_down(cx.listener(Self::key))
             .relative()
             .size_full()
+            .bg(cx.paint().content)
             .child(
                 div()
                     .id("overview-scroll")
@@ -636,8 +718,8 @@ impl Render for Overview {
                             .max_w(px(1500.))
                             .mx_auto()
                             .px(px(24.))
-                            .pt(px(18.))
-                            .pb(px(28.))
+                            .pt(px(20.))
+                            .pb(px(32.))
                             .gap(px(16.))
                             .child(self.draw_head(cx))
                             .child(body),

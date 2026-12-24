@@ -1,22 +1,24 @@
 //! The head of the overview: which days are looked at, what is searched for, and the way to the person's duties.
 
 use crate::{
+    history::said_of,
     overview::Overview,
     period::{LAST, Period, earliest},
-    rows::{link, tab},
+    rows::link,
 };
-use gpui::{App, Context, Div, Entity, SharedString, Window, div, prelude::*, px};
+use gpui::{App, Context, Div, Entity, SharedString, Styled, Window, div, prelude::*, px};
 use gpui_component::{
     Disableable,
     button::ButtonVariants,
-    date_picker::{DatePicker, DatePickerState},
+    date_picker::DatePickerState,
     menu::{DropdownMenu, PopupMenuItem},
 };
 use jiff::civil::Date;
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{Ask, column, field, glyph, quiet, row, small_button, small_input, symbol},
-    pick::date_field,
+    parts::{Ask, column, field, glyph, icon_button, quiet, resting, row, small_button},
+    pick::{Day, date_field},
+    pieces::{finder, page_title, segment, segments},
 };
 
 impl Overview {
@@ -54,7 +56,7 @@ impl Overview {
                     let date = |name: &'static str, state: &Entity<DatePickerState>| {
                         div()
                             .relative()
-                            .child(DatePicker::new(state))
+                            .child(Day::new(state))
                             .named(name)
                             .into_any_element()
                     };
@@ -89,7 +91,6 @@ impl Overview {
     }
 
     fn draw_periods(&self, cx: &mut Context<Self>) -> Div {
-        let paint = cx.paint();
         let clock = cx.clock();
         let (today, first_day, days) = (self.range.today, clock.first_day, self.kept_days);
         let main = [Period::Today, Period::Week, Period::Month]
@@ -97,7 +98,7 @@ impl Overview {
             .filter(|period| period.is_kept(today, first_day, days))
             .map(|period| {
                 let id = period.id();
-                tab(
+                segment(
                     id,
                     cx.text(&format!("workbench.period.{id}")),
                     self.period == period,
@@ -123,59 +124,52 @@ impl Overview {
         let is_more = own.is_some();
         let this = cx.entity();
         let period = self.period;
-        row()
-            .flex_none()
-            .p(px(3.))
-            .gap(px(2.))
-            .rounded_full()
-            .border_1()
-            .border_color(paint.outline_variant)
-            .children(main)
-            .child(
-                div().relative().named("more-dates").child(
-                    small_button("more-dates")
-                        .ghost()
-                        .rounded_full()
-                        .label(own.unwrap_or_else(|| cx.text("workbench.more")))
-                        .accessibility_label(cx.text("workbench.moreDates"))
-                        .when(is_more, |more| {
-                            more.bg(paint.secondary_container)
-                                .text_color(paint.on_secondary_container)
-                        })
-                        .dropdown_caret(true)
-                        .dropdown_menu(move |menu, _, cx| {
-                            let item = |id: &'static str, label: SharedString| {
-                                let read = label.clone();
-                                PopupMenuItem::element(move |_, _| {
-                                    div()
-                                        .relative()
-                                        .child(label.clone())
-                                        .named(format!("period {id}"))
-                                })
-                                .accessibility_label(read)
-                            };
-                            let menu = more.iter().fold(menu, |menu, one| {
-                                let (this, one) = (this.clone(), *one);
-                                let id = one.id();
-                                menu.item(
-                                    item(id, cx.text(&format!("workbench.period.{id}")))
-                                        .checked(one == period)
-                                        .on_click(move |_, _, cx| {
-                                            this.update(cx, |this, cx| this.choose_period(one, cx))
-                                        }),
-                                )
-                            });
-                            let this = this.clone();
+        let (surface, ink) = (cx.paint().surface, cx.paint().on_surface);
+        segments(cx).children(main).child(
+            div().relative().named("more-dates").child(
+                small_button("more-dates")
+                    .ghost()
+                    .h(px(24.))
+                    .rounded(px(4.))
+                    .label(own.unwrap_or_else(|| cx.text("workbench.more")))
+                    .accessibility_label(cx.text("workbench.moreDates"))
+                    .when(is_more, |more| {
+                        more.bg(surface).text_color(ink).shadow(resting())
+                    })
+                    .dropdown_caret(true)
+                    .dropdown_menu(move |menu, _, cx| {
+                        let item = |id: &'static str, label: SharedString| {
+                            let read = label.clone();
+                            PopupMenuItem::element(move |_, _| {
+                                div()
+                                    .relative()
+                                    .child(label.clone())
+                                    .named(format!("period {id}"))
+                            })
+                            .accessibility_label(read)
+                        };
+                        let menu = more.iter().fold(menu, |menu, one| {
+                            let (this, one) = (this.clone(), *one);
+                            let id = one.id();
                             menu.item(
-                                item("custom", cx.text("workbench.custom"))
-                                    .checked(matches!(period, Period::Own(..)))
-                                    .on_click(move |_, window, cx| {
-                                        this.update(cx, |this, cx| this.ask_dates(window, cx))
+                                item(id, cx.text(&format!("workbench.period.{id}")))
+                                    .checked(one == period)
+                                    .on_click(move |_, _, cx| {
+                                        this.update(cx, |this, cx| this.choose_period(one, cx))
                                     }),
                             )
-                        }),
-                ),
-            )
+                        });
+                        let this = this.clone();
+                        menu.item(
+                            item("custom", cx.text("workbench.custom"))
+                                .checked(matches!(period, Period::Own(..)))
+                                .on_click(move |_, window, cx| {
+                                    this.update(cx, |this, cx| this.ask_dates(window, cx))
+                                }),
+                        )
+                    }),
+            ),
+        )
     }
 
     pub(crate) fn draw_head(&self, cx: &mut Context<Self>) -> Div {
@@ -188,70 +182,67 @@ impl Overview {
                     && (waits(group.pending_join_requests_count)
                         || waits(group.pending_moderation_count))
             });
-        let title = row()
-            .gap(px(12.))
+        let clock = cx.clock();
+        let days = said_of([
+            clock.day_of(self.range.today),
+            clock.dates(self.range.first(), self.range.last()),
+        ]);
+        let duties = div()
+            .relative()
             .child(
-                div()
-                    .text_size(px(24.))
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .child(cx.text("workbench.overview")),
+                link(
+                    "duties",
+                    cx.text("workbench.manage.title"),
+                    "#/workbench?view=management",
+                )
+                .icon(glyph("group")),
             )
-            .child(quiet(cx.clock().day_of(self.range.today), cx))
-            .child(div().flex_1())
+            .children(has_duties.then(|| {
+                div()
+                    .id("duties-wait")
+                    .aria_label(cx.text("workbench.manage.pending"))
+                    .absolute()
+                    .top(px(2.))
+                    .left(px(22.))
+                    .size(px(8.))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(paint.content)
+                    .bg(paint.error)
+                    .named("duties-wait")
+            }))
+            .named("duties");
+        let search = div()
+            .relative()
+            .named("search")
+            .child(finder(&self.query, cx).w(px(220.)).cleanable(true));
+        let refresh = icon_button("refresh", "refresh", cx.text("workbench.refresh"))
+            .loading(self.is_reading())
+            .disabled(self.is_reading())
+            .on_click(cx.listener(|this, _, _, cx| this.read_all(cx)))
+            .named(if self.is_reading() {
+                "refreshing"
+            } else {
+                "refresh"
+            });
+        row()
+            .w_full()
+            .flex_wrap()
+            .gap_x(px(12.))
+            .gap_y(px(10.))
             .child(
-                div().w(px(260.)).relative().named("search").child(
-                    small_input(&self.query, cx)
-                        .prefix(symbol("search").size(px(16.)))
-                        .cleanable(true),
-                ),
+                page_title(cx.text("workbench.overview"), Some(days.into()), cx)
+                    .flex_1()
+                    .min_w(px(260.)),
             )
             .child(
-                div()
-                    .relative()
-                    .child(
-                        link(
-                            "duties",
-                            cx.text("workbench.manage.title"),
-                            "#/workbench?view=management",
-                        )
-                        .icon(glyph("group")),
-                    )
-                    .children(has_duties.then(|| {
-                        div()
-                            .id("duties-wait")
-                            .aria_label(cx.text("workbench.manage.pending"))
-                            .absolute()
-                            .top(px(3.))
-                            .right(px(3.))
-                            .size(px(7.))
-                            .rounded_full()
-                            .bg(paint.error)
-                            .named("duties-wait")
-                    }))
-                    .named("duties"),
-            );
-        let tools = row()
-            .gap(px(10.))
-            .child(self.draw_periods(cx))
-            .child(quiet(
-                cx.clock().dates(self.range.first(), self.range.last()),
-                cx,
-            ))
-            .child(div().flex_1())
-            .child(
-                small_button("refresh")
-                    .ghost()
-                    .icon(glyph("refresh"))
-                    .label(cx.text("workbench.refresh"))
-                    .loading(self.is_reading())
-                    .disabled(self.is_reading())
-                    .on_click(cx.listener(|this, _, _, cx| this.read_all(cx)))
-                    .named(if self.is_reading() {
-                        "refreshing"
-                    } else {
-                        "refresh"
-                    }),
-            );
-        column().w_full().gap(px(10.)).child(title).child(tools)
+                row()
+                    .flex_none()
+                    .gap(px(8.))
+                    .child(duties)
+                    .child(search)
+                    .child(self.draw_periods(cx))
+                    .child(refresh),
+            )
     }
 }

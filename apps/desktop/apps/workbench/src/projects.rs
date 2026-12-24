@@ -7,25 +7,20 @@ use crate::{
     history::{Feed, said_of},
     overview::Overview,
     report::counted,
-    rows::{arrow, aside, card, copy, head, line, mark, note, tag, tone},
+    rows::{
+        arrow, aside, card, copy, foot, head, line, note, of_flows, of_groups, of_projects, tone,
+    },
 };
-use gpui::{Context, Div, Hsla, Role, SharedString, Stateful, div, prelude::*, px, rgb};
+use gpui::{Context, Div, Hsla, Role, SharedString, Stateful, div, prelude::*, px};
 use gpui_component::button::ButtonVariants;
 use ows_ui::{
     Loaded, Named, Paints, When, Words, open_link,
-    parts::{column, icon_button, quiet, row, small_button, waiting_rows},
+    parts::{chip, column, icon_button, quiet, row, small_button, symbol, waiting_rows},
+    pieces::soft_tile,
 };
 use std::collections::HashSet;
 
 const GROUPS: usize = 5;
-
-/// The colors of what is no app of the history.
-fn violet() -> Hsla {
-    rgb(0x7c5cff).into()
-}
-fn teal() -> Hsla {
-    rgb(0x3f8f8b).into()
-}
 
 /// A button in the head of a card that leads to where something new is made.
 fn make(name: &'static str, label: SharedString, to: &'static str) -> impl IntoElement {
@@ -69,7 +64,7 @@ impl Overview {
                 Loaded::Ready(all) if all.is_empty() => card.child(self.draw_way(
                     "browse-projects",
                     "folder",
-                    violet(),
+                    of_projects(),
                     [
                         cx.text("workbench.browseProjects"),
                         cx.text("workbench.empty.projects"),
@@ -77,17 +72,19 @@ impl Overview {
                     "#/projects",
                     cx,
                 )),
-                Loaded::Ready(_) => card.children(cards),
+                Loaded::Ready(_) => card.child(column().gap(px(4.)).children(cards)),
             })
             .children(left.then(|| {
-                small_button("projects-more")
-                    .ghost()
-                    .label(cx.text("workbench.loadMore"))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.project_limit += 12;
-                        cx.notify();
-                    }))
-                    .named("projects-more")
+                foot().justify_start().ml(px(-10.)).child(
+                    small_button("projects-more")
+                        .ghost()
+                        .label(cx.text("workbench.loadMore"))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.project_limit += 12;
+                            cx.notify();
+                        }))
+                        .named("projects-more"),
+                )
             }))
     }
 
@@ -125,15 +122,10 @@ impl Overview {
         let latest = of.first().map(|at| &self.worked.records[*at]);
         let link = project.link.clone();
         column()
-            .w_full()
-            .rounded(px(8.))
-            .border_1()
-            .border_color(paint.outline_variant)
-            .p(px(4.))
             .child(
                 line(SharedString::from(project.link.clone()), &project.link, cx)
-                    .min_h(px(50.))
-                    .child(mark("folder", violet(), 34.))
+                    .min_h(px(48.))
+                    .child(soft_tile("folder", of_projects(), 32., cx))
                     .child(copy(project.title.clone(), Some(under.into()), cx))
                     .children(due)
                     .child(arrow(cx))
@@ -146,14 +138,19 @@ impl Overview {
                     .relative()
                     .tab_index(0)
                     .gap(px(8.))
-                    .px(px(8.))
-                    .py(px(5.))
+                    .ml(px(36.))
+                    .mr(px(-8.))
+                    .px(px(7.))
+                    .h(px(28.))
                     .rounded(px(6.))
+                    .border_1()
+                    .border_color(gpui::transparent_black())
                     .cursor_pointer()
-                    .hover(|one| one.bg(paint.surface_container))
-                    .focus_visible(|one| one.border_1().border_color(paint.focus_ring))
+                    .hover(|one| one.bg(paint.state_hover))
+                    .focus_visible(|one| one.border_color(paint.focus_ring))
                     .text_size(px(12.))
                     .text_color(paint.on_surface_variant)
+                    .child(symbol("history").size(px(16.)).flex_none())
                     .child(div().flex_none().child(
                         cx.text_with("workbench.projectActivity", &[("count", of.len().into())]),
                     ))
@@ -174,9 +171,8 @@ impl Overview {
                         cx.text_with("workbench.updated", &[("when", when.to_string().into())]),
                         cx,
                     )
-                    .px(px(8.))
+                    .ml(px(44.))
                     .py(px(5.))
-                    .text_size(px(12.))
                     .into_any_element()
                 }
             })
@@ -201,7 +197,15 @@ impl Overview {
                 .iter()
                 .any(|part| part.ready().is_some_and(|part| part.more));
         let title = cx.text("workbench.processes");
-        let rows = |part: &Loaded<Rows>, icon: &str, tone: Hsla, state: &str| -> Vec<_> {
+        let paint = cx.paint();
+        let asks = (paint.warning_container, paint.on_warning_container);
+        let runs = (paint.success_container, paint.on_success_container);
+        let rows = |part: &Loaded<Rows>,
+                    icon: &str,
+                    tone: Hsla,
+                    state: &str,
+                    (ground, ink): (Hsla, Hsla)|
+         -> Vec<_> {
             let rows = part.ready().into_iter().flat_map(|part| &part.rows);
             rows.map(|row: &Row| {
                 let when = row.at.map(|at| cx.short(at));
@@ -209,29 +213,31 @@ impl Overview {
                 let title = self.title_of(row, cx);
                 line(SharedString::from(row.link.clone()), &row.link, cx)
                     .min_h(px(48.))
-                    .child(mark(icon, tone, 32.))
+                    .child(soft_tile(icon, tone, 32., cx))
                     .child(copy(title.clone(), Some(under), cx))
-                    .child(tag(cx.text(state), tone, cx))
+                    .child(chip(cx.text(state), ground, ink))
                     .named(format!("process {title}"))
             })
             .collect()
         };
         let mut lines = vec![];
         if approvals {
-            let tone = tone(Kind::Approvals, cx);
+            let tone = tone(Kind::Approvals);
             lines.extend(rows(
                 &self.data.sent,
                 "assignment",
                 tone,
                 "workbench.waiting",
+                asks,
             ));
         }
         if flows {
             lines.extend(rows(
                 &self.data.flows,
                 "account_tree",
-                teal(),
+                of_flows(),
                 "workbench.running",
+                runs,
             ));
         }
         card("processes", cx)
@@ -254,7 +260,7 @@ impl Overview {
                 (count == 0 && !waits && !is_out)
                     .then(|| note(cx.text("workbench.empty.flows"), cx)),
             )
-            .children(lines)
+            .child(column().children(lines))
     }
 
     /// The person's own requests that were let through in the period.
@@ -290,7 +296,7 @@ impl Overview {
                 let members = cx.text_with("workbench.memberCount", &[("count", count.into())]);
                 line(SharedString::from(group.id.clone()), &to, cx)
                     .min_h(px(40.))
-                    .child(mark("group", violet(), 28.))
+                    .child(soft_tile("group", of_groups(), 28., cx))
                     .child(copy(group.name.clone(), None, cx))
                     .child(aside(members, false, cx))
                     .named(format!("group {}", group.name))
@@ -316,7 +322,7 @@ impl Overview {
                 Loaded::Ready(groups) if groups.is_empty() => {
                     card.child(note(cx.text("workbench.empty.groups"), cx))
                 }
-                Loaded::Ready(_) => card.children(rows),
+                Loaded::Ready(_) => card.child(column().children(rows)),
             })
     }
 }

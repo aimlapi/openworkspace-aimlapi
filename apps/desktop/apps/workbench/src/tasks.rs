@@ -7,26 +7,34 @@ use crate::{
     history::said_of,
     overview::Overview,
     period::Period,
-    rows::{arrow, aside, card, copy, head, line, link, mark, note, tag, tone},
+    rows::{arrow, aside, card, copy, foot, head, line, note, tone, way},
 };
 use gpui::{
-    AppContext, Context, Div, Entity, FontWeight, PathBuilder, Role, SharedString, Stateful,
-    Subscription, Window, canvas, div, point, prelude::*, px,
+    AppContext, Bounds, Context, Div, Entity, FontWeight, Hsla, PathBuilder, Pixels, Role,
+    SharedString, Stateful, Subscription, Window, canvas, div, linear_color_stop, linear_gradient,
+    point, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
     button::ButtonVariants,
-    date_picker::{DatePicker, DatePickerState},
+    date_picker::DatePickerState,
     input::{InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
 };
 use ows_api::todos::{ItemCreate, ItemCreateInput};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{button, column, glyph, icon_button, input, quiet, row, small_button, waiting_rows},
-    pick::date_field,
+    look::{Look, hsla},
+    parts::{
+        chip, column, glyph, icon_button, quiet, row, small_button, small_input, waiting_rows,
+    },
+    pick::{Day, date_field},
+    pieces::soft_tile,
     texts::grouped,
 };
+
+/// How much of what waits is shown at first, so that the board is seen at a glance.
+pub const PENDING: usize = 8;
 
 /// The line where a to-do is written.
 pub struct NewTask {
@@ -143,15 +151,19 @@ impl Overview {
         cx.notify();
     }
     fn draw_new_task(&self, task: &NewTask, cx: &mut Context<Self>) -> Div {
+        let paint = cx.paint();
         let ready = !task.title.read(cx).value().trim().is_empty() && !task.saving;
         column()
-            .w_full()
+            .flex_none()
+            .p(px(8.))
             .gap(px(8.))
+            .rounded(px(8.))
+            .bg(paint.surface_container_low)
             .child(
                 div()
                     .relative()
                     .w_full()
-                    .child(input(&task.title, cx))
+                    .child(small_input(&task.title, cx))
                     .named("task-title"),
             )
             .child(
@@ -160,9 +172,10 @@ impl Overview {
                     .child(
                         div()
                             .relative()
-                            .w(px(170.))
+                            .w(px(160.))
                             .child(
-                                DatePicker::new(&task.due)
+                                Day::new(&task.due)
+                                    .small()
                                     .placeholder(cx.text("workbench.dueDate"))
                                     .cleanable(true),
                             )
@@ -170,7 +183,7 @@ impl Overview {
                     )
                     .child(div().flex_1())
                     .child(
-                        button("task-cancel")
+                        small_button("task-cancel")
                             .ghost()
                             .label(cx.text("workbench.cancel"))
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -181,7 +194,7 @@ impl Overview {
                             .named("task-cancel"),
                     )
                     .child(
-                        button("task-add")
+                        small_button("task-add")
                             .primary()
                             .label(cx.text("workbench.add"))
                             .disabled(!ready)
@@ -193,7 +206,7 @@ impl Overview {
             .children(
                 task.problem
                     .clone()
-                    .map(|problem| div().text_color(cx.paint().error).child(problem)),
+                    .map(|problem| quiet(problem, cx).text_color(paint.error)),
             )
     }
 
@@ -261,9 +274,20 @@ impl Overview {
                 let under = (!row.resource.is_empty())
                     .then(|| project(&row.resource))
                     .flatten();
+                // A request to approve says so: it waits for a decision, where a to-do only waits.
+                let asks = (of_state.is_none() && *kind == Kind::Approvals).then(|| {
+                    let paint = cx.paint();
+                    chip(
+                        label.clone(),
+                        paint.tertiary_container,
+                        paint.on_tertiary_container,
+                    )
+                });
                 line(SharedString::from(row.link.clone()), &row.link, cx)
-                    .child(tag(label, tone(*kind, cx), cx))
+                    .aria_label(format!("{label} {} {}", row.title, row.detail))
+                    .child(soft_tile(kind.icon(), tone(*kind), 28., cx))
                     .child(copy(row.title.clone(), under, cx))
+                    .children(asks)
                     .child(aside(row.detail.clone(), row.overdue, cx))
                     .named(format!("pending {}", row.title))
             })
@@ -279,7 +303,7 @@ impl Overview {
             .filter(|(on, ..)| *on)
             .map(|(_, kind, name)| {
                 let label = cx.text(&format!("workbench.title.{}", kind.id()));
-                link(name, label, kind.link()).named(name)
+                way(name, label, kind.link(), cx)
             })
             .collect();
         card("pending", cx)
@@ -313,11 +337,19 @@ impl Overview {
             .children(failed.then(|| note(cx.text("workbench.unavailable"), cx)))
             .children((rows.is_empty() && waiting && !failed).then(|| waiting_rows(3)))
             .children(clear.then(|| {
-                row()
-                    .py(px(10.))
+                column()
+                    .flex_1()
+                    .items_center()
+                    .justify_center()
+                    .py(px(24.))
                     .gap(px(12.))
-                    .child(mark("check_circle", paint.success, 36.))
-                    .child(div().flex_1().child(cx.text("workbench.clear")))
+                    .child(soft_tile("check_circle", paint.success, 44., cx))
+                    .child(
+                        div()
+                            .text_center()
+                            .text_color(paint.on_surface_variant)
+                            .child(cx.text("workbench.clear")),
+                    )
                     .children(tasks.then(|| {
                         small_button("new-task")
                             .icon(glyph("add"))
@@ -328,18 +360,23 @@ impl Overview {
                             .named("new-task")
                     }))
             }))
-            .children(shown)
-            .children(left.then(|| {
-                small_button("pending-more")
-                    .ghost()
-                    .label(cx.text("workbench.loadMore"))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.pending_limit += 24;
-                        cx.notify();
+            .child(column().children(shown))
+            .child(
+                foot()
+                    .children(left.then(|| {
+                        small_button("pending-more")
+                            .ghost()
+                            .ml(px(-6.))
+                            .mr_auto()
+                            .label(cx.text("workbench.loadMore"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.pending_limit += 24;
+                                cx.notify();
+                            }))
+                            .named("pending-more")
                     }))
-                    .named("pending-more")
-            }))
-            .child(row().gap(px(4.)).ml(px(-8.)).children(leads))
+                    .children(leads),
+            )
     }
 
     /// Which of the two sorts that wait are shown.
@@ -352,6 +389,7 @@ impl Overview {
         };
         div().relative().named("only").child(
             small_button("only")
+                .ghost()
                 .label(label(only, cx))
                 .accessibility_label(cx.text("workbench.filter"))
                 .dropdown_caret(true)
@@ -371,7 +409,7 @@ impl Overview {
                                 .on_click(move |_, _, cx| {
                                     this.update(cx, |this, cx| {
                                         this.only = one;
-                                        this.pending_limit = 12;
+                                        this.pending_limit = PENDING;
                                         cx.notify();
                                     })
                                 }),
@@ -381,86 +419,80 @@ impl Overview {
         )
     }
 
-    /// How the to-dos that are due in the period stand, as an arc and as three numbers that lead to them.
+    /// How the to-dos that are due in the period stand, as a gauge and as three numbers that lead to them. It is the
+    /// one strong card of the page.
     pub(crate) fn draw_states(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let paint = cx.paint();
+        let ink = paint.on_chrome;
         let counts = State::ALL.map(|state| {
             let mine = self.worked.mine.iter();
             mine.filter(|one| one.in_period && one.state == state)
                 .count()
         });
         let total: usize = counts.iter().sum();
-        let color = move |state: State| match state {
-            State::Done => paint.success,
-            State::Pending => paint.primary,
-            State::Overdue => paint.error,
+        // The frame's color is dark in some light palettes and light in others: what stands on it is taken from the
+        // palette's set for such a ground.
+        let set = cx.global::<Look>().palette.colors(ink.l > 0.5);
+        let color = move |state: State| {
+            hsla(match state {
+                State::Done => set.success,
+                State::Pending => set.warning,
+                State::Overdue => set.error,
+            })
         };
         let range = &self.range;
         let dates = cx.clock().dates(range.first(), range.due_through);
         let hint = cx.text("workbench.dueHint");
         let head = column()
             .id("due-range")
-            .child(head(cx.text("workbench.distribution"), None, cx))
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .line_height(px(28.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(cx.text("workbench.distribution")),
+            )
             .child(
                 quiet(
                     cx.text_with("workbench.dueRange", &[("dates", dates.into())]),
                     cx,
                 )
-                .text_size(px(12.)),
+                .text_color(ink.opacity(0.8)),
             )
             .tooltip(move |window, cx| {
                 gpui_component::tooltip::Tooltip::new(hint.clone()).build(window, cx)
             });
-        let face = card("states", cx).child(head);
+        let face = card("states", cx)
+            .border_color(ink.opacity(0.08))
+            .bg(linear_gradient(
+                160.,
+                linear_color_stop(paint.chrome, 0.),
+                linear_color_stop(paint.chrome_container, 1.),
+            ))
+            .text_color(ink)
+            .child(head);
         match &self.data.tasks {
             Loaded::Waiting => return face.child(waiting_rows(2)),
-            Loaded::Failed(_) => return face.child(note(cx.text("workbench.unavailable"), cx)),
+            Loaded::Failed(_) => {
+                let said = note(cx.text("workbench.unavailable"), cx);
+                return face.child(said.text_color(ink.opacity(0.8)));
+            }
             Loaded::Ready(_) => {}
         }
-        let ground = paint.outline_variant;
         let parts: Vec<_> = State::ALL
             .into_iter()
             .zip(counts)
             .filter(|(_, count)| *count > 0)
             .map(|(state, count)| (count as f32 / total as f32, color(state)))
             .collect();
-        let arc = div()
+        let gauge = div()
             .relative()
-            .w(px(180.))
-            .h(px(94.))
+            .w(px(200.))
+            .h(px(104.))
             .child(
                 canvas(
                     |_, _, _| {},
-                    move |bounds, _, window, _| {
-                        const WIDE: f32 = 13.;
-                        let middle = point(bounds.center().x, bounds.bottom() - px(4.));
-                        let far = px(86. - WIDE / 2.);
-                        let mut stroke = |from: f32, to: f32, color: gpui::Hsla| {
-                            let steps = ((to - from) * 48.).ceil().max(1.) as usize;
-                            let mut path = PathBuilder::stroke(px(WIDE));
-                            for step in 0..=steps {
-                                let part = from + (to - from) * step as f32 / steps as f32;
-                                let turn = std::f32::consts::PI * (1. - part);
-                                let at = middle + point(far * turn.cos(), -far * turn.sin());
-                                if step == 0 {
-                                    path.move_to(at);
-                                } else {
-                                    path.line_to(at);
-                                }
-                            }
-                            if let Ok(path) = path.build() {
-                                window.paint_path(path, color);
-                            }
-                        };
-                        if parts.is_empty() {
-                            stroke(0., 1., ground);
-                        }
-                        let mut from = 0.;
-                        for (share, color) in &parts {
-                            stroke(from, from + share, *color);
-                            from += share;
-                        }
-                    },
+                    move |bounds, _, window, _| ticks(bounds, &parts, ink.opacity(0.25), window),
                 )
                 .size_full(),
             )
@@ -470,21 +502,30 @@ impl Overview {
                     .bottom_0()
                     .w_full()
                     .justify_center()
-                    .text_size(px(30.))
-                    .line_height(px(36.))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(36.))
+                    .line_height(px(44.))
+                    .font_weight(FontWeight::BOLD)
                     .child(grouped(total as i64)),
             );
-        let face = face.child(row().w_full().justify_center().py(px(6.)).child(arc));
+        let face = face.child(
+            row()
+                .flex_1()
+                .w_full()
+                .justify_center()
+                .py(px(12.))
+                .child(gauge),
+        );
         if total == 0 {
             return face.child(
                 column()
                     .items_center()
-                    .gap(px(6.))
-                    .child(quiet(cx.text("workbench.noDue"), cx))
+                    .gap(px(8.))
+                    .child(quiet(cx.text("workbench.noDue"), cx).text_color(ink.opacity(0.8)))
                     .child(
                         small_button("add-dated")
                             .ghost()
+                            .bg(ink.opacity(0.14))
+                            .text_color(ink)
                             .icon(glyph("add"))
                             .label(cx.text("workbench.addDated"))
                             .on_click(
@@ -497,48 +538,62 @@ impl Overview {
         let legend = State::ALL.into_iter().zip(counts).map(|(state, count)| {
             let on = self.state == Some(state);
             let name = cx.text(&format!("workbench.state.{}", state.id()));
+            let color = color(state);
             column()
                 .id(state.id())
                 .role(Role::Button)
                 .aria_selected(on)
                 .relative()
                 .flex_1()
+                .min_w_0()
                 .items_center()
                 .py(px(6.))
                 .rounded(px(8.))
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .bg(color.opacity(0.18))
+                .when(count == 0, |one| one.opacity(0.6))
                 .when(count > 0, |one| {
                     one.tab_index(0)
                         .cursor_pointer()
-                        .hover(|one| one.bg(paint.surface_container))
-                        .focus_visible(|one| one.border_1().border_color(paint.focus_ring))
+                        .hover(|one| one.bg(color.opacity(0.3)))
+                        .focus_visible(|one| one.border_color(ink))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.state = (!on).then_some(state);
                             this.only = None;
                             this.task = None;
-                            this.pending_limit = 12;
+                            this.pending_limit = PENDING;
                             cx.notify();
                         }))
                 })
-                .when(on, |one| one.bg(paint.secondary_container))
-                .child(
-                    div()
-                        .text_size(px(18.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(grouped(count as i64)),
-                )
+                .when(on, |one| one.border_color(color))
                 .child(
                     row()
-                        .gap(px(5.))
+                        .gap(px(6.))
+                        .child(div().size(px(8.)).rounded_full().bg(color))
+                        .child(
+                            div()
+                                .text_size(px(20.))
+                                .line_height(px(26.))
+                                .font_weight(FontWeight::BOLD)
+                                .child(grouped(count as i64)),
+                        ),
+                )
+                .child(
+                    div()
+                        .max_w_full()
+                        .truncate()
                         .text_size(px(12.))
-                        .child(div().size(px(7.)).rounded_full().bg(color(state)))
+                        .line_height(px(18.))
                         .child(name),
                 )
                 .named(format!("state {}", state.id()))
         });
         face.child(
             row()
+                .flex_none()
                 .w_full()
-                .gap(px(6.))
+                .gap(px(8.))
                 .children(legend.collect::<Vec<_>>()),
         )
     }
@@ -556,9 +611,34 @@ impl Overview {
         let [title, hint] = words;
         line(name, to, cx)
             .min_h(px(56.))
-            .child(mark(icon, tone, 36.))
+            .child(soft_tile(icon, tone, 32., cx))
             .child(copy(title, Some(hint), cx))
             .child(arrow(cx))
             .named(name)
+    }
+}
+
+/// A half circle of short strokes, each in the color of the share it falls into.
+fn ticks(bounds: Bounds<Pixels>, parts: &[(f32, Hsla)], none: Hsla, window: &mut Window) {
+    const TICKS: usize = 51;
+    const LONG: f32 = 15.;
+    let middle = point(bounds.center().x, bounds.bottom() - px(3.));
+    let far = (bounds.size.width / 2.).as_f32() - 2.;
+    for at in 0..TICKS {
+        let along = at as f32 / (TICKS - 1) as f32;
+        let mut end = 0.;
+        let part = parts.iter().find(|(share, _)| {
+            end += share;
+            along <= end
+        });
+        let color = part.or(parts.last()).map_or(none, |(_, color)| *color);
+        let turn = std::f32::consts::PI * (1. - along);
+        let away = |far: f32| middle + point(px(far * turn.cos()), px(-far * turn.sin()));
+        let mut path = PathBuilder::stroke(px(3.5));
+        path.move_to(away(far - LONG));
+        path.line_to(away(far));
+        if let Ok(path) = path.build() {
+            window.paint_path(path, color);
+        }
     }
 }
