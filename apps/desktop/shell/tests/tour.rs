@@ -1,9 +1,6 @@
 //! The shell, looked at: `OWS_TOUR=… OWS_TOUR_COOKIE=… cargo test -p ows-shell --test tour -- --ignored`.
 
-use gpui::{
-    AppContext, Context, InteractiveElement, IntoElement, ParentElement, Render, Styled, Window,
-    div, px,
-};
+use gpui::{AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px};
 use ows_shell::{
     testing::tour,
     updates::{State, Updates},
@@ -145,10 +142,20 @@ fn walk(look: &str, language: Language) {
     tour.shot("quiet");
     tour.keys("escape");
     tour.wait_gone("quiet");
-    // The keys reach it too.
+    // Light or dark is chosen in the menu, which stays open for a look at the other.
+    let (now, other) = match look.ends_with(":dark") {
+        true => ("dark", "light"),
+        false => ("light", "dark"),
+    };
     tour.click("me");
-    tour.wait("account-settings");
-    tour.keys("up");
+    tour.wait("account-leave");
+    tour.click(&format!("account shell.look.{other}"));
+    tour.shot("account-menu-other");
+    tour.click(&format!("account shell.look.{now}"));
+    // The keys reach it too: signing out, help, the looks and the settings, from the last to the first.
+    for _ in 0..4 {
+        tour.keys("up");
+    }
     tour.keys("enter");
     tour.wait("settings account");
     tour.shot("look");

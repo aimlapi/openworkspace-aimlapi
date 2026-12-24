@@ -657,7 +657,9 @@ impl Form {
                             }))
                             .named(name),
                     )
-                    .children(chosen.map(|name| div().min_w_0().truncate().child(name)))
+                    .children(
+                        chosen.map(|name| div().min_w_0().truncate().child(crate::cut::cut(name))),
+                    )
                     .into_any_element()
             }
         };

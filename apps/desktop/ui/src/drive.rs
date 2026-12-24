@@ -207,7 +207,13 @@ impl Shelf {
                 }
             })
             .child(symbol(icon).size(px(18.)))
-            .child(div().flex_1().min_w_0().truncate().child(file.name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(crate::cut::cut(file.name.clone())),
+            )
             .child(quiet(cx.short(file.modified_at as i64), cx))
             .on_click(cx.listener(move |this, _, _, cx| this.take(&taken, cx)))
             .named(format!("file {}", file.name))
@@ -271,6 +277,11 @@ pub fn file_line(
         .bg(paint.surface_container)
         .hover(|line| line.bg(paint.surface_container_high))
         .child(symbol(icon).size(px(16.)))
-        .child(div().min_w_0().truncate().child(name.clone()))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(crate::cut::cut(name.clone())),
+        )
         .named(format!("open-file {name}"))
 }

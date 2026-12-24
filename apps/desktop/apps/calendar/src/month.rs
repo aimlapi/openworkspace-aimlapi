@@ -119,7 +119,11 @@ impl Calendar {
                 .bg(paint.primary)
                 .text_color(paint.on_primary)
                 .text_size(px(12.))
-                .child(div().truncate().child(self.ghost_title(cx)))
+                .child(
+                    div()
+                        .truncate()
+                        .child(ows_ui::cut::cut(self.ghost_title(cx))),
+                )
                 .named("ghost")
         })
     }
@@ -157,7 +161,12 @@ impl Calendar {
                 .text_color(paint.on_surface_variant)
                 .hover(|badge| badge.bg(paint.state_hover))
                 .child(symbol(icon).size(px(13.)).flex_none())
-                .child(div().min_w_0().truncate().child(place_text(at, cx)))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(place_text(at, cx))),
+                )
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.ask_place(day, window, cx);
@@ -347,7 +356,7 @@ impl Calendar {
                     .when(one.it.response.as_deref() == Some("declined"), |title| {
                         title.line_through()
                     })
-                    .child(title),
+                    .child(ows_ui::cut::cut(title)),
             )
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }

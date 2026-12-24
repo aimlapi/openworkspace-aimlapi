@@ -356,15 +356,19 @@ impl Settings {
         });
         let languages = pieces::segments(cx).children(languages);
         let language = cx.text("shell.settings.language");
-        let held = |id: &str, value: String, cx: &App| {
+        let held = |id: &str, value: SharedString, cx: &App| {
             pieces::choice(cx.text(id), None, value, cx).into_any_element()
         };
         pieces::group(
             None,
             vec![
                 pieces::choice(language, Some(lead), languages, cx).into_any_element(),
-                held("shell.language.zone", zone, cx),
-                held("shell.language.format", context.format_locale.clone(), cx),
+                held("shell.language.zone", zone.into(), cx),
+                held(
+                    "shell.language.format",
+                    ows_ui::texts::language_name(&context.format_locale),
+                    cx,
+                ),
             ],
             cx,
         )

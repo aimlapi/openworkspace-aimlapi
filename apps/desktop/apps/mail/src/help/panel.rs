@@ -164,7 +164,7 @@ impl Panel {
                     div()
                         .truncate()
                         .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .child(crate::list::subject(&source.subject, cx)),
+                        .child(ows_ui::cut::cut(crate::list::subject(&source.subject, cx))),
                 )
                 .child(quiet(source.from.clone(), cx).truncate())
                 .child(

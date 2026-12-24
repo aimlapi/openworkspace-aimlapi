@@ -102,7 +102,7 @@ impl Insights {
                         .text_size(px(20.))
                         .line_height(px(28.))
                         .font_weight(FontWeight::BOLD)
-                        .child(value),
+                        .child(ows_ui::cut::cut(value)),
                 )
                 .child(quiet(more, cx))
         };
@@ -191,7 +191,12 @@ impl Insights {
                     .gap(px(12.))
                     .py(px(4.))
                     .child(person(&one.id, one.name.clone(), None, 24., cx))
-                    .child(div().flex_1().truncate().child(one.name.clone()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .truncate()
+                            .child(ows_ui::cut::cut(one.name.clone())),
+                    )
                     .child(quiet(format!("{} · {count}", hours(one.minutes, cx)), cx))
             })
             .collect();

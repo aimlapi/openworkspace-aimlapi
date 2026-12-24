@@ -445,7 +445,7 @@ impl Todos {
                         div()
                             .flex_1()
                             .truncate()
-                            .child(cx.text(&format!("todos.view.{view}"))),
+                            .child(ows_ui::cut::cut(cx.text(&format!("todos.view.{view}")))),
                     )
                     .children(
                         (waits > 0 && *view == "pending")
@@ -473,7 +473,12 @@ impl Todos {
                 let shared = list.owner.id != Workspace::of(cx).me.user.id;
                 side_row(SharedString::from(list.id.clone()), open, cx)
                     .child(symbol(if shared { "group" } else { "list_alt" }).size(px(18.)))
-                    .child(div().flex_1().truncate().child(self.list_name(list, cx)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .truncate()
+                            .child(ows_ui::cut::cut(self.list_name(list, cx))),
+                    )
                     .on_click(cx.listener(move |this, _, _, cx| this.show(place.clone(), cx)))
                     .named(format!("list {}", list.title))
             })

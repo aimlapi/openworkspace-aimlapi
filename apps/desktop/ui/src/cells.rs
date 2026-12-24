@@ -27,7 +27,7 @@ pub fn who(
         .child(
             column()
                 .min_w_0()
-                .child(div().truncate().child(name.to_owned()))
+                .child(div().truncate().child(crate::cut::cut(name.to_owned())))
                 .children(
                     under
                         .filter(|under| !under.is_empty())
@@ -42,7 +42,7 @@ pub fn two(title: impl Into<SharedString>, under: impl Into<SharedString>, cx: &
     let under: SharedString = under.into();
     column()
         .min_w_0()
-        .child(div().truncate().child(title.into()))
+        .child(div().truncate().child(crate::cut::cut(title.into())))
         .children((!under.is_empty()).then(|| quiet(under, cx).text_size(px(12.)).truncate()))
         .into_any_element()
 }

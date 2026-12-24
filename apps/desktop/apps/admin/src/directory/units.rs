@@ -198,7 +198,13 @@ fn draw_unit(board: &Board<Units>, shown: &Shown, cx: &mut Context<Board<Units>>
             }
         })
         .child(div().w(px(20.)).flex_none().children(fold))
-        .child(div().flex_1().min_w_0().truncate().child(unit.name.clone()))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .child(ows_ui::cut::cut(unit.name.clone())),
+        )
         .children((!active).then(|| {
             state(
                 cx.text("admin.organization.departments.archived"),

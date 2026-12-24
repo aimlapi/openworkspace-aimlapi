@@ -324,7 +324,12 @@ impl Lanes {
             .child(
                 column()
                     .min_w_0()
-                    .child(div().truncate().text_size(px(12.)).child(lane.name.clone()))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(12.))
+                            .child(ows_ui::cut::cut(lane.name.clone())),
+                    )
                     .children(state.map(|(id, ink)| {
                         div().text_size(px(11.)).text_color(ink).child(cx.text(id))
                     })),

@@ -282,7 +282,7 @@ impl Schedules {
                             .min_w_0()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(title.clone()),
+                            .child(ows_ui::cut::cut(title.clone())),
                     )
                     .child(chip(cx.text(state), ground, ink)),
             )

@@ -70,7 +70,12 @@ impl Reading {
                                 .text_color(cx.paint().primary)
                                 .child(number.clone()),
                         )
-                        .child(div().truncate().text_size(px(13.)).child(words.clone()))
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(13.))
+                                .child(ows_ui::cut::cut(words.clone())),
+                        )
                         .named(format!("paragraph {at}"))
                 });
                 menu.item(

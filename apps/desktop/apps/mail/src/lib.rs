@@ -4,7 +4,6 @@
 mod act;
 mod body;
 mod compose;
-mod cut;
 mod help;
 mod known;
 mod list;
@@ -695,6 +694,6 @@ pub(crate) fn framed(dialog: Dialog, title: impl Into<SharedString>, width: f32)
                 .text_size(px(20.))
                 .line_height(px(28.))
                 .font_weight(FontWeight::BOLD)
-                .child(title.into()),
+                .child(ows_ui::cut::cut(title.into())),
         )
 }

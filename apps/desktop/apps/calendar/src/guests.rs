@@ -206,7 +206,12 @@ impl Details {
                             .child(
                                 row()
                                     .gap(px(8.))
-                                    .child(div().min_w_0().truncate().child(name.clone()))
+                                    .child(
+                                        div()
+                                            .min_w_0()
+                                            .truncate()
+                                            .child(ows_ui::cut::cut(name.clone())),
+                                    )
                                     .children((response == Some("agent")).then(|| {
                                         chip(
                                             cx.text("calendar.agent.badge"),

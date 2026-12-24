@@ -499,7 +499,12 @@ fn pictured(
                     .text_size(px(12.))
                     .text_color(paint.on_surface_variant)
                     .child(symbol("image").size(px(18.)))
-                    .child(div().min_w_0().truncate().child(one.label.clone())),
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(one.label.clone())),
+                    ),
             ),
         })
         .named(if there {

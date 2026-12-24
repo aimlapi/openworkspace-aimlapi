@@ -154,7 +154,12 @@ impl Render for Blocks {
                     row()
                         .gap(px(8.))
                         .h(px(36.))
-                        .child(div().min_w_0().truncate().child(sender.clone()))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(ows_ui::cut::cut(sender.clone())),
+                        )
                         .child(quiet(how, cx))
                         .child(div().flex_1())
                         .child(away.named(format!("unblock {sender}")))

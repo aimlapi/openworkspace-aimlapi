@@ -189,7 +189,7 @@ impl Render for Apart {
                     .min_w_0()
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(title),
+                    .child(crate::cut::cut(title)),
             )
             .child(row().pr(px(8.)).relative().child(back));
         column()

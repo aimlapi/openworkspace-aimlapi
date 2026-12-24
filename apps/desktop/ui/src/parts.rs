@@ -242,7 +242,7 @@ pub fn side_input(
             .items_center()
             .bg(ground)
             .text_color(on.opacity(0.86))
-            .child(div().truncate().child(hint.into()))
+            .child(div().truncate().child(crate::cut::cut(hint.into())))
     });
     place.child(field).children(hint)
 }
@@ -298,7 +298,7 @@ pub fn side_head(title: impl Into<SharedString>, actions: impl IntoElement) -> D
                 .text_size(px(16.))
                 .line_height(px(22.))
                 .font_weight(FontWeight::BOLD)
-                .child(title.into()),
+                .child(crate::cut::cut(title.into())),
         )
         .child(actions)
 }
@@ -354,7 +354,7 @@ pub fn heading(text: impl Into<SharedString>) -> Div {
         .font_weight(FontWeight::BOLD)
         .min_w_0()
         .truncate()
-        .child(text.into())
+        .child(crate::cut::cut(text.into()))
 }
 /// Words that stand behind others.
 pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {

@@ -1,7 +1,7 @@
 //! One message of the conversation: who wrote it to whom and when, what it says, and what came with it.
 
 use super::{EDGE, INSET, Reading, delivery, files};
-use crate::cut::{self, Words as Said};
+
 use crate::known::Message;
 use crate::{
     act::Act,
@@ -21,6 +21,7 @@ use gpui_component::{
 use ows_api::mail::{MessageOriginalGet, MessageOriginalGetInput, SenderBlock, SenderBlockInput};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
+    cut::{self, Said},
     parts::{
         avatar, column, confirm, failed, glyph, icon_button, menu_item, quiet, row, symbol, toast,
         toast_problem, waiting,
@@ -131,7 +132,7 @@ impl Reading {
                     .flex_none()
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(name),
+                    .child(ows_ui::cut::cut(name)),
             )
             .children((message.draft == Some(true)).then(|| draft_mark(cx)))
             .child(cut::line([Said::new(&text).ink(paint.on_surface_variant)]))
@@ -207,7 +208,7 @@ impl Reading {
                             })
                             .truncate()
                             .font_weight(FontWeight::BOLD)
-                            .child(name.clone()),
+                            .child(ows_ui::cut::cut(name.clone())),
                     )
                     .children(
                         whole_address

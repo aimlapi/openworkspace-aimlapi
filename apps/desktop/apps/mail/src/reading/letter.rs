@@ -321,7 +321,7 @@ pub fn draw_over(link: &SharedString, cx: &App) -> Div {
         .text_color(paint.on_surface)
         .text_size(px(12.))
         .truncate()
-        .child(link.clone())
+        .child(ows_ui::cut::cut(link.clone()))
         .named("link-over")
 }
 

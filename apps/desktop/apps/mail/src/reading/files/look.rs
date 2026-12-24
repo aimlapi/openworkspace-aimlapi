@@ -141,7 +141,12 @@ impl Look {
                 .relative()
                 .gap(px(8.))
                 .child(symbol(wanted.icon()).size(px(20.)))
-                .child(div().min_w_0().truncate().child(part.name.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(part.name.clone())),
+                )
                 .child(quiet(when::size(part.size), cx))
                 .child(
                     icon_button(

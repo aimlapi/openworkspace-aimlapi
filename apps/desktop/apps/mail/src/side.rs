@@ -145,7 +145,7 @@ impl Mail {
                                     .text_left()
                                     .line_height(px(20.))
                                     .font_weight(gpui::FontWeight::MEDIUM)
-                                    .child(name),
+                                    .child(ows_ui::cut::cut(name)),
                             )
                             .child(
                                 div()
@@ -155,7 +155,7 @@ impl Mail {
                                     .text_size(px(12.))
                                     .line_height(px(18.))
                                     .opacity(0.8)
-                                    .child(address),
+                                    .child(ows_ui::cut::cut(address)),
                             ),
                     )
                     .child(symbol("keyboard_arrow_down").size(px(16.))),
@@ -225,8 +225,13 @@ impl Mail {
             ),
             None => cx.text("mail.web.notSyncedYet"),
         };
-        let line =
-            |text: SharedString| div().truncate().text_size(px(12.)).opacity(0.8).child(text);
+        let line = |text: SharedString| {
+            div()
+                .truncate()
+                .text_size(px(12.))
+                .opacity(0.8)
+                .child(ows_ui::cut::cut(text))
+        };
         let sync = side_button("sync", "sync", cx.text("mail.web.syncNow"), cx)
             .loading(self.syncing)
             .on_click(cx.listener(|this, _, window, cx| this.sync(window, cx)))
@@ -347,7 +352,7 @@ impl Mail {
                     div()
                         .flex_1()
                         .truncate()
-                        .child(cx.text(&format!("mail.folder.{folder}"))),
+                        .child(ows_ui::cut::cut(cx.text(&format!("mail.folder.{folder}")))),
                 )
                 .children(mark)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -435,7 +440,12 @@ impl Mail {
         side_row(SharedString::from(label.id.clone()), open, cx)
             .pr(px(0.))
             .child(symbol("label").size(px(18.)))
-            .child(div().flex_1().truncate().child(label.name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .truncate()
+                    .child(ows_ui::cut::cut(label.name.clone())),
+            )
             .children(unread.map(|unread| {
                 div()
                     .text_size(px(12.))

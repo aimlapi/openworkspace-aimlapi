@@ -710,7 +710,7 @@ impl Shell {
                     } else {
                         FontWeight::MEDIUM
                     })
-                    .child(label),
+                    .child(ows_ui::cut::cut(label)),
             )
             .named(format!("app {id}"))
             .on_click(
@@ -865,7 +865,12 @@ impl Shell {
                         column()
                             .flex_1()
                             .min_w_0()
-                            .child(div().font_weight(FontWeight::MEDIUM).truncate().child(name))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .truncate()
+                                    .child(ows_ui::cut::cut(name)),
+                            )
                             .children(
                                 cx.language()
                                     .text_if(&format!("{}.lead", entry.name))

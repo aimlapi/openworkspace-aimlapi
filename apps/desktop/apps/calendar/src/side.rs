@@ -196,13 +196,13 @@ impl Calendar {
                         .text_size(px(12.))
                         .opacity(0.85)
                         .truncate()
-                        .child(cx.text_with(
+                        .child(ows_ui::cut::cut(cx.text_with(
                             "calendar.metPlace",
                             &[
                                 ("name", one.name.as_str().into()),
                                 ("place", said.as_ref().into()),
                             ],
-                        )),
+                        ))),
                 )
             })
             .collect();
@@ -252,7 +252,7 @@ impl Calendar {
                     div()
                         .flex_1()
                         .truncate()
-                        .child(cx.text("calendar.schedule.pages")),
+                        .child(ows_ui::cut::cut(cx.text("calendar.schedule.pages"))),
                 )
                 .on_click(cx.listener(|this, _, window, cx| this.open_schedules(false, window, cx)))
                 .named("schedules")
@@ -266,7 +266,7 @@ impl Calendar {
                 div()
                     .flex_1()
                     .truncate()
-                    .child(cx.text("calendar.insights.title")),
+                    .child(ows_ui::cut::cut(cx.text("calendar.insights.title"))),
             )
             .on_click(cx.listener(|this, _, window, cx| this.ask_insights(window, cx)))
             .named("insights")
@@ -408,7 +408,13 @@ impl Calendar {
                         .child(symbol("check").size(px(13.)).text_color(ink_on(ground)))
                 }),
         )
-        .child(div().flex_1().min_w_0().truncate().child(label))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .child(ows_ui::cut::cut(label)),
+        )
         .children(options)
         .on_click(cx.listener(move |this, _, _, cx| {
             if !this.kept.hidden.remove(&id) {

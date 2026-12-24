@@ -150,7 +150,7 @@ pub fn people(
                         .text_color(on.ink)
                         .hover(|line| line.bg(on.hover))
                         .children(icon.map(|icon| symbol(icon).size(px(16.)).flex_none()))
-                        .child(div().truncate().child(says)),
+                        .child(div().truncate().child(ows_ui::cut::cut(says))),
                 )
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     window.prevent_default();

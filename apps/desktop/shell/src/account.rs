@@ -158,7 +158,12 @@ fn who(cx: &mut App) -> impl IntoElement + use<> {
         row()
             .gap(px(6.))
             .child(symbol("domain").size(px(14.)))
-            .child(div().min_w_0().truncate().child(here.name))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(here.name)),
+            )
             .children(standing)
     });
     row()
@@ -184,7 +189,7 @@ fn who(cx: &mut App) -> impl IntoElement + use<> {
                     div()
                         .truncate()
                         .font_weight(FontWeight::BOLD)
-                        .child(me.user.name),
+                        .child(ows_ui::cut::cut(me.user.name)),
                 )
                 .children(me.user.email.map(|email| small(email, cx).truncate()))
                 .children(place.map(|place| {

@@ -278,7 +278,7 @@ impl Calendar {
             .min_w_0()
             .truncate()
             .when(done, |title| title.line_through().opacity(0.7))
-            .child(item.title.clone());
+            .child(ows_ui::cut::cut(item.title.clone()));
         let ring = self.draw_ring(of, false, cx);
         self.pressable_plan(of, cx)
             .gap(px(12.))
@@ -293,7 +293,7 @@ impl Calendar {
                     .truncate()
                     .text_size(px(12.))
                     .text_color(paint.on_surface_variant)
-                    .child(when),
+                    .child(ows_ui::cut::cut(when)),
             )
             .child(title)
     }
@@ -332,19 +332,19 @@ impl Calendar {
                     .truncate()
                     .text_size(px(12.))
                     .text_color(paint.on_surface_variant)
-                    .child(when),
+                    .child(ows_ui::cut::cut(when)),
             )
             .when(one.it.meeting == Some(true), |row| {
                 row.child(symbol("videocam").size(px(16.)).flex_none())
             })
-            .child(div().min_w_0().truncate().child(title))
+            .child(div().min_w_0().truncate().child(ows_ui::cut::cut(title)))
             .children(place.map(|place| {
                 div()
                     .min_w_0()
                     .truncate()
                     .text_size(px(12.))
                     .text_color(paint.on_surface_variant)
-                    .child(place)
+                    .child(ows_ui::cut::cut(place))
             }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }

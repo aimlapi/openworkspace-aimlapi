@@ -188,7 +188,12 @@ impl Imports {
             .child(
                 row()
                     .gap(px(8.))
-                    .child(div().min_w_0().truncate().child(job.name.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(job.name.clone())),
+                    )
                     .child(chip(state, paint.surface_container_high, paint.on_surface))
                     .child(div().flex_1())
                     .children(cancel),

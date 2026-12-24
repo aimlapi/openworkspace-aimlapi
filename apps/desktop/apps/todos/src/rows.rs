@@ -52,7 +52,12 @@ fn fact(icon: Option<&str>, text: impl Into<SharedString>, late: bool, cx: &App)
         .text_size(px(12.))
         .line_height(px(18.))
         .children(icon.map(|icon| symbol(icon).size(px(14.))))
-        .child(div().min_w_0().truncate().child(text.into()))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(ows_ui::cut::cut(text.into())),
+        )
 }
 
 impl Todos {
@@ -219,7 +224,7 @@ impl Todos {
             .when(done, |title| {
                 title.line_through().text_color(paint.on_surface_variant)
             })
-            .child(item.title.clone());
+            .child(ows_ui::cut::cut(item.title.clone()));
         let words = column().flex_1().min_w_0().gap(px(2.));
         let (words, beside) = if columns {
             let beside = row()

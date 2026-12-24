@@ -240,7 +240,12 @@ pub fn pills(message: &Listed, key: &Key, cx: &App) -> Vec<AnyElement> {
             .hover(|pill| pill.bg(paint.surface_hover))
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(symbol(icon).size(px(16.)).flex_none())
-            .child(div().min_w_0().truncate().child(name.clone()))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(name.clone())),
+            )
     };
     let first = match (files.first(), cards.first()) {
         (Some(file), _) => {
@@ -313,7 +318,7 @@ pub fn draw(files: &[&Attachment], key: &Key, cx: &App) -> Option<Div> {
                             .w_full()
                             .truncate()
                             .font_weight(gpui::FontWeight::MEDIUM)
-                            .child(file.name.clone()),
+                            .child(ows_ui::cut::cut(file.name.clone())),
                     )
                     .child(quiet(when::size(file.size), cx)),
             )
@@ -405,7 +410,13 @@ pub fn draw_cards(cards: &[Card], cx: &App) -> Option<Div> {
                 36.,
                 cx,
             ))
-            .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(name.clone())),
+            )
             .named(format!("card {name}"))
     });
     Some(

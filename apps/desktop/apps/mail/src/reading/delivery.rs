@@ -42,7 +42,12 @@ pub fn draw(answer: &DeliveryGetOutput, cx: &App) -> Div {
                 row()
                     .flex_wrap()
                     .gap(px(8.))
-                    .child(div().min_w_0().truncate().child(one.recipient.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(one.recipient.clone())),
+                    )
                     .child(chip(status, ground, ink))
                     .child(quiet(detail(one, cx), cx)),
             )

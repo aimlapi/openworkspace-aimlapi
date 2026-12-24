@@ -268,7 +268,9 @@ impl Detail {
                             .min_w_0()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(name.unwrap_or_else(|| cx.text("todos.assistant"))),
+                            .child(ows_ui::cut::cut(
+                                name.unwrap_or_else(|| cx.text("todos.assistant")),
+                            )),
                     ),
                 )
                 .children(actions.then(|| {

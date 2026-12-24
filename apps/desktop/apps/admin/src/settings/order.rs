@@ -42,7 +42,7 @@ impl Render for Order {
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .child(Known::group(group, cx)),
+                            .child(ows_ui::cut::cut(Known::group(group, cx))),
                     )
                     .child(
                         button("up", "arrow_upward", at == 0, "admin.exceptionOrderMoveUp")

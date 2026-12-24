@@ -243,7 +243,7 @@ impl Render for Preview {
                 div()
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(clock.dates(days[0], days[6])),
+                    .child(ows_ui::cut::cut(clock.dates(days[0], days[6]))),
             );
         let names: Vec<_> = days
             .iter()

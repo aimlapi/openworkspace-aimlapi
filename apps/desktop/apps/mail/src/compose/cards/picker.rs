@@ -170,7 +170,12 @@ impl Render for Picker {
                                 .checked(chosen),
                         )
                         .child(symbol(icon).size(px(20.)))
-                        .child(div().min_w_0().truncate().child(hit.name.clone()))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(ows_ui::cut::cut(hit.name.clone())),
+                        )
                         .on_click(cx.listener(move |this, _, _, cx| this.turn(&this_one, cx)))
                         .named(format!("drive {}", hit.name))
                 });

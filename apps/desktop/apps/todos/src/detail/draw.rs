@@ -44,7 +44,7 @@ fn line(icon: &str, name: SharedString, value: impl IntoElement, cx: &App) -> Di
                 .text_size(px(13.))
                 .text_color(cx.paint().on_surface_variant)
                 .child(symbol(icon).size(px(18.)))
-                .child(div().min_w_0().truncate().child(name)),
+                .child(div().min_w_0().truncate().child(ows_ui::cut::cut(name))),
         )
         .child(
             column()
@@ -57,7 +57,10 @@ fn line(icon: &str, name: SharedString, value: impl IntoElement, cx: &App) -> Di
 }
 /// The value of a property that is only read, where the others have a button.
 fn still(text: impl Into<SharedString>) -> Div {
-    div().px(px(8.)).truncate().child(text.into())
+    div()
+        .px(px(8.))
+        .truncate()
+        .child(ows_ui::cut::cut(text.into()))
 }
 /// The value of a property: a button that shows no frame.
 fn value(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) -> Button {

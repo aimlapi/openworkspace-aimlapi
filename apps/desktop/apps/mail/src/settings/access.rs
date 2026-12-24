@@ -254,7 +254,12 @@ impl Access {
                 .named(format!("revoke {name}"));
             row()
                 .gap(px(8.))
-                .child(div().min_w_0().truncate().child(name.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(name.clone())),
+                )
                 .child(quiet(
                     cx.text_with("mail.access.appPasswords.prefix", &prefix),
                     cx,

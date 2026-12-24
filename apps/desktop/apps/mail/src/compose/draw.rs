@@ -98,7 +98,7 @@ impl Composer {
                     .text_size(px(15.))
                     .line_height(px(22.))
                     .font_weight(FontWeight::BOLD)
-                    .child(self.title(cx))
+                    .child(ows_ui::cut::cut(self.title(cx)))
                     .when(small, |title| {
                         title
                             .cursor_pointer()
@@ -149,7 +149,11 @@ impl Composer {
         });
         let own = own.unwrap_or_else(|| self.mailbox.clone());
         let from = if self.identities.is_empty() || self.merge.is_some() {
-            div().pt(px(4.)).truncate().child(own).into_any_element()
+            div()
+                .pt(px(4.))
+                .truncate()
+                .child(ows_ui::cut::cut(own))
+                .into_any_element()
         } else {
             let inside = cx.text("mail.routing.internalBadge");
             let groups = self.identities.iter().map(|group| {

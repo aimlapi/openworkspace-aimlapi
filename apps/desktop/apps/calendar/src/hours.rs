@@ -202,7 +202,12 @@ impl Calendar {
                         .text_color(paint.on_surface_variant)
                         .hover(|badge| badge.bg(paint.state_hover))
                         .child(symbol(icon).size(px(14.)).flex_none())
-                        .child(div().min_w_0().truncate().child(place_text(at, cx)))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(ows_ui::cut::cut(place_text(at, cx))),
+                        )
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.ask_place(day, window, cx);
                         }))
@@ -361,7 +366,11 @@ impl Calendar {
             .bg(paint.primary)
             .text_color(paint.on_primary)
             .text_size(px(12.))
-            .child(div().truncate().child(self.ghost_title(cx)))
+            .child(
+                div()
+                    .truncate()
+                    .child(ows_ui::cut::cut(self.ghost_title(cx))),
+            )
             .relative()
             .named("ghost")
     }
@@ -568,9 +577,18 @@ impl Calendar {
             .text_size(px(12.))
             .shadow_md()
             .when(!short && self.drag.is_none(), |ghost| {
-                ghost.child(div().truncate().child(self.ghost_title(cx)))
+                ghost.child(
+                    div()
+                        .truncate()
+                        .child(ows_ui::cut::cut(self.ghost_title(cx))),
+                )
             })
-            .child(div().truncate().text_size(px(11.)).child(when))
+            .child(
+                div()
+                    .truncate()
+                    .text_size(px(11.))
+                    .child(ows_ui::cut::cut(when)),
+            )
             .named("ghost")
             .into_any_element()
     }

@@ -398,7 +398,7 @@ impl Search {
                             .truncate()
                             .child(quiet(when, cx)),
                     )
-                    .child(div().truncate().child(title.clone()))
+                    .child(div().truncate().child(ows_ui::cut::cut(title.clone())))
                     .children(place.map(|place| div().flex_1().truncate().child(quiet(place, cx))))
                     .on_click(cx.listener(move |_, event: &gpui::ClickEvent, window, cx| {
                         let middle = window.viewport_size().width / 2.;

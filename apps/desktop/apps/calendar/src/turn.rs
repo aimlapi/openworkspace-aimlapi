@@ -107,7 +107,7 @@ impl Calendar {
                     .text_size(px(16.))
                     .line_height(px(22.))
                     .font_weight(FontWeight::BOLD)
-                    .child(self.title(cx))
+                    .child(ows_ui::cut::cut(self.title(cx)))
                     .named("title"),
             )
             .children(self.draw_only(cx))
@@ -145,7 +145,12 @@ impl Calendar {
                 .bg(paint.primary_container)
                 .text_color(paint.on_primary_container)
                 .text_size(px(12.))
-                .child(div().max_w(px(200.)).truncate().child(name))
+                .child(
+                    div()
+                        .max_w(px(200.))
+                        .truncate()
+                        .child(ows_ui::cut::cut(name)),
+                )
                 .child(
                     tiny_icon_button("all", "close", cx.text("calendar.project.all"))
                         .on_click(cx.listener(|this, _, _, cx| {

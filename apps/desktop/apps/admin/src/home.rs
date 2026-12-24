@@ -101,7 +101,7 @@ impl Sheet for Home {
                     .cursor_pointer()
                     .text_color(cx.paint().primary)
                     .hover(|row| row.bg(cx.paint().state_hover))
-                    .child(div().truncate().child(place.name.clone()))
+                    .child(div().truncate().child(ows_ui::cut::cut(place.name.clone())))
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
                     .named(format!("card {}", place.id))
             });

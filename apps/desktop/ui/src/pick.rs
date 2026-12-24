@@ -594,7 +594,12 @@ impl Render for People {
                         .border_1()
                         .border_color(paint.outline_variant)
                         .child(one.face(20., cx))
-                        .child(div().max_w(px(180.)).truncate().child(one.name.clone()))
+                        .child(
+                            div()
+                                .max_w(px(180.))
+                                .truncate()
+                                .child(crate::cut::cut(one.name.clone())),
+                        )
                         .child(
                             tiny_icon_button(("without", at), "close", cx.text("ui.remove"))
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -627,7 +632,7 @@ impl Render for People {
                         .child(
                             column()
                                 .min_w_0()
-                                .child(div().truncate().child(one.name.clone()))
+                                .child(div().truncate().child(crate::cut::cut(one.name.clone())))
                                 .children(
                                     one.title
                                         .clone()

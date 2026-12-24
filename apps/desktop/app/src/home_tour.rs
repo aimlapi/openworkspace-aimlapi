@@ -89,8 +89,7 @@ fn from_the_address_to_the_workspace_and_out() {
     tour.wait("online");
     tour.shot("5-next-start");
     tour.click("me");
-    tour.click("settings account");
-    tour.click("sign-out");
+    tour.click("account-leave");
     tour.wait("confirm");
     tour.shot("6-sign-out");
     tour.keys("enter");

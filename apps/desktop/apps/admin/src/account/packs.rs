@@ -1,7 +1,7 @@
 //! Account, Language packs: the organization's own texts for the interface's languages, each version of them, and what
 //! the check says before they are published.
 
-use crate::{common::*, settings::value::LANGUAGES};
+use crate::common::*;
 use ows_api::localization::{
     CatalogGet, CatalogGetInput, CatalogGetOutput as View, CatalogList, CatalogListInput,
     CatalogListOutput as Overview, CatalogPublish, CatalogPublishInput, CatalogRollback,
@@ -9,6 +9,7 @@ use ows_api::localization::{
     catalog_list::Pack, catalog_publish::Entry as Text, catalog_validate::Problem as Finding,
 };
 use ows_client::CallError;
+use ows_ui::texts::language_name;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs};
 
@@ -89,10 +90,6 @@ pub enum Read {
     One(String, Option<Box<View>>),
 }
 
-fn language_name(locale: &str) -> SharedString {
-    let own = LANGUAGES.iter().find(|(tag, _)| *tag == locale);
-    own.map_or(locale, |(_, name)| name).to_owned().into()
-}
 fn state_name(state: &str, cx: &App) -> SharedString {
     cx.text(&format!("admin.localization.packs.state.{state}"))
 }

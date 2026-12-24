@@ -280,7 +280,7 @@ pub(super) fn chip(icon: &str, name: &str, about: String, cx: &gpui::App) -> Div
     let words = column()
         .flex_1()
         .min_w_0()
-        .child(div().truncate().child(name.to_owned()))
+        .child(div().truncate().child(ows_ui::cut::cut(name.to_owned())))
         .child(quiet(about, cx).truncate().text_size(px(12.)));
     row()
         .relative()

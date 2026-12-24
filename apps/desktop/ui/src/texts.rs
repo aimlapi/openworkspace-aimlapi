@@ -16,6 +16,37 @@ pub enum Language {
     Chinese,
 }
 
+/// The languages the workspace knows, each by its own name.
+pub const LANGUAGES: [(&str, &str); 19] = [
+    ("en-US", "English"),
+    ("zh-CN", "\u{7b80}\u{4f53}\u{4e2d}\u{6587}"),
+    ("zh-TW", "\u{7e41}\u{9ad4}\u{4e2d}\u{6587}"),
+    (
+        "zh-HK",
+        "\u{7e41}\u{9ad4}\u{4e2d}\u{6587}\u{ff08}\u{9999}\u{6e2f}\u{ff09}",
+    ),
+    ("ja-JP", "\u{65e5}\u{672c}\u{8a9e}"),
+    ("ko-KR", "\u{d55c}\u{ad6d}\u{c5b4}"),
+    ("fr-FR", "Fran\u{e7}ais"),
+    ("de-DE", "Deutsch"),
+    ("es-ES", "Espa\u{f1}ol"),
+    ("ca-ES", "Catal\u{e0}"),
+    ("it-IT", "Italiano"),
+    ("pt-BR", "Portugu\u{ea}s (Brasil)"),
+    ("ru-RU", "\u{420}\u{443}\u{441}\u{441}\u{43a}\u{438}\u{439}"),
+    ("pl-PL", "Polski"),
+    ("sk-SK", "Sloven\u{10d}ina"),
+    ("id-ID", "Bahasa Indonesia"),
+    ("vi-VN", "Ti\u{1ebf}ng Vi\u{1ec7}t"),
+    ("ar-SA", "\u{627}\u{644}\u{639}\u{631}\u{628}\u{64a}\u{629}"),
+    ("fa-IR", "\u{641}\u{627}\u{631}\u{633}\u{6cc}"),
+];
+/// A language by its own name, or its tag where the workspace does not know it.
+pub fn language_name(tag: &str) -> SharedString {
+    let own = LANGUAGES.iter().find(|(known, _)| *known == tag);
+    own.map_or(tag, |(_, name)| name).to_owned().into()
+}
+
 type Texts = HashMap<String, String>;
 static TEXTS: LazyLock<RwLock<HashMap<Language, Texts>>> = LazyLock::new(|| {
     let own = [

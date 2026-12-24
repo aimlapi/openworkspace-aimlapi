@@ -498,7 +498,7 @@ impl Outside {
                             .min_w_0()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(label.clone()),
+                            .child(ows_ui::cut::cut(label.clone())),
                     )
                     .child(quiet(one.connection_name.clone(), cx).min_w_0().truncate())
                     .child(chip(status, ground, ink))

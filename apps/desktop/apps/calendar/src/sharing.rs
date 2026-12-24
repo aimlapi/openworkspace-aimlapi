@@ -436,7 +436,7 @@ impl Sharing {
                                 28.,
                                 cx,
                             ))
-                            .child(div().flex_1().truncate().child(owner))
+                            .child(div().flex_1().truncate().child(ows_ui::cut::cut(owner)))
                             .child(quiet(cx.text("calendar.owner"), cx)),
                     )
                     .children(rows)
@@ -543,7 +543,13 @@ impl Sharing {
             .gap(px(10.))
             .py(px(4.))
             .child(face)
-            .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(name.clone())),
+            )
             .child(levels)
             .child(
                 icon_button(SharedString::from(format!("stop {at}")), "close", stop)

@@ -106,7 +106,12 @@ impl Files {
             .when(!on, |row| row.hover(|row| row.bg(paint.state_hover)))
             .when(there, |row| row.opacity(0.5))
             .child(symbol(if on { "check" } else { "description" }).size(px(18.)))
-            .child(div().flex_1().truncate().child(file.name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .truncate()
+                    .child(ows_ui::cut::cut(file.name.clone())),
+            )
             .child(quiet(cx.clock().long(file.modified_at as i64), cx))
             .when(!there, |row| {
                 row.on_click(cx.listener(move |this, _, _, cx| {
@@ -236,7 +241,7 @@ impl Form {
                             .max_w(px(260.))
                             .truncate()
                             .cursor_pointer()
-                            .child(name.clone())
+                            .child(ows_ui::cut::cut(name.clone()))
                             .on_click(move |_, window, cx| open(route.clone(), window, cx)),
                     )
                     .child(

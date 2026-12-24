@@ -365,7 +365,9 @@ impl Render for Discover {
                                 .child(
                                     row()
                                         .gap(px(8.))
-                                        .child(div().truncate().child(name.clone()))
+                                        .child(
+                                            div().truncate().child(ows_ui::cut::cut(name.clone())),
+                                        )
                                         .children(team.then(|| {
                                             chip(
                                                 cx.text("calendar.team.badge"),

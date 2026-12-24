@@ -656,7 +656,12 @@ impl<R: Send + Clone + 'static> Records<R> {
                     .gap(px(4.))
                     .cursor_pointer()
                     .hover(|title| title.text_color(paint.on_surface))
-                    .child(div().min_w_0().truncate().child(cx.text(column.title)))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(crate::cut::cut(cx.text(column.title))),
+                    )
                     .children(arrow)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.order = match this.order {
@@ -725,7 +730,7 @@ impl<R: Send + Clone + 'static> Records<R> {
                     None => div()
                         .min_w_0()
                         .truncate()
-                        .child((column.text)(record, cx))
+                        .child(crate::cut::cut((column.text)(record, cx)))
                         .into_any_element(),
                 })
             })

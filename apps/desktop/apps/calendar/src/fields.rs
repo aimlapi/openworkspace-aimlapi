@@ -490,7 +490,7 @@ impl Form {
             .child(
                 row()
                     .gap(px(8.))
-                    .child(div().min_w_0().truncate().child(name))
+                    .child(div().min_w_0().truncate().child(ows_ui::cut::cut(name)))
                     .child(div().flex_none().size(px(12.)).rounded_full().bg(ground)),
             )
             .child(quiet(said.join(" · "), cx))

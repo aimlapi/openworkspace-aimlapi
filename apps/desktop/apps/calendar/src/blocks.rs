@@ -67,7 +67,7 @@ impl Calendar {
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
                     .when(answered == Answered::No, |title| title.line_through())
-                    .child(title),
+                    .child(ows_ui::cut::cut(title)),
             )
             // Else the day under it would begin something new.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -177,7 +177,12 @@ impl Calendar {
                     .when(answered == Answered::No, |title| title.line_through())
                     .child(title),
             );
-        let small = |text: SharedString| div().truncate().text_size(px(11.)).child(text);
+        let small = |text: SharedString| {
+            div()
+                .truncate()
+                .text_size(px(11.))
+                .child(ows_ui::cut::cut(text))
+        };
         let body = if short {
             // One beside others has room for its title alone.
             let when = (block.columns == 1).then(|| small(when.into()).flex_none());
@@ -349,12 +354,14 @@ impl Calendar {
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
                             .when(done, |title| title.line_through())
-                            .child(item.title.clone()),
+                            .child(ows_ui::cut::cut(item.title.clone())),
                     )
-                    .children(
-                        when.filter(|_| long)
-                            .map(|when| div().truncate().text_size(px(11.)).child(when)),
-                    ),
+                    .children(when.filter(|_| long).map(|when| {
+                        div()
+                            .truncate()
+                            .text_size(px(11.))
+                            .child(ows_ui::cut::cut(when))
+                    })),
             )
             .on_mouse_down(
                 MouseButton::Left,
@@ -415,7 +422,7 @@ impl Calendar {
                     .min_w_0()
                     .truncate()
                     .when(done, |title| title.line_through())
-                    .child(item.title.clone()),
+                    .child(ows_ui::cut::cut(item.title.clone())),
             )
             .on_mouse_down(
                 MouseButton::Left,

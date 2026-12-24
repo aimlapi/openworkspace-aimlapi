@@ -1,7 +1,7 @@
 //! The rows of the list: one line each where the list is wide, three where it is narrow.
 
 use super::{star, subject};
-use crate::cut::{self, Words as Said};
+
 use crate::known::Listed;
 use crate::{
     Mail, View,
@@ -18,6 +18,7 @@ use gpui::{
 use gpui_component::{checkbox::Checkbox, scroll::ScrollableElement, skeleton::Skeleton};
 use ows_ui::{
     Named, Paints, When, Words,
+    cut::{self, Said},
     parts::{
         avatar, chip, column, empty, failed, icon_button, row, small_button, symbol, waiting_rows,
     },
@@ -284,11 +285,11 @@ impl Mail {
                     .truncate()
                     .font_weight(weight)
                     .when(draft, |who| who.text_color(paint.error))
-                    .child(if draft {
+                    .child(ows_ui::cut::cut(if draft {
                         cx.text("mail.web.draftMark").to_string()
                     } else {
                         who
-                    }),
+                    })),
             )
             .children(self.draw_label_chips(message, cx))
             .child(cut::line([
@@ -369,7 +370,7 @@ impl Mail {
                                     .min_w_0()
                                     .truncate()
                                     .font_weight(weight)
-                                    .child(self.who(message, cx)),
+                                    .child(ows_ui::cut::cut(self.who(message, cx))),
                             )
                             .child(
                                 div()

@@ -339,7 +339,11 @@ impl Console {
                     .py(px(10.))
                     .border_t_1()
                     .border_color(paint.on_chrome_container.opacity(0.16))
-                    .child(div().truncate().child(Known::organization_name(cx)))
+                    .child(
+                        div()
+                            .truncate()
+                            .child(ows_ui::cut::cut(Known::organization_name(cx))),
+                    )
                     .child(div().text_size(px(12.)).opacity(0.8).child(cx.text(
                         if Known::is_deployment(cx) {
                             "admin.scope.deployment"
@@ -365,7 +369,13 @@ impl Console {
         side_row(SharedString::from(id), false, cx)
             .when(icon.is_none(), |row| row.pl(px(34.)))
             .children(icon.map(|icon| symbol(icon).size(px(18.))))
-            .child(div().flex_1().min_w_0().truncate().child(name))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(name)),
+            )
             .child(
                 symbol(if unfolded {
                     "keyboard_arrow_down"
@@ -462,7 +472,12 @@ fn draw_place(place: &Place, is_open: bool, indent: f32, cx: &App) -> AnyElement
     let route = place.route.clone();
     side_row(SharedString::from(place.id.clone()), is_open, cx)
         .pl(px(indent))
-        .child(div().min_w_0().truncate().child(place.name.clone()))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(ows_ui::cut::cut(place.name.clone())),
+        )
         .on_click(move |_, window, cx| open(route.clone(), window, cx))
         .named(format!("page {}", place.id))
         .into_any_element()
