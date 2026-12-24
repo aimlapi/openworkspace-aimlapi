@@ -1,6 +1,6 @@
 //! Reports on a question, put together from everything the person may read, with where each part is from.
 
-use crate::tools::cited;
+use crate::{rating::under, tools::cited};
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Window, div, prelude::*,
 };
@@ -154,7 +154,12 @@ impl Sheet for Written {
         file.into_iter().collect()
     }
 
-    fn draw(board: &Board<Self>, _: &(), _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
+    fn draw(
+        board: &Board<Self>,
+        _: &(),
+        window: &mut Window,
+        cx: &mut Context<Board<Self>>,
+    ) -> Body {
         let report = &board.sheet.report;
         let mut parts: Vec<AnyElement> = vec![
             quiet(&report.query, cx).into_any_element(),
@@ -177,6 +182,14 @@ impl Sheet for Written {
             )
         });
         parts.extend(cited(sources, cx));
+        parts.push(under(
+            &report.id,
+            "research_report",
+            Some("copilot"),
+            None,
+            window,
+            cx,
+        ));
         Body::Parts(parts)
     }
 }

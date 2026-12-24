@@ -1,5 +1,6 @@
 //! Pictures made and changed by the organization's model. They are kept where the person puts them.
 
+use crate::rating::under;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, Image, ImageFormat, IntoElement, ParentElement,
@@ -25,6 +26,8 @@ const SHAPES: [&str; 3] = ["landscape", "square", "portrait"];
 
 /// A picture that was made, as the workspace carries it.
 struct Made {
+    /// What it is known by where people say what they think of it.
+    output: String,
     media_type: String,
     data: String,
     picture: Option<Arc<Image>>,
@@ -89,6 +92,7 @@ fn generate(board: &mut Board<Images>, window: &mut Window, cx: &mut Context<Boa
     let work = move |api: &Api| api.call::<ImageGenerate>(&input);
     board.act_then(window, cx, work, |board, made, _, _| {
         board.sheet.made = Some(Made {
+            output: made.output_id.unwrap_or("copilot-image:generate".into()),
             picture: picture(&made.media_type, &made.data),
             media_type: made.media_type,
             data: made.data,
@@ -120,6 +124,7 @@ fn edit(board: &mut Board<Images>, window: &mut Window, cx: &mut Context<Board<I
     let work = move |api: &Api| api.call::<ImageEdit>(&input);
     board.act_then(window, cx, work, |board, made, window, cx| {
         board.sheet.made = Some(Made {
+            output: made.output_id.unwrap_or("copilot-image:edit".into()),
             picture: picture(&made.media_type, &made.data),
             media_type: made.media_type,
             data: made.data,
@@ -172,7 +177,12 @@ impl Sheet for Images {
         Some(cx.text("copilot.bp29.images.subtitle"))
     }
 
-    fn draw(board: &Board<Self>, _: &(), _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
+    fn draw(
+        board: &Board<Self>,
+        _: &(),
+        window: &mut Window,
+        cx: &mut Context<Board<Self>>,
+    ) -> Body {
         let sheet = &board.sheet;
         let shapes = SHAPES.map(|shape| {
             let label = cx.text(&format!("copilot.illustration.shape.{shape}"));
@@ -212,12 +222,23 @@ impl Sheet for Images {
             ))
             .child(row().child(make));
         let mut parts = vec![asked.into_any_element()];
-        parts.extend(sheet.made.as_ref().map(|made| shown(board, made, cx)));
+        parts.extend(
+            sheet
+                .made
+                .as_ref()
+                .map(|made| shown(board, made, window, cx)),
+        );
         Body::Parts(parts)
     }
 }
 
-fn shown(board: &Board<Images>, made: &Made, cx: &mut Context<Board<Images>>) -> AnyElement {
+fn shown(
+    board: &Board<Images>,
+    made: &Made,
+    window: &mut Window,
+    cx: &mut Context<Board<Images>>,
+) -> AnyElement {
+    let rating = under(&made.output, "generated_image", None, None, window, cx);
     let title = if made.edited {
         "editedPreview"
     } else {
@@ -246,6 +267,7 @@ fn shown(board: &Board<Images>, made: &Made, cx: &mut Context<Board<Images>>) ->
     )
     .children(picture)
     .children(notices)
+    .child(rating)
     .child(field(
         cx.text("copilot.bp29.images.editInstructions"),
         div().relative().child(changes).named("changes"),

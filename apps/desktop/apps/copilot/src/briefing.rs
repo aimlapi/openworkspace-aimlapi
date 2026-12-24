@@ -1,5 +1,6 @@
 //! The day in a few words: what the calendar, the tasks, the mail and the files hold. It is spoken in the browser.
 
+use crate::rating::under;
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
@@ -70,7 +71,7 @@ impl Sheet for Briefing {
     fn draw(
         _: &Board<Self>,
         read: &Option<Brief>,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Board<Self>>,
     ) -> Body {
         let Some(brief) = read else {
@@ -85,9 +86,18 @@ impl Sheet for Briefing {
             .p(px(14.))
             .child(markdown("briefing", brief.summary.clone(), cx))
             .named("briefing");
+        let rating = under(
+            &brief.id,
+            "proactive_message",
+            Some("copilot"),
+            None,
+            window,
+            cx,
+        );
         let mut parts: Vec<AnyElement> = vec![
             block(day, None, vec![], cx)
                 .child(summary)
+                .child(rating)
                 .into_any_element(),
         ];
         let silent = brief.speech_unavailable_reason.as_ref();

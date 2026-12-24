@@ -56,7 +56,9 @@ mod tools;
 mod turn;
 mod visual;
 mod voice;
+mod wanted;
 mod welcome;
+mod wrong;
 
 mod copilot;
 mod own;

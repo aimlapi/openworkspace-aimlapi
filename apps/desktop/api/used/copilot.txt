@@ -33,7 +33,9 @@ copilot.feedback.signal
 copilot.feedback.stats
 copilot.feedback.submit
 copilot.feedbackRequest.create
+copilot.feedbackRequest.dismiss
 copilot.feedbackRequest.list
+copilot.feedbackRequest.next
 copilot.feedbackRequest.stop
 copilot.gem.create
 copilot.gem.delete

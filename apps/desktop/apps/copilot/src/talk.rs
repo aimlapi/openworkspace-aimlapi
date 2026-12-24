@@ -87,6 +87,8 @@ pub struct Talk {
     pub welcome: Option<AnyView>,
     /// What stands above the first turn, such as the notices of an agent.
     pub ahead: Option<AnyView>,
+    /// When the last of them came.
+    pub told: f64,
     _subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Talked> for Talk {}
@@ -119,6 +121,7 @@ impl Talk {
             hint: SharedString::default(),
             welcome: None,
             ahead: None,
+            told: 0.,
             _subscriptions: vec![wished, changed],
         }
     }
@@ -252,6 +255,20 @@ impl Talk {
             .and_then(|row| row.turn.run.context.as_ref());
         self.mode
             .sets_up(first.and_then(|context| context.provider_id.as_deref()))
+    }
+
+    /// The last turn that has an answer, and when it was asked.
+    fn answered(&self) -> Option<(usize, f64)> {
+        let mut rows = self.rows.iter().enumerate().rev();
+        let last = rows.find(|(_, row)| row.turn.ended() && !row.turn.run.answer.trim().is_empty());
+        last.map(|(at, row)| (at, row.turn.run.started_at))
+    }
+    pub fn answered_at(&self) -> f64 {
+        self.answered().map_or(0., |(_, when)| when)
+    }
+    /// Whether a turn is the last thing the assistant said here: only about that is anyone asked.
+    pub fn is_latest(&self, at: usize) -> bool {
+        (self.answered()).is_some_and(|(last, when)| last == at && when > self.told)
     }
 
     /// The words in the empty field say what the next ones are for.

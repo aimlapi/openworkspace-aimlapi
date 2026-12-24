@@ -1,6 +1,6 @@
 //! Specialist assistants: instructions with their own files and connectors, asked by themselves.
 
-use crate::tools::cited;
+use crate::{rating::under, tools::cited};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
     Window, div, prelude::*, px,
@@ -234,7 +234,12 @@ impl Sheet for One {
         vec![delete.into_any_element()]
     }
 
-    fn draw(board: &Board<Self>, _: &(), _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
+    fn draw(
+        board: &Board<Self>,
+        _: &(),
+        window: &mut Window,
+        cx: &mut Context<Board<Self>>,
+    ) -> Body {
         let gem = &board.sheet.gem;
         let mut parts: Vec<AnyElement> = vec![];
         if !gem.description.is_empty() {
@@ -287,9 +292,17 @@ impl Sheet for One {
                 .children(notices)
                 .children(cited(sources, cx))
                 .named("gem-answer");
+            // An answer without a name of its own is known by what was asked, as in the page.
+            let output = answer.output_id.clone().unwrap_or_else(|| {
+                let asked: String = answer.prompt.chars().take(40).collect();
+                format!("{}:{asked}", answer.gem_id)
+            });
+            let of = Some(&*answer.gem_id);
+            let rating = under(&output, "gem", Some("copilot"), of, window, cx);
             parts.push(
                 block(title, None, vec![], cx)
                     .child(body)
+                    .child(rating)
                     .into_any_element(),
             );
         }

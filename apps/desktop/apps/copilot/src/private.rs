@@ -71,11 +71,20 @@ impl Private {
             });
             _ = this;
         });
+        let said = cx.observe(&talk, |this, talk, cx| {
+            let at = talk.read(cx).answered_at();
+            this.notices.update(cx, |notices, cx| {
+                if notices.answered != at {
+                    notices.answered = at;
+                    cx.notify();
+                }
+            });
+        });
         let mut this = Self {
             talk,
             notices,
             read: Loaded::Waiting,
-            _subscriptions: vec![answered, changed],
+            _subscriptions: vec![answered, changed, said],
         };
         this.read(window, cx);
         this
@@ -95,8 +104,10 @@ impl Private {
                 let ahead = asked || !read.notices.is_empty();
                 let ahead = ahead.then(|| this.notices.clone().into());
                 let session = Some(read.session.clone());
+                let told = this.notices.read(cx).last_at();
                 this.talk.update(cx, |talk, cx| {
                     talk.ahead = ahead;
+                    talk.told = told;
                     talk.show(session, window, cx);
                 });
             }

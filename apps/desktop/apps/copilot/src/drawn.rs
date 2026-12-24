@@ -191,8 +191,16 @@ impl Talk {
                 body = body.child(banner("lock", cx.text("copilot.project.cannotVerify"), cx));
             }
             let rating = self.rating(&run.id, cx);
-            let wrong = rating.update(cx, |rating, cx| rating.wrong(cx));
-            body = body.child(self.after(at, &rating, cx)).children(wrong);
+            let wrong = rating.read(cx).wrong();
+            let skill = run.skills.iter().flatten().next();
+            let skill = skill.map(|skill| skill.id.clone());
+            let wanted = self
+                .is_latest(at)
+                .then(|| rating.update(cx, |rating, cx| rating.wanted("copilot", skill, cx)));
+            body = body
+                .child(self.after(at, &rating, cx))
+                .children(wrong)
+                .children(wanted.flatten());
         }
         body.into_any_element()
     }

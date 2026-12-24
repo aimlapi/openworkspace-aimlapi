@@ -42,6 +42,8 @@ pub struct Notices {
     pub busy: bool,
     /// What the person thinks of each notice, by its id.
     rated: HashMap<String, Entity<Rating>>,
+    /// When the last question of the conversation was asked that has an answer.
+    pub answered: f64,
 }
 
 pub enum Noticed {
@@ -101,18 +103,37 @@ impl Notices {
             whole: false,
             busy: false,
             rated: HashMap::new(),
+            answered: 0.,
         }
     }
 
-    fn rating(&mut self, notice: &Notice, cx: &mut Context<Self>) -> Entity<Rating> {
-        let kind = match notice.minutes.is_some() || notice.meeting_recap.is_some() {
-            true => "meeting_minutes",
-            false => "proactive_message",
+    /// What the person thinks of a notice, and under the last thing they were told whether somebody asks it.
+    fn rating(&mut self, notice: &Notice, cx: &mut Context<Self>) -> AnyElement {
+        let of_meeting = notice.minutes.is_some() || notice.meeting_recap.is_some();
+        let (kind, feature) = match of_meeting {
+            true => ("meeting_minutes", "minutes"),
+            false => ("proactive_message", "copilot"),
         };
         let id = notice.id.clone();
         let rating = self.rated.entry(id.clone());
-        let rating = rating.or_insert_with(|| cx.new(|_| Rating::new(id, kind)));
-        rating.clone()
+        let rating = rating.or_insert_with(|| {
+            let rating = cx.new(|_| Rating::new(id, kind));
+            cx.observe(&rating, |_, _, cx| cx.notify()).detach();
+            rating
+        });
+        let rating = rating.clone();
+        let last = self.all.last().is_some_and(|last| last.id == notice.id);
+        let wanted = (last && self.last_at() >= self.answered)
+            .then(|| rating.update(cx, |rating, cx| rating.wanted(feature, None, cx)));
+        column()
+            .gap(px(8.))
+            .child(rating)
+            .children(wanted.flatten())
+            .into_any_element()
+    }
+    /// When the last notice came.
+    pub fn last_at(&self) -> f64 {
+        self.all.last().map_or(0., |notice| notice.at as f64)
     }
 
     pub fn act<T: Send + 'static>(

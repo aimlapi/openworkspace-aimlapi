@@ -1,5 +1,6 @@
 //! A presentation from a few words: first its outline, which the person changes, and then the file.
 
+use crate::rating::under;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
     Window, div, px,
@@ -144,7 +145,12 @@ impl Sheet for Decks {
         Some(cx.text("copilot.bp29.decks.subtitle"))
     }
 
-    fn draw(board: &Board<Self>, _: &(), _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
+    fn draw(
+        board: &Board<Self>,
+        _: &(),
+        window: &mut Window,
+        cx: &mut Context<Board<Self>>,
+    ) -> Body {
         let sheet = &board.sheet;
         let mut parts: Vec<AnyElement> = vec![];
         if let Some((id, name, count)) = &sheet.made {
@@ -155,6 +161,14 @@ impl Sheet for Decks {
                 .on_click(move |_, window, cx| open(to.clone(), window, cx));
             parts.push(note("check_circle", said, Tone::Good, cx).into_any_element());
             parts.push(row().child(button).into_any_element());
+            parts.push(under(
+                id,
+                "generated_slide",
+                Some("office"),
+                None,
+                window,
+                cx,
+            ));
         }
         let about = Textarea::new(&sheet.about).off(board.busy, cx);
         let planned = !sheet.steps.is_empty();

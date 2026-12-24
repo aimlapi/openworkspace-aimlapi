@@ -1,27 +1,19 @@
 //! What the person thinks of something the assistant wrote: good or bad, and what was wrong if they want to say.
 
+use crate::{
+    wanted::{About, Wanted},
+    wrong::{Details, Said, Wrong},
+};
 use gpui::{
-    AnyElement, Context, IntoElement, ParentElement, Render, Styled, Window, prelude::*, px,
+    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
+    Styled, Subscription, Window, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Sizable, button::ButtonVariants};
 use ows_api::copilot::{FeedbackDelete, FeedbackDeleteInput, FeedbackSubmit, FeedbackSubmitInput};
 use ows_ui::{
-    Answer, Calls, Named, Paints, Words,
-    parts::{column, icon_button, quiet, row, toast, toast_problem},
+    Answer, Calls, Named, Words,
+    parts::{column, icon_button, row, toast, toast_problem},
 };
-
-const REASONS: [&str; 7] = [
-    "inaccurate",
-    "out_of_date",
-    "missing_sources",
-    "not_what_i_asked",
-    "unsafe_or_inappropriate",
-    "tone_or_style",
-    "other",
-];
 
 pub struct Rating {
     output: String,
@@ -30,9 +22,10 @@ pub struct Rating {
     verdict: &'static str,
     /// The kept record, which the next one replaces.
     record: Option<String>,
-    reasons: Vec<&'static str>,
-    /// Whether it still asks what was wrong.
-    asks: bool,
+    /// While it asks what was wrong.
+    wrong: Option<(Entity<Wrong>, Vec<Subscription>)>,
+    /// Whether somebody collects what people think of this.
+    wanted: Option<(Entity<Wanted>, Subscription)>,
 }
 
 impl Rating {
@@ -42,32 +35,74 @@ impl Rating {
             kind,
             verdict: "",
             record: None,
-            reasons: vec![],
-            asks: false,
+            wrong: None,
+            wanted: None,
         }
+    }
+
+    /// Looks once whether somebody asks what people think of it, and gives the question.
+    pub fn wanted(
+        &mut self,
+        feature: &'static str,
+        skill: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> Option<Entity<Wanted>> {
+        let (output, kind) = (self.output.clone(), self.kind);
+        let (wanted, _) = self.wanted.get_or_insert_with(|| {
+            let about = About {
+                output,
+                kind,
+                feature,
+                skill,
+            };
+            let wanted = cx.new(|cx| Wanted::new(about, cx));
+            let changed = cx.observe(&wanted, |_, _, cx| cx.notify());
+            (wanted, changed)
+        });
+        Some(wanted.clone()).filter(|wanted| !wanted.read(cx).is_empty())
     }
 
     fn rate(&mut self, verdict: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         if self.verdict == verdict {
-            self.asks = verdict == "bad" && !self.asks;
+            match self.wrong.take() {
+                None if verdict == "bad" => self.ask_why(window, cx),
+                _ => {}
+            }
             return cx.notify();
         }
         self.verdict = verdict;
-        self.asks = verdict == "bad";
-        self.reasons.clear();
-        self.keep(window, cx);
+        self.wrong = None;
+        if verdict == "bad" {
+            self.ask_why(window, cx);
+        }
+        self.keep(Details::default(), window, cx);
+    }
+
+    fn ask_why(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let wrong = cx.new(|cx| Wrong::new(window, cx));
+        let said = cx.subscribe_in(&wrong, window, |this, _, said, window, cx| {
+            this.wrong = None;
+            if let Said::Told(details) = said
+                && *details != Details::default()
+            {
+                this.keep(details.clone(), window, cx);
+            }
+            cx.notify();
+        });
+        let grown = cx.observe(&wrong, |_, _, cx| cx.notify());
+        self.wrong = Some((wrong, vec![said, grown]));
     }
 
     /// Keeps what the person thinks. The new record takes the place of the one before.
-    fn keep(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let reasons: Vec<_> = self.reasons.iter().map(|one| (*one).to_owned()).collect();
+    fn keep(&mut self, details: Details, window: &mut Window, cx: &mut Context<Self>) {
         let input = FeedbackSubmitInput {
             output_id: self.output.clone(),
             output_kind: Some(self.kind.into()),
             level: Some(2),
             channel: Some("page".into()),
             verdict: self.verdict.into(),
-            reasons: (!reasons.is_empty()).then_some(reasons),
+            reasons: details.reasons,
+            note: details.note,
             ..Default::default()
         };
         let before = self.record.clone();
@@ -85,11 +120,14 @@ impl Rating {
             |this, answer: Answer<String>, window, cx| match answer {
                 Ok(record) => {
                     this.record = Some(record);
+                    if let Some((wanted, _)) = &this.wanted {
+                        wanted.update(cx, |wanted, cx| wanted.rated(cx));
+                    }
                     toast(cx.text("copilot.rating.thanks"), window, cx);
                 }
                 Err(error) => {
                     this.verdict = "";
-                    this.asks = false;
+                    this.wrong = None;
                     toast_problem(&error, window, cx);
                 }
             },
@@ -116,61 +154,32 @@ impl Rating {
     }
 
     /// What was wrong, while it is asked.
-    pub fn wrong(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.asks {
-            return None;
-        }
-        let chips = REASONS.iter().map(|reason| {
-            let chip = Button::new(*reason)
-                .small()
-                .label(cx.text(&format!("copilot.rating.reason.{reason}")));
-            let chip = match self.reasons.contains(reason) {
-                true => chip.primary(),
-                false => chip,
-            };
-            chip.on_click(cx.listener(move |this, _, _, cx| {
-                match this.reasons.contains(reason) {
-                    true => this.reasons.retain(|one| one != reason),
-                    false => this.reasons.push(reason),
-                }
-                cx.notify();
-            }))
-            .named(format!("reason {reason}"))
-        });
-        let chips: Vec<_> = chips.collect();
-        let send = Button::new("rate")
-            .primary()
-            .small()
-            .disabled(self.reasons.is_empty())
-            .label(cx.text("copilot.rating.submitDetails"))
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.asks = false;
-                this.keep(window, cx);
-            }));
-        let skip = Button::new("rate-skip")
-            .ghost()
-            .small()
-            .label(cx.text("copilot.rating.skip"))
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.asks = false;
-                cx.notify();
-            }));
-        let ask = column()
-            .id(("wrong", cx.entity_id()))
-            .gap(px(8.))
-            .p(px(12.))
-            .rounded(px(8.))
-            .bg(cx.paint().surface_container)
-            .child(quiet(cx.text("copilot.rating.reasonsTitle"), cx))
-            .child(row().flex_wrap().gap(px(6.)).children(chips))
-            .child(
-                row()
-                    .gap(px(8.))
-                    .child(send.named("rate"))
-                    .child(skip.named("rate-skip")),
-            );
-        Some(ask.into_any_element())
+    pub fn wrong(&self) -> Option<Entity<Wrong>> {
+        self.wrong.as_ref().map(|(wrong, _)| wrong.clone())
     }
+}
+
+/// The rating under something a page shows, and the question of somebody who collects them, where the page's app asks
+/// it for that `feature`. It lasts as long as that is shown.
+pub fn under(
+    output: &str,
+    kind: &'static str,
+    feature: Option<&'static str>,
+    skill: Option<&str>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let key = SharedString::from(format!("rating-{output}"));
+    let id = output.to_owned();
+    let rating = window.use_keyed_state(key, cx, |_, _| Rating::new(id, kind));
+    let skill = skill.map(str::to_owned);
+    let wanted = feature
+        .and_then(|feature| rating.update(cx, |rating, cx| rating.wanted(feature, skill, cx)));
+    column()
+        .gap(px(8.))
+        .child(rating)
+        .children(wanted)
+        .into_any_element()
 }
 
 /// On its own, under something that has no other actions.
@@ -179,6 +188,6 @@ impl Render for Rating {
         column()
             .gap(px(8.))
             .child(row().gap(px(2.)).children(self.thumbs(cx)))
-            .children(self.wrong(cx))
+            .children(self.wrong())
     }
 }
