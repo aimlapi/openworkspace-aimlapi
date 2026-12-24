@@ -302,7 +302,7 @@ impl Details {
         }
         let picture = file.cover().and_then(|path| picture(&path, window, cx));
         let inside = match picture {
-            Some(picture) => cover::kept(file.type_of(), picture),
+            Some(picture) => cover::kept(file.type_of(), picture, true),
             None => cover::drawn(
                 file.type_of(),
                 &file.name,

@@ -15,20 +15,27 @@ use ows_ui::{
 /// The picture the workspace keeps of a file, over the whole width of its frame. A page is longer than that: it ends
 /// over the round corners of the frame, since what overflows is cut off straight. A sheet's cells begin at the edge of
 /// the picture, and get the margin that the page of a document has.
-pub fn kept(sort: &str, picture: Img) -> Div {
-    let frame = div().size_full().rounded(px(7.)).bg(gpui::white());
+///
+/// `stands` says that nothing follows under the frame, whose lower corners are round then too.
+pub fn kept(sort: &str, picture: Img, stands: bool) -> Div {
+    let foot = px(if stands { 7. } else { 0. });
+    let frame = div()
+        .size_full()
+        .rounded_t(px(7.))
+        .rounded_b(foot)
+        .bg(gpui::white());
     let picture = picture.size_full().object_fit(ObjectFit::Cover);
     let part = || div().size_full().overflow_hidden();
     match sort {
         "sheet" => frame
             .pt(px(14.))
             .px(px(16.))
-            .pb(px(7.))
+            .pb(foot)
             .child(part().child(picture)),
         "doc" | "smartdoc" | "pdf" => frame
-            .pb(px(7.))
+            .pb(foot)
             .child(part().child(picture.rounded_t(px(7.)))),
-        _ => frame.child(picture.rounded(px(7.))),
+        _ => frame.child(picture.rounded_t(px(7.)).rounded_b(foot)),
     }
 }
 
@@ -60,7 +67,12 @@ pub fn drawn(
             .flex()
             .items_center()
             .justify_center()
-            .child(symbol(icon).size(px(40.)).text_color(ink_of(color, cx))),
+            // The same sign stands beside the name: here it only fills the place of a picture.
+            .child(
+                symbol(icon)
+                    .size(px(32.))
+                    .text_color(ink_of(color, cx).opacity(0.45)),
+            ),
     }
 }
 

@@ -82,7 +82,7 @@ impl Drive {
         let paint = cx.paint();
         let picture = file.cover().and_then(|path| picture(&path, window, cx));
         let inside = match picture {
-            Some(picture) => cover::kept(file.type_of(), picture),
+            Some(picture) => cover::kept(file.type_of(), picture, false),
             None => cover::drawn(
                 file.type_of(),
                 &file.name,
