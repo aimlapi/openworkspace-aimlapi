@@ -467,13 +467,13 @@ export const approvals: ServerModule = {
             type: "object",
             additionalProperties: false,
             required: ["items"],
-            properties: { items: { type: "array", items: anyObjectSchema }, hasMore: { type: "boolean" } },
+            properties: {
+              items: { type: "array", items: anyObjectSchema },
+              hasMore: { type: "boolean", description: "True when another visible matching approval follows. Ask on with offset." },
+            },
           },
         },
-        async (input, context) => {
-          const result = await service.listHub(context, input);
-          return input.picker || input.records || input.categoryId !== undefined || input.departmentId !== undefined ? result : { items: result.items };
-        },
+        async (input, context) => service.listHub(context, input),
       ),
 
       cap<{

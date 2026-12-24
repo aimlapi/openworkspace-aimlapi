@@ -99,7 +99,7 @@ export function ApprovalInbox({ app, base, route }: EmbeddedPageProps & { app?: 
   const navigation = useRef<HTMLButtonElement>(null);
   const queue = useRef<HTMLElement>(null);
   const [items, setItems] = useState<ApprovalHubItem[]>([]);
-  const [awaitingCount, setAwaitingCount] = useState(0);
+  const [awaiting, setAwaiting] = useState({ count: 0, more: false });
   const [templates, setTemplates] = useState<ApprovalTemplateView[]>([]);
   const [starters, setStarters] = useState<ApprovalStarterTemplate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -186,7 +186,7 @@ export function ApprovalInbox({ app, base, route }: EmbeddedPageProps & { app?: 
         setTemplates(tplRes.templates);
         setCanManageFromServer(Boolean(tplRes.canManageTemplates));
         setStarters(starterRes.starters);
-        if (awaitingRes) setAwaitingCount(awaitingRes.items.length);
+        if (awaitingRes) setAwaiting({ count: awaitingRes.items.length, more: Boolean(awaitingRes.hasMore) });
       })
       .catch(() => {
         /* Handled by primary hub query */
@@ -224,7 +224,7 @@ export function ApprovalInbox({ app, base, route }: EmbeddedPageProps & { app?: 
         if (live) {
           setItems(res.items);
           setMore(!!res.hasMore);
-          if (view === "awaiting_me" && !filterCount) setAwaitingCount(res.items.length);
+          if (view === "awaiting_me" && !filterCount && page === 0) setAwaiting({ count: res.items.length, more: Boolean(res.hasMore) });
           setLoading(false);
         }
       })
@@ -351,7 +351,7 @@ export function ApprovalInbox({ app, base, route }: EmbeddedPageProps & { app?: 
           >
             <Clock3 size={18} filled={!managing && !isTemplatesRoute && !detailId && view === "awaiting_me"} />
             <span>{t("approvals.view.awaiting_me")}</span>
-            {awaitingCount > 0 && <span className="ap-badge-count">{awaitingCount}</span>}
+            {awaiting.count > 0 && <span className="ap-badge-count">{awaiting.count}{awaiting.more && "+"}</span>}
           </button>
 
           <button

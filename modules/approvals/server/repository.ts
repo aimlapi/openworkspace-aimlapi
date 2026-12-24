@@ -178,7 +178,20 @@ export interface ApprovalTemplateFilter {
 }
 
 export interface ApprovalRequestFilter {
-  after?: { createdAt: number; id: string };
+  /**
+   * Newest first by this time, then by ascending id. `created` when left out. A bound on the completion orders by the
+   * completion instead.
+   */
+  order?: "created" | "updated";
+  /** Goes on after this request: `at` is its time of the order the list is in. */
+  after?: { at: number; id: string };
+  /**
+   * Only requests that name this person in this part: `assigned` as a reviewer of the pending request's active step,
+   * `decided` in a decision, `copied` as a copy recipient, `any` in one of these, as the requester, in a step that has
+   * not started, or through a template in `administers`. It narrows what is read and grants nothing: a request found
+   * here may still be one the person cannot see, which the service decides.
+   */
+  involving?: { userId: string; part: "any" | "assigned" | "decided" | "copied"; administers?: string[] };
   status?: ApprovalRequestStatus;
   templateId?: string;
   requesterId?: string;

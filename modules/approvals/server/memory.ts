@@ -96,6 +96,24 @@ export function memoryApprovals(): ApprovalsRepository {
     },
 
     async listRequests(workspaceId, filter: ApprovalRequestFilter = {}) {
+      const byCompletion = filter.completedFrom !== undefined || filter.completedBefore !== undefined;
+      const timeOf = (r: StoredApprovalRequest) =>
+        byCompletion ? r.completedAt ?? 0 : filter.order === "updated" ? r.updatedAt : r.createdAt;
+      const involves = (r: StoredApprovalRequest) => {
+        if (!filter.involving) return true;
+        const { userId, part, administers = [] } = filter.involving;
+        if (part === "copied") return r.copyToUserIds.includes(userId);
+        const own = [...steps.values()].filter((s) => s.workspaceId === workspaceId && s.requestId === r.id);
+        const decided = own.some((s) => s.decisions.some((d) => d.userId === userId || d.onBehalfOfUserId === userId));
+        if (part === "decided") return decided;
+        if (part === "assigned") {
+          return r.status === "pending" && own.some((s) => s.status === "active" && s.assignedUserIds.includes(userId));
+        }
+        return decided || r.requesterId === userId || r.copyToUserIds.includes(userId) ||
+          Boolean(r.templateId && administers.includes(r.templateId)) ||
+          own.some((s) => s.assignedUserIds.includes(userId) ||
+            s.assignedMeta.some((m) => m.userId === userId || m.onBehalfOfUserId === userId));
+      };
       const list = [...requests.values()]
         .filter((r) => r.workspaceId === workspaceId)
         .filter((r) => !filter.status || r.status === filter.status)
@@ -103,16 +121,11 @@ export function memoryApprovals(): ApprovalsRepository {
         .filter((r) => !filter.requesterId || r.requesterId === filter.requesterId)
         .filter((r) => filter.dateFrom === undefined || r.createdAt >= filter.dateFrom)
         .filter((r) => filter.dateTo === undefined || r.createdAt <= filter.dateTo)
-        .filter((r) => !filter.after || r.createdAt < filter.after.createdAt ||
-          (r.createdAt === filter.after.createdAt && r.id > filter.after.id))
         .filter((r) => filter.completedFrom === undefined || (r.completedAt !== null && r.completedAt >= filter.completedFrom))
         .filter((r) => filter.completedBefore === undefined || (r.completedAt !== null && r.completedAt < filter.completedBefore))
-        .sort((a, b) => {
-          if (filter.completedFrom !== undefined || filter.completedBefore !== undefined) {
-            return b.completedAt! - a.completedAt! || a.id.localeCompare(b.id);
-          }
-          return b.createdAt - a.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-        });
+        .filter((r) => !filter.after || timeOf(r) < filter.after.at || (timeOf(r) === filter.after.at && r.id > filter.after.id))
+        .filter(involves)
+        .sort((a, b) => timeOf(b) - timeOf(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       return list.slice(0, filter.limit ?? 200).map(clone);
     },
     async listRequestsSyncedToBase(workspaceId, baseFileId) {

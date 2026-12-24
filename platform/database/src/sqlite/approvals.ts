@@ -197,11 +197,35 @@ export function sqliteApprovals(database: SqliteDatabase): ApprovalsRepository {
       if (filter.dateTo !== undefined) { where.push("created_at <= ?"); params.push(filter.dateTo); }
       if (filter.completedFrom !== undefined) { where.push("completed_at >= ?"); params.push(filter.completedFrom); }
       if (filter.completedBefore !== undefined) { where.push("completed_at < ?"); params.push(filter.completedBefore); }
+      const order = filter.completedFrom !== undefined || filter.completedBefore !== undefined ? "completed_at"
+        : filter.order === "updated" ? "updated_at" : "created_at";
       if (filter.after) {
-        where.push("(created_at < ? OR (created_at = ? AND id > ?))");
-        params.push(filter.after.createdAt, filter.after.createdAt, filter.after.id);
+        where.push(`(${order} < ? OR (${order} = ? AND id > ?))`);
+        params.push(filter.after.at, filter.after.at, filter.after.id);
       }
-      const order = filter.completedFrom !== undefined || filter.completedBefore !== undefined ? "completed_at" : "created_at";
+      if (filter.involving) {
+        const { userId, part, administers = [] } = filter.involving;
+        // The columns hold JSON as text, so an id is looked for as the string it is there.
+        const name = JSON.stringify(userId);
+        const named = (columns: string[]) => {
+          params.push(...columns.map(() => name));
+          return columns.map((column) => `instr(${column}, ?) > 0`).join(" OR ");
+        };
+        const inSteps = (columns: string[], state = "") => {
+          params.push(workspaceId);
+          return `id IN (SELECT request_id FROM approvals_steps WHERE workspace_id = ?${state} AND (${named(columns)}))`;
+        };
+        if (part === "assigned") where.push("status = 'pending'", inSteps(["assigned_user_ids_json"], " AND status = 'active'"));
+        else if (part === "decided") where.push(inSteps(["decisions_json"]));
+        else if (part === "copied") where.push(named(["copy_to_user_ids_json"]));
+        else {
+          const parts = ["requester_id = ?"];
+          params.push(userId);
+          parts.push(named(["copy_to_user_ids_json"]), inSteps(["assigned_user_ids_json", "assigned_meta_json", "decisions_json"]));
+          if (administers.length) { parts.push(`template_id IN (${marks(administers.length)})`); params.push(...administers); }
+          where.push(`(${parts.join(" OR ")})`);
+        }
+      }
       params.push(filter.limit ?? 200);
       return (sql(`SELECT * FROM approvals_requests WHERE ${where.join(" AND ")} ORDER BY ${order} DESC, id ASC LIMIT ?`).all(...params) as ApprovalRequestRow[]).map(approvalRequestFromRow);
     },
