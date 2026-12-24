@@ -65,6 +65,12 @@ fn given(look: &str, language: Language, mark: &str) {
     assert_eq!(now["state"], "open", "{now}");
 
     // Ada gives a task to Grace, and sends the card of another.
+    // The notices of the two mentions come in their own time and lie over the head of the panel: they come and go first.
+    tour.until("the mentions", |_| {
+        let mentions = ask(&sample.me, "chat.mention.list", json!({ "limit": 5 }));
+        (mentions.to_string().matches(&sample.room).count() > 1).then_some(())
+    });
+    tour.pass(Duration::from_secs(8));
     tour.click("tool-tasks");
     tour.wait("discuss Book the hall");
     tour.click("add-task");
