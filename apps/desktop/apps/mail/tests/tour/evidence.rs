@@ -14,7 +14,7 @@ impl Walk {
             .collect()
     }
     /// Takes the dialog that is open to its end, into a project.
-    fn add_to_project(&mut self, name: &str) {
+    fn goes_into_project(&mut self, name: &str) {
         self.tour.wait("collect-into");
         self.choose("collect-into", name);
         self.tour.pass(Duration::from_millis(300));
@@ -36,7 +36,7 @@ impl Walk {
         self.tour.pass(Duration::from_millis(400));
         self.tour.shot("evidence-paragraphs");
         self.tour.click("paragraph 1");
-        self.add_to_project(&name);
+        self.goes_into_project(&name);
         self.tour.shot("evidence-dialog");
         self.tour.click("confirm");
         self.tour.wait_gone("confirm");
@@ -51,7 +51,7 @@ impl Walk {
         self.press("evidence 0", "paragraph 2");
         self.tour.shot("evidence-laid-out");
         self.tour.click("paragraph 1");
-        self.add_to_project(&name);
+        self.goes_into_project(&name);
         self.tour.click("confirm");
         self.tour.wait_gone("confirm");
         let kept = self.kept(&project);
