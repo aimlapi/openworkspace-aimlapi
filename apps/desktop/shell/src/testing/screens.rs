@@ -1,6 +1,7 @@
 //! Pictures of any places of the client, to look at them and to lay them beside the page's: `OWS_SCREENS` names a file
 //! with a list of `{"name", "route", "clicks"}`, where `route` is the page's own address, `#/tasks`, and `clicks` what
-//! is clicked there first, by the names of the tour; `write some words` types. `OWS_LOOKS` are the palettes, such as
+//! is clicked there first, by the names of the tour; `write some words` types and `pass 3` waits, as for a
+//! scroll bar to go. `OWS_LOOKS` are the palettes, such as
 //! `slack:light,slack:dark`, `OWS_LANGUAGE` the language, and `OWS_PART=1/4` takes every fourth place, so that several
 //! go at once. `OWS_NAMES` prints what can be clicked. It checks nothing: a place that is not there says so.
 
@@ -77,6 +78,8 @@ pub fn screens(entries: fn() -> Vec<Entry>) {
                 let named = tour.names().contains(click).then(|| click.clone());
                 if let Some(text) = click.strip_prefix("write ") {
                     tour.write(text);
+                } else if let Some(seconds) = click.strip_prefix("pass ") {
+                    tour.pass(Duration::from_secs(seconds.parse().expect("seconds")));
                 } else if let Some(name) = named.or_else(|| tour.first(click)) {
                     tour.click(&name);
                 } else {
