@@ -602,6 +602,16 @@ impl Page for Mail {
             }
             return;
         }
+        // A search that names no mailbox, `#/mail//search/<words>`, looks in the one that is open.
+        let searched = match (first, route.part(2)) {
+            ("search", words) => Some(words),
+            ("", Some("search")) => Some(route.part(3)),
+            _ => None,
+        };
+        if let Some(words) = searched {
+            let words = View::Search(words.unwrap_or_default().to_owned());
+            return self.show(self.mailbox.clone(), words, window, cx);
+        }
         let mailbox = first.to_owned();
         if mailbox != ALL && self.mailbox_of(&mailbox).is_none() {
             return;

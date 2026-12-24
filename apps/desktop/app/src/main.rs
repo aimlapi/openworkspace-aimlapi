@@ -358,10 +358,8 @@ mod tests {
         }
     }
 
-    /// Every text the code of any crate asks for by its id is there. A crate's own test knows the ids of that crate
-    /// alone, and a button named by an id that nobody has shows the id.
-    #[test]
-    fn every_text_is_there() {
+    /// The code of every crate, without its tests' folders.
+    fn code() -> Vec<(PathBuf, String)> {
         fn sources(folder: &Path, all: &mut Vec<PathBuf>) {
             for entry in std::fs::read_dir(folder).unwrap().flatten() {
                 let path = entry.path();
@@ -375,6 +373,79 @@ mod tests {
                 }
             }
         }
+        let mut all = vec![];
+        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."), &mut all);
+        assert!(all.len() > 200, "the code is where it was");
+        let read = |path: PathBuf| {
+            let code = std::fs::read_to_string(&path).unwrap();
+            (path, code)
+        };
+        all.into_iter().map(read).collect()
+    }
+
+    /// The second part of an address that names a place inside an app, for the apps that take no thing there. An app
+    /// that gets another opens where it was, and nobody is told.
+    const PLACES: [(&str, &[&str]); 7] = [
+        ("calendar", &["tasks", "booking", "event", "events", "day"]),
+        (
+            "chat",
+            &[
+                "agent", "apps", "browse", "c", "mentions", "search", "starred", "threads",
+            ],
+        ),
+        ("drive", &["folder", "preview", "share"]),
+        (
+            "flows",
+            &[
+                "activity",
+                "approvals",
+                "catalog",
+                "connections",
+                "external-ref",
+                "f",
+                "mine",
+                "r",
+                "report",
+                "skills",
+                "traces",
+            ],
+        ),
+        ("knowledge", &["notebooks", "people", "search"]),
+        ("projects", &["p", "policies"]),
+        ("tasks", &["item", "list"]),
+    ];
+
+    /// An app opens another by an address, which no compiler reads.
+    #[test]
+    fn every_way_leads_somewhere() {
+        let mut lost = BTreeSet::new();
+        for (path, code) in code() {
+            for way in code.split("Route::of([").skip(1) {
+                let parts = way.split(']').next().unwrap_or_default();
+                let mut parts = parts.split(',').map(str::trim);
+                let (Some(app), Some(place)) = (parts.next(), parts.next()) else {
+                    continue;
+                };
+                let known = PLACES
+                    .iter()
+                    .find(|(name, _)| app.trim_matches('"') == *name);
+                let is_known = known.is_none_or(|(_, places)| {
+                    place.is_empty() || places.contains(&place.trim_matches('"'))
+                });
+                // Studio's own ways, and the page's address of a decision, which has no place of its own there either.
+                let excepted = ["place", "self.say(\"decisionId\")?"];
+                if !is_known && !excepted.contains(&place) {
+                    lost.insert(format!("{app}, {place} in {}", path.display()));
+                }
+            }
+        }
+        assert!(lost.is_empty(), "these addresses lead nowhere: {lost:#?}");
+    }
+
+    /// Every text the code of any crate asks for by its id is there. A crate's own test knows the ids of that crate
+    /// alone, and a button named by an id that nobody has shows the id.
+    #[test]
+    fn every_text_is_there() {
         super::texts();
         crate::apps::all();
         ows_shell::init();
@@ -382,12 +453,8 @@ mod tests {
             include_str!("../../web/texts/en.json"),
             include_str!("../../web/texts/zh-CN.json"),
         );
-        let mut all = vec![];
-        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join(".."), &mut all);
-        assert!(all.len() > 200, "the code is where it was");
         let mut lost = BTreeSet::new();
-        for path in all {
-            let code = std::fs::read_to_string(&path).unwrap();
+        for (path, code) in code() {
             let mut before = "";
             for (at, word) in code.split('"').enumerate() {
                 let asked = [".text(", ".text_with("]

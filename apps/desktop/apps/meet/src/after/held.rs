@@ -296,10 +296,10 @@ impl Held {
         });
         let chat = Workspace::of(cx).has("chat") && post.state == "posted";
         let conversation = chat.then(|| {
-            let mut route = Route::of(["chat", &post.conversation]);
-            if let Some(message) = &post.message {
-                route = route.with("message", message.clone());
-            }
+            let route = match &post.message {
+                Some(message) => Route::of(["chat", "c", &post.conversation, "m", message]),
+                None => Route::of(["chat", "c", &post.conversation]),
+            };
             Button::new("post-chat")
                 .small()
                 .label(cx.text("meet.afterMeeting.openConversation"))

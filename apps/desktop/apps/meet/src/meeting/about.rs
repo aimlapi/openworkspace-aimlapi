@@ -161,7 +161,7 @@ impl Detail {
             .as_ref()
             .filter(|_| Workspace::of(cx).has("chat"))
             .map(|conversation| {
-                let route = Route::of(["chat", &conversation.id]);
+                let route = Route::of(["chat", "c", &conversation.id]);
                 fact(
                     "chat_bubble",
                     link(
