@@ -34,6 +34,7 @@
   "contacts.copyEmail": "复制邮箱",
   "contacts.country": "国家或地区",
   "contacts.create": "创建联系人",
+  "contacts.new": "创建",
   "contacts.createLabel": "创建标签",
   "contacts.createMany": "创建多个联系人",
   "contacts.csvFileSize": "请选择不超过 512 KiB 的 CSV 文件。",

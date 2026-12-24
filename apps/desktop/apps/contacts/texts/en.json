@@ -34,6 +34,7 @@
   "contacts.copyEmail": "Copy email",
   "contacts.country": "Country or region",
   "contacts.create": "Create contact",
+  "contacts.new": "Create",
   "contacts.createLabel": "Create label",
   "contacts.createMany": "Create multiple contacts",
   "contacts.csvFileSize": "Choose a CSV file of 512 KiB or less.",

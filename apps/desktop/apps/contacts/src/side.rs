@@ -12,8 +12,8 @@ use ows_ui::{
     Named, Paints, Words,
     look::over,
     parts::{
-        column, count, heading, icon_button, main_head, menu_item, row, side, side_button,
-        side_head, side_row, side_section, symbol,
+        column, count, glyph, heading, icon_button, main_head, menu_item, row, side, side_button,
+        side_head, side_main, side_row, side_section, symbol,
     },
     pieces::finder,
 };
@@ -82,8 +82,11 @@ impl Contacts {
         let this = cx.entity();
         let create =
             div().relative().named("create").child(
-                side_button("create", "add", cx.text("contacts.create"), cx).dropdown_menu(
-                    move |menu, _, cx| {
+                side_main("create", cx)
+                    .icon(glyph("add").size(px(18.)))
+                    .label(cx.text("contacts.new"))
+                    .accessibility_label(cx.text("contacts.create"))
+                    .dropdown_menu(move |menu, _, cx| {
                         let (one, many) = (this.clone(), this.clone());
                         menu.item(
                             menu_item("create-one", "person_add", cx.text("contacts.create"))
@@ -97,8 +100,7 @@ impl Contacts {
                                     many.update(cx, |this, cx| this.ask_many(window, cx));
                                 }),
                         )
-                    },
-                ),
+                    }),
             );
         let new_label = side_button("new-label", "add", cx.text("contacts.createLabel"), cx)
             .on_click(cx.listener(|this, _, window, cx| this.ask_label(None, window, cx)))
