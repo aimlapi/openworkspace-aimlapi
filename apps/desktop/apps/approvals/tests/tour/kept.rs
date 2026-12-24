@@ -67,6 +67,13 @@ fn keeps_a_draft_and_what_is_linked() {
         tour.wait("link Visit Initech");
         settle(&mut tour);
         tour.shot("link");
+        tour.click("look Visit Initech");
+        tour.wait("linked-request");
+        settle(&mut tour);
+        tour.shot("look");
+        tour.keys("escape");
+        tour.wait_gone("linked-request");
+        settle(&mut tour);
         tour.click("link Visit Initech");
         tour.click("confirm");
         tour.wait_gone("confirm");

@@ -177,6 +177,14 @@ fn designs_a_template() {
         tour.wait_gone("trial-requester");
         reach(&mut tour, DESIGN, "insert /chainSpec/nodes 2");
         tour.shot("otherwise");
+        let fold = first(&mut tour, "fold ");
+        press(&mut tour, DESIGN, &fold);
+        tour.wait_gone("add /chainSpec/nodes/1/branches/0/when");
+        settle(&mut tour);
+        tour.shot("folded");
+        press(&mut tour, DESIGN, &fold);
+        tour.wait("add /chainSpec/nodes/1/branches/0/when");
+        settle(&mut tour);
         tour.click("undo");
         settle(&mut tour);
         tour.click("redo");
@@ -198,6 +206,23 @@ fn designs_a_template() {
         settle(&mut tour);
         reach(&mut tour, DESIGN, "remove-route Engineering");
         tour.shot("department");
+        // Who sends it from there goes the department's way, and the trial says so.
+        tour.click("simulate");
+        opens(&mut tour, "trial-requester");
+        tour.click("trial-requester");
+        tour.write("Mark Hayes");
+        let hayes = first(&mut tour, "found Mark Hayes");
+        tour.click(&hayes);
+        settle(&mut tour);
+        tour.click("sample 1");
+        settle(&mut tour);
+        tour.click("confirm");
+        tour.wait("trial-result");
+        settle(&mut tour);
+        tour.shot("rules-of-department");
+        tour.keys("escape");
+        tour.wait_gone("trial-requester");
+        reach(&mut tour, DESIGN, "remove-route Engineering");
         tour.click("remove-route Engineering");
         tour.wait_gone("remove-route Engineering");
         press(&mut tour, DESIGN, "add-option 4");

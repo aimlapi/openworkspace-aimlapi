@@ -66,6 +66,17 @@ pub fn opens(tour: &mut Tour, name: &str) {
     tour.wait(name);
     settle(tour);
 }
+/// The first thing on the screen whose name begins so, for what is named after the data.
+pub fn first(tour: &mut Tour, begins: &str) -> String {
+    for _ in 0..20 {
+        settle(tour);
+        let shown = tour.names();
+        if let Some(found) = shown.into_iter().find(|name| name.starts_with(begins)) {
+            return found;
+        }
+    }
+    panic!("nothing begins with {begins}: {:?}", tour.names());
+}
 /// Presses the button of a dialog that does what it says.
 pub fn agree(tour: &mut Tour) {
     opens(tour, "confirm");
