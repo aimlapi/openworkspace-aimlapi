@@ -85,6 +85,7 @@ impl Sheet for Access {
     }
     fn actions(_: &Board<Self>, _: &Found, cx: &mut Context<Board<Self>>) -> Parts {
         let connect = press("connect-one", "agents.own.connect", cx)
+            .primary()
             .on_click(|_, window, cx| open(Route::of(["connect"]), window, cx));
         vec![connect.into_any_element()]
     }
@@ -172,7 +173,13 @@ fn acting(
         .relative()
         .w_full()
         .child(head);
-    let mut about = column().w_full().px(px(16.)).py(px(12.)).gap(px(12.));
+    // Its words begin under its name.
+    let mut about = column()
+        .w_full()
+        .pl(px(68.))
+        .pr(px(16.))
+        .py(px(12.))
+        .gap(px(12.));
     about = if inside {
         about.child(own(agent, here, cx))
     } else {
