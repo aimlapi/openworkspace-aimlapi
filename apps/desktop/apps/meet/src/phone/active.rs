@@ -3,10 +3,10 @@
 use super::{
     Change, Phone,
     facts::Call,
-    keypad::{self, Measure},
+    keypad::{self, LOW, Measure},
 };
 use crate::{
-    call::look::{Tone, dark, filled, round},
+    call::look::{Tone, dark, filled, icon_of, round},
     page::names::Names,
 };
 use gpui::{
@@ -14,7 +14,7 @@ use gpui::{
     SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable,
+    Disableable, Sizable,
     button::{Button, ButtonVariants},
     menu::DropdownMenu,
 };
@@ -28,7 +28,40 @@ use ows_ui::{
 };
 use std::time::{Duration, SystemTime};
 
-const DISC: f32 = 64.;
+/// How much room the call takes: in a low window its end stays in sight.
+#[derive(Clone, Copy)]
+struct Fit {
+    face: f32,
+    disc: f32,
+    /// Above and below everything, between its parts, and between two rows of discs.
+    pad: f32,
+    gap: f32,
+    rows: f32,
+}
+impl Fit {
+    fn of(window: &Window) -> Self {
+        let height = f32::from(window.viewport_size().height);
+        if height > LOW {
+            return Self {
+                face: 96.,
+                disc: 64.,
+                pad: 36.,
+                gap: 20.,
+                rows: 20.,
+            };
+        }
+        // From the client's least height to where there is room for all of it.
+        let share = ((height - 560.) / (LOW - 560.)).clamp(0., 1.);
+        let between = |least: f32, most: f32| least + (most - least) * share;
+        Self {
+            face: between(60., 96.),
+            disc: between(54., 64.),
+            pad: between(14., 24.),
+            gap: between(8., 20.),
+            rows: between(10., 20.),
+        }
+    }
+}
 
 pub struct Active {
     phone: Entity<Phone>,
@@ -98,26 +131,28 @@ impl Active {
         }
     }
 
-    fn draw_face(&self, call: &Call, cx: &App) -> AnyElement {
+    fn draw_face(&self, call: &Call, size: f32, cx: &App) -> AnyElement {
         let paint = dark(cx);
         let names = self.names.read(cx);
         let member = call.peer.as_ref().filter(|_| call.line.is_none());
         match member.and_then(|id| names.member(id)) {
             Some(member) => {
                 let (name, picture) = (member.name.clone(), member.picture.clone());
-                person(&member.user_id, name, picture, 96., cx).into_any_element()
+                person(&member.user_id, name, picture, size, cx).into_any_element()
             }
             None => row()
                 .justify_center()
-                .size(px(96.))
+                .size(px(size))
                 .rounded_full()
                 .bg(paint.surface_container_high)
-                .child(symbol("call-fill").size(px(44.)))
+                .child(symbol("call-fill").size(px(size * 0.46)))
                 .into_any_element(),
         }
     }
 
-    fn draw_party(&self, call: &Call, small: bool, status: SharedString, cx: &App) -> Div {
+    /// Who it is and how the call stands, with their picture where there is room for one.
+    fn draw_party(&self, call: &Call, fit: Option<Fit>, status: SharedString, cx: &App) -> Div {
+        let small = fit.is_none();
         let paint = dark(cx);
         let counts = call.answered.is_some() && !call.held;
         let state = div()
@@ -128,7 +163,8 @@ impl Active {
             .font_weight(FontWeight::MEDIUM)
             .child(status)
             .named("telephone-state");
-        let face = (!small).then(|| self.draw_face(call, cx));
+        let face = fit.map(|fit| self.draw_face(call, fit.face, cx));
+        let under_it = fit.map_or(0., |fit| fit.gap * 0.6);
         let name = title(call, self.names.read(cx), cx);
         let member = name.as_ref() != call.number.as_str() && !call.number.is_empty();
         let under = if member && call.line.is_none() {
@@ -140,15 +176,15 @@ impl Active {
         column()
             .items_center()
             .max_w_full()
-            .gap(px(6.))
+            .gap(px(if small { 2. } else { 6. }))
             .children(face)
-            .child(div().pt(px(if small { 0. } else { 12. })).child(state))
+            .child(div().pt(px(under_it)).child(state))
             .child(
                 div()
                     .max_w_full()
                     .truncate()
                     .text_size(px(if small { 22. } else { 28. }))
-                    .line_height(px(36.))
+                    .line_height(px(if small { 28. } else { 36. }))
                     .font_weight(FontWeight::MEDIUM)
                     .child(name),
             )
@@ -156,7 +192,7 @@ impl Active {
     }
 
     /// A control as a disc with its name under it.
-    fn disc(id: &'static str, button: Button, name: SharedString, cx: &App) -> Div {
+    fn disc(id: &'static str, button: Button, size: f32, name: SharedString, cx: &App) -> Div {
         column()
             .flex_1()
             .min_w_0()
@@ -165,7 +201,7 @@ impl Active {
             .child(
                 div()
                     .relative()
-                    .child(button.w(px(DISC)).h(px(DISC)).rounded_full().named(id)),
+                    .child(button.size(px(size)).rounded_full().named(id)),
             )
             .child(
                 div()
@@ -177,7 +213,7 @@ impl Active {
             )
     }
 
-    fn draw_ringing(&self, call: &Call, cx: &mut Context<Self>) -> Div {
+    fn draw_ringing(&self, call: &Call, fit: Fit, cx: &mut Context<Self>) -> Div {
         let paint = dark(cx);
         let busy = self.phone.read(cx).busy;
         let light = cx.paint();
@@ -186,7 +222,7 @@ impl Active {
             "call_end-fill",
             cx.text("meet.ring.decline"),
             Tone::Leave,
-            (DISC, DISC),
+            (fit.disc, fit.disc),
             cx,
         );
         let declines = declines
@@ -200,14 +236,15 @@ impl Active {
             light.surface,
             cx,
         )
-        .icon(symbol("call-fill").size(px(24.)))
+        .with_size(icon_of(24.))
+        .icon(symbol("call-fill"))
         .accessibility_label(cx.text("meet.phone.answer"))
         .loading(busy)
         .on_click(cx.listener(|this, _, _, cx| {
             this.phone.update(cx, |phone, cx| phone.answer(cx));
         }));
-        self.ground(paint.surface)
-            .child(self.draw_party(call, false, cx.text("meet.phone.incoming"), cx))
+        self.ground(paint.surface, fit.pad, fit.gap)
+            .child(self.draw_party(call, Some(fit), cx.text("meet.phone.incoming"), cx))
             .child(
                 row()
                     .items_start()
@@ -215,19 +252,21 @@ impl Active {
                     .child(Self::disc(
                         "phone-decline",
                         declines,
+                        fit.disc,
                         cx.text("meet.ring.decline"),
                         cx,
                     ))
                     .child(Self::disc(
                         "phone-answer",
                         answers,
+                        fit.disc,
                         cx.text("meet.phone.answer"),
                         cx,
                     )),
             )
     }
 
-    fn ground(&self, ground: gpui::Hsla) -> Div {
+    fn ground(&self, ground: gpui::Hsla, pad: f32, gap: f32) -> Div {
         column()
             .flex_1()
             .size_full()
@@ -235,17 +274,17 @@ impl Active {
             .items_center()
             .justify_between()
             .px(px(16.))
-            .py(px(36.))
-            .gap(px(20.))
+            .py(px(pad))
+            .gap(px(gap))
             .rounded(px(28.))
             .bg(ground)
     }
 
-    fn draw_tools(&self, call: &Call, cx: &mut Context<Self>) -> Div {
+    fn draw_tools(&self, call: &Call, fit: Fit, cx: &mut Context<Self>) -> Div {
         let phone = self.phone.read(cx);
         let (muted, keys) = (phone.muted, phone.takes_keys());
         let held = call.held;
-        let size = (DISC, DISC);
+        let size = (fit.disc, fit.disc);
         let plain =
             |id, icon, name: &str, cx: &App| round(id, icon, cx.text(name), Tone::Plain, size, cx);
 
@@ -293,11 +332,12 @@ impl Active {
                 this.focus.focus(window, cx);
                 cx.notify();
             }));
-        let tool = |id, button, name: &str, cx: &App| Self::disc(id, button, cx.text(name), cx);
+        let tool =
+            |id, button, name: &str, cx: &App| Self::disc(id, button, fit.disc, cx.text(name), cx);
         column()
             .w_full()
             .max_w(px(348.))
-            .gap(px(20.))
+            .gap(px(fit.rows))
             .child(
                 row()
                     .items_start()
@@ -311,7 +351,7 @@ impl Active {
                     .child(tool("phone-minimize", small, "meet.phone.minimize", cx))
                     .child(tool(
                         "phone-end",
-                        self.draw_end(DISC, cx),
+                        self.draw_end(fit.disc, cx),
                         "meet.phone.end",
                         cx,
                     ))
@@ -447,8 +487,12 @@ impl Active {
                 this.keys = false;
                 cx.notify();
             }));
-        self.ground(paint.surface)
-            .child(self.draw_party(call, true, Self::status(call, cx), cx))
+        let fit = Fit::of(window);
+        // More of it than elsewhere is needed for the keys.
+        let low = f32::from(window.viewport_size().height) <= LOW;
+        let pad = if low { 12. } else { fit.pad };
+        self.ground(paint.surface, pad, fit.gap)
+            .child(self.draw_party(call, None, Self::status(call, cx), cx))
             .child(
                 column()
                     .items_center()
@@ -467,16 +511,17 @@ impl Render for Active {
         let (call, trouble) = (phone.call().cloned(), phone.problem);
         let trouble =
             trouble.map(|trouble| problem(cx.text(trouble.text()), cx).into_any_element());
+        let fit = Fit::of(window);
         let stage = call.map(|call| {
             if call.rings() {
-                self.draw_ringing(&call, cx)
+                self.draw_ringing(&call, fit, cx)
             } else if self.keys && !call.held {
                 self.draw_keys(&call, window, cx)
             } else {
-                self.ground(paint.surface)
-                    .child(self.draw_party(&call, false, Self::status(&call, cx), cx))
+                self.ground(paint.surface, fit.pad, fit.gap)
+                    .child(self.draw_party(&call, Some(fit), Self::status(&call, cx), cx))
                     .children(self.draw_second(&call, cx))
-                    .child(self.draw_tools(&call, cx))
+                    .child(self.draw_tools(&call, fit, cx))
             }
         });
         column()
@@ -549,6 +594,7 @@ impl Render for Sound {
         let trouble =
             trouble.map(|trouble| problem(cx.text(trouble.text()), cx).into_any_element());
         column()
+            .pt(px(8.))
             .gap(px(16.))
             .child(self.draw(DeviceKind::Speaker, cx))
             .child(self.draw(DeviceKind::Microphone, cx))
@@ -604,7 +650,7 @@ impl Render for Details {
                 .child(quiet(cx.text(label), cx).text_size(px(13.)))
                 .child(div().min_w_0().text_right().child(value))
         });
-        column().gap(px(14.)).children(facts)
+        column().pt(px(8.)).gap(px(14.)).children(facts)
     }
 }
 

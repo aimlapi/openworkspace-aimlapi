@@ -32,10 +32,19 @@ pub struct Measure {
     pub column: f32,
     pub row: f32,
 }
+/// A window this low has to hold everything in less, as the page has it.
+pub const LOW: f32 = 760.;
 impl Measure {
     pub fn of(window: &Window) -> Self {
         let height = f32::from(window.viewport_size().height);
         let within = |share: f32, least: f32, most: f32| (height * share).clamp(least, most);
+        if height <= LOW {
+            return Self {
+                key: (0.15 * height - 40.).clamp(48., 70.),
+                column: within(0.03, 17., 28.),
+                row: 9.,
+            };
+        }
         Self {
             key: within(0.089, 52., 76.),
             column: within(0.03, 17., 28.),

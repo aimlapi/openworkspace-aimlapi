@@ -2,10 +2,10 @@
 
 use super::{Closed, Dialer, Known};
 use crate::{
-    call::look::filled,
+    call::look::{filled, icon_of},
     phone::{
         facts::is_number,
-        keypad::{self, Measure},
+        keypad::{self, LOW, Measure},
     },
 };
 use gpui::{
@@ -13,7 +13,7 @@ use gpui::{
     deferred, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable,
+    Disableable, Sizable,
     button::{Button, ButtonVariants},
     input::Input,
 };
@@ -42,14 +42,16 @@ impl Dialer {
             (paint.success.opacity(0.24), paint.on_surface_variant)
         };
         div().relative().flex_none().child(
+            // As the page has it: 24 beside the field, 32 under the keys.
             filled(Button::new("dial"), ground, ink, cx)
+                .with_size(icon_of(if size <= 40. { 24. } else { 32. }))
                 .size(px(size))
                 .rounded_full()
                 .loading(phone.busy)
                 .disabled(!can)
                 .accessibility_label(label.clone())
                 .tooltip(label)
-                .icon(symbol("call-fill").size(px(size * 0.44)))
+                .icon(symbol("call-fill"))
                 .on_click(cx.listener(|this, _, _, cx| this.dial(cx)))
                 .named("dial"),
         )
@@ -139,9 +141,8 @@ impl Dialer {
         column()
             .relative()
             .items_center()
-            .flex_1()
-            .min_w_0()
-            .max_w(px(292.))
+            .w(px(292.))
+            .max_w_full()
             .child(self.draw_known(first, cx))
             .children(toggle)
             .children(list)
@@ -187,6 +188,7 @@ impl Dialer {
                     .child(
                         div()
                             .w_full()
+                            .when(centered, Styled::text_center)
                             .child(quiet(cx.text("meet.phone.charges"), cx)),
                     )
             }
@@ -282,6 +284,7 @@ impl Dialer {
             let button = icon_button("erase", "backspace", cx.text("meet.phone.erase"));
             row().justify_center().size(px(size)).relative().child(
                 button
+                    .with_size(icon_of(24.))
                     .size(px(44.))
                     .rounded_full()
                     .tooltip(cx.text("meet.phone.clearNumber"))
@@ -318,6 +321,7 @@ impl Render for Dialer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let measure = Measure::of(window);
+        let low = f32::from(window.viewport_size().height) <= LOW;
         let size = match self.digits.len() {
             0 => 22.,
             1..=9 => 40.,
@@ -365,8 +369,8 @@ impl Render for Dialer {
             .max_w(px(436.))
             .items_center()
             .px(px(20.))
-            .pt(px(12.))
-            .pb(px(18.))
+            .pt(px(if low { 6. } else { 12. }))
+            .pb(px(if low { 10. } else { 18. }))
             .rounded(px(28.))
             .border_1()
             .border_color(paint.outline_variant)
@@ -393,7 +397,7 @@ impl Render for Dialer {
                             .text_align(TextAlign::Center)
                             .text_size(px(size))
                             .line_height(px(44.))
-                            .h(px(54.)),
+                            .h(px(if low { 44. } else { 54. })),
                     )
                     .named("number"),
             )
@@ -401,7 +405,7 @@ impl Render for Dialer {
                 row()
                     .justify_center()
                     .w_full()
-                    .min_h(px(60.))
+                    .min_h(px(if low { 44. } else { 60. }))
                     .pb(px(6.))
                     .child(self.draw_way(true, cx)),
             )
@@ -415,7 +419,7 @@ impl Render for Dialer {
                     .child(self.draw_call(measure.key, cx))
                     .children(self.draw_erase(measure.key, cx)),
             )
-            .child(div().pt(px(14.)).child(foot))
+            .child(div().pt(px(if low { 8. } else { 14. })).child(foot))
             .named("dialer")
     }
 }

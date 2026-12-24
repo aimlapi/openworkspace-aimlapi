@@ -8,6 +8,7 @@ use super::{
     dialer::{Closed, Dialer},
     facts::{Record, clean, is_number},
     history,
+    keypad::LOW,
 };
 use crate::page::names::Names;
 use gpui::{
@@ -30,6 +31,8 @@ pub struct Place {
     keys: bool,
     /// What the calls that were are known for: whether there is a number, and how many ended here.
     known: (bool, usize),
+    /// Whether a call takes the place of the keys.
+    calls: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -44,7 +47,15 @@ impl Place {
         let dialer = cx.new(|cx| Dialer::new(phone.clone(), names.clone(), window, cx));
         let active = cx.new(|cx| Active::new(phone.clone(), names.clone(), cx));
         let subscriptions = vec![
-            cx.observe(&phone, |this, _, cx| this.follow(cx)),
+            cx.observe_in(&phone, window, |this, _, window, cx| {
+                this.follow(cx);
+                let calls = this.phone.read(cx).call().is_some();
+                // The keys are back, and take what is typed again.
+                if std::mem::replace(&mut this.calls, calls) && !calls && this.takes_all(cx) {
+                    this.dialer
+                        .update(cx, |dialer, cx| dialer.focus(window, cx));
+                }
+            }),
             cx.observe(&dialer, |_, _, cx| cx.notify()),
             cx.subscribe(&dialer, |this, _, _: &Closed, cx| {
                 this.keys = false;
@@ -59,6 +70,7 @@ impl Place {
             records: vec![],
             keys: false,
             known: (false, 0),
+            calls: false,
             _subscriptions: subscriptions,
         };
         this.follow(cx);
@@ -213,7 +225,8 @@ impl Place {
 }
 
 impl Render for Place {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let low = f32::from(window.viewport_size().height) <= LOW;
         let calls = self.phone.read(cx).call().is_some();
         let shown = if calls {
             self.active.clone().into_any_element()
@@ -224,9 +237,18 @@ impl Render for Place {
             .id("telephone-place")
             .size_full()
             .items_center()
-            .when(!calls, |place| place.justify_center())
             .overflow_y_scroll()
-            .p(px(16.))
-            .child(shown)
+            .p(px(if low { 8. } else { 16. }))
+            // In the middle, and from its top where there is not room for all of it.
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .w_full()
+                    .when(calls, |place| place.h_full())
+                    .when(!calls, |place| place.flex_none().my_auto())
+                    .child(shown),
+            )
     }
 }

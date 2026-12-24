@@ -521,10 +521,10 @@ fn a_number_of_a_contact() {
     let _ = ada.call_value("contacts.contact.delete", &json!({ "id": id }));
 }
 
-/// A window as narrow and as low as a telephone holds all of it.
+/// The smallest window of the client holds all of a telephone.
 #[test]
 #[ignore = "needs a workspace with a telephone service"]
-fn a_telephone_in_a_narrow_window() {
+fn a_telephone_in_the_smallest_window() {
     let Some(place) = Workspace::known() else {
         return;
     };
@@ -536,10 +536,10 @@ fn a_telephone_in_a_narrow_window() {
         return;
     };
     let mut tour = place.tour(
-        "phone-narrow",
+        "phone-smallest",
         "google:light",
         Language::Chinese,
-        (560., 640.),
+        (860., 560.),
     );
     let route = Route::of(["meet", "calls"]);
     tour.update(|window, cx| ows_ui::open(route, window, cx));

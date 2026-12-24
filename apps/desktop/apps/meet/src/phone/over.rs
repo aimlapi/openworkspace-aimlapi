@@ -79,6 +79,8 @@ impl Over {
     /// Sounds as long as the telephone rings, and tells whoever looks elsewhere.
     fn ring(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let call = self.phone.read(cx).call().cloned();
+        let peer = call.as_ref().and_then(|call| call.peer.clone());
+        self.names.update(cx, |names, cx| names.want(peer, cx));
         let call = call.filter(|call| call.rings() && !call.other);
         let known = self.chimes.as_ref().map(|(id, _)| id.as_str());
         if known == call.as_ref().map(|call| call.id.as_str()) {
@@ -86,8 +88,6 @@ impl Over {
         }
         self.chimes = None;
         let Some(call) = call else { return };
-        self.names
-            .update(cx, |names, cx| names.want(call.peer.clone(), cx));
         if !window.is_window_active() {
             window.request_attention();
         }
