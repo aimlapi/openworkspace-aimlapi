@@ -501,7 +501,36 @@ impl Lobby {
         Some(there)
     }
 
-    fn enter(&self, cx: &mut Context<Self>) -> Div {
+    /// What one goes into: who is there, what is kept of it and who listens.
+    fn draw_into(&self, cx: &App) -> Div {
+        let title = self.room.read(cx).title(cx);
+        column()
+            .gap(px(20.))
+            .child(
+                column()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_size(px(24.))
+                            .line_height(px(32.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(cx.text("meet.lobby.ready")),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(16.))
+                            .line_height(px(22.))
+                            .child(ows_ui::cut::cut(title)),
+                    ),
+            )
+            .children(self.others(cx))
+            .children(self.keeps(cx))
+            .children(self.heard(cx))
+    }
+
+    /// The ways in, and why the last one led nowhere.
+    fn draw_ways(&self, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
         let room = self.room.read(cx);
         let joins = room.stand == Stand::Joining;
@@ -514,7 +543,6 @@ impl Lobby {
             .ready()
             .is_some_and(|meeting| meeting.access == "restricted" && meeting.you == "none");
         let elsewhere = room.stand == Stand::Elsewhere;
-        let title = room.title(cx);
         let button =
             |id: &'static str, text: &str, way: Way, first: bool, cx: &mut Context<Self>| {
                 let button = button(id)
@@ -555,30 +583,7 @@ impl Lobby {
             column().child(button("join", text, Way::default(), true, cx))
         };
         column()
-            .w(px(SIDE))
-            .flex_none()
-            .gap(px(20.))
-            .child(
-                column()
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .text_size(px(24.))
-                            .line_height(px(32.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(cx.text("meet.lobby.ready")),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(16.))
-                            .line_height(px(22.))
-                            .child(ows_ui::cut::cut(title)),
-                    ),
-            )
-            .children(self.others(cx))
-            .children(self.keeps(cx))
-            .children(self.heard(cx))
+            .gap(px(12.))
             .child(ways)
             .children(problem.map(|problem| {
                 div()
@@ -688,10 +693,23 @@ impl Render for Lobby {
                     .text_color(paint.on_surface_variant)
                     .child(cx.text(seen)),
             );
-        let both = if narrow { column() } else { row() };
-        div()
+        let (into, ways) = (self.draw_into(cx), self.draw_ways(cx));
+        // In a narrow window all of it is one column, longer than the window. The way in stays in sight under it.
+        let (both, foot) = if narrow {
+            let foot = row().flex_none().justify_center().px(px(24.)).py(px(12.));
+            let foot = foot.border_t_1().border_color(paint.divider_soft);
+            let both = column().gap(px(24.)).child(left).child(into.w(px(wide)));
+            (both, Some(foot.child(ways.w(px(wide)))))
+        } else {
+            let side = column().w(px(SIDE)).flex_none().gap(px(20.));
+            let side = side.child(into).child(ways);
+            (row().gap(px(APART)).child(left).child(side), None)
+        };
+        let all = div()
             .id("lobby")
-            .size_full()
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .overflow_y_scroll()
             .child(
                 column()
@@ -701,15 +719,14 @@ impl Render for Lobby {
                     .justify_center()
                     .gap(px(24.))
                     .p(px(24.))
-                    .child(
-                        both.items_center()
-                            .gap(px(if narrow { 24. } else { APART }))
-                            .child(left)
-                            .child(self.enter(cx)),
-                    )
+                    .child(both.items_center())
                     .children(agents),
             )
-            .named("lobby")
+            .named("lobby");
+        column()
+            .size_full()
+            .child(all)
+            .children(foot)
             .into_any_element()
     }
 }
