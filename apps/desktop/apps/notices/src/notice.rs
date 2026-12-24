@@ -7,6 +7,7 @@ use ows_ui::{
     Named, Paints, When, Words,
     parts::{chip, column, quiet, row, symbol},
     people::{self, person},
+    pieces::{app_color, soft_tile, tile},
 };
 
 /// The picture of an app that tells people something.
@@ -44,6 +45,18 @@ pub fn agent_face(agent: &PersonalAgent, size: f32) -> impl IntoElement + use<> 
     people::agent(&agent.id, agent.name.clone(), face, &agent.state, size)
 }
 
+/// An app's own color. Some apps are told by another name than the one they are opened by.
+fn color(app: &str) -> Hsla {
+    app_color(match app {
+        "automation" => "flows",
+        "office" | "exchange" => "drive",
+        "minutes" | "recording" => "meet",
+        "requests" | "identity" => "security",
+        "todos" => "tasks",
+        app => app,
+    })
+}
+
 /// Who or what tells: the person's agent, whoever did it, or the app.
 pub fn face(item: &Item, size: f32, cx: &App) -> AnyElement {
     if let Some(agent) = &item.personal_agent {
@@ -53,7 +66,31 @@ pub fn face(item: &Item, size: f32, cx: &App) -> AnyElement {
         let picture = actor.picture.clone();
         return person(&actor.id, actor.name.clone(), picture, size, cx).into_any_element();
     }
-    mark(icon(&item.app), size, cx).into_any_element()
+    soft_tile(icon(&item.app), color(&item.app), size, cx).into_any_element()
+}
+/// The same for a row: whoever did it carries the mark of the app it was done in.
+fn marked_face(item: &Item, cx: &App) -> AnyElement {
+    let face = face(item, 36., cx);
+    if item.personal_agent.is_none() && item.actor.is_none() {
+        return face;
+    }
+    let mark = tile(icon(&item.app), color(&item.app), 16.);
+    div()
+        .relative()
+        .flex_none()
+        .size(px(36.))
+        .child(face)
+        .child(
+            div()
+                .absolute()
+                .bottom(px(-4.))
+                .right(px(-4.))
+                .p(px(1.5))
+                .rounded(px(6.))
+                .bg(cx.paint().surface)
+                .child(mark.rounded(px(4.))),
+        )
+        .into_any_element()
 }
 /// A picture on a quiet ground, for what is no person.
 pub fn mark(icon: &str, size: f32, cx: &App) -> Div {
@@ -62,7 +99,7 @@ pub fn mark(icon: &str, size: f32, cx: &App) -> Div {
         .flex_none()
         .justify_center()
         .size(px(size))
-        .rounded(px(size / 4.))
+        .rounded(px(if size < 30. { 6. } else { 8. }))
         .bg(paint.surface_container_high)
         .text_color(paint.on_surface_variant)
         .child(symbol(icon).size(px(size * 0.6)))
@@ -106,56 +143,59 @@ fn dot(new: bool, ink: Hsla) -> Div {
         .when(new, |dot| dot.bg(ink))
 }
 
-/// What stands in a row of the list, without what can be done with it.
-pub fn body(item: &Item, cx: &App) -> Div {
+/// What stands in a row of the list, without what can be done with it. That takes the place of the time while the
+/// pointer is over the row, which is what `group` names.
+pub fn body(item: &Item, group: &SharedString, cx: &App) -> Div {
     let paint = cx.paint();
     let language = cx.language();
     let new = item.read_at.is_none();
-    let from = match &item.personal_agent {
+    let from: SharedString = match &item.personal_agent {
         Some(agent) => agent.name.clone().into(),
         None => app(language, &item.app),
     };
+    let said = match &item.body {
+        Some(body) => format!("{from} \u{b7} {}", text(language, item, body)).into(),
+        None => from,
+    };
     let ended = !waits(&item.state) && item.state != "dismissed";
+    let state = ended.then(|| {
+        let state = format!("notices.attention.state.{}", item.state);
+        note(cx.text(&state), cx)
+            .relative()
+            .named(format!("state {}", item.state))
+    });
+    let title = div()
+        .min_w_0()
+        // Medium cannot be told from regular in Chinese letters, and what is new has to stand out.
+        .when(new, |title| title.font_weight(FontWeight::SEMIBOLD))
+        .line_clamp(2)
+        .text_ellipsis()
+        .child(title(language, item));
+    let marks = row()
+        .flex_none()
+        .gap(px(4.))
+        .children(level(item, cx))
+        .children(behalf(item, cx))
+        .children(state);
+    let when = row()
+        .flex_none()
+        .h(px(20.))
+        .gap(px(8.))
+        .group_hover(group.clone(), |when| when.invisible())
+        .children(new.then(|| div().size(px(8.)).rounded_full().bg(paint.primary)))
+        .child(quiet(cx.short(item.at as i64), cx));
     row()
         .flex_1()
         .min_w_0()
         .items_start()
         .gap(px(12.))
-        .child(row().h(px(36.)).child(dot(new, paint.primary)))
-        .child(face(item, 36., cx))
+        .child(marked_face(item, cx))
         .child(
             column()
                 .flex_1()
                 .min_w_0()
-                .gap(px(2.))
-                .child(
-                    div()
-                        .when(new, |title| title.font_weight(FontWeight::MEDIUM))
-                        .line_clamp(2)
-                        .child(title(language, item)),
-                )
-                .children(item.body.as_ref().map(|body| {
-                    div()
-                        .line_clamp(2)
-                        .text_size(px(13.))
-                        .text_color(paint.on_surface_variant)
-                        .child(text(language, item, body))
-                }))
-                .child(
-                    row()
-                        .flex_wrap()
-                        .gap(px(6.))
-                        .child(quiet(from, cx))
-                        .child(quiet("\u{b7}", cx))
-                        .child(quiet(cx.short(item.at as i64), cx))
-                        .children(level(item, cx))
-                        .children(behalf(item, cx))
-                        .children(ended.then(|| {
-                            let state = format!("notices.attention.state.{}", item.state);
-                            note(cx.text(&state), cx)
-                                .relative()
-                                .named(format!("state {}", item.state))
-                        })),
-                ),
+                .child(row().items_start().gap(px(8.)).child(title).child(marks))
+                .child(quiet(said, cx).line_clamp(2).text_ellipsis()),
         )
+        .child(when)
 }

@@ -235,6 +235,7 @@
   "notices.detail.historyEvent.expired": "Expired",
   "notices.detail.historyEvent.handed_over": "Handed over",
   "notices.detail.historyEvent.presented": "Displayed",
+  "notices.detail.historyEvent.restored": "Restored",
   "notices.detail.historyEvent.seen": "Viewed",
   "notices.detail.historyEvent.snooze_ended": "Reminder resumed",
   "notices.detail.historyEvent.snoozed": "Snoozed",

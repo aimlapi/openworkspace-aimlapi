@@ -6,7 +6,7 @@ mod phones;
 
 use crate::words::kind as kind_name;
 use gpui::{
-    AnyView, App, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString,
+    AnyElement, AnyView, App, Context, Div, Entity, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
@@ -32,6 +32,7 @@ use ows_ui::{
         toast, toast_problem, waiting_rows,
     },
     pick::{Chosen, People, time_button},
+    pieces::{choice, finder, group, page},
 };
 use std::collections::HashMap;
 
@@ -234,7 +235,7 @@ impl Settings {
         on: bool,
         change: impl Fn(bool) -> AttentionPreferencesUpdateInput + 'static,
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> AnyElement {
         let label = cx.text(text);
         let switch = switch(name, cx)
             .checked(on)
@@ -246,9 +247,9 @@ impl Settings {
     }
 
     fn pacing(&self, kept: &AttentionPreferencesGetOutput, cx: &mut Context<Self>) -> Div {
-        let seconds = div().w(px(90.)).child(small_input(&self.seconds, cx));
-        section("notices.attention.prefsTitle", None, cx)
-            .child(self.switch(
+        let seconds = div().w(px(72.)).child(small_input(&self.seconds, cx));
+        let lines = vec![
+            self.switch(
                 "outside-hours",
                 (
                     "notices.attention.allowP0OutsideHours",
@@ -260,15 +261,15 @@ impl Settings {
                     ..Default::default()
                 },
                 cx,
-            ))
-            .child(line(
+            ),
+            line(
                 cx.text("notices.attention.cardCollapseSeconds"),
                 Some(cx.text("notices.attention.cardCollapseSecondsHint")),
                 seconds,
                 "seconds",
                 cx,
-            ))
-            .child(self.switch(
+            ),
+            self.switch(
                 "digest-mail",
                 (
                     "notices.attention.digestMail",
@@ -280,7 +281,9 @@ impl Settings {
                     ..Default::default()
                 },
                 cx,
-            ))
+            ),
+        ];
+        group(Some(cx.text("notices.attention.prefsTitle")), lines, cx)
     }
 
     fn digest(&self, kept: &AttentionPreferencesGetOutput, cx: &mut Context<Self>) -> Div {
@@ -295,7 +298,7 @@ impl Settings {
                 "notices.attention.removeDigestTime",
                 &[("time", slot.into())],
             );
-            chip_button(&format!("time {slot}"), slot.clone().into(), label).on_click(
+            chip_button(&format!("time {slot}"), slot.clone().into(), label, cx).on_click(
                 cx.listener(move |this, _, window, cx| this.keep(times(rest.clone()), window, cx)),
             )
         });
@@ -312,27 +315,26 @@ impl Settings {
                 cx.notify();
             });
         });
-        section(
+        let content = row()
+            .flex_wrap()
+            .gap(px(8.))
+            .children(chips)
+            .child(choose)
+            .child(
+                button("add-time")
+                    .icon(glyph("add"))
+                    .label(cx.text("notices.attention.addDigestTime"))
+                    .map(|button| gpui_component::Disableable::disabled(button, known))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.keep(times(all.clone()), window, cx);
+                    }))
+                    .named("add-time"),
+            );
+        block(
             "notices.attention.digestTimes",
-            Some("notices.attention.digestTimesHint"),
+            "notices.attention.digestTimesHint",
+            vec![content.into_any_element()],
             cx,
-        )
-        .child(
-            row()
-                .flex_wrap()
-                .gap(px(8.))
-                .children(chips)
-                .child(choose)
-                .child(
-                    button("add-time")
-                        .icon(glyph("add"))
-                        .label(cx.text("notices.attention.addDigestTime"))
-                        .map(|button| gpui_component::Disableable::disabled(button, known))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.keep(times(all.clone()), window, cx);
-                        }))
-                        .named("add-time"),
-                ),
         )
     }
 
@@ -341,9 +343,10 @@ impl Settings {
             let name = kept.delegate_user_name.as_ref().unwrap_or(id);
             let given = [("name", name.into())];
             row()
-                .gap(px(10.))
+                .gap(px(12.))
                 .child(
                     div()
+                        .flex_1()
                         .min_w_0()
                         .child(cx.text_with("notices.attention.delegateCurrent", &given)),
                 )
@@ -359,19 +362,19 @@ impl Settings {
                         }))
                         .named("clear-delegate"),
                 )
+                .into_any_element()
         });
-        section(
+        let field = div()
+            .relative()
+            .max_w(px(420.))
+            .child(self.delegate.clone())
+            .named("delegate")
+            .into_any_element();
+        block(
             "notices.attention.delegateHeading",
-            Some("notices.attention.delegateHint"),
+            "notices.attention.delegateHint",
+            now.into_iter().chain([field]).collect(),
             cx,
-        )
-        .children(now)
-        .child(
-            div()
-                .relative()
-                .max_w(px(420.))
-                .child(self.delegate.clone())
-                .named("delegate"),
         )
     }
 
@@ -404,8 +407,12 @@ impl Settings {
         });
         let kinds: Vec<_> = kinds.collect();
         let heading = "notices.attention.mutedKindsHeading";
-        let kinds = row().flex_wrap().gap(px(8.)).children(kinds);
-        Some(section(heading, None, cx).child(kinds))
+        let kinds = row().py(px(12.)).flex_wrap().gap(px(8.)).children(kinds);
+        Some(group(
+            Some(cx.text(heading)),
+            vec![kinds.into_any_element()],
+            cx,
+        ))
     }
     fn browsers(&self, kept: &AttentionPreferencesGetOutput, cx: &mut Context<Self>) -> Div {
         let query = self.find.read(cx).value().trim().to_lowercase();
@@ -420,7 +427,7 @@ impl Settings {
             let none = cx.text("notices.attention.noKinds");
             div().relative().child(quiet(none, cx)).named("no-kinds")
         });
-        let boxes = kinds.into_iter().map(|(id, name)| {
+        let boxes_of = kinds.into_iter().map(|(id, name)| {
             let on = kept.desktop_kinds.contains(&id);
             let mut next = kept.desktop_kinds.clone();
             if on {
@@ -440,39 +447,40 @@ impl Settings {
                 }));
             div()
                 .relative()
-                .w(px(270.))
+                .w(px(320.))
                 .child(check)
                 .named(format!("browser-kind {id}"))
         });
-        let boxes: Vec<_> = boxes.collect();
-        section(
+        let boxes_of: Vec<_> = boxes_of.collect();
+        let find = div()
+            .relative()
+            .w(px(260.))
+            .child(finder(&self.find, cx))
+            .named("find-kind")
+            .into_any_element();
+        let none = none.map(IntoElement::into_any_element);
+        let boxes = row().flex_wrap().gap_x(px(16.)).gap_y(px(12.));
+        let boxes = boxes.children(boxes_of).into_any_element();
+        block(
             "notices.settings.browser",
-            Some("notices.settings.browserHint"),
+            "notices.settings.browserHint",
+            [Some(find), none, Some(boxes)]
+                .into_iter()
+                .flatten()
+                .collect(),
             cx,
         )
-        .child(
-            div()
-                .relative()
-                .w(px(320.))
-                .child(small_input(&self.find, cx))
-                .named("find-kind"),
-        )
-        .children(none)
-        .child(row().flex_wrap().gap(px(8.)).children(boxes))
     }
 }
 
-/// A part of the page: its heading, what it is for, and what it holds.
-fn section(title: &str, lead: Option<&str>, cx: &App) -> Div {
-    column()
-        .gap(px(8.))
-        .child(
-            div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::MEDIUM)
-                .child(cx.text(title)),
-        )
-        .children(lead.map(|lead| quiet(cx.text(lead), cx)))
+/// A part of the page that is one decision: what it is and what it is for, and under that what it holds.
+fn block(title: &str, lead: &str, content: Vec<AnyElement>, cx: &App) -> Div {
+    let lead = column()
+        .py(px(12.))
+        .gap(px(12.))
+        .child(quiet(cx.text(lead), cx))
+        .children(content);
+    group(Some(cx.text(title)), vec![lead.into_any_element()], cx)
 }
 /// A setting: what it is, what it does, and what changes it.
 fn line(
@@ -481,30 +489,12 @@ fn line(
     change: impl IntoElement,
     name: &str,
     cx: &App,
-) -> Div {
-    row()
-        .justify_between()
-        .gap(px(16.))
-        .py(px(10.))
-        .border_b_1()
-        .border_color(cx.paint().outline_variant)
-        .child(
-            column()
-                .flex_1()
-                .min_w_0()
-                .child(label)
-                .children(lead.map(|lead| quiet(lead, cx))),
-        )
-        .child(
-            div()
-                .relative()
-                .flex_none()
-                .child(change)
-                .named(name.to_owned()),
-        )
+) -> AnyElement {
+    let change = div().relative().child(change).named(name.to_owned());
+    choice(label, lead, change, cx).into_any_element()
 }
 /// What is chosen, and goes with a click.
-fn chip_button(id: &str, text: SharedString, label: SharedString) -> gpui::Stateful<Div> {
+fn chip_button(id: &str, text: SharedString, label: SharedString, cx: &App) -> gpui::Stateful<Div> {
     row()
         .id(SharedString::from(id.to_owned()))
         .role(gpui::Role::Button)
@@ -512,13 +502,16 @@ fn chip_button(id: &str, text: SharedString, label: SharedString) -> gpui::State
         .tab_index(0)
         .relative()
         .gap(px(4.))
-        .h(px(32.))
-        .px(px(10.))
+        .h(px(36.))
+        .pl(px(12.))
+        .pr(px(8.))
         .rounded(px(8.))
         .border_1()
+        .border_color(cx.paint().outline_variant)
+        .hover(|chip| chip.bg(cx.paint().state_hover))
         .cursor_pointer()
         .child(text)
-        .child(symbol("close").size(px(14.)))
+        .child(symbol("close").size(px(16.)))
         .named(id.to_owned())
 }
 impl Render for Settings {
@@ -531,17 +524,9 @@ impl Render for Settings {
             }
             Loaded::Ready(kept) => kept.clone(),
         };
-        let parts = column()
-            .w_full()
-            .max_w(px(760.))
-            .gap(px(28.))
-            .p(px(28.))
-            .child(
-                div()
-                    .text_size(px(22.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(cx.text("notices.settings.name")),
-            )
+        // The client draws the head and the ground; the column is the width of its own parts.
+        let parts = page(768.)
+            .gap(px(24.))
             .child(self.pacing(&kept, cx))
             .child(self.digest(&kept, cx))
             .child(self.stand_in(&kept, cx))

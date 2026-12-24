@@ -27,7 +27,9 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Language, Named, Paints, When, Words, Workspace, open_link,
-    parts::{column, glyph, icon_button, quiet as small, row, small_button, toast, toast_problem},
+    parts::{
+        column, glyph, icon_button, lifted, quiet as small, row, small_button, toast, toast_problem,
+    },
     quiet::{self, Quiet},
 };
 use std::{collections::HashSet, time::Duration};
@@ -302,7 +304,7 @@ impl Card {
         });
         let face = match &item.personal_agent {
             Some(agent) => notice::agent_face(agent, 32.).into_any_element(),
-            None => notice::mark("notifications", 32., cx).into_any_element(),
+            None => notice::face(item, 32., cx),
         };
         let id = item.id.clone();
         row()
@@ -376,7 +378,8 @@ impl Card {
             .child(
                 div()
                     .text_size(px(15.))
-                    .font_weight(FontWeight::MEDIUM)
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::BOLD)
                     .line_clamp(3)
                     .child(title),
             )
@@ -538,7 +541,7 @@ impl Card {
             .right(px(16.))
             .w(px(420.))
             .gap(px(12.))
-            .p(px(14.))
+            .p(px(16.))
             .rounded(px(12.))
             .bg(paint.surface)
             .text_color(paint.on_surface)
@@ -548,7 +551,7 @@ impl Card {
             } else {
                 paint.outline_variant
             })
-            .shadow_lg()
+            .shadow(lifted())
             .on_hover(cx.listener(|this, over: &bool, _, cx| {
                 this.hovered = *over;
                 cx.notify();
@@ -623,7 +626,7 @@ impl Render for Card {
                     .w(px(460.))
                     .border_l_1()
                     .border_color(cx.paint().outline_variant)
-                    .shadow_lg()
+                    .shadow(lifted())
                     .child(detail)
             }))
     }

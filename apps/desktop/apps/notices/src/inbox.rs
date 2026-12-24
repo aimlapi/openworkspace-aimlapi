@@ -8,8 +8,8 @@ use crate::{
     words::{safe, title, waits},
 };
 use gpui::{
-    AnyElement, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
-    KeyDownEvent, Render, Role, SharedString, Subscription, Window, div, prelude::*, px,
+    AnyElement, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent,
+    Render, Role, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable, button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
@@ -23,10 +23,10 @@ use ows_api::notifications::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
-        button, column, empty, failed, glyph, heading, icon_button, main_head, menu_item, row,
+        column, empty, failed, glyph, heading, icon_button, main_head, menu_item, quiet, row,
         small_button, toast, toast_problem, waiting_rows,
     },
-    pick::choice_button,
+    pick::small_choice_button,
 };
 
 const PAGE: i64 = 30;
@@ -354,22 +354,17 @@ impl Inbox {
             .aria_label(title(cx.language(), item))
             .relative()
             .items_start()
-            .px(px(12.))
-            .py(px(10.))
-            .rounded(px(8.))
+            .p(px(8.))
+            .rounded(px(6.))
             .cursor_pointer()
-            .when(here, |row| row.bg(paint.surface_container))
-            .hover(|row| row.bg(paint.surface_hover))
-            .child(notice::body(item, cx))
+            .when(here, |row| row.bg(paint.item_highlight))
+            .hover(|row| row.bg(paint.state_hover))
+            .child(notice::body(item, &group, cx))
             .child(
                 div()
                     .absolute()
-                    .top(px(8.))
-                    .right(px(10.))
-                    .rounded(px(6.))
-                    .bg(paint.surface)
-                    .border_1()
-                    .border_color(paint.outline_variant)
+                    .top(px(4.))
+                    .right(px(4.))
                     .invisible()
                     .group_hover(group.clone(), |actions| actions.visible())
                     .child(self.actions(item, cx)),
@@ -399,14 +394,10 @@ impl Inbox {
             if dated && section != last {
                 last = section;
                 rows.push(
-                    div()
-                        .px(px(12.))
-                        .pt(px(14.))
+                    quiet(cx.text(section), cx)
+                        .px(px(8.))
+                        .pt(px(if rows.is_empty() { 4. } else { 16. }))
                         .pb(px(4.))
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(cx.paint().on_surface_variant)
-                        .child(cx.text(section))
                         .into_any_element(),
                 );
             }
@@ -420,9 +411,8 @@ impl Inbox {
             .child(
                 column()
                     .w_full()
-                    .max_w(px(860.))
-                    .mx_auto()
-                    .p(px(12.))
+                    .gap(px(2.))
+                    .p(px(8.))
                     .children(rows)
                     .when(self.next.is_some(), |list| {
                         list.child(
@@ -466,7 +456,7 @@ impl Inbox {
         main_head(cx)
             .child(heading(cx.text(label)))
             .child(div().flex_1())
-            .child(choice_button(
+            .child(small_choice_button(
                 "kind",
                 &self.kind,
                 kinds,
@@ -474,7 +464,7 @@ impl Inbox {
             ))
             .when(self.state != "dismissed", |head| {
                 head.child(
-                    button("read-all")
+                    small_button("read-all")
                         .ghost()
                         .icon(glyph("done_all"))
                         .label(read)

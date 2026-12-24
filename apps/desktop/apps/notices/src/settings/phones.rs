@@ -1,7 +1,7 @@
 //! The phones that are told things, and the files with rules of their own.
 
-use super::{Settings, line, section};
-use gpui::{AnyElement, Context, Div, IntoElement, SharedString, Window, div, prelude::*, px};
+use super::{Settings, block, line};
+use gpui::{AnyElement, App, Context, Div, IntoElement, SharedString, Window, div, prelude::*, px};
 use gpui_component::{Disableable, button::ButtonVariants, checkbox::Checkbox};
 use ows_api::notifications::{
     DeviceRevoke, DeviceRevokeInput, NotificationTest, NotificationTestInput, PreferenceUpdate,
@@ -9,8 +9,8 @@ use ows_api::notifications::{
     subscription_list::Subscription as FileRule,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Route, When, Words, open,
-    parts::{button, column, failed, quiet, row, small_button, toast, toast_problem, waiting_rows},
+    Calls, Loaded, Named, Paints, Route, When, Words, open,
+    parts::{column, failed, quiet, row, small_button, toast, toast_problem, waiting_rows},
 };
 
 impl Settings {
@@ -105,32 +105,42 @@ impl Settings {
             Loaded::Failed(error) => {
                 failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx).into_any_element()
             }
-            Loaded::Ready(devices) if devices.is_empty() => {
-                quiet(cx.text("notices.devices.none"), cx).into_any_element()
-            }
+            Loaded::Ready(devices) if devices.is_empty() => div()
+                .child(cx.text("notices.devices.none"))
+                .into_any_element(),
             Loaded::Ready(devices) => {
                 let devices = devices.clone();
                 let lines = devices.iter().map(|device| self.phone(device, cx));
-                column()
-                    .children(lines.collect::<Vec<_>>())
-                    .into_any_element()
+                between(lines.collect(), cx)
             }
         };
-        section("notices.devices.title", Some("notices.devices.note"), cx)
-            .child(devices)
-            .children(off)
+        let test = small_button("test")
+            .label(cx.text("notices.test.send"))
+            .on_click(cx.listener(|this, _, window, cx| this.test(window, cx)))
+            .named("test");
+        let apps = column()
+            .gap(px(8.))
             .child(quiet(cx.text("notices.settings.push"), cx))
-            .child(row().flex_wrap().gap(px(8.)).children(apps))
+            .children(off)
             .child(
-                row().child(
-                    button("test")
-                        .label(cx.text("notices.test.send"))
-                        .on_click(cx.listener(|this, _, window, cx| this.test(window, cx)))
-                        .named("test"),
-                ),
-            )
+                row()
+                    .flex_wrap()
+                    .gap_x(px(16.))
+                    .gap_y(px(12.))
+                    .children(apps),
+            );
+        block(
+            "notices.devices.title",
+            "notices.devices.note",
+            vec![
+                devices,
+                apps.into_any_element(),
+                row().child(test).into_any_element(),
+            ],
+            cx,
+        )
     }
-    fn phone(&self, device: &Device, cx: &mut Context<Self>) -> Div {
+    fn phone(&self, device: &Device, cx: &mut Context<Self>) -> AnyElement {
         let mut said = service(&device.service).to_owned();
         if let Some(client) = &device.client {
             said += &format!(" \u{b7} {}", client.name);
@@ -175,9 +185,9 @@ impl Settings {
             Loaded::Failed(error) => {
                 failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx).into_any_element()
             }
-            Loaded::Ready(files) if files.is_empty() => {
-                quiet(cx.text("notices.files.none"), cx).into_any_element()
-            }
+            Loaded::Ready(files) if files.is_empty() => div()
+                .child(cx.text("notices.files.none"))
+                .into_any_element(),
             Loaded::Ready(files) => {
                 let files = files.clone();
                 let lines = files.into_iter().map(|file| {
@@ -214,13 +224,24 @@ impl Settings {
                         );
                     line(name.into(), Some(said), buttons, "file", cx)
                 });
-                column()
-                    .children(lines.collect::<Vec<_>>())
-                    .into_any_element()
+                between(lines.collect(), cx)
             }
         };
-        section("notices.files.title", Some("notices.files.note"), cx).child(list)
+        block("notices.files.title", "notices.files.note", vec![list], cx)
     }
+}
+
+/// Lines with a hairline between two of them.
+fn between(lines: Vec<AnyElement>, cx: &App) -> AnyElement {
+    let ink = cx.paint().divider_soft;
+    let lines = lines.into_iter().enumerate();
+    column()
+        .children(lines.map(|(at, line)| {
+            div()
+                .when(at > 0, |line| line.border_t_1().border_color(ink))
+                .child(line)
+        }))
+        .into_any_element()
 }
 
 /// The names of the services that reach phones. They are the same in every language.

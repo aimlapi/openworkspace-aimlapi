@@ -9,11 +9,16 @@ use gpui::{
     KeyDownEvent, Render, Role, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
-use ows_api::workspace::{RequestList, RequestListInput, request_list::Request};
+use ows_api::{
+    contacts::{AddressbookResolve, AddressbookResolveInput},
+    workspace::{RequestList, RequestListInput, request_list::Request},
+};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open,
     parts::{column, empty, failed, heading, main_head, quiet, row, waiting_rows},
+    pieces::{app_color, soft_tile},
 };
+use std::collections::HashMap;
 
 /// The lists: the server's name of each, its icon, its heading, and what stands there when it is empty.
 pub const ROLES: [(&str, &str, &str, &str); 3] = [
@@ -41,6 +46,8 @@ pub struct Requests {
     /// Which of the lists is shown.
     pub role: usize,
     lists: [Loaded<Vec<Request>>; 3],
+    /// The pictures of those who ask, whom a request names without one.
+    pictures: HashMap<String, Option<String>>,
     at: Option<String>,
     focus: FocusHandle,
     _heard: Subscription,
@@ -60,6 +67,7 @@ impl Requests {
         let mut this = Self {
             role: 0,
             lists: [Loaded::Waiting, Loaded::Waiting, Loaded::Waiting],
+            pictures: HashMap::new(),
             at: None,
             focus: cx.focus_handle(),
             _heard: cx.follow(kinds, Self::read),
@@ -90,9 +98,35 @@ impl Requests {
             };
             cx.read::<RequestList>(role, input, move |this, answer, cx| {
                 this.lists[at].take(answer);
+                this.see(at, cx);
                 cx.emit(Counted);
             });
         }
+    }
+    fn see(&mut self, at: usize, cx: &mut Context<Self>) {
+        let list = self.lists[at].ready().into_iter().flatten();
+        let people = list
+            .map(|one| &one.asker)
+            .filter(|one| one.kind == "person");
+        let mut unseen: Vec<_> = people.map(|one| one.id.clone()).collect();
+        unseen.sort();
+        unseen.dedup();
+        unseen.retain(|id| !self.pictures.contains_key(id));
+        if unseen.is_empty() {
+            return;
+        }
+        // Asked once for each, also where nothing is known.
+        let asked = unseen.iter().map(|id| (id.clone(), None));
+        self.pictures.extend(asked);
+        let input = AddressbookResolveInput {
+            ids: Some(unseen),
+            emails: None,
+        };
+        cx.call::<AddressbookResolve>(input, |this, answer, _| {
+            let found = answer.map(|answer| answer.entries).unwrap_or_default();
+            let pictures = found.into_iter().map(|one| (one.id, one.picture));
+            this.pictures.extend(pictures);
+        });
     }
 
     fn enter(id: &str, window: &mut Window, cx: &mut gpui::App) {
@@ -125,6 +159,11 @@ impl Requests {
         let name = SharedString::from(format!("request {}", request.id));
         let id = request.id.clone();
         let when = request.decided_at.unwrap_or(request.created_at);
+        let (icon, app) = icon(request);
+        let picture = self.pictures.get(&request.asker.id).cloned().flatten();
+        // What it is about, so that two from one person are told apart before either is opened.
+        let about = asked::about(request)
+            .map(|about| quiet(format!("\u{b7} {about}"), cx).min_w_0().truncate());
         row()
             .id(name.clone())
             .role(Role::Button)
@@ -132,35 +171,36 @@ impl Requests {
             .relative()
             .items_start()
             .gap(px(12.))
-            .px(px(12.))
-            .py(px(12.))
-            .rounded(px(8.))
+            .p(px(8.))
+            .rounded(px(6.))
             .cursor_pointer()
             .when(self.at.as_ref() == Some(&request.id), |row| {
-                row.bg(paint.surface_container)
+                row.bg(paint.item_highlight)
             })
-            .hover(|row| row.bg(paint.surface_hover))
-            .child(crate::notice::mark(icon(request), 36., cx))
+            .hover(|row| row.bg(paint.state_hover))
+            .child(soft_tile(icon, app_color(app), 36., cx))
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(4.))
+                    .gap(px(2.))
                     .child(
                         div()
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(FontWeight::SEMIBOLD)
                             .line_clamp(2)
+                            .text_ellipsis()
                             .child(title),
                     )
-                    .child(
-                        row()
-                            .flex_wrap()
-                            .gap(px(10.))
-                            .child(asker(request, 20., cx))
-                            .child(quiet(cx.short(when as i64), cx)),
-                    ),
+                    .child(asker(request, picture, 16., cx).gap(px(6.)).children(about)),
             )
-            .child(state(request, cx).flex_none())
+            .child(
+                column()
+                    .flex_none()
+                    .items_end()
+                    .gap(px(2.))
+                    .child(quiet(cx.short(when as i64), cx).h(px(20.)))
+                    .child(state(request, cx)),
+            )
             .on_click(move |_, window, cx| Self::enter(&id, window, cx))
             .named(name)
             .into_any_element()
@@ -189,14 +229,7 @@ impl Render for Requests {
                     .relative()
                     .size_full()
                     .overflow_y_scrollbar()
-                    .child(
-                        column()
-                            .w_full()
-                            .max_w(px(860.))
-                            .mx_auto()
-                            .p(px(12.))
-                            .children(rows),
-                    )
+                    .child(column().w_full().gap(px(2.)).p(px(8.)).children(rows))
                     .named("requests")
                     .into_any_element()
             }

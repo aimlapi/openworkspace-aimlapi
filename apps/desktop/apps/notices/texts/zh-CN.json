@@ -235,6 +235,7 @@
   "notices.detail.historyEvent.expired": "已过期",
   "notices.detail.historyEvent.handed_over": "已转交",
   "notices.detail.historyEvent.presented": "已展示",
+  "notices.detail.historyEvent.restored": "已恢复",
   "notices.detail.historyEvent.seen": "已查看",
   "notices.detail.historyEvent.snooze_ended": "提醒已恢复",
   "notices.detail.historyEvent.snoozed": "已延后",

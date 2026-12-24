@@ -5,8 +5,9 @@ use crate::{
     notice,
     words::{attribution, comparison, facts_line, kind, safe, sentence, source, text, title},
 };
-use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, SharedString, div, prelude::*, px};
-use gpui_component::button::{Button, ButtonVariants};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, IntoElement, Role, SharedString, div, prelude::*, px,
+};
 use ows_api::notifications::{attention_get::HistoryItem, attention_list::Item};
 use ows_ui::{
     Named, Paints, When, Words, open_link,
@@ -28,18 +29,19 @@ impl Detail {
             quiet(cx.text_with("notices.detail.levelReason", &given), cx)
         });
         column()
-            .gap(px(6.))
+            .gap(px(8.))
             .child(
                 row()
-                    .gap(px(10.))
+                    .gap(px(12.))
                     .items_start()
                     .child(notice::face(item, 36., cx))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .text_size(px(17.))
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_size(px(16.))
+                            .line_height(px(22.))
+                            .font_weight(FontWeight::BOLD)
                             .child(title(language, item)),
                     ),
             )
@@ -112,11 +114,17 @@ impl Detail {
             .map(|(at, one)| {
                 let link = safe(one.link.as_deref()).map(str::to_owned);
                 let label = match link {
-                    Some(link) => Button::new(("evidence", at))
-                        .link()
-                        .label(one.label.clone())
-                        .named(format!("evidence {at}"))
+                    Some(link) => div()
+                        .id(("evidence", at))
+                        .role(Role::Link)
+                        .tab_index(0)
+                        .relative()
+                        .cursor_pointer()
+                        .text_color(paint.primary)
+                        .hover(|link| link.underline())
+                        .child(one.label.clone())
                         .on_click(move |_, window, cx| open_link(&link, window, cx))
+                        .named(format!("evidence {at}"))
                         .into_any_element(),
                     None => div().child(one.label.clone()).into_any_element(),
                 };
@@ -282,15 +290,13 @@ impl Detail {
 /// A part of the details, with its heading.
 pub(super) fn section(label: &str, cx: &gpui::App) -> Div {
     column()
-        .gap(px(6.))
-        .pt(px(14.))
+        .gap(px(8.))
+        .pt(px(16.))
         .border_t_1()
-        .border_color(cx.paint().outline_variant)
+        .border_color(cx.paint().divider_soft)
         .child(
             div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(cx.paint().on_surface_variant)
+                .font_weight(FontWeight::SEMIBOLD)
                 .child(cx.text(&format!("notices.detail.{label}"))),
         )
 }
@@ -298,11 +304,11 @@ pub(super) fn section(label: &str, cx: &gpui::App) -> Div {
 fn fact(label: impl Into<SharedString>, value: impl Into<SharedString>, cx: &gpui::App) -> Div {
     row()
         .items_start()
-        .gap(px(10.))
+        .gap(px(12.))
         .child(
             div()
                 .flex_none()
-                .w(px(130.))
+                .w(px(112.))
                 .text_color(cx.paint().on_surface_variant)
                 .child(label.into()),
         )

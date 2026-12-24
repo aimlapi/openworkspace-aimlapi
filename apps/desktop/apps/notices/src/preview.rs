@@ -7,11 +7,11 @@ use crate::{
     words::capability,
 };
 use gpui::{AnyElement, App, Div, FontWeight, SharedString, div, prelude::*, px};
-use gpui_component::button::{Button, ButtonVariants};
 use ows_api::workspace::request_list::{Attachment, Request, Shown};
 use ows_ui::{
     Named, Paints, Route, When, Words, Workspace, open,
-    parts::{column, glyph, quiet, row, small_button, symbol},
+    parts::{column, glyph, quiet, row, small_button},
+    pieces::{app_color, soft_tile},
 };
 use serde_json::Value;
 
@@ -46,19 +46,16 @@ pub fn prose(label: SharedString, text: impl Into<SharedString>, cx: &App) -> Di
         .child(div().child(text.into()))
 }
 fn head(icon: &str, label: Option<SharedString>, title: SharedString, cx: &App) -> Div {
-    let paint = cx.paint();
+    let color = app_color(match icon {
+        "calendar_month" => "calendar",
+        "description" => "drive",
+        "web" => "sites",
+        "assignment" => "projects",
+        _ => "copilot",
+    });
     row()
         .gap(px(12.))
-        .child(
-            row()
-                .flex_none()
-                .justify_center()
-                .size(px(44.))
-                .rounded(px(10.))
-                .bg(paint.surface_container_high)
-                .text_color(paint.on_surface_variant)
-                .child(symbol(icon).size(px(24.))),
-        )
+        .child(soft_tile(icon, color, 40., cx))
         .child(
             column()
                 .flex_1()
@@ -67,7 +64,8 @@ fn head(icon: &str, label: Option<SharedString>, title: SharedString, cx: &App) 
                 .child(
                     div()
                         .text_size(px(16.))
-                        .font_weight(FontWeight::MEDIUM)
+                        .line_height(px(22.))
+                        .font_weight(FontWeight::BOLD)
                         .child(title),
                 ),
         )
@@ -89,7 +87,7 @@ pub fn preview(request: &Request, cx: &App) -> AnyElement {
     };
     let act = request.system_message.is_none();
     let message = request.message.as_ref().filter(|_| act);
-    body.gap(px(14.))
+    body.gap(px(16.))
         .children(message.map(|text| prose(cx.text("notices.request.message"), text, cx)))
         .children(
             (sends(request) && mail.is_none())
@@ -113,8 +111,8 @@ fn words(request: &Request, cx: &App) -> Option<Div> {
     Some(
         prose(cx.text("notices.request.reply.body"), text, cx).child(
             row().child(
-                Button::new("revise")
-                    .link()
+                small_button("revise")
+                    .icon(glyph("edit"))
                     .label(label)
                     .on_click(|_, window, cx| open(Route::of(["agent", "talk"]), window, cx))
                     .named("revise"),

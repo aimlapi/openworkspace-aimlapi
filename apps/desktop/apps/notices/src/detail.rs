@@ -10,8 +10,8 @@ use crate::{
 };
 use facts::section;
 use gpui::{
-    AnyElement, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
-    IntoElement, KeyDownEvent, Render, SharedString, Subscription, Window, div, prelude::*, px,
+    AnyElement, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
+    KeyDownEvent, Render, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
@@ -27,7 +27,8 @@ use ows_api::notifications::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, beside,
     parts::{
-        column, failed, glyph, icon_button, quiet, row, small_button, symbol, toast, waiting_rows,
+        column, failed, glyph, heading, icon_button, quiet, row, small_button, symbol, toast,
+        waiting_rows,
     },
     pick::{Chosen, People},
 };
@@ -399,7 +400,7 @@ impl Render for Detail {
                 let AttentionGetOutput { item, history } = shown.clone();
                 column()
                     .gap(px(16.))
-                    .p(px(20.))
+                    .p(px(16.))
                     .child(self.summary(&item, cx))
                     .children(self.problem.clone().map(|problem| {
                         div()
@@ -434,16 +435,12 @@ impl Render for Detail {
             .child(
                 row()
                     .flex_none()
-                    .h(px(52.))
+                    .h(px(49.))
                     .px(px(16.))
-                    .gap(px(10.))
+                    .gap(px(8.))
                     .border_b_1()
                     .border_color(paint.outline_variant)
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(cx.text("notices.detail.detailsTitle")),
-                    )
+                    .child(heading(cx.text("notices.detail.detailsTitle")))
                     .children(marks)
                     .child(div().flex_1())
                     .child(

@@ -84,6 +84,20 @@ fn access(request: &Request) -> &'static str {
         _ => "view",
     }
 }
+/// The name of what it is about, or what is said of it, where the title does not say so already.
+pub fn about(request: &Request) -> Option<&str> {
+    let named = request.kind == "access" || definition(request);
+    let shown = request.shown.as_ref();
+    let event = shown.and_then(|shown| shown.calendar.as_ref()?.title.as_deref());
+    let resource = request.resource.as_ref().filter(|_| !named);
+    let resource = resource.and_then(|resource| resource.name.as_deref());
+    let said = request.description.as_deref();
+    let said = said.filter(|said| request.capability.as_deref() != Some(said));
+    event
+        .or(resource)
+        .or(said)
+        .filter(|about| !about.trim().is_empty())
+}
 pub fn who(request: &Request) -> &str {
     let app = request.app.as_ref().map(|app| app.name.as_str());
     app.unwrap_or(&request.asker.name)

@@ -250,4 +250,136 @@ mod tests {
             &["notices."],
         );
     }
+
+    /// The code of a folder and of those in it.
+    fn read(folder: &std::path::Path, code: &mut Vec<String>) {
+        for file in std::fs::read_dir(folder).unwrap() {
+            let path = file.unwrap().path();
+            if path.is_dir() {
+                read(&path, code);
+            } else {
+                code.push(std::fs::read_to_string(path).unwrap());
+            }
+        }
+    }
+
+    /// The texts whose ids the code puts together while it runs: how each begins, and all that can follow. The rest
+    /// comes from the code's own lists and from what the contracts of the server allow.
+    const PUT_TOGETHER: &[(&str, &str)] = &[
+        ("notices.attention.", "urgent important"),
+        (
+            "notices.attention.kind.",
+            "todosDue approvals pendingChanges copilotProposals incidents learningProposals requests mentions digest",
+        ),
+        (
+            "notices.attention.state.",
+            "new presented seen decided snoozed dismissed expired",
+        ),
+        (
+            "notices.capability.",
+            "drive.folder.create.sharedDrive drive.folder.create.folder",
+        ),
+        (
+            "notices.detail.",
+            "sectionAccount sectionActions sectionEffect sectionEvidence sectionHistory sectionLinks sectionProvenance factKind factSummary factCellsDeleted factParagraphsDeleted factExternal factOutsideRecipients",
+        ),
+        (
+            "notices.detail.defaultText.",
+            "updateFile decideApproval approve decline confirm discard openRequest markCompleted compareChanges openDocument openDecision pendingChanges requestEffect undoConfirmed undoChange noUndo noUndoApproved noUndoConfirmed undoDocument",
+        ),
+        (
+            "notices.detail.document.",
+            "sheetsDeleted sheetsAdded cellsChanged cellsAdded cellsRemoved formulasChanged tablesDeleted paragraphsRemoved paragraphsAdded sheets tables format docFormat presentation base none content",
+        ),
+        ("notices.detail.factType.", "document request"),
+        (
+            "notices.detail.historyEvent.",
+            "collapsed created decided digested dismissed escalated_delegate escalated_push expired handed_over presented restored seen snooze_ended snoozed",
+        ),
+        (
+            "notices.detail.kindName.",
+            "approvals.request.assigned drive.approval.pending",
+        ),
+        (
+            "notices.detail.state.",
+            "new presented seen decided snoozed dismissed expired",
+        ),
+        (
+            "notices.detail.trigger.",
+            "content flow person routine schedule",
+        ),
+        ("notices.detail.via.", "card panel bell push app"),
+        (
+            "notices.devices.revoked.",
+            "person grant service membership",
+        ),
+        (
+            "notices.fileNotifications.",
+            "comments.all comments.yours comments.none edits.all edits.none",
+        ),
+        (
+            "notices.request.",
+            "fact.for fact.resource fact.deciders fact.until fact.decidedBy fact.review fact.rule fact.recipients fact.guests fact.attachments fact.audience fact.targetVersion definition.version calendar.event calendar.current calendar.proposed calendar.name calendar.scope site.media site.address file.version file.due file.review site.publish type.calendar plan.acts type.access type.confirmation type.exception type.grant",
+        ),
+        (
+            "notices.request.decider.",
+            "administrators person driveManagers serviceAccount taskOwner managers",
+        ),
+        (
+            "notices.request.definition.",
+            "approved waiting description aliases states watchStates",
+        ),
+        (
+            "notices.request.effect.",
+            "grant confirmation access exception plan",
+        ),
+        (
+            "notices.request.file.",
+            "approveTitle confirmApprove declineTitle confirmDecline",
+        ),
+        ("notices.request.mail.", "from to cc bcc"),
+        (
+            "notices.request.state.",
+            "waiting approved declined lapsed cancelled",
+        ),
+        (
+            "notices.request.title.",
+            "grant confirmation access exception plan",
+        ),
+        (
+            "notices.rule.",
+            "agentAutonomy agentExternalActions agentReadActions agentWriteActions agentDestructiveActions",
+        ),
+        ("notices.source.", ""),
+    ];
+
+    #[test]
+    fn every_text_that_is_put_together_is_there() {
+        let texts: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(include_str!("../texts/en.json")).unwrap();
+        for (begins, all) in PUT_TOGETHER {
+            for follows in all.split_whitespace() {
+                let id = format!("{begins}{follows}");
+                assert!(texts.contains_key(&id), "there is no text {id}");
+            }
+        }
+        // One that comes later has to be added here, or it would be missed only by whoever reads the bare id.
+        let mut code = vec![];
+        read(
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+            &mut code,
+        );
+        for word in code
+            .iter()
+            .flat_map(|code| code.split('"').skip(1).step_by(2))
+        {
+            let id = word.split_once('{').map(|(begins, _)| begins);
+            let id =
+                id.filter(|begins| begins.starts_with("notices.") && !begins.contains([' ', '/']));
+            if let Some(begins) = id {
+                let known = PUT_TOGETHER.iter().any(|(known, _)| *known == begins);
+                assert!(known, "what can follow {begins} is not written down");
+            }
+        }
+    }
 }

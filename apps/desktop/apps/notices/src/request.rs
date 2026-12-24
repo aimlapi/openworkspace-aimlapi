@@ -29,10 +29,11 @@ use ows_api::{
 use ows_ui::{
     CallError, Calls, Loaded, Named, Off, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
-        Ask, button, card, column, empty, failed, glyph, icon_button, main_head, quiet, row,
-        symbol, toast_with, waiting_rows,
+        Ask, button, card, column, empty, failed, glyph, heading, icon_button, main_head, quiet,
+        row, symbol, toast_with, waiting_rows,
     },
     people::{self, person},
+    pieces::{ground, page},
 };
 use serde_json::Value;
 use std::{collections::HashMap, time::Duration};
@@ -45,6 +46,8 @@ pub struct One {
     shown: Loaded<Request>,
     /// The names of the guests, whom a request holds by their ids.
     names: HashMap<String, String>,
+    /// The pictures of those who ask and decide, whom a request names without one.
+    pictures: HashMap<String, Option<String>>,
     /// It is not there, or not for this person.
     missing: bool,
     /// Whether the field for a reason is open.
@@ -70,26 +73,39 @@ enum Decision {
 }
 
 /// Who asks, as they are shown everywhere: a person, an agent by its face, or a program.
-pub fn asker(request: &Request, size: f32, cx: &App) -> Div {
+pub fn asker(request: &Request, picture: Option<String>, size: f32, cx: &App) -> Div {
     let asker = &request.asker;
     let face = asker.face.as_ref().map(|face| people::Face {
         shape: face.shape.clone(),
         color: face.color.clone(),
         eyes: face.eyes.clone(),
     });
-    let picture: AnyElement = match (&request.app, asker.kind.as_str()) {
+    let face: AnyElement = match (&request.app, asker.kind.as_str()) {
         (None, "person") => {
-            person(&asker.id, asker.name.clone(), None, size, cx).into_any_element()
+            person(&asker.id, asker.name.clone(), picture, size, cx).into_any_element()
         }
         (None, "agent") => {
             people::agent(&asker.id, asker.name.clone(), face, "waiting", size).into_any_element()
         }
         _ => notice::mark("smart_toy", size, cx).into_any_element(),
     };
-    row()
-        .gap(px(8.))
-        .child(picture)
-        .child(div().child(asked::who(request).to_owned()))
+    row().gap(px(8.)).min_w_0().child(face).map(|line| {
+        let who = asked::who(request).to_owned();
+        if size < 20. {
+            line.child(quiet(who, cx).flex_none())
+        } else {
+            line.child(who)
+        }
+    })
+}
+
+/// The title of one of the page's cards.
+pub fn card_title(text: SharedString) -> Div {
+    div()
+        .text_size(px(15.))
+        .line_height(px(22.))
+        .font_weight(FontWeight::BOLD)
+        .child(text)
 }
 
 /// Where a request stands, and how many of its approvals are in.
@@ -140,6 +156,7 @@ impl One {
             id,
             shown: Loaded::Waiting,
             names: HashMap::new(),
+            pictures: HashMap::new(),
             missing: false,
             explaining: false,
             reason,
@@ -197,7 +214,18 @@ impl One {
             // An address says who it is.
             !guest.contains('@') && !self.names.contains_key(*guest)
         });
-        let unknown: Vec<_> = unknown.cloned().collect();
+        let mut unknown: Vec<_> = unknown.cloned().collect();
+        if let Some(request) = self.shown.ready() {
+            let asker = Some(&request.asker).filter(|asker| asker.kind == "person");
+            let votes = request.approvals.iter().flatten().map(|vote| &vote.id);
+            let people = asker.map(|asker| &asker.id).into_iter().chain(votes);
+            let unseen = people.filter(|id| !self.pictures.contains_key(*id));
+            let unseen: Vec<_> = unseen.cloned().collect();
+            // Asked once for each, also where nothing is known.
+            let asked = unseen.iter().map(|id| (id.clone(), None));
+            self.pictures.extend(asked);
+            unknown.extend(unseen);
+        }
         if unknown.is_empty() {
             return;
         }
@@ -207,9 +235,14 @@ impl One {
         };
         cx.call::<AddressbookResolve>(input, |this, answer, _| {
             let found = answer.map(|answer| answer.entries).unwrap_or_default();
-            let names = found.into_iter().map(|one| (one.id, one.name));
-            this.names.extend(names);
+            for one in found {
+                this.pictures.insert(one.id.clone(), one.picture);
+                this.names.insert(one.id, one.name);
+            }
         });
+    }
+    fn picture(&self, id: &str) -> Option<String> {
+        self.pictures.get(id).cloned().flatten()
     }
     /// The request with the names of its guests, as far as they are known.
     fn named(&self, request: &Request) -> Request {
@@ -401,11 +434,7 @@ impl One {
         card(cx)
             .p(px(16.))
             .gap(px(12.))
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(cx.text("notices.request.decision")),
-            )
+            .child(card_title(cx.text("notices.request.decision")))
             .child(div().child(asked::effect(language, request)))
             .children(field)
             .children(long)
@@ -458,7 +487,13 @@ impl One {
             let votes = votes.map(|vote| {
                 row()
                     .gap(px(6.))
-                    .child(person(&vote.id, vote.name.clone(), None, 22., cx))
+                    .child(person(
+                        &vote.id,
+                        vote.name.clone(),
+                        self.picture(&vote.id),
+                        20.,
+                        cx,
+                    ))
                     .child(vote.name.clone())
                     .children(vote.reason.clone().map(|reason| quiet(reason, cx)))
             });
@@ -484,24 +519,20 @@ impl One {
         };
         let declined = request.reason.as_ref();
         let declined = declined.filter(|_| request.state == "declined");
-        column()
-            .w_full()
-            .max_w(px(760.))
-            .mx_auto()
-            .gap(px(16.))
-            .p(px(24.))
+        page(808.)
             .child(
                 div()
                     .text_size(px(20.))
-                    .font_weight(FontWeight::MEDIUM)
+                    .line_height(px(28.))
+                    .font_weight(FontWeight::BOLD)
                     .child(asked::title(language, request)),
             )
             .child(
                 row()
                     .flex_wrap()
-                    .gap(px(12.))
+                    .gap(px(8.))
                     .child(quiet(cx.text("notices.request.from"), cx))
-                    .child(asker(request, 28., cx))
+                    .child(asker(request, self.picture(&request.asker.id), 24., cx))
                     .child(div().flex_1())
                     .child(state(request, cx)),
             )
@@ -512,7 +543,7 @@ impl One {
                     .child(reason.clone())
                     .named("declined-because")
             }))
-            .child(card(cx).p(px(16.)).gap(px(14.)).child(about))
+            .child(card(cx).p(px(16.)).gap(px(16.)).child(about))
             .children(self.quorum(request, cx))
             .children(self.problem.clone().map(|problem| {
                 div()
@@ -534,14 +565,10 @@ impl One {
                 }),
             )
             .children(facts(details(request, cx), cx).map(|facts| {
-                column()
-                    .gap(px(10.))
-                    .pt(px(6.))
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(cx.text("notices.request.details")),
-                    )
+                card(cx)
+                    .gap(px(12.))
+                    .p(px(16.))
+                    .child(card_title(cx.text("notices.request.details")))
                     .child(facts)
             }))
     }
@@ -672,27 +699,27 @@ impl Render for One {
                             .on_click(cx.listener(|this, _, window, cx| this.back(window, cx)))
                             .named("back"),
                     )
-                    .child(div().child(cx.text(back))),
+                    .child(heading(cx.text(back))),
             )
-            .child(div().flex_1().min_h_0().child(content))
+            .child(ground(cx).child(div().size_full().child(content)))
     }
 }
 
-/// The app a request belongs to, for its row: a file, an approval or an act.
-pub fn icon(request: &Request) -> &'static str {
+/// The app a request belongs to, for its row: a file, an approval or an act, with the app whose color it has.
+pub fn icon(request: &Request) -> (&'static str, &'static str) {
     let act = request.capability.as_deref().unwrap_or_default();
     if request.kind == "access" || is(request, FILE) {
-        "description"
+        ("description", "drive")
     } else if is(request, APPROVAL) {
-        "approval"
+        ("approval", "approvals")
     } else if act.starts_with("calendar.") {
-        "calendar_month"
+        ("calendar_month", "calendar")
     } else if act.starts_with("mail.") {
-        "mail"
+        ("mail", "mail")
     } else if request.kind == "plan" {
-        "assignment"
+        ("assignment", "projects")
     } else {
-        "key"
+        ("key", "copilot")
     }
 }
 
