@@ -17,10 +17,11 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sig
 import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { DESKTOP_MANIFEST, DESKTOP_SCHEME, DESKTOP_SIGNATURE, desktopManifest, type DesktopArch, type DesktopManifest, type DesktopPackage, type DesktopPackageKind, type DesktopSystem } from "../platform/core/src/desktop.ts";
+import { keep, ofMap, ofSymbols } from "./desktop-names.ts";
 import { webrtc } from "./desktop-webrtc.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -87,16 +88,24 @@ async function build() {
   mkdirSync(out, { recursive: true });
   const target = resolve(process.env.CARGO_TARGET_DIR ?? join(client, "target"));
   const ending = system === "windows" ? ".exe" : "";
-  const program = join(target, "release", `ows-desktop${ending}`), ows = join(target, "release", `ows${ending}`);
+  const made = ["ows-desktop", "ows"].map((name) => join(target, "release", `${name}${ending}`));
+  const map = join(target, "release/ows-desktop.map");
   const calls = await webrtc();
   if (!values.built) {
     const key = releaseKey();
     if (!key) console.log("There is no release key: this client takes no updates.");
-    run("cargo", ["build", "--release", "--locked", "-p", "ows-desktop", "-p", "ows-command"], { cwd: client, env: { ...process.env, LK_CUSTOM_WEBRTC: calls, OWS_VERSION: version, ...(key ? { OWS_RELEASE_KEY: key } : {}) } });
+    run("cargo", ["build", "--release", "--locked", "-p", "ows-desktop", "-p", "ows-command"], { cwd: client, env: { ...process.env, LK_CUSTOM_WEBRTC: calls, OWS_VERSION: version, ...(system === "windows" ? { OWS_MAP: map } : {}), ...(key ? { OWS_RELEASE_KEY: key } : {}) } });
   }
   const work = mkdtempSync(join(tmpdir(), "ows-package-"));
+  const [program, ows] = made.map((from) => join(work, basename(from)));
   const named = (kind: DesktopPackageKind) => join(out, `open-workspace-${version}-${system}-${arch}.${kind}`);
   try {
+    made.forEach((from, index) => copyFileSync(from, [program, ows][index]));
+    // The names of functions are kept for reports of an unexpected end (scripts/desktop-names.ts), and leave the package.
+    const names = system === "windows" ? ofMap(readFileSync(map, "utf8")) : ofSymbols(execFileSync("nm", ["-n", program], { encoding: "utf8", maxBuffer: 2 ** 29 }));
+    if (names.length < 1000) throw new Error("The client has no names for its functions.");
+    keep(names, join(out, `open-workspace-${version}-${system}-${arch}.names.gz`));
+    if (system !== "windows") for (const file of [program, ows]) run("strip", [file]);
     if (system === "macos") macos(work, program, ows, calls, named("dmg"));
     else if (system === "windows") windows(work, program, ows, calls, named("exe"));
     else linux(work, program, ows, calls, arch, named);

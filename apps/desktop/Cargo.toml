@@ -58,6 +58,9 @@ keyring = "4.2"
 ring = "0.17"
 semver = { version = "1", features = ["serde"] }
 windows-registry = "0.6"
+# Where in the program a call was, for the report of an unexpected end. The standard library reads the same with this
+# crate, and gives out no places.
+backtrace = { version = "0.3", default-features = false, features = ["std"] }
 futures-channel = "0.3"
 futures-util = "0.3"
 # Google's WebRTC library, for calls, as LiveKit builds and binds it. The build fetches the library, 110 to 270 MB, or
@@ -72,10 +75,80 @@ cpal = "0.18"
 # Reads what a model's voice answers. Pure Rust, and no more than MP3.
 nanomp3 = "0.2"
 
-# The names of functions stay in a release: a report of an unexpected end is of no use without them.
+# Everybody downloads a release, so it is made small. What draws, reads pictures or carries a call is made fast. The
+# names of functions are taken out by scripts/desktop-package.ts, which keeps them beside the package for reports.
 [profile.release]
+opt-level = "s"
 lto = "thin"
+codegen-units = 1
 strip = "debuginfo"
+
+[profile.release.package.cosmic-text]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package.gpui]
+opt-level = 3
+[profile.release.package.gpui-base]
+opt-level = 3
+[profile.release.package.gpui_platform_apple]
+opt-level = 3
+[profile.release.package.gpui_platform_linux]
+opt-level = 3
+[profile.release.package.gpui_platform_macos]
+opt-level = 3
+[profile.release.package.gpui_platform_windows]
+opt-level = 3
+[profile.release.package.gpui_renderer_d3d11]
+opt-level = 3
+[profile.release.package.gpui_renderer_wgpu]
+opt-level = 3
+[profile.release.package.hayro]
+opt-level = 3
+[profile.release.package.hayro-interpret]
+opt-level = 3
+[profile.release.package.image]
+opt-level = 3
+[profile.release.package.image-webp]
+opt-level = 3
+[profile.release.package.memchr]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3
+[profile.release.package.nokhwa]
+opt-level = 3
+[profile.release.package.ows-calls]
+opt-level = 3
+[profile.release.package.ows-engine]
+opt-level = 3
+[profile.release.package.ows-sound]
+opt-level = 3
+[profile.release.package.png]
+opt-level = 3
+[profile.release.package.read-fonts]
+opt-level = 3
+[profile.release.package.sha2]
+opt-level = 3
+[profile.release.package.skrifa]
+opt-level = 3
+[profile.release.package.swash]
+opt-level = 3
+[profile.release.package.taffy]
+opt-level = 3
+[profile.release.package.tiny-skia]
+opt-level = 3
+[profile.release.package.vello_common]
+opt-level = 3
+[profile.release.package.vello_cpu]
+opt-level = 3
+[profile.release.package.wgpu-core]
+opt-level = 3
+[profile.release.package.wgpu-hal]
+opt-level = 3
+[profile.release.package.zeno]
+opt-level = 3
+[profile.release.package.zune-jpeg]
+opt-level = 3
 
 # What others wrote is compiled once and runs often: the tours draw every frame with it.
 [profile.dev]

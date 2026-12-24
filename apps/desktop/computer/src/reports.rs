@@ -1,9 +1,12 @@
 //! What the client writes when it ends unexpectedly (decision 0138, item 10): the reason and the calls that led to it.
 //! A report stays here until the person has read it and says what becomes of it.
+//!
+//! A release holds no names of functions, which would be a fifth of it. The report says where in the program each call
+//! was, and `scripts/desktop-names.ts` puts the names there from the file that is kept beside every package.
 
 use crate::{home, write_own};
 use std::{
-    backtrace::Backtrace,
+    fmt::Write,
     fs,
     panic::{self, PanicHookInfo},
     path::{Path, PathBuf},
@@ -34,8 +37,7 @@ pub fn watch(folder: &Path) {
     let folder = folder.join(FOLDER);
     let before = panic::take_hook();
     panic::set_hook(Box::new(move |info| {
-        let trace = Backtrace::force_capture().to_string();
-        let _ = keep(&folder, &describe(info, &trace));
+        let _ = keep(&folder, &describe(info, &calls()));
         before(info);
     }));
 }
@@ -59,6 +61,72 @@ pub fn left(folder: &Path) -> Option<Report> {
     }
     let text = fs::read_to_string(&path).ok()?;
     Some(Report { path, text })
+}
+
+/// The calls that led here: each in which file of the program or the system, and how far from its beginning. Where the
+/// program holds the names, as one made for its developers does, they follow.
+fn calls() -> String {
+    let mut calls = String::new();
+    let mut at = 0;
+    backtrace::trace(|frame| {
+        if let Some((file, start)) = file_of(frame) {
+            let _ = writeln!(calls, "{at:>4}: {file}+{:#x}", frame.ip() as usize - start);
+        }
+        at += 1;
+        true
+    });
+    if cfg!(debug_assertions) {
+        let names = std::backtrace::Backtrace::force_capture();
+        let _ = write!(calls, "\n{names}");
+    }
+    calls
+}
+
+/// The client is always called the same, whatever its file is.
+fn called(file: &Path, is_client: bool) -> String {
+    if is_client {
+        return "open-workspace".into();
+    }
+    let name = file.file_name().unwrap_or(file.as_os_str());
+    name.to_string_lossy().into_owned()
+}
+
+/// The file that holds a call, and where it begins in the memory.
+#[cfg(unix)]
+fn file_of(frame: &backtrace::Frame) -> Option<(String, usize)> {
+    use std::{ffi::CStr, mem::MaybeUninit, os::unix::ffi::OsStrExt};
+    let find = |at: *const libc::c_void| {
+        let mut found = MaybeUninit::<libc::Dl_info>::zeroed();
+        // SAFETY: it writes a whole description where it answers something else than zero, and reads nothing at `at`.
+        let found =
+            unsafe { (libc::dladdr(at, found.as_mut_ptr()) != 0).then(|| found.assume_init()) }?;
+        // SAFETY: the name is the system's own, and lasts as long as the file is loaded.
+        let name =
+            unsafe { (!found.dli_fname.is_null()).then(|| CStr::from_ptr(found.dli_fname)) }?;
+        Some((name, found.dli_fbase as usize))
+    };
+    let (name, start) = find(frame.ip())?;
+    let own = find(file_of as *const libc::c_void).is_some_and(|(_, own)| own == start);
+    let name = Path::new(std::ffi::OsStr::from_bytes(name.to_bytes()));
+    Some((called(name, own), start))
+}
+#[cfg(windows)]
+fn file_of(frame: &backtrace::Frame) -> Option<(String, usize)> {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt, ptr::null};
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleW};
+    let start = frame
+        .module_base_address()
+        .filter(|start| !start.is_null())?;
+    let mut name = [0; 1024];
+    // SAFETY: the first asks for the program itself, and the second writes no more than there is room for.
+    let (own, length) = unsafe {
+        (
+            GetModuleHandleW(null()),
+            GetModuleFileNameW(start, name.as_mut_ptr(), name.len() as u32),
+        )
+    };
+    let name = OsString::from_wide(&name[..length as usize]);
+    Some((called(Path::new(&name), own == start), start as usize))
 }
 
 fn describe(info: &PanicHookInfo<'_>, trace: &str) -> String {
@@ -185,6 +253,9 @@ mod tests {
                 report.text
             );
             assert!(report.text.contains("the reason"), "{}", report.text);
+            // Where in the program it was: `scripts/desktop-names.ts` finds the names by this.
+            let own = |line: &str| line.contains(": open-workspace+0x");
+            assert!(report.text.lines().any(own), "{}", report.text);
             return;
         }
         watch(Path::new(&std::env::var_os("OWS_FAIL_IN").unwrap()));
