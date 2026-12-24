@@ -119,10 +119,17 @@ impl Overview {
                         place.border_color(paint.primary).shadow(lifted())
                     })
                     .map(|place| match cover {
-                        Some(cover) => place.child(cover.size_full().object_fit(ObjectFit::Cover)),
+                        // What overflows is cut off straight: the picture has the round corners itself.
+                        Some(cover) => place.child(
+                            cover
+                                .size_full()
+                                .rounded(px(7.))
+                                .object_fit(ObjectFit::Cover),
+                        ),
                         None => {
                             let words = file.preview.as_deref();
-                            place.child(drawn(file.sort(), &file.name, words, (icon, color), cx))
+                            let drawn = drawn(file.sort(), &file.name, words, (icon, color), cx);
+                            place.child(drawn.rounded(px(7.)))
                         }
                     }),
             )
