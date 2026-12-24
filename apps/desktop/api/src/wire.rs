@@ -48,15 +48,24 @@ impl Reader {
     /// A field that is absent reads as empty: an older workspace does not have it.
     #[inline(never)]
     pub fn get<T: Wire + Default>(&mut self, name: &str) -> T {
-        match self.fields.remove(name).map(T::read) {
+        match self.take(name).map(T::read) {
             None => T::default(),
             Some(Ok(value)) => value,
             Some(Err(wrong)) => {
-                self.wrong
-                    .get_or_insert_with(|| Error::custom(format_args!("{name}: {wrong}")));
+                self.miss(name, &wrong);
                 T::default()
             }
         }
+    }
+    // What knows no type is there once, and not for every one of them.
+    #[inline(never)]
+    fn take(&mut self, name: &str) -> Option<Value> {
+        self.fields.remove(name)
+    }
+    #[inline(never)]
+    fn miss(&mut self, name: &str, wrong: &Error) {
+        self.wrong
+            .get_or_insert_with(|| Error::custom(format_args!("{name}: {wrong}")));
     }
 
     pub fn end<T>(self, read: T) -> Result<T, Error> {
@@ -144,12 +153,23 @@ impl<T: Wire> Wire for Option<T> {
 impl<T: Wire> Wire for Vec<T> {
     fn read(value: Value) -> Result<Self, Error> {
         match value {
-            Value::Array(items) => items.into_iter().map(T::read).collect(),
+            // Two plain loops: what a chain of iterators is made of would be there for each of the thousand types.
+            Value::Array(items) => {
+                let mut read = Self::with_capacity(items.len());
+                for item in items {
+                    read.push(T::read(item)?);
+                }
+                Ok(read)
+            }
             other => expected("a list", &other),
         }
     }
     fn write(&self) -> Value {
-        Value::Array(self.iter().map(T::write).collect())
+        let mut items = Vec::with_capacity(self.len());
+        for item in self {
+            items.push(item.write());
+        }
+        Value::Array(items)
     }
 }
 

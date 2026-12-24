@@ -178,6 +178,12 @@ impl Api {
         input: &impl Serialize,
         key: Option<&str>,
     ) -> Answer<T> {
+        let body = serde_json::to_vec(input)
+            .map_err(|error| CallError::Unreadable(format!("{id}: {error}")))?;
+        json(id, self.ask(id, body, key))
+    }
+    /// What stands from here on without an answer's type is there once, and not for every capability.
+    fn ask(&self, id: &str, body: Vec<u8>, key: Option<&str>) -> Answer<String> {
         let path = format!("/workspace-api/capabilities/{id}");
         let mut request = self
             .request("POST", &path)
@@ -185,20 +191,13 @@ impl Api {
         if let Some(key) = key {
             request = request.header("Idempotency-Key", key);
         }
-        let body = serde_json::to_vec(input)
-            .map_err(|error| CallError::Unreadable(format!("{id}: {error}")))?;
-        json(
-            id,
-            self.send(request, SendBody::from_owned_reader(io_of(body)))?,
-        )
+        text(self.send(request, SendBody::from_owned_reader(io_of(body)))?)
     }
 
     /// One of the workspace's plain routes, such as `/workspace-api/session`.
     pub fn get<T: DeserializeOwned>(&self, path: &str) -> Answer<T> {
-        json(
-            path,
-            self.send(self.request("GET", path), SendBody::none())?,
-        )
+        let answer = self.send(self.request("GET", path), SendBody::none());
+        json(path, answer.and_then(text))
     }
 
     pub fn post<T: DeserializeOwned>(&self, path: &str, input: &impl Serialize) -> Answer<T> {
@@ -213,10 +212,8 @@ impl Api {
         self.plain("PUT", path, input)
     }
     pub fn delete<T: DeserializeOwned>(&self, path: &str) -> Answer<T> {
-        json(
-            path,
-            self.send(self.request("DELETE", path), SendBody::none())?,
-        )
+        let answer = self.send(self.request("DELETE", path), SendBody::none());
+        json(path, answer.and_then(text))
     }
 
     /// Sends what is no JSON to a plain route, as a recording that is to become text.
@@ -228,10 +225,8 @@ impl Api {
     ) -> Answer<T> {
         let request = self.request("POST", path);
         let request = request.header("Content-Type", media_type);
-        json(
-            path,
-            self.send(request, SendBody::from_owned_reader(io_of(bytes)))?,
-        )
+        let answer = self.send(request, SendBody::from_owned_reader(io_of(bytes)));
+        json(path, answer.and_then(text))
     }
 
     fn plain<T: DeserializeOwned>(
@@ -245,10 +240,8 @@ impl Api {
             .header("Content-Type", "application/json");
         let body =
             serde_json::to_vec(input).map_err(|error| CallError::Unreadable(error.to_string()))?;
-        json(
-            path,
-            self.send(request, SendBody::from_owned_reader(io_of(body)))?,
-        )
+        let answer = self.send(request, SendBody::from_owned_reader(io_of(body)));
+        json(path, answer.and_then(text))
     }
 
     /// A small file at once, such as a picture, and its media type. `most` is the most bytes that are taken.
@@ -350,15 +343,18 @@ fn io_of(bytes: Vec<u8>) -> std::io::Cursor<Vec<u8>> {
     std::io::Cursor::new(bytes)
 }
 
-fn json<T: DeserializeOwned>(what: &str, mut response: Response<Body>) -> Answer<T> {
-    let text = response
-        .body_mut()
-        .with_config()
-        .limit(MOST)
-        .read_to_string()
-        .map_err(|_| CallError::Offline)?;
+fn text(mut response: Response<Body>) -> Answer<String> {
+    let read = response.body_mut().with_config().limit(MOST);
+    read.read_to_string().map_err(|_| CallError::Offline)
+}
+
+fn json<T: DeserializeOwned>(what: &str, answer: Answer<String>) -> Answer<T> {
+    let text = answer?;
     let text = if text.is_empty() { "null" } else { &text };
-    serde_json::from_str(text).map_err(|error| CallError::Unreadable(format!("{what}: {error}")))
+    serde_json::from_str(text).map_err(|error| unreadable(what, &error))
+}
+fn unreadable(what: &str, error: &serde_json::Error) -> CallError {
+    CallError::Unreadable(format!("{what}: {error}"))
 }
 
 #[cfg(test)]
