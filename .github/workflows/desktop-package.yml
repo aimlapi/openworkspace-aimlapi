@@ -140,6 +140,15 @@ jobs:
           OWS_NOTARY_ISSUER: ${{ inputs.signed && secrets.DESKTOP_NOTARY_ISSUER || '' }}
         run: node scripts/desktop-package.ts --version "$VERSION" --out "$RUNNER_TEMP/packages"
 
+      # A package is to stay near 30 MB. This says where it grows: the parts of the program, and what is largest in it.
+      - name: Say what the program weighs
+        if: runner.os != 'Windows'
+        run: |
+          program=apps/desktop/target/release/ows-desktop
+          ls -l "$program" apps/desktop/target/release/ows
+          if [ "$RUNNER_OS" = Linux ]; then size -A -d "$program" | sort -k2 -rn | head -24; else size -m "$program" | grep -E 'Segment|Section' | sort -t: -k2 -rn | head -24; fi
+          nm -S --size-sort -t d "$program" 2>/dev/null | tail -40 | cut -c1-200 || true
+
       - name: Install an older one and let it update itself
         if: ${{ !inputs.signed }}
         run: |
