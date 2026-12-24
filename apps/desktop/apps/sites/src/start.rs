@@ -15,12 +15,13 @@ use std::sync::{Arc, LazyLock};
 
 /// The space between what stands beside each other.
 pub const GAP: f32 = 16.;
-/// The least room a template needs, and a card of a site.
+/// The least room a template needs, and a card of a site, and the most that is good for a card.
 const TILE: f32 = 140.;
 const CARD: f32 = 226.;
+const WIDEST: f32 = 360.;
 
-/// How the page is divided. The cards stand on the lines of the templates over them: each takes the room of two, or of
-/// one where that is enough.
+/// How the page is divided. Each card takes the room of two templates, so that both stand on the same lines. Where that
+/// would be too much for one, as many cards as fit share the width.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid {
     pub tiles: usize,
@@ -30,14 +31,18 @@ pub struct Grid {
 }
 impl Grid {
     pub fn of(width: f32) -> Self {
-        let fit = ((width + GAP) / (TILE + GAP)) as usize;
-        let tiles = (fit / 2 * 2).clamp(2, 8);
-        // Half pixels are what a screen can draw: the lines of the cards and of the templates stay the same.
-        let tile = ((width - GAP * (tiles - 1) as f32) * 2. / tiles as f32).floor() / 2.;
-        let (cards, card) = if tile < CARD {
-            (tiles / 2, tile * 2. + GAP)
+        let fit = |least: f32| (((width + GAP) / (least + GAP)) as usize).max(1);
+        // Half pixels are what a screen can draw: the last one ends where the last one of the other line does.
+        let wide =
+            |many: usize| ((width - GAP * (many - 1) as f32) * 2. / many as f32).floor() / 2.;
+        let tiles = fit(TILE).clamp(2, 8);
+        let tile = wide(tiles);
+        let pair = tile * 2. + GAP;
+        let (cards, card) = if tiles.is_multiple_of(2) && pair <= WIDEST {
+            (tiles / 2, pair)
         } else {
-            (tiles, tile)
+            let cards = fit(CARD);
+            (cards, wide(cards))
         };
         Self {
             tiles,
@@ -319,9 +324,10 @@ mod tests {
         let grid = Grid::of(1074.);
         assert_eq!((grid.tiles, grid.cards), (6, 3));
         assert_eq!(grid.card, grid.tile * 2. + GAP);
-        // Where there is much room a card is as wide as a template, and a page is never without either.
-        let wide = Grid::of(2200.);
-        assert_eq!((wide.tiles, wide.cards, wide.card), (8, 8, wide.tile));
+        // Two templates of a narrow window would be too much for one card.
+        let narrow = Grid::of(785.);
+        assert_eq!((narrow.tiles, narrow.cards), (5, 3));
+        assert_eq!((Grid::of(700.).tiles, Grid::of(700.).cards), (4, 2));
         assert_eq!((Grid::of(400.).tiles, Grid::of(60.).cards), (2, 1));
     }
 
