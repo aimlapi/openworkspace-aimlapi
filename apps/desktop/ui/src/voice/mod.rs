@@ -10,7 +10,7 @@ mod player;
 #[cfg(feature = "testing")]
 pub mod pretended;
 mod recorder;
-mod wav;
+pub mod wav;
 
 pub use dictation::{Dictated, Dictation};
 pub use player::{Player, silence, speaks};

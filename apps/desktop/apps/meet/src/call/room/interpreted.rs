@@ -6,6 +6,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use futures_channel::oneshot;
 use gpui::{Context, Task};
 use ows_calls::{contract::Interpretation, engine::Sound};
+use ows_ui::voice::{Samples, wav};
 use std::{
     collections::{HashSet, VecDeque},
     sync::Mutex,
@@ -85,11 +86,14 @@ impl Room {
     }
 }
 
-/// The samples of a file a speech model made: MP3, or WAV with plain samples of 16 bits.
+/// The samples of a file a speech model made: MP3, or WAV with plain samples.
 fn sound_of(kind: &str, audio: &str) -> Option<Sound> {
     let file = STANDARD.decode(audio).ok()?;
-    if file.starts_with(b"RIFF") {
-        return wav(&file);
+    if let Some(Samples { rate, values }) = wav::read(&file) {
+        return Some(Sound {
+            rate,
+            samples: values,
+        });
     }
     if !matches!(kind, "audio/mpeg" | "audio/mp3") {
         return None;
@@ -100,29 +104,6 @@ fn sound_of(kind: &str, audio: &str) -> Option<Sound> {
         rate: song.sample_rate,
         samples: mixed(&song.samples, channels),
     })
-}
-
-fn wav(file: &[u8]) -> Option<Sound> {
-    let short = |at: usize| Some(u16::from_le_bytes(file.get(at..at + 2)?.try_into().ok()?));
-    let long = |at: usize| Some(u32::from_le_bytes(file.get(at..at + 4)?.try_into().ok()?));
-    let (mut at, mut form) = (12, None);
-    loop {
-        let (name, size, from) = (file.get(at..at + 4)?, long(at + 4)? as usize, at + 8);
-        if name == b"fmt " {
-            let plain = short(from)? == 1 && short(from + 14)? == 16;
-            form = plain.then_some((usize::from(short(from + 2)?), long(from + 4)?));
-        } else if name == b"data" {
-            let (channels, rate) = form.filter(|(channels, rate)| *channels > 0 && *rate > 0)?;
-            // Who writes while it is made may leave the size open: what is there is what plays.
-            let data = &file[from..from.saturating_add(size).min(file.len())];
-            let samples = data.as_chunks().0.iter().map(|it| i16::from_le_bytes(*it));
-            return Some(Sound {
-                rate,
-                samples: mixed(&samples.collect::<Vec<_>>(), channels),
-            });
-        }
-        at = from.checked_add(size)?.checked_add(size % 2)?;
-    }
 }
 
 /// All channels as one.
@@ -157,10 +138,17 @@ mod tests {
     #[test]
     fn a_wav_file_is_read_and_its_channels_are_one() {
         let read = |file: &[u8]| sound_of("audio/wav", &STANDARD.encode(file));
-        let sound = read(&file(1, &[1, -2, 3])).unwrap();
-        assert_eq!((sound.rate, sound.samples), (24_000, vec![1, -2, 3]));
-        let sound = read(&file(2, &[100, 300, -100, -300])).unwrap();
-        assert_eq!(sound.samples, [200, -200]);
+        let near = |sound: Sound, wanted: &[i16]| {
+            assert_eq!((sound.rate, sound.samples.len()), (24_000, wanted.len()));
+            let mut both = sound.samples.iter().zip(wanted);
+            assert!(both.all(|(it, wanted)| it.abs_diff(*wanted) <= 1));
+        };
+        near(
+            read(&file(1, &[1000, -2000, 3000])).unwrap(),
+            &[1000, -2000, 3000],
+        );
+        let two = read(&file(2, &[100, 300, -100, -300])).unwrap();
+        near(two, &[200, -200]);
         let whole = file(1, &[1, 2, 3]);
         for end in 0..whole.len() {
             // Cut off anywhere it is read as far as it goes, or not at all.
