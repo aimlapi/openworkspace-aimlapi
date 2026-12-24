@@ -160,7 +160,6 @@ pub fn tones(hertz: &[f32], loud: f32, start: u32) -> AudioFrame<'static> {
         samples_per_channel: long,
     }
 }
-#[cfg(any(test, feature = "testing"))]
 pub fn source() -> NativeAudioSource {
     NativeAudioSource::new(AudioSourceOptions::default(), RATE, 1, 0)
 }
