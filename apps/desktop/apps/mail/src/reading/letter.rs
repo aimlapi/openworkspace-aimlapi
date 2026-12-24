@@ -6,6 +6,7 @@ use crate::body::{
     draw::{self, Pictures, Shown},
 };
 use crate::known::{Attachment, Message};
+use crate::reading::paragraphs::{Paragraph, paragraphs};
 use gpui::{
     App, Context, Div, EventEmitter, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
@@ -47,6 +48,8 @@ pub struct Letter {
     laid: Option<Result<Rc<Body>, TooComplex>>,
     /// What is shown where the layout cannot be, and of a message that is plain text.
     plain: Rc<Body>,
+    /// What of a message can be added to a project. An attached one has none.
+    pub paragraphs: Rc<[Paragraph]>,
     pictures: Pictures,
     remote: Remote,
     quoted: bool,
@@ -63,6 +66,7 @@ impl Letter {
         };
         let remote = message.remote.unwrap_or(0);
         let mut this = Self::new(source, message.html.clone(), message.text.clone(), remote);
+        this.paragraphs = paragraphs(&message.text, message.html.as_deref()).into();
         // The files of the workspace stand under the letter as cards: their links at its end say nothing more.
         let links: Vec<&str> = message
             .cards
@@ -91,6 +95,7 @@ impl Letter {
             source,
             laid,
             plain: Rc::new(plain),
+            paragraphs: Rc::default(),
             html,
             text,
             pictures: Pictures::default(),

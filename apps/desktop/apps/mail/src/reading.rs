@@ -2,10 +2,12 @@
 //! done with all of it.
 
 pub mod delivery;
+mod evidence;
 pub mod files;
 mod invite;
 pub mod letter;
 mod message;
+mod paragraphs;
 
 use crate::known::{Mailbox, Message, Thread};
 use crate::{

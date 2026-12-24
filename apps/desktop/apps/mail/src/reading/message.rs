@@ -238,6 +238,7 @@ impl Reading {
         let acts = row()
             .flex_none()
             .child(star.named(format!("open star {at}")))
+            .children(self.draw_offer(at, message, cx))
             .children((sends == Some(true)).then(|| {
                 // A draft is written on, not answered.
                 let (name, icon, text, start) = if draft {

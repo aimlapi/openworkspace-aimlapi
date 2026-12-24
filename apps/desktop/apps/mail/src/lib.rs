@@ -30,7 +30,9 @@ use ows_api::mail::{
     MessageSearch, MessageSearchInput, StatusGet, StatusGetInput, StatusGetOutput,
 };
 use ows_ui::{
-    CallError, Calls, Entry, Loaded, Page, Route, When, Words, Workspace, page,
+    CallError, Calls, Entry, Loaded, News, Page, Route, When, Words, Workspace,
+    collect::ask_collects,
+    page,
     parts::{column, row, toast},
 };
 use pages::{Key, Pages};
@@ -122,6 +124,8 @@ pub struct Mail {
     sending: Option<outbox::Sending>,
     /// Drafts that are on their way out: until then they are still among the drafts, and not shown.
     held: HashSet<String>,
+    /// Whether the person has a project that takes a paragraph of a mail.
+    collects: bool,
     /// Where a link led before the mailboxes were known.
     asked: Option<Route>,
     syncing: bool,
@@ -153,6 +157,13 @@ impl Mail {
                 }
             }),
             cx.follow(&["mail."], |this, cx| this.refresh(cx)),
+            // The first project may come later than Mail, and so may the line.
+            cx.follow(&["projects."], Self::ask_collects),
+            cx.subscribe(&Workspace::hub(cx), |this, _, news, cx| {
+                if matches!(news, News::Online(true)) {
+                    this.ask_collects(cx);
+                }
+            }),
         ];
         let mut this = Self {
             status: Loaded::Waiting,
@@ -173,6 +184,7 @@ impl Mail {
             panel: None,
             sending: None,
             held: HashSet::new(),
+            collects: false,
             asked: None,
             syncing: false,
             scroll: UniformListScrollHandle::new(),
@@ -182,6 +194,7 @@ impl Mail {
             _subscriptions: subscriptions,
         };
         this.read(window, cx);
+        this.ask_collects(cx);
         compose::draw::keys(cx);
         this.keep_watched(cx);
         this.ask_after_kept(cx);
@@ -203,6 +216,15 @@ impl Mail {
                 });
             });
         });
+    }
+
+    fn ask_collects(&mut self, cx: &mut Context<Self>) {
+        if !self.collects {
+            ask_collects(cx, |this, collects, cx| {
+                this.collects = collects;
+                cx.notify();
+            });
+        }
     }
 
     /// Opens the mailbox that was open last, once the mailboxes are known, or where the link leads that waited.

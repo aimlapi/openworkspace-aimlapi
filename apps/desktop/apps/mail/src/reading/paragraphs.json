@@ -1,0 +1,348 @@
+[
+ {
+  "text": "Hello,\n\nthe crane comes at ten.\nPlease be there.\n \t\n\n  Ada  \n",
+  "paragraphs": [
+   [
+    "text/plain",
+    0,
+    "Hello,"
+   ],
+   [
+    "text/plain",
+    8,
+    "the crane comes at ten.\nPlease be there."
+   ],
+   [
+    "text/plain",
+    55,
+    "Ada"
+   ]
+  ]
+ },
+ {
+  "text": "One line\r\nand another\r\n",
+  "paragraphs": [
+   [
+    "text/plain",
+    0,
+    "One line"
+   ],
+   [
+    "text/plain",
+    9,
+    "and another"
+   ]
+  ]
+ },
+ {
+  "text": "\n\n first\n\nsecond \ud83c\udfd7\ufe0f\n\nthird",
+  "paragraphs": [
+   [
+    "text/plain",
+    3,
+    "first"
+   ],
+   [
+    "text/plain",
+    10,
+    "second \ud83c\udfd7\ufe0f"
+   ],
+   [
+    "text/plain",
+    22,
+    "third"
+   ]
+  ]
+ },
+ {
+  "text": "The crane comes.",
+  "html": "<html><head><title>No</title><style>p{color:red}</style></head><body><p>Hello&nbsp;Ada,</p>\n<p>the   crane <b>comes</b> at ten &amp; leaves.</p><div>\ud83c\udfd7 Bye<br>Grace</div></body></html>",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "Hello Ada,"
+   ],
+   [
+    "text/html",
+    12,
+    "the   crane comes at ten & leaves."
+   ],
+   [
+    "text/html",
+    47,
+    "\ud83c\udfd7 Bye"
+   ],
+   [
+    "text/html",
+    54,
+    "Grace"
+   ],
+   [
+    "text/plain",
+    0,
+    "The crane comes."
+   ]
+  ]
+ },
+ {
+  "text": "Same\n\nOnly here",
+  "html": "<p>Same</p><p>Other</p>",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "Same"
+   ],
+   [
+    "text/html",
+    5,
+    "Other"
+   ],
+   [
+    "text/plain",
+    6,
+    "Only here"
+   ]
+  ]
+ },
+ {
+  "html": "<!-- hidden --><p title='a > b'>1 < 2 and 3&#62;2 &#x1F600; &unknown; &</p><script>if (a<b) x()</script ><ul><li>one</li><li>two</li></ul><br/><br/><br/><br/>end",
+  "text": "",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "1 < 2 and 3>2 \ud83d\ude00 &unknown; &"
+   ],
+   [
+    "text/html",
+    29,
+    "one"
+   ],
+   [
+    "text/html",
+    33,
+    "two"
+   ],
+   [
+    "text/html",
+    38,
+    "end"
+   ]
+  ]
+ },
+ {
+  "html": "<P>Upper</P><STYLE>.a{}</STYLE>after<style/>kept<foo <b>bold</b>",
+  "text": "",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "Upper"
+   ],
+   [
+    "text/html",
+    6,
+    "afterkept<foo bold"
+   ]
+  ]
+ },
+ {
+  "html": "before<!-- never ends <p>lost</p>",
+  "text": "",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "before"
+   ]
+  ]
+ },
+ {
+  "html": "a <p",
+  "text": "",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "a"
+   ]
+  ]
+ },
+ {
+  "html": "\ufeff<table><tr><td>x</td><td>y</td></tr><tr><td>\u4f60\u597d</td></tr></table>\r\n<h1>T</h1>  tail  ",
+  "text": "\r\rold\r\rmac",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "xy"
+   ],
+   [
+    "text/html",
+    3,
+    "\u4f60\u597d"
+   ],
+   [
+    "text/html",
+    7,
+    "T"
+   ],
+   [
+    "text/html",
+    11,
+    "tail"
+   ],
+   [
+    "text/plain",
+    2,
+    "old"
+   ],
+   [
+    "text/plain",
+    7,
+    "mac"
+   ]
+  ]
+ },
+ {
+  "text": "  \n \n",
+  "paragraphs": []
+ },
+ {
+  "text": "a\n\n\n   \nb\n\n",
+  "paragraphs": [
+   [
+    "text/plain",
+    0,
+    "a"
+   ],
+   [
+    "text/plain",
+    8,
+    "b"
+   ]
+  ]
+ },
+ {
+  "text": "x\n \ny\nz\n",
+  "paragraphs": [
+   [
+    "text/plain",
+    0,
+    "x"
+   ],
+   [
+    "text/plain",
+    4,
+    "y\nz"
+   ]
+  ]
+ },
+ {
+  "text": "\u3000\n\n\u00a0one\u00a0\n\n\u200b",
+  "paragraphs": [
+   [
+    "text/plain",
+    4,
+    "one"
+   ],
+   [
+    "text/plain",
+    10,
+    "\u200b"
+   ]
+  ]
+ },
+ {
+  "html": "<!DOCTYPE html>\n<body>\n<h2 class=\"a\">Head\n line</h2 ><p\nid=x>&amp;lt; &#0; &#x110000; &copy;; a&b;c</p></body",
+  "text": "",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "Head"
+   ],
+   [
+    "text/html",
+    6,
+    "line"
+   ],
+   [
+    "text/html",
+    11,
+    "&lt; &#0; &#x110000; &copy;; a&b;c"
+   ]
+  ]
+ },
+ {
+  "html": "<div>\u00a0<br>\u00a0one<br/>two <a href='x'>three</a><!-- a --><td>four</td></div><title/>five<head>gone</head x></head>six",
+  "text": "one",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "one"
+   ],
+   [
+    "text/html",
+    4,
+    "two threefour"
+   ],
+   [
+    "text/html",
+    18,
+    "fivesix"
+   ]
+  ]
+ },
+ {
+  "html": "<p>He said \"no<br>and 'left</p><p>\ud83d\ude00\ud83d\ude00 after</p>&NBSP;&#X41;",
+  "text": "",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "He said \"no"
+   ],
+   [
+    "text/html",
+    12,
+    "and 'left"
+   ],
+   [
+    "text/html",
+    22,
+    "\ud83d\ude00\ud83d\ude00 after"
+   ],
+   [
+    "text/html",
+    34,
+    "A"
+   ]
+  ]
+ },
+ {
+  "html": "<p>\u3000\u3000\u540a\u8f66\u5341\u70b9\u5230\u3002</p>",
+  "text": "",
+  "paragraphs": [
+   [
+    "text/html",
+    0,
+    "\u540a\u8f66\u5341\u70b9\u5230\u3002"
+   ]
+  ]
+ },
+ {
+  "html": "<p title=\"never closed>lost</p>",
+  "text": "kept",
+  "paragraphs": [
+   [
+    "text/plain",
+    0,
+    "kept"
+   ]
+  ]
+ }
+]

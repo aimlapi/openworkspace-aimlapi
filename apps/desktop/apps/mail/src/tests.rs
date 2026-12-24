@@ -27,6 +27,7 @@ fn every_text_is_there_and_used() {
             include_str!("outbox.rs"),
             include_str!("reading.rs"),
             include_str!("reading/delivery.rs"),
+            include_str!("reading/evidence.rs"),
             include_str!("reading/files.rs"),
             include_str!("reading/invite.rs"),
             include_str!("reading/letter.rs"),
