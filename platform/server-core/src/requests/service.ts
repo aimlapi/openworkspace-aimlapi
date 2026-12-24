@@ -186,7 +186,8 @@ export interface Requests {
   /** Which of these requests came from this person's own agent, for notifications kept before the sender was recorded. */
   fromPersonalAgent(workspace: string, person: string, agent: string, ids: string[]): Promise<string[]>;
   get(context: ExecutionContext, id: string): Promise<WorkspaceRequest>;
-  list(context: ExecutionContext, input: { role?: "asker" | "decider" | "decided"; inPlace?: boolean; states?: RequestState[]; limit?: number }): Promise<WorkspaceRequest[]>;
+  /** `except` leaves out requests for these capabilities before the limit, for a caller that lists them in its own form. */
+  list(context: ExecutionContext, input: { role?: "asker" | "decider" | "decided"; inPlace?: boolean; states?: RequestState[]; except?: string[]; limit?: number }): Promise<WorkspaceRequest[]>;
   decide(context: ExecutionContext, id: string, decision: "approve" | "decline", reason?: string): Promise<WorkspaceRequest>;
   cancel(context: ExecutionContext, id: string): Promise<WorkspaceRequest>;
   /**
@@ -751,7 +752,8 @@ export function createRequests(options: RequestsOptions): Requests {
       for (let count = limit; ; count *= 4) {
         const found = await read(count);
         // Separate source-only reviews before applying the limit so they cannot crowd out permissions.
-        const seen = found.filter(request => Boolean(inPlaceReview(request)) === !!input.inPlace && sees(request, keys, context));
+        const seen = found.filter(request => Boolean(inPlaceReview(request)) === !!input.inPlace && sees(request, keys, context)
+          && !(request.capability && input.except?.includes(request.capability)));
         alone = seen.some((request) => ownAsking(request, context)) && await aloneIn(context.workspace);
         // What waits for someone else's decision is not listed as the caller's to decide, though they are of its stage.
         const visibleReviews = await Promise.all(seen.map(async request => await canReadReview(request, context) ? request : undefined));
