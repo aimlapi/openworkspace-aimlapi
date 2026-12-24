@@ -24,6 +24,20 @@ pub fn todo_color() -> Hsla {
     color("#4285f4")
 }
 
+/// The full color under white letters, for the one event whose card is open: a bright one is as much darker as they need.
+pub fn full(color: Hsla) -> Tone {
+    let ink = gpui::white();
+    let steps = (0..=20).map(|step| over(gpui::black(), step as f32 / 20., color));
+    let mut steps = steps.into_iter();
+    let ground = steps.find(|ground| contrast(ink, *ground) >= READ);
+    let ground = ground.unwrap_or(gpui::black());
+    Tone {
+        bar: ground,
+        ground,
+        ink,
+    }
+}
+
 /// The tone of a color. What is `past` stands back.
 pub fn tone(color: Hsla, past: bool, cx: &App) -> Tone {
     mixed(color, past, cx.paint().surface, cx.global::<Look>().dark)
@@ -32,9 +46,9 @@ pub fn tone(color: Hsla, past: bool, cx: &App) -> Tone {
 fn mixed(color: Hsla, past: bool, surface: Hsla, dark: bool) -> Tone {
     let share = match (dark, past) {
         (false, false) => 0.16,
-        (false, true) => 0.08,
+        (false, true) => 0.11,
         (true, false) => 0.3,
-        (true, true) => 0.16,
+        (true, true) => 0.2,
     };
     let ground = over(color, share, surface);
     let to = if dark { gpui::white() } else { gpui::black() };
@@ -46,7 +60,7 @@ fn mixed(color: Hsla, past: bool, surface: Hsla, dark: bool) -> Tone {
         .unwrap_or(to);
     Tone {
         bar: if past {
-            over(color, 0.55, surface)
+            over(color, 0.7, surface)
         } else {
             color
         },
@@ -92,6 +106,15 @@ mod tests {
                     assert!(read >= 4.5, "{color:?} {dark} {past}: {read}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn an_open_event_can_be_read_on_its_full_color() {
+        for hex in COLORS {
+            let tone = full(color(hex));
+            let read = contrast(tone.ink, tone.ground);
+            assert!(read >= 4.5, "{hex}: {read}");
         }
     }
 

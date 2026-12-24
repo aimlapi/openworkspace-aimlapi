@@ -10,11 +10,10 @@ use crate::{
 };
 use gpui::{
     AnyElement, Bounds, Context, Div, FontWeight, MouseButton, MouseDownEvent, Pixels, Role,
-    SharedString, Stateful, canvas, div, linear_color_stop, linear_gradient, prelude::*, px,
-    relative,
+    SharedString, Stateful, canvas, div, prelude::*, px, relative,
 };
 use gpui_component::scroll::ScrollableElement;
-use jiff::Timestamp;
+use jiff::{Timestamp, civil::Date};
 use ows_ui::{
     Named, Paints, When, Words,
     parts::{column, row, symbol},
@@ -28,7 +27,7 @@ pub(crate) const HOUR: f32 = 48.;
 const GUTTER: f32 = 60.;
 /// The height of a bar above the hours, with the space under it.
 const BAR: f32 = 24.;
-/// How many bars are seen at once.
+/// How many bars are seen at once. Where there are more, the last place says how many.
 const MOST: usize = 6;
 /// The height of the label of what is due at a time.
 const LABEL: f32 = 20.;
@@ -271,6 +270,13 @@ impl Calendar {
             );
         }
         let mut rows = vec![0; self.drawn.days.len()];
+        // In which row each thing of each day is, to tell how many are out of sight.
+        let mut taken: Vec<Vec<usize>> = vec![vec![]; rows.len()];
+        for bar in &self.drawn.laid.bars {
+            for day in taken.iter_mut().skip(bar.first).take(bar.span) {
+                day.push(bar.lane);
+            }
+        }
         for mark in self.drawn.due.iter().filter(|mark| mark.minutes.is_none()) {
             // A due date moves by whole days alone.
             let id = self.todos[mark.todo].id.clone();
@@ -278,6 +284,7 @@ impl Calendar {
             let day = (mark.day as i32 + shift).clamp(0, rows.len() as i32 - 1) as usize;
             let lane = lanes + ghosts + rows[day];
             rows[day] += 1;
+            taken[day].push(lane);
             parts.push(
                 place(day, 1, lane)
                     .child(self.draw_due(mark.todo, cx))
@@ -295,18 +302,25 @@ impl Calendar {
                 .bg(paint.divider_soft)
         });
         let height = all.max(1) as f32 * BAR + 4.;
-        // What does not fit is under the lower edge, where the last bar fades until it is scrolled to.
+        // What does not fit is under the lower edge. On the days that have some of it, the last place says how much,
+        // and leads there.
         let left = -self.long.offset().y < self.long.max_offset().y - px(1.);
+        let seen = (-f32::from(self.long.offset().y) / BAR).round() as usize + MOST;
         let more = (all > MOST && left).then(|| {
-            let from = linear_color_stop(paint.surface.opacity(0.), 0.);
-            let to = linear_color_stop(paint.surface, 1.);
-            div()
+            let days = taken.iter().zip(&self.drawn.days).map(|(day, date)| {
+                let hidden = day.iter().any(|lane| *lane >= seen);
+                let count = day.iter().filter(|lane| **lane + 1 >= seen).count();
+                let more = hidden.then(|| self.draw_rest(*date, count, cx));
+                div().flex_1().min_w_0().h_full().children(more)
+            });
+            let days: Vec<_> = days.collect();
+            row()
                 .absolute()
                 .bottom_0()
                 .left_0()
                 .w_full()
                 .h(px(BAR))
-                .bg(linear_gradient(180., from, to))
+                .children(days)
         });
         row()
             .flex_none()
@@ -355,6 +369,38 @@ impl Calendar {
                     )
                     .children(more),
             )
+    }
+
+    /// How many things of a day are out of sight under the others that last all day.
+    fn draw_rest(&self, day: Date, count: usize, cx: &mut Context<Self>) -> impl IntoElement {
+        let paint = cx.paint();
+        let more = cx.text_with("calendar.more", &[("count", count.into())]);
+        let words = row()
+            .id(SharedString::from(format!("rest {day}")))
+            .role(Role::Button)
+            .aria_label(more.clone())
+            .relative()
+            .h(px(BAR - 2.))
+            .px(px(6.))
+            .rounded(px(4.))
+            .cursor_pointer()
+            .text_size(px(12.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(paint.on_surface_variant)
+            .hover(|more| more.bg(paint.state_hover))
+            .child(more)
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.long.scroll_to_bottom();
+                cx.notify();
+            }))
+            .named(format!("rest {day}"));
+        div()
+            .size_full()
+            .pl(px(2.))
+            .pr(px(6.))
+            .bg(paint.surface)
+            .child(words)
     }
 
     fn draw_ghost_bar(&self, cx: &Context<Self>) -> Div {

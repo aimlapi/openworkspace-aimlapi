@@ -6,7 +6,7 @@ use crate::{
     drag::Held,
     layout::Block,
     model::{color, title_of},
-    tones::{Tone, todo_color, tone},
+    tones::{Tone, full, todo_color, tone},
 };
 use gpui::{
     ClickEvent, Context, Div, FontWeight, MouseButton, MouseDownEvent, Role, SharedString,
@@ -84,8 +84,15 @@ impl Calendar {
         let paint = cx.paint();
         let it = &self.all()[at].it;
         let marked = self.marked.as_ref() == Some(&it.id);
-        let (tone, answered) = (self.tone_of(at, cx), Answered::of(it));
-        let hollow = matches!(answered, Answered::Open | Answered::No);
+        let answered = Answered::of(it);
+        // The card stands beside its event, which shows whose it is.
+        let open = self.is_open(&it.id, cx);
+        let tone = if open {
+            full(color(&it.color))
+        } else {
+            self.tone_of(at, cx)
+        };
+        let hollow = !open && matches!(answered, Answered::Open | Answered::No);
         event
             .rounded(px(4.))
             .when(!marked, |event| {
@@ -95,14 +102,15 @@ impl Calendar {
                     .border_color(tone.bar)
             })
             .map(|event| match answered {
+                _ if open => event.bg(tone.ground).text_color(tone.ink),
                 Answered::Open => event.bg(paint.surface).text_color(paint.on_surface),
                 Answered::No => event.bg(paint.surface).text_color(paint.on_surface_variant),
                 _ => event.bg(tone.ground).text_color(tone.ink),
             })
-            .when(!hollow, |event| {
+            .when(!hollow && !open, |event| {
                 event.hover(|event| event.bg(over(tone.bar, 0.1, tone.ground)))
             })
-            .when(answered == Answered::Maybe, |event| {
+            .when(answered == Answered::Maybe && !open, |event| {
                 let hatch = pattern_slash(tone.bar.opacity(0.22), 3., 5.);
                 event.child(div().absolute().inset_0().bg(hatch))
             })

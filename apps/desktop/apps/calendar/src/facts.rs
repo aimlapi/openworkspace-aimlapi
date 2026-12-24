@@ -5,7 +5,7 @@ use crate::{
     details::{Details, Left},
     fields::{lead_text, reminder},
     model::{color, own_time_text, repeat_text, title_of, when_text},
-    times::{line, told},
+    times::{WORDS, line, told},
     words,
 };
 use gpui::{
@@ -42,7 +42,7 @@ pub fn draw_history(event: &Event, cx: &gpui::App) -> Option<Div> {
         let parts: Vec<_> = text.split(" \u{2013} ").map(part).collect();
         parts.join(" \u{2013} ")
     };
-    let rows: Vec<_> = changes
+    let lines: Vec<_> = changes
         .iter()
         .rev()
         .map(|change| {
@@ -61,20 +61,23 @@ pub fn draw_history(event: &Event, cx: &gpui::App) -> Option<Div> {
                 .flatten()
                 .map(|text| span(text));
             let moved = moved.collect::<Vec<_>>().join(" → ");
-            column()
-                .child(quiet(cx.text_with(id, &[("name", name.into())]), cx))
-                .children((!moved.is_empty()).then(|| quiet(moved, cx)))
-                .children(at.map(|at| quiet(clock.long(at.as_millisecond()), cx)))
+            let mut said = vec![cx.text_with(id, &[("name", name.into())]).to_string()];
+            said.extend(at.map(|at| clock.long(at.as_millisecond())));
+            said.extend((!moved.is_empty()).then_some(moved));
+            said.join(" · ")
         })
         .collect();
-    let head = div()
-        .font_weight(FontWeight::MEDIUM)
-        .child(cx.text("calendar.project.history"));
+    // It matters least of all that is told of an event: small words, one line for each change.
+    let head = cx.text("calendar.project.history");
+    let lines = match lines.as_slice() {
+        [only] => vec![format!("{head} · {only}")],
+        _ => std::iter::once(head.to_string()).chain(lines).collect(),
+    };
+    let lines = lines.into_iter().map(|line| quiet(line, cx));
     Some(
         column()
-            .gap(px(4.))
-            .child(head)
-            .children(rows)
+            .py(px(1.))
+            .children(lines)
             .relative()
             .named("history"),
     )
@@ -148,7 +151,7 @@ impl Details {
         let applied = it.applied.as_ref().filter(|applied| *applied != "exact");
         row()
             .items_start()
-            .gap(px(12.))
+            .gap(px(WORDS - 20.))
             .child(
                 row()
                     .h(px(28.))
@@ -292,13 +295,9 @@ impl Details {
                 )
                 .child(quiet(code.clone(), cx))
                 .child(
-                    tiny_icon_button(
-                        "copy-meeting",
-                        "content_copy",
-                        cx.text("calendar.schedule.copy"),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.copy_link(window, cx)))
-                    .named("copy-meeting"),
+                    tiny_icon_button("copy-meeting", "link", cx.text("calendar.schedule.copy"))
+                        .on_click(cx.listener(|this, _, window, cx| this.copy_link(window, cx)))
+                        .named("copy-meeting"),
                 ),
         };
         Some(line("videocam", body, cx))
@@ -477,6 +476,7 @@ impl Details {
             .children(files)
             .children(mail)
             .children(remind)
+            .child(self.draw_counts(cx))
             .children(history)
     }
 
@@ -507,10 +507,19 @@ impl Render for Details {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let body: AnyElement = match &self.event {
-            Loaded::Waiting => waiting_rows(3).into_any_element(),
+            Loaded::Waiting => column()
+                .gap(px(8.))
+                .child(waiting_rows(3))
+                .child(self.draw_counts(cx))
+                .into_any_element(),
             Loaded::Failed(error) => {
                 let again = cx.listener(|this, _, window, cx| this.retry(window, cx));
-                failed(error, again, cx).into_any_element()
+                let error = failed(error, again, cx);
+                column()
+                    .gap(px(8.))
+                    .child(error)
+                    .child(self.draw_counts(cx))
+                    .into_any_element()
             }
             Loaded::Ready(event) => {
                 let event = event.clone();
@@ -547,8 +556,7 @@ impl Render for Details {
                             .gap(px(8.))
                             .child(self.draw_head(cx).pb(px(4.)))
                             .children(self.draw_clash(cx))
-                            .child(body)
-                            .child(self.draw_counts(cx)),
+                            .child(body),
                     )
                     .vertical_scrollbar(&self.scroll),
             )

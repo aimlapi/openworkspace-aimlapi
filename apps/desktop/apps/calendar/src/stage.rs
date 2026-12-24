@@ -75,7 +75,7 @@ impl Full {
 }
 
 const DETAILS: f32 = 440.;
-const FORM: f32 = 520.;
+const FORM: f32 = 528.;
 const FINDING: f32 = 940.;
 
 impl Calendar {
@@ -98,6 +98,12 @@ impl Calendar {
             return (here, here);
         }
         (left + column * width, left + (column + 1.) * width)
+    }
+
+    /// Whether the card of an event is open.
+    pub(crate) fn is_open(&self, id: &str, cx: &App) -> bool {
+        let card = self.float.as_ref().map(|float| &float.body);
+        matches!(card, Some(Card::Details(details)) if details.read(cx).shown.it.id == id)
     }
 
     pub(crate) fn draw_float(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {

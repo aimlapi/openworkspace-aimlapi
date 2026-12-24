@@ -9,7 +9,9 @@ use crate::{
     overview::Small,
 };
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px};
-use gpui_component::{button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement};
+use gpui_component::{
+    Placement, button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
+};
 use ows_api::calendar::calendar_list::Calendar as Shared;
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
@@ -153,6 +155,7 @@ impl Calendar {
                                     cx,
                                 )
                                 .size(px(24.))
+                                .tooltip_placement(Placement::Bottom)
                                 .on_click(before)
                                 .named("small-before"),
                             )
@@ -164,6 +167,7 @@ impl Calendar {
                                     cx,
                                 )
                                 .size(px(24.))
+                                .tooltip_placement(Placement::Bottom)
                                 .on_click(after)
                                 .named("small-after"),
                             ),

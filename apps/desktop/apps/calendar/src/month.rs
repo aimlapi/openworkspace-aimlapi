@@ -321,8 +321,10 @@ impl Calendar {
         let ground = color(&one.it.color);
         let title = title_of(&one.it, cx);
         let time = cx.clock().time(one.placed.start.as_millisecond());
+        let open = self.is_open(&one.it.id, cx);
         self.pressable(at, cx)
             .size_full()
+            .when(open, |line| line.bg(paint.primary_container))
             .gap(px(5.))
             .px(px(5.))
             .rounded(px(4.))
