@@ -1,8 +1,8 @@
 //! What every walk needs: opening the app, scrolling to a control, and answering a dialog.
 
-use ows_client::{Address, Api, Client};
-use ows_shell::testing::tour;
-use ows_ui::{Language, tour::Tour};
+use ows_client::{Address, Api, Client, testing::Relay};
+use ows_shell::testing::{tour, tour_at};
+use ows_ui::{Language, Route, tour::Tour};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -24,6 +24,48 @@ pub fn begin(name: &str, look: &str, language: Language) -> Option<Tour> {
     tour.click("card projects");
     tour.wait("scope all");
     Some(tour)
+}
+/// Opens the client on a way to the workspace that the walk cuts and mends, at the card of the app.
+pub fn begin_on_a_line(name: &str, look: &str, language: Language) -> Option<(Tour, Relay)> {
+    let (address, cookie) = Tour::at()?;
+    let relay = Relay::to(address.strip_prefix("http://").expect("without encryption"));
+    let entries = vec![ows_projects::entry()];
+    let by_relay = relay.address.to_string();
+    let mut tour = tour_at(
+        &by_relay,
+        &cookie,
+        name,
+        look,
+        language,
+        (1360., 860.),
+        entries,
+    );
+    tour.wait("card projects");
+    Some((tour, relay))
+}
+pub fn cut(tour: &mut Tour, relay: &Relay) {
+    relay.cut();
+    tour.wait("offline");
+}
+/// Takes the picture of a place that got no answer, and presses its own button once the workspace is there again.
+pub fn again(tour: &mut Tour, relay: &Relay, shot: &str, shown: &str) {
+    tour.wait("retry");
+    settle(tour);
+    tour.shot(shot);
+    relay.mend();
+    // Several parts of a page may have got none, and each has its button.
+    for _ in 0..8 {
+        if !tour.sees("retry") {
+            break;
+        }
+        tour.click("retry");
+        settle(tour);
+    }
+    tour.wait_gone("retry");
+    tour.wait(shown);
+}
+pub fn go(tour: &mut Tour, route: Route) {
+    tour.update(|window, cx| ows_ui::open(route, window, cx));
 }
 pub fn settle(tour: &mut Tour) {
     tour.pass(Duration::from_millis(500));
