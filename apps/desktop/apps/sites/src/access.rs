@@ -399,7 +399,12 @@ impl Access {
                     .h(px(36.))
                     .gap(px(10.))
                     .child(face)
-                    .child(div().flex_1().truncate().child(ows_ui::cut::cut(name.clone())))
+                    .child(
+                        div()
+                            .flex_1()
+                            .truncate()
+                            .child(ows_ui::cut::cut(name.clone())),
+                    )
                     .child(self.draw_role(part, subject, role, &name, cx))
             })
             .collect();

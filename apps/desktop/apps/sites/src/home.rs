@@ -2,7 +2,7 @@
 
 use crate::{
     Sites, copy_link, cover, place,
-    start::{GAP, columns, strip},
+    start::{GAP, Grid, high},
 };
 use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, KeyDownEvent, ObjectFit, Pixels, Role,
@@ -33,11 +33,9 @@ const VIEWS: [(&str, &str); 3] = [("all", "web"), ("mine", "edit"), ("visible", 
 const STATES: [(&str, &str); 2] = [("published", "public"), ("draft", "draft")];
 /// The space beside what the page holds.
 pub const EDGE: f32 = 16.;
-/// The height of a line, and of a card with its picture: only those that are seen are drawn.
+/// The height of a line, and of what a card says under its picture: only those that are seen are drawn.
 const LINE: f32 = 64.;
-const PICTURE: f32 = 150.;
-const CARD: f32 = PICTURE + 78.;
-const NARROWEST: f32 = 226.;
+const FOOT: f32 = 68.;
 const TITLE: f32 = 40.;
 /// Under which name the client keeps whether sites stand in lines.
 pub const IN_LINES: &str = "sites in lines";
@@ -215,15 +213,15 @@ impl Sites {
                 .child(div().flex_1().min_h_0().child(state))
                 .into_any_element();
         }
-        let (many, card) = columns(width, NARROWEST, usize::MAX);
-        let rows = self.rows(sites.len(), starts, many);
+        let grid = Grid::of(width);
+        let rows = self.rows(sites.len(), starts, grid.cards);
         let heights: Rc<Vec<Size<Pixels>>> = Rc::new(
             rows.iter()
                 .map(|row| {
                     let height = match row {
-                        Row::Start => strip(width),
+                        Row::Start => grid.strip(),
                         Row::Title => TITLE,
-                        Row::Cards(_) => CARD + GAP,
+                        Row::Cards(_) => high(grid.card) + FOOT + GAP,
                         Row::Line(_) => LINE,
                     };
                     size(px(0.), px(height))
@@ -246,7 +244,7 @@ impl Sites {
                         Row::Cards(shown) => {
                             let cards: Vec<_> = sites[shown.clone()]
                                 .iter()
-                                .map(|site| this.draw_card(site, card, window, cx))
+                                .map(|site| this.draw_card(site, grid.card, window, cx))
                                 .collect();
                             row()
                                 .w_full()
@@ -345,20 +343,22 @@ impl Sites {
     ) -> AnyElement {
         let paint = cx.paint();
         let chosen = self.is_chosen(site, cx);
-        // The top of a site is what one knows it by: the picture is cut at its foot.
         let version = site.updated_at.unwrap_or_default() as i64;
         let sheet = match picture(&cover_of(&site.id, version), window, cx) {
-            Some(picture) => {
-                let picture = picture.w_full().h(px(width * 0.75)).rounded_t(px(7.));
-                div().size_full().child(picture)
-            }
-            None => cover::drawn(&site.id, &site.name, width),
+            Some(picture) => div().size_full().child(
+                picture
+                    .w(px(width - 2.))
+                    .h(px(high(width) - 2.))
+                    .rounded_t(px(7.))
+                    .object_fit(ObjectFit::Fill),
+            ),
+            None => cover::drawn(&site.id, &site.name, width - 2.),
         };
         let card = column()
             .id(SharedString::from(site.id.clone()))
             .flex_none()
             .w(px(width))
-            .h(px(CARD))
+            .h(px(high(width) + FOOT))
             .rounded(px(8.))
             .border_1()
             .border_color(if chosen {
@@ -380,7 +380,7 @@ impl Sites {
                 div()
                     .flex_none()
                     .w_full()
-                    .h(px(PICTURE))
+                    .h(px(high(width) - 1.))
                     .overflow_hidden()
                     .border_b_1()
                     .border_color(paint.divider_soft)
@@ -389,7 +389,7 @@ impl Sites {
             .child(
                 row()
                     .flex_1()
-                    .pl(px(12.))
+                    .pl(px(16.))
                     .pr(px(8.))
                     .gap(px(8.))
                     .child(self.draw_name(site, cx))

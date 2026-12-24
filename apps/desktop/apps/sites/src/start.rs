@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, Context, Div, FontWeight, Image, ImageFormat, IntoElement, ObjectFit, Role,
     SharedString, Stateful, Window, div, img, prelude::*, px,
 };
-use gpui_component::scroll::ScrollableElement;
+use gpui_component::{button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::sites::{ProjectCreate, ProjectCreateInput};
 use ows_ui::{
     Calls, Named, Paints, Route, Words,
@@ -13,25 +13,57 @@ use ows_ui::{
 };
 use std::sync::{Arc, LazyLock};
 
-/// How the templates stand beside each other: as many as fit into the width there is, at most a blank site and five.
+/// The space between what stands beside each other.
 pub const GAP: f32 = 16.;
-const MOST: usize = 6;
-const NARROWEST: f32 = 148.;
+/// The least room a template needs, and a card of a site.
+const TILE: f32 = 140.;
+const CARD: f32 = 226.;
 
-/// How many cards fit beside each other into a width, and how wide each is then.
-pub fn columns(width: f32, narrowest: f32, most: usize) -> (usize, f32) {
-    let many = (((width + GAP) / (narrowest + GAP)) as usize).clamp(1, most);
-    // Whole pixels: a hair too much would send the last card of a line to the next one.
-    let card = (width - GAP * (many - 1) as f32) / many as f32;
-    (many, card.floor())
+/// How the page is divided. The cards stand on the lines of the templates over them: each takes the room of two, or of
+/// one where that is enough.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grid {
+    pub tiles: usize,
+    pub tile: f32,
+    pub cards: usize,
+    pub card: f32,
 }
-/// How high the picture of a template is: the pictures are four to three.
-fn high(card: f32) -> f32 {
-    (card * 0.72).round()
+impl Grid {
+    pub fn of(width: f32) -> Self {
+        let fit = ((width + GAP) / (TILE + GAP)) as usize;
+        let tiles = (fit / 2 * 2).clamp(2, 8);
+        // Half pixels are what a screen can draw: the lines of the cards and of the templates stay the same.
+        let tile = ((width - GAP * (tiles - 1) as f32) * 2. / tiles as f32).floor() / 2.;
+        let (cards, card) = if tile < CARD {
+            (tiles / 2, tile * 2. + GAP)
+        } else {
+            (tiles, tile)
+        };
+        Self {
+            tiles,
+            tile,
+            cards,
+            card,
+        }
+    }
+    /// The height of the strip over the sites.
+    pub fn strip(&self) -> f32 {
+        16. + 28. + 12. + high(self.tile) + 46. + 12.
+    }
 }
-/// The height of the strip over the sites.
-pub fn strip(width: f32) -> f32 {
-    16. + 28. + 12. + high(columns(width, NARROWEST, MOST).1) + 46. + 12.
+/// How high a frame of this width is. All pictures are four to three and are shown whole, inside a line of one pixel.
+pub fn high(width: f32) -> f32 {
+    (width - 2.) * 0.75 + 2.
+}
+/// Templates one beside the other, and the next ones under them.
+fn lines(tiles: usize, mut cards: Vec<AnyElement>) -> Div {
+    let mut lines = column().gap(px(GAP));
+    while !cards.is_empty() {
+        let rest = cards.split_off(tiles.min(cards.len()));
+        lines = lines.child(row().items_start().gap(px(GAP)).children(cards));
+        cards = rest;
+    }
+    lines
 }
 
 /// A template's id, its category and its picture. The names are the client's texts.
@@ -108,14 +140,14 @@ impl Sites {
 
     /// A blank site and the first templates, over the person's own sites.
     pub(crate) fn draw_start(&self, width: f32, cx: &mut Context<Self>) -> Div {
-        let (many, card) = columns(width, NARROWEST, MOST);
-        let first = TEMPLATES.iter().take(many - 1);
+        let grid = Grid::of(width);
+        let first = TEMPLATES.iter().take(grid.tiles - 1);
         let cards: Vec<_> = first
-            .map(|template| self.draw_template(template, card, cx))
+            .map(|template| self.draw_template(template, grid.tile, cx))
             .collect();
         column()
             .w_full()
-            .h(px(strip(width)))
+            .h(px(grid.strip()))
             .pt(px(16.))
             .gap(px(12.))
             .child(self.draw_start_head(cx))
@@ -123,18 +155,18 @@ impl Sites {
                 row()
                     .items_start()
                     .gap(px(GAP))
-                    .child(self.draw_blank(card, cx))
+                    .child(self.draw_blank(grid.tile, cx))
                     .children(cards),
             )
     }
 
     /// A blank site and every template, over the whole page.
     pub(crate) fn draw_gallery(&self, width: f32, cx: &mut Context<Self>) -> AnyElement {
-        let (_, card) = columns(width, NARROWEST, MOST);
-        let cards: Vec<_> = TEMPLATES
-            .iter()
-            .map(|template| self.draw_template(template, card, cx))
-            .collect();
+        let grid = Grid::of(width);
+        let mut cards = vec![self.draw_blank(grid.tile, cx)];
+        for template in TEMPLATES.iter() {
+            cards.push(self.draw_template(template, grid.tile, cx));
+        }
         column()
             .size_full()
             .overflow_y_scrollbar()
@@ -145,14 +177,7 @@ impl Sites {
                     .pb(px(32.))
                     .gap(px(12.))
                     .child(self.draw_start_head(cx))
-                    .child(
-                        row()
-                            .items_start()
-                            .flex_wrap()
-                            .gap(px(GAP))
-                            .child(self.draw_blank(card, cx))
-                            .children(cards),
-                    ),
+                    .child(lines(grid.tiles, cards)),
             )
             .into_any_element()
     }
@@ -173,6 +198,8 @@ impl Sites {
         };
         row()
             .h(px(28.))
+            // The last word ends where the templates do.
+            .mr(px(-10.))
             .gap(px(8.))
             .child(
                 div()
@@ -184,8 +211,9 @@ impl Sites {
             )
             .child(
                 small_button("gallery")
-                    .icon(symbol(icon).size(px(16.)))
+                    .ghost()
                     .label(cx.text(text))
+                    .child(symbol(icon).size(px(16.)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.whole_gallery = !this.whole_gallery;
                         cx.notify();
@@ -217,11 +245,12 @@ impl Sites {
         let id = *id;
         let name = cx.text(&format!("sites.template.{id}"));
         let category = cx.text(&format!("sites.category.{category}"));
-        // What overflows is cut off straight: the picture has the round corners itself.
+        // What overflows is cut off straight: the picture has the round corners itself, and just the size of its frame.
         let picture = img(picture.clone())
-            .size_full()
+            .w(px(width - 2.))
+            .h(px(high(width) - 2.))
             .rounded(px(7.))
-            .object_fit(ObjectFit::Cover);
+            .object_fit(ObjectFit::Fill);
         let sheet = div().size_full().child(picture);
         card(id, sheet, (name.clone(), category), width, cx)
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -268,7 +297,6 @@ fn card(
             column()
                 .h(px(46.))
                 .pt(px(6.))
-                .px(px(2.))
                 .child(
                     div()
                         .truncate()
@@ -285,6 +313,17 @@ fn card(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cards_stand_on_the_lines_of_the_templates() {
+        let grid = Grid::of(1074.);
+        assert_eq!((grid.tiles, grid.cards), (6, 3));
+        assert_eq!(grid.card, grid.tile * 2. + GAP);
+        // Where there is much room a card is as wide as a template, and a page is never without either.
+        let wide = Grid::of(2200.);
+        assert_eq!((wide.tiles, wide.cards, wide.card), (8, 8, wide.tile));
+        assert_eq!((Grid::of(400.).tiles, Grid::of(60.).cards), (2, 1));
+    }
 
     #[test]
     fn templates_are_the_pages() {
