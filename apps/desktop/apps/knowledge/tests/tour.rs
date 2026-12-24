@@ -37,16 +37,17 @@ fn begin(
     language: Language,
     (app, id): (&'static str, &'static str),
 ) -> Option<Tour> {
-    let routes: &[&str] = if app == "agent" {
-        &["agent"]
+    // The card about people stands in a page that scrolls. Alone it needs the room for all that somebody made.
+    let (routes, height): (&[&str], f32) = if app == "agent" {
+        (&["agent"], 3200.)
     } else {
-        &["copilot"]
+        (&["copilot"], 800.)
     };
     let mut tour = tour(
         name,
         look,
         language,
-        (1280., 800.),
+        (1280., height),
         vec![part(app, id, routes)],
     )?;
     tour.update(|window, cx| open(Route::of([app, id]), window, cx));
