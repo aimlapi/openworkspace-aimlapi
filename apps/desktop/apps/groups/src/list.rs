@@ -173,7 +173,26 @@ impl List {
                 } else {
                     paint.on_surface_variant
                 };
+                // The star stands by the name and comes when the name is pointed at: alone in the middle of the line, it
+                // would take the click that means the group.
+                let cell = SharedString::from(format!("name-{}", group.id));
+                let star = icon_button(id, icon, cx.text("groups.favorite"))
+                    .text_color(ink)
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        star(vec![starred.clone()], window, cx);
+                    });
+                let star = div()
+                    .relative()
+                    .flex_none()
+                    .when(!favorite, |star| {
+                        star.opacity(0.)
+                            .group_hover(cell.clone(), |star| star.opacity(1.))
+                    })
+                    .child(star)
+                    .named(format!("star {}", group.name));
                 row()
+                    .group(cell)
                     .w_full()
                     .min_w_0()
                     .gap(px(12.))
@@ -184,16 +203,7 @@ impl List {
                             .size(px(14.))
                             .text_color(paint.on_surface_variant)
                     }))
-                    .child(div().flex_1())
-                    .child(
-                        icon_button(id, icon, cx.text("groups.favorite"))
-                            .text_color(ink)
-                            .on_click(move |_, window, cx| {
-                                cx.stop_propagation();
-                                star(vec![starred.clone()], window, cx);
-                            })
-                            .named(format!("star {}", group.name)),
-                    )
+                    .child(star)
                     .into_any_element()
             })
             .column(
