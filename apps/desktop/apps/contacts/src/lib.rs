@@ -7,6 +7,7 @@ mod editor;
 mod exchange;
 mod facts;
 mod known;
+mod lines;
 mod others;
 mod side;
 mod table;
@@ -18,7 +19,10 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, Render, Subscription, UniformListScrollHandle,
     Window, prelude::*,
 };
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::{
+    VirtualListScrollHandle,
+    input::{InputEvent, InputState},
+};
 use ows_api::contacts::{
     ContactDuplicatesAll, ContactDuplicatesAllInput, ContactList, ContactListInput,
     ContactListOutput, DirectoryList, DirectoryListInput, ExternalList, ExternalListInput,
@@ -106,6 +110,8 @@ pub struct Contacts {
     editor: Option<Entity<Editor>>,
     looks: table::Looks,
     scroll: UniformListScrollHandle,
+    /// Where the person's own contacts are scrolled to. Their lines are not all of one height.
+    lines: VirtualListScrollHandle,
     /// Raised whenever something else is asked for, so that an answer that comes late is left alone.
     turn: usize,
     /// Whether the person has a number to call others from.
@@ -116,12 +122,15 @@ pub struct Contacts {
 
 impl Contacts {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (filter, find) = (cx.text("contacts.search"), cx.text("contacts.lookup"));
+        let (filter, find) = (cx.text("contacts.search"), cx.text("contacts.findAnyone"));
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(filter));
         let lookup = cx.new(|cx| {
             let kinds = ["person", "group", "label"];
             let sources = ["directory", "contact", "other", "external", "label"];
-            People::new(find, window, cx).finds(&kinds, &sources).one()
+            People::new(find, window, cx)
+                .finds(&kinds, &sources)
+                .one()
+                .inline()
         });
         let subscriptions = vec![
             cx.subscribe(&search, |this, search, event, cx| {
@@ -166,6 +175,7 @@ impl Contacts {
             editor: None,
             looks: looks.unwrap_or_default(),
             scroll: UniformListScrollHandle::new(),
+            lines: VirtualListScrollHandle::new(),
             turn: 0,
             telephone: false,
             reading_more: false,
@@ -436,15 +446,26 @@ impl Contacts {
                 // A place is shown whole: what narrowed it before is forgotten.
                 (this.department, this.group) = (None, None);
                 this.show_with(place.clone(), String::new(), cx);
+                this.say_what_is_searched(window, cx);
             },
             window,
             cx,
         );
     }
+    /// The field over a list narrows that list: its hint says which. Anybody at all is found on the left.
+    fn say_what_is_searched(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let hint = match self.place {
+            Place::Mine => cx.text("contacts.search"),
+            _ => cx.text_with("contacts.searchIn", &[("place", self.title(cx).0.into())]),
+        };
+        self.search
+            .update(cx, |search, cx| search.set_placeholder(hint, window, cx));
+    }
     fn show_with(&mut self, place: Place, query: String, cx: &mut Context<Self>) {
         if self.place != place || self.query != query {
             self.chosen.clear();
             self.scroll.scroll_to_item(0, gpui::ScrollStrategy::Top);
+            self.lines.scroll_to_item(0, gpui::ScrollStrategy::Top);
             match place {
                 Place::Mine | Place::Label(_) => self.book = Loaded::Waiting,
                 Place::Frequent => self.frequent = Loaded::Waiting,
@@ -555,7 +576,7 @@ impl Render for Contacts {
                     cx.notify();
                 }
             }))
-            .child(self.draw_side(cx))
+            .child(self.draw_side(window, cx))
             .child(column().flex_1().min_w_0().child(content))
     }
 }
@@ -575,11 +596,20 @@ mod tests {
                 include_str!("editor.rs"),
                 include_str!("editor/form.rs"),
                 include_str!("exchange.rs"),
+                include_str!("facts.rs"),
+                include_str!("lines.rs"),
                 include_str!("others.rs"),
                 include_str!("side.rs"),
                 include_str!("table.rs"),
             ],
             &["contacts."],
         );
+    }
+
+    /// A text's id is written whole wherever it is asked for, so that the test above finds every one of them.
+    #[test]
+    fn no_text_is_put_together() {
+        let code = [include_str!("others.rs"), include_str!("detail.rs")];
+        assert!(code.iter().all(|code| !code.contains("\"contacts.{")));
     }
 }

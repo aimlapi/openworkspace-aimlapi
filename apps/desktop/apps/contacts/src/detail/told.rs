@@ -1,14 +1,10 @@
 //! What is written about somebody, line by line: each with its name, a link where it leads somewhere, and a way to
 //! copy it.
 
-use gpui::{App, ClipboardItem, Div, Window, div, prelude::*, px};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui::{App, ClipboardItem, Div, FontWeight, SharedString, Window, div, prelude::*, px};
 use ows_ui::{
     Named, Paints, Route, Words, Workspace, open, open_link,
-    parts::{column, icon_button, quiet, row, toast},
+    parts::{column, quiet, row, tiny_icon_button, toast},
 };
 
 pub struct Facts {
@@ -42,6 +38,7 @@ impl Facts {
             .push((Label::Own(label.to_owned()), value.to_owned(), None));
     }
 
+    /// The lines under their heading: what each is on the left, in one column, and what is written on the right.
     pub fn draw(self, cx: &App) -> Div {
         let paint = cx.paint();
         let calls = self.calls;
@@ -53,63 +50,76 @@ impl Facts {
                 let number = calls && matches!(label, Label::Text("contacts.phone"));
                 let dialed = value.clone();
                 let call = number.then(|| {
-                    let button = Button::new(("call", at)).small().link();
-                    let button = button.label(cx.text("contacts.callInMeet"));
-                    let button = button.on_click(move |_, window, cx| {
-                        // Nothing is dialed by this: the number is looked at first, where calls are made.
-                        ows_ui::telephone::dial(dialed.clone(), window, cx);
-                    });
-                    div()
-                        .relative()
-                        .child(button.named(format!("call {value}")))
+                    tiny_icon_button(("call", at), "call", cx.text("contacts.callInMeet"))
+                        .on_click(move |_, window, cx| {
+                            // Nothing is dialed by this: the number is looked at first, where calls are made.
+                            ows_ui::telephone::dial(dialed.clone(), window, cx);
+                        })
+                        .named(format!("call {value}"))
                 });
                 let label = match label {
                     Label::Text(id) => cx.text(id),
                     Label::Own(label) => label.into(),
                 };
                 let copied = value.clone();
+                let value = match link {
+                    Some(link) => div()
+                        .id(("fact", at))
+                        .role(gpui::Role::Link)
+                        .relative()
+                        .cursor_pointer()
+                        .text_color(paint.primary)
+                        .hover(|text| text.underline())
+                        .child(value.clone())
+                        .on_click(move |_, window, cx| follow(&link, window, cx))
+                        .named(format!("fact {value}"))
+                        .into_any_element(),
+                    None => div().child(value).into_any_element(),
+                };
+                let copy = tiny_icon_button(("copy", at), "content_copy", cx.text("contacts.copy"))
+                    .on_click(move |_, window, cx| {
+                        cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+                        toast(cx.text("contacts.copied"), window, cx);
+                    });
                 row()
                     .group("fact")
                     .items_start()
-                    .gap(px(8.))
+                    .min_h(px(32.))
+                    .mx(px(-8.))
+                    .px(px(8.))
+                    .py(px(4.))
+                    .gap(px(12.))
+                    .rounded(px(6.))
+                    .hover(|row| row.bg(paint.state_hover))
                     .child(
-                        column()
-                            .flex_1()
-                            .min_w_0()
-                            .child(quiet(label, cx))
-                            .child(match link {
-                                Some(link) => div()
-                                    .id(("fact", at))
-                                    .role(gpui::Role::Link)
-                                    .relative()
-                                    .cursor_pointer()
-                                    .text_color(paint.primary)
-                                    .hover(|text| text.underline())
-                                    .child(value.clone())
-                                    .on_click(move |_, window, cx| follow(&link, window, cx))
-                                    .named(format!("fact {value}"))
-                                    .into_any_element(),
-                                None => div().child(value.clone()).into_any_element(),
-                            }),
+                        quiet(label, cx)
+                            .flex_none()
+                            .w(px(84.))
+                            .py(px(3.))
+                            .truncate(),
                     )
+                    .child(div().flex_1().min_w_0().py(px(2.)).child(value))
                     .children(call)
                     .child(
                         div()
-                            .invisible()
-                            .group_hover("fact", |button| button.visible())
-                            .child(
-                                icon_button(("copy", at), "content_copy", cx.text("contacts.copy"))
-                                    .on_click(move |_, window, cx| {
-                                        cx.write_to_clipboard(ClipboardItem::new_string(
-                                            copied.clone(),
-                                        ));
-                                        toast(cx.text("contacts.copied"), window, cx);
-                                    }),
-                            ),
+                            .opacity(0.)
+                            .group_hover("fact", |button| button.opacity(1.))
+                            .child(copy),
                     )
             });
-        column().gap(px(12.)).children(rows.collect::<Vec<_>>())
+        column()
+            .child(section(cx.text("contacts.details")).pb(px(4.)))
+            .children(rows.collect::<Vec<_>>())
     }
+}
+
+/// The heading over a part of the details.
+pub fn section(text: SharedString) -> Div {
+    div()
+        .text_size(px(15.))
+        .line_height(px(22.))
+        .font_weight(FontWeight::BOLD)
+        .child(text)
 }
 
 /// An address is written to in Mail where the workspace has it.

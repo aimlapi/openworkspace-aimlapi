@@ -10,7 +10,12 @@ use crate::{
     table::contact_menu,
 };
 use gpui::{AnyElement, App, Context, Div, IntoElement, SharedString, Window, div, prelude::*, px};
-use gpui_component::{Disableable, menu::DropdownMenu, scroll::ScrollableElement};
+use gpui_component::{
+    Disableable,
+    button::{Button, ButtonVariants},
+    menu::DropdownMenu,
+    scroll::ScrollableElement,
+};
 use ows_api::contacts::{
     AddressbookResolve, AddressbookResolveInput, ContactCreate, ContactCreateInput,
     ContactDuplicates, ContactDuplicatesInput, ContactGet, ContactGetInput, OtherPromote,
@@ -19,8 +24,8 @@ use ows_api::contacts::{
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, enter, open,
     parts::{
-        avatar, button, card, chip, column, confirm, empty, failed, glyph, icon_button, main_head,
-        quiet, row, small_button, symbol, toast, toast_problem, waiting,
+        avatar, card, chip, column, confirm, empty, failed, glyph, icon_button, main_head, quiet,
+        row, small_button, toast, toast_problem, waiting,
     },
     people::person,
 };
@@ -297,12 +302,13 @@ impl Contacts {
         let paint = cx.paint();
         column()
             .items_center()
-            .gap(px(6.))
+            .gap(px(4.))
             .child(face)
             .child(
                 div()
-                    .pt(px(6.))
+                    .pt(px(8.))
                     .text_size(px(20.))
+                    .line_height(px(28.))
                     .font_weight(gpui::FontWeight::BOLD)
                     .text_center()
                     .child(name.to_owned()),
@@ -315,9 +321,10 @@ impl Contacts {
             }))
             .children((!labels.is_empty()).then(|| {
                 row()
+                    .pt(px(4.))
                     .flex_wrap()
                     .justify_center()
-                    .gap(px(6.))
+                    .gap(px(4.))
                     .children(labels.into_iter().map(|label| {
                         chip(
                             label,
@@ -340,72 +347,82 @@ impl Contacts {
         let has = |module: &str| workspace.has(module);
         let (mail, calendar) = (has("mail"), has("calendar"));
         let (chat, meet) = (has("chat"), has("meet"));
+        let paint = cx.paint();
+        let (ground, ink) = (paint.secondary_container, paint.on_secondary_container);
         let way = |name: &'static str, icon: &str, text: &str, on: bool, cx: &App| {
             let label = cx.text(text);
-            button(name)
+            let hint = if on { text } else { "contacts.unavailable" };
+            let button = Button::new(name)
+                .ghost()
+                .size(px(40.))
+                .p_0()
+                .rounded(px(20.))
+                .bg(ground)
+                .text_color(ink)
+                .icon(glyph(icon).size(px(20.)))
+                .accessibility_label(label.clone())
+                .tooltip(cx.text(hint))
                 .disabled(!on)
-                .tooltip(if on {
-                    label.clone()
-                } else {
-                    cx.text("contacts.unavailable")
-                })
+                .named(name);
+            (button, label, on)
+        };
+        // A round button with its word under it.
+        let under = |button: Button, label: SharedString, on: bool| {
+            column()
+                .items_center()
+                .gap(px(4.))
+                .w(px(64.))
+                .when(!on, |way| way.opacity(0.45))
+                .child(button)
                 .child(
-                    column()
-                        .items_center()
-                        .gap(px(2.))
-                        .child(symbol(icon).size(px(20.)))
-                        .child(div().text_size(px(12.)).child(label)),
+                    div()
+                        .text_size(px(12.))
+                        .line_height(px(18.))
+                        .whitespace_nowrap()
+                        .child(label),
                 )
-                .h(px(54.))
-                .flex_1()
-                .named(name)
         };
         let member_id = member.map(|member| member.id.clone()).filter(|_| !mine);
         let (chats, calls) = (member_id.clone(), member_id.clone());
         let (writes, invites) = (email.clone(), email.clone());
         row()
+            .justify_center()
             .gap(px(8.))
             .children(mail.then(|| {
-                way("mail", "mail", "contacts.emailShort", email.is_some(), cx).on_click(
-                    move |_, window, cx| {
-                        let to = writes.clone().unwrap_or_default();
-                        open(Route::of(["mail"]).with("composeTo", to), window, cx);
-                    },
-                )
+                let (button, label, on) =
+                    way("mail", "mail", "contacts.emailShort", email.is_some(), cx);
+                let button = button.on_click(move |_, window, cx| {
+                    let to = writes.clone().unwrap_or_default();
+                    open(Route::of(["mail"]).with("composeTo", to), window, cx);
+                });
+                under(button, label, on)
             }))
             .children(calendar.then(|| {
-                way(
-                    "schedule",
-                    "calendar_month",
-                    "contacts.schedule",
-                    email.is_some(),
-                    cx,
-                )
-                .on_click(move |_, window, cx| {
+                let (icon, text) = ("calendar_month", "contacts.schedule");
+                let (button, label, on) = way("schedule", icon, text, email.is_some(), cx);
+                let button = button.on_click(move |_, window, cx| {
                     let who = invites.clone().unwrap_or_default();
                     open(Route::of(["calendar"]).with("invite", who), window, cx);
-                })
+                });
+                under(button, label, on)
             }))
             .children(chat.then(|| {
-                way("chat", "chat", "contacts.chat", member_id.is_some(), cx).on_click(cx.listener(
-                    move |this, _, window, cx| {
-                        let input = json!({ "kind": "direct", "people": [chats] });
-                        this.reach("chat.conversation.create", input, window, cx);
-                    },
-                ))
+                let (button, label, on) =
+                    way("chat", "chat", "contacts.chat", member_id.is_some(), cx);
+                let button = button.on_click(cx.listener(move |this, _, window, cx| {
+                    let input = json!({ "kind": "direct", "people": [chats] });
+                    this.reach("chat.conversation.create", input, window, cx);
+                }));
+                under(button, label, on)
             }))
             .children(meet.then(|| {
-                way(
-                    "video",
-                    "videocam",
-                    "contacts.video",
-                    member_id.is_some(),
-                    cx,
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
+                let (icon, text) = ("videocam", "contacts.video");
+                let (button, label, on) = way("video", icon, text, member_id.is_some(), cx);
+                let button = button.on_click(cx.listener(move |this, _, window, cx| {
                     let input = json!({ "users": [calls] });
                     this.reach("meet.call.start", input, window, cx);
-                }))
+                }));
+                under(button, label, on)
             }))
     }
     /// Begins a conversation or a call, and goes there.
@@ -481,7 +498,7 @@ impl Contacts {
         facts.text("contacts.source", Some(sources.join(", ")));
         let email = contact.emails.first().cloned();
         column()
-            .gap(px(16.))
+            .gap(px(20.))
             .child(self.draw_face(face, &contact.name.full, lead.join(" \u{b7} "), labels, cx))
             .child(self.draw_ways(email, shown.member.as_ref(), cx))
             .child(facts.draw(cx))
@@ -498,16 +515,16 @@ impl Contacts {
                 let name = duplicate.name.full.clone();
                 card(cx)
                     .p(px(12.))
-                    .gap(px(6.))
+                    .gap(px(4.))
                     .child(
                         div()
-                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
                             .child(name.clone()),
                     )
                     .child(quiet(reach(&found.duplicate), cx))
                     .child(quiet(reasons(&found.reasons, cx), cx))
                     .child(
-                        row().child(
+                        row().pt(px(4.)).child(
                             small_button(SharedString::from(duplicate.id.clone()))
                                 .label(cx.text("contacts.review"))
                                 .on_click(cx.listener(move |_, _, window, cx| {
@@ -538,11 +555,7 @@ impl Contacts {
             .collect();
         column()
             .gap(px(8.))
-            .child(
-                div()
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .child(cx.text("contacts.duplicates")),
-            )
+            .child(told::section(cx.text("contacts.duplicates")))
             .children(matches)
     }
 
@@ -598,7 +611,9 @@ impl Contacts {
         for phone in phones {
             facts.text("contacts.phone", Some(phone));
         }
-        facts.text("contacts.department", entry.department_path.clone());
+        let path = entry.department_path.as_deref();
+        let path = path.map(|path| path.trim_start_matches('/').to_owned());
+        facts.text("contacts.department", path);
         if let Some(manager) = &entry.manager {
             facts.link(
                 "contacts.manager",
@@ -648,8 +663,8 @@ impl Contacts {
             } else {
                 ("person_add", "contacts.add")
             };
-            button("add-card")
-                .icon(glyph(icon).size(px(18.)))
+            small_button("add-card")
+                .icon(glyph(icon).size(px(16.)))
                 .label(cx.text(text))
                 .disabled(known)
                 .on_click(cx.listener(move |this, _, window, cx| this.add_card(&added, window, cx)))
@@ -657,10 +672,10 @@ impl Contacts {
         });
         let email = entry.email.clone();
         column()
-            .gap(px(16.))
+            .gap(px(20.))
             .child(self.draw_face(face, &entry.name, lead.join(" \u{b7} "), marks, cx))
             .child(self.draw_ways(email, shown.member.as_ref(), cx))
-            .children(add)
+            .children(add.map(|add| row().justify_center().child(add)))
             .child(facts.draw(cx))
     }
 

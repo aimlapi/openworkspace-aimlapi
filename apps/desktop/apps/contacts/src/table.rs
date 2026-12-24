@@ -1,15 +1,18 @@
-//! The person's own contacts as a table: a letter where a new one begins, the columns the person wants, and what can
-//! be done with those that are chosen.
+//! The person's own contacts as a table: a small letter over those who begin with it, the columns the person wants,
+//! and what can be done with those that are chosen.
 
 use crate::known::Contact;
-use crate::{Contacts, facts};
+use crate::{
+    Contacts, facts,
+    lines::{FACE, cell, face_or_box, inset, line, names, share},
+};
 use gpui::{
-    AnyElement, App, ClipboardItem, Context, Div, IntoElement, Role, SharedString, Window, div,
-    prelude::*, px, uniform_list,
+    AnyElement, App, ClipboardItem, Context, Div, FontWeight, IntoElement, Window, div, prelude::*,
+    px, size,
 };
 use gpui_component::{
     Disableable, button::ButtonVariants, checkbox::Checkbox, menu::DropdownMenu,
-    scroll::ScrollableElement,
+    scroll::ScrollableElement, v_virtual_list,
 };
 use ows_api::contacts::{
     ContactHide, ContactHideInput, ContactList, ContactListInput, ContactUpdate, ContactUpdateInput,
@@ -17,12 +20,12 @@ use ows_api::contacts::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, open,
     parts::{
-        avatar, button, empty, failed, glyph, icon_button, menu_item, quiet, row, small_button,
-        symbol, toast, toast_problem, waiting_rows,
+        avatar, button, empty, failed, glyph, icon_button, menu_item, row, small_button, symbol,
+        toast, toast_problem, waiting_rows,
     },
 };
 use serde::{Deserialize, Serialize};
-use std::ops::Range;
+use std::{ops::Range, rc::Rc};
 
 /// What a column of the table shows.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -40,6 +43,14 @@ impl Column {
             Self::Phone => "contacts.phone",
             Self::Work => "contacts.titleCompany",
             Self::Labels => "contacts.labels",
+        }
+    }
+    fn share(self) -> f32 {
+        match self {
+            Self::Email => share::EMAIL,
+            Self::Phone => share::PHONE,
+            Self::Work => share::WORK,
+            Self::Labels => share::LABELS,
         }
     }
 }
@@ -67,10 +78,19 @@ impl Looks {
     }
 }
 
-/// Narrower than this, a table has room for the first column alone.
-const ROOM: f32 = 760.;
+/// How wide the tools at the end of a line are.
+const TOOLS: f32 = 88.;
+/// How high a letter stands over the people who begin with it.
+const LETTER: f32 = 24.;
 
 impl Contacts {
+    /// Whether a new letter begins with a line.
+    fn begins(&self, at: usize) -> bool {
+        let people = self.people();
+        at == 0
+            || facts::initial(&people[at - 1].name.full) != facts::initial(&people[at].name.full)
+    }
+
     pub(crate) fn draw_book(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         match &self.book {
             Loaded::Failed(error) => {
@@ -85,21 +105,30 @@ impl Contacts {
         }
         let beside = if self.shown.is_some() { 380. } else { 0. };
         let room = f32::from(window.viewport_size().width) - 272. - 60. - beside;
-        let columns = if room < ROOM { 1 } else { 4 };
-        let height = if self.looks.compact { 36. } else { 48. };
-        let rows = uniform_list(
+        let columns = match room {
+            ..480. => 1,
+            ..760. => 2,
+            _ => 4,
+        };
+        let height = if self.looks.compact { 36. } else { 44. };
+        let heights = (0..self.people().len()).map(|at| {
+            let letter = if self.begins(at) { LETTER } else { 0. };
+            size(px(0.), px(height + letter))
+        });
+        let rows = v_virtual_list(
+            cx.entity(),
             "book",
-            self.people().len(),
-            cx.processor(move |this: &mut Self, range: Range<usize>, _, cx| {
+            Rc::new(heights.collect()),
+            move |this, range: Range<usize>, _, cx| {
                 if range.end + 20 > this.people().len() {
                     this.read_more(cx);
                 }
                 range
                     .map(|at| this.draw_contact(at, columns, height, cx))
                     .collect::<Vec<_>>()
-            }),
+            },
         )
-        .track_scroll(&self.scroll)
+        .track_scroll(&self.lines)
         .size_full();
         div()
             .flex()
@@ -116,7 +145,7 @@ impl Contacts {
                     .flex_1()
                     .min_h_0()
                     .child(rows)
-                    .vertical_scrollbar(&self.scroll),
+                    .vertical_scrollbar(&self.lines),
             )
             .into_any_element()
     }
@@ -151,25 +180,11 @@ impl Contacts {
 
     /// The names of the columns, with the box that chooses everybody.
     fn draw_columns(&self, columns: usize, cx: &mut Context<Self>) -> Div {
-        let paint = cx.paint();
-        let head = |text: SharedString| div().flex_1().min_w_0().truncate().child(text);
-        row()
-            .flex_none()
-            .h(px(36.))
-            .pl(px(28.))
-            .pr(px(110.))
-            .gap(px(12.))
-            .text_size(px(12.))
-            .text_color(paint.on_surface_variant)
-            .border_b_1()
-            .border_color(paint.outline_variant)
-            .child(self.draw_everybody(cx))
-            .child(head(cx.text("contacts.person")).ml(px(40.)))
-            .children(
-                self.looks.columns[..columns]
-                    .iter()
-                    .map(|column| head(cx.text(column.text()))),
-            )
+        let everybody = self.draw_everybody(cx);
+        let shown = self.looks.columns[..columns].iter();
+        let shown = shown.map(|column| (column.share(), cx.text(column.text())));
+        names(Some(everybody), shown.collect::<Vec<_>>(), cx)
+            .children((columns == 4).then(|| div().flex_none().w(px(TOOLS))))
     }
 
     fn draw_everybody(&self, cx: &mut Context<Self>) -> Div {
@@ -197,22 +212,30 @@ impl Contacts {
         let button = |name: &'static str, icon: &str, text: &str, cx: &App| {
             small_button(name)
                 .ghost()
-                .icon(glyph(icon).size(px(18.)))
+                .icon(glyph(icon).size(px(16.)))
                 .label(cx.text(text))
                 .named(name)
         };
         row()
             .flex_none()
-            .h(px(44.))
-            .pl(px(28.))
+            // As high as the names of the columns, whose place it takes: the lines stay where they are.
+            .h(px(36.))
+            .pl(px(16.))
             .pr(px(12.))
             .gap(px(4.))
             .bg(paint.primary_container)
             .text_color(paint.on_primary_container)
-            .child(self.draw_everybody(cx))
+            .child(
+                row()
+                    .flex_none()
+                    .w(px(FACE))
+                    .justify_center()
+                    .child(self.draw_everybody(cx)),
+            )
             .child(
                 div()
                     .px(px(8.))
+                    .font_weight(FontWeight::SEMIBOLD)
                     .child(cx.text_with("contacts.selection", &[("count", many.into())])),
             )
             .children((many > 1).then(|| {
@@ -260,8 +283,6 @@ impl Contacts {
         let paint = cx.paint();
         let contact = &self.people()[at];
         let name = &contact.name.full;
-        let letter = facts::initial(name);
-        let begins = at == 0 || facts::initial(&self.people()[at - 1].name.full) != letter;
         let chosen = self.chosen.contains(&contact.id);
         let open_now = self
             .shown
@@ -285,12 +306,7 @@ impl Contacts {
                 Column::Work => work.join(", "),
                 Column::Labels => self.label_names(contact.label_ids.as_ref()),
             };
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_color(paint.on_surface_variant)
-                .child(text)
+            cell(column.share(), text).text_color(paint.on_surface_variant)
         });
         let id = contact.id.clone();
         let tick = {
@@ -316,39 +332,21 @@ impl Contacts {
                 )
                 .named(format!("tick {name}"))
         };
-        let size = if self.looks.compact { 24. } else { 32. };
-        let wide = columns > 1;
-        row()
-            .id(SharedString::from(id.clone()))
-            .group("contact")
-            .role(Role::Button)
-            .aria_label(SharedString::from(name.clone()))
-            .relative()
-            .w_full()
-            .h(px(height))
-            .gap(px(12.))
-            .pr(px(12.))
-            .cursor_pointer()
-            .map(|row| match (chosen, open_now) {
-                (true, _) | (_, true) => row.bg(paint.primary_container),
-                _ => row.hover(|row| row.bg(paint.surface_container)),
-            })
+        let size = if self.looks.compact { 24. } else { FACE };
+        let face = avatar(name.clone(), contact.photo.clone(), size);
+        let wide = columns == 4;
+        let line = line(&contact.id, name, chosen || open_now, height, cx)
             .child(
                 row()
-                    .w(px(16.))
-                    .ml(px(6.))
-                    .mr(px(-6.))
                     .flex_none()
+                    .w(px(FACE))
                     .justify_center()
-                    .text_size(px(12.))
-                    .text_color(paint.on_surface_variant)
-                    .children(begins.then_some(letter)),
+                    .child(face_or_box(face, tick, size, chosen)),
             )
-            .child(tick)
-            .child(avatar(name.clone(), contact.photo.clone(), size))
             .child(
                 row()
                     .flex_1()
+                    .flex_grow(share::NAME)
                     .min_w_0()
                     .gap(px(6.))
                     .child(div().min_w_0().truncate().child(name.clone()))
@@ -360,11 +358,25 @@ impl Contacts {
             .children(cells)
             .children(wide.then(|| self.draw_contact_tools(contact, cx)))
             .on_click(cx.listener(move |this, _, _, cx| this.open_contact(&id, cx)))
-            .named(format!("contact {name}"))
+            .named(format!("contact {name}"));
+        let letter = self.begins(at).then(|| {
+            row()
+                .flex_none()
+                .h(px(LETTER))
+                .px(px(16.))
+                .text_size(px(12.))
+                .line_height(px(18.))
+                .text_color(paint.on_surface_variant)
+                .child(facts::initial(name))
+        });
+        ows_ui::parts::column()
+            .w_full()
+            .children(letter)
+            .child(inset(line))
             .into_any_element()
     }
 
-    /// What stands at the end of a line: copy the address, edit, and a menu with the rest.
+    /// What stands at the end of a line under the pointer: copy the address, edit, and a menu with the rest.
     fn draw_contact_tools(&self, contact: &Contact, cx: &mut Context<Self>) -> Div {
         let name = contact.name.full.clone();
         let copied = contact.emails.first().cloned();
@@ -373,33 +385,31 @@ impl Contacts {
         let (this, own) = (cx.entity(), contact.clone());
         row()
             .flex_none()
-            .w(px(96.))
+            .w(px(TOOLS))
+            .gap(px(2.))
             .justify_end()
+            .opacity(0.)
+            .group_hover("line", |tools| tools.opacity(1.))
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
-                row()
-                    .invisible()
-                    .group_hover("contact", |tools| tools.visible())
-                    .child(
-                        icon_button("copy", "content_copy", cx.text("contacts.copyEmail"))
-                            .disabled(!has_email)
-                            .on_click(cx.listener(move |_, _, window, cx| {
-                                cx.stop_propagation();
-                                if let Some(email) = &copied {
-                                    cx.write_to_clipboard(ClipboardItem::new_string(email.clone()));
-                                    toast(cx.text("contacts.copied"), window, cx);
-                                }
-                            }))
-                            .named(format!("copy {name}")),
-                    )
-                    .child(
-                        icon_button("edit", "edit", cx.text("contacts.edit"))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                cx.stop_propagation();
-                                this.edit(Some(edited.clone()), window, cx);
-                            }))
-                            .named(format!("edit {name}")),
-                    ),
+                icon_button("copy", "content_copy", cx.text("contacts.copyEmail"))
+                    .disabled(!has_email)
+                    .on_click(cx.listener(move |_, _, window, cx| {
+                        cx.stop_propagation();
+                        if let Some(email) = &copied {
+                            cx.write_to_clipboard(ClipboardItem::new_string(email.clone()));
+                            toast(cx.text("contacts.copied"), window, cx);
+                        }
+                    }))
+                    .named(format!("copy {name}")),
+            )
+            .child(
+                icon_button("edit", "edit", cx.text("contacts.edit"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.edit(Some(edited.clone()), window, cx);
+                    }))
+                    .named(format!("edit {name}")),
             )
             .child(
                 div().relative().named(format!("menu {name}")).child(
@@ -545,9 +555,4 @@ pub fn contact_menu(
             |this, contact, window, cx| this.ask_trash(vec![contact.clone()], window, cx),
         )),
     )
-}
-
-/// The words under a table that say what it holds.
-pub fn lead(text: SharedString, cx: &App) -> Div {
-    quiet(text, cx).px(px(16.)).py(px(10.))
 }

@@ -26,8 +26,10 @@ fn small(name: impl Into<String>, icon: &str, text: SharedString) -> Button {
     let name = name.into();
     small_button(SharedString::from(name.clone()))
         .ghost()
-        .icon(glyph(icon).size(px(18.)))
+        .icon(glyph(icon).size(px(16.)))
         .label(text)
+        // Its words stand under the fields' own edge.
+        .ml(px(-8.))
         .named(name)
 }
 
@@ -45,11 +47,25 @@ impl Editor {
 
     fn draw_photo(&self, cx: &mut Context<Self>) -> Div {
         let name = self.full.read(cx).value();
+        let nobody = name.trim().is_empty() && self.photo.is_empty();
         let picture = Some(self.photo.clone()).filter(|photo| !photo.is_empty());
         let has = picture.is_some();
         row()
             .gap(px(16.))
-            .child(avatar(name, picture, 72.))
+            .child(if nobody {
+                // Nobody is named yet: a person's outline instead of a question mark.
+                row()
+                    .size(px(72.))
+                    .flex_none()
+                    .justify_center()
+                    .rounded_full()
+                    .bg(cx.paint().secondary_container)
+                    .text_color(cx.paint().on_secondary_container)
+                    .child(symbol("person").size(px(32.)))
+                    .into_any_element()
+            } else {
+                avatar(name, picture, 72.).into_any_element()
+            })
             .child(
                 button("choose-photo")
                     .label(cx.text("contacts.choosePhoto"))
@@ -376,7 +392,7 @@ impl Render for Editor {
                     .named("star-editor"),
             )
             .child(
-                button("save")
+                small_button("save")
                     .primary()
                     .label(cx.text("contacts.save"))
                     .loading(self.saving)
@@ -393,7 +409,8 @@ impl Render for Editor {
             .w_full()
             .max_w(px(680.))
             .gap(px(16.))
-            .p(px(20.))
+            .px(px(24.))
+            .py(px(24.))
             .child(self.draw_photo(cx))
             .child(self.line("full", "contacts.full", &self.full, cx))
             .child(

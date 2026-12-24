@@ -8,10 +8,7 @@ use crate::{
 use gpui::{
     AppContext, Context, Entity, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    button::ButtonVariants,
-    input::{InputState, Textarea, TextareaState},
-};
+use gpui_component::input::{InputState, Textarea, TextareaState};
 use ows_api::contacts::{
     BatchCreate, BatchCreateInput, ContactCombine, ContactCombineInput, ContactTrash,
     ContactTrashInput, ContactUpdate, ContactUpdateInput, LabelAssign, LabelAssignInput,
@@ -20,10 +17,9 @@ use ows_api::contacts::{
 };
 use ows_ui::{
     Answer, Calls, Named, Words, Workspace,
-    parts::{
-        Ask, button, column, confirm, field, input, row, switch, toast, toast_problem, toast_with,
-    },
+    parts::{Ask, column, confirm, field, input, row, switch, toast, toast_problem, toast_with},
     pick::choice_button,
+    pieces::{segment, segments},
 };
 
 impl Contacts {
@@ -304,6 +300,7 @@ impl Contacts {
                             && gone.id == *open
                         {
                             this.show_with(Place::Mine, String::new(), cx);
+                            this.say_what_is_searched(window, cx);
                         }
                         this.took(answer.map(|_| ()), "contacts.labelDeleted", window, cx);
                     });
@@ -443,21 +440,26 @@ impl Contacts {
                     column()
                         .gap(px(12.))
                         .child(
-                            div().relative().named("compact").child(
-                                switch("compact", cx)
-                                    .label(cx.text("contacts.compact"))
-                                    .checked(looks.compact)
-                                    .on_change(move |on, _, cx| {
-                                        let compact = *on;
-                                        dense.update(cx, |this, cx| {
-                                            let looks = Looks {
-                                                compact,
-                                                ..this.looks.clone()
-                                            };
-                                            this.look_like(looks, cx);
-                                        });
-                                    }),
-                            ),
+                            row()
+                                .justify_between()
+                                .child(cx.text("contacts.compact"))
+                                .child(
+                                    div().relative().named("compact").child(
+                                        switch("compact", cx)
+                                            .accessibility_label(cx.text("contacts.compact"))
+                                            .checked(looks.compact)
+                                            .on_change(move |on, _, cx| {
+                                                let compact = *on;
+                                                dense.update(cx, |this, cx| {
+                                                    let looks = Looks {
+                                                        compact,
+                                                        ..this.looks.clone()
+                                                    };
+                                                    this.look_like(looks, cx);
+                                                });
+                                            }),
+                                    ),
+                                ),
                         )
                         .children(columns)
                         .into_any_element()
@@ -532,10 +534,8 @@ impl Render for Assign {
             (true, "contacts.removeFromLabel"),
         ];
         let ways = ways.map(|(remove, text)| {
-            let on = self.remove == remove;
             let name = if remove { "take" } else { "give" };
-            let button = button(name).label(cx.text(text));
-            if on { button.primary() } else { button }
+            segment(name, cx.text(text), self.remove == remove, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.remove = remove;
                     cx.notify();
@@ -544,7 +544,7 @@ impl Render for Assign {
         });
         column()
             .gap(px(12.))
-            .children((!self.labels.is_empty()).then(|| row().gap(px(8.)).children(ways)))
+            .children((!self.labels.is_empty()).then(|| row().child(segments(cx).children(ways))))
             .child(row().child(choice_button(
                 "label",
                 &self.label,

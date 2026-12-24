@@ -70,7 +70,8 @@ impl Render for Import {
                     .rounded(px(8.))
                     .border_1()
                     .border_dashed()
-                    .border_color(paint.outline)
+                    .border_color(paint.outline_variant)
+                    .bg(paint.surface_container)
                     .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
                         if let Some(path) = paths.paths().first() {
                             this.take(path.clone(), cx);

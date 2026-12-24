@@ -2,9 +2,12 @@
 //! the organization, its shared contacts, what may be the same person twice, and the trash.
 
 use crate::known::{Contact, Pair};
-use crate::{Contacts, Place, facts, table::lead};
+use crate::{
+    Contacts, Place, facts,
+    lines::{FACE, cell, face_or_box, inset, lead, line, names, share},
+};
 use gpui::{
-    AnyElement, App, Context, Div, IntoElement, Role, SharedString, Stateful, Window, div,
+    AnyElement, App, Context, Div, FontWeight, IntoElement, SharedString, Stateful, Window, div,
     prelude::*, px, uniform_list,
 };
 use gpui_component::{
@@ -19,13 +22,18 @@ use ows_api::contacts::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace, open_link,
     parts::{
-        Avatar, avatar, banner, card, column, empty, failed, quiet, row, small_button, toast,
+        avatar, banner, card, column, empty, failed, glyph, quiet, row, small_button, toast,
         toast_problem, waiting_rows,
     },
     people::person,
-    pick::choice_button,
+    pick::small_choice_button,
 };
 use std::ops::Range;
+
+/// How wide the ways to save somebody or to leave them out are together.
+const TOOLS: f32 = 220.;
+/// How wide the last column is, which holds the way to save somebody.
+const ADD: f32 = 140.;
 
 /// A list as far as it is read: what waits or failed is drawn here, and the rest by `ready`.
 fn read_or<T>(
@@ -42,43 +50,24 @@ fn read_or<T>(
     }
 }
 
-/// A person's line in one of these lists.
-fn line(
+/// A person's line in one of these lists: the face, the name and the cells of the columns.
+fn person_line(
     id: &str,
     name: &str,
-    face: Avatar,
-    cells: Vec<String>,
+    face: impl IntoElement,
+    cells: Vec<(f32, String)>,
     open: bool,
     cx: &App,
 ) -> Stateful<Div> {
-    let paint = cx.paint();
-    row()
-        .id(SharedString::from(id.to_owned()))
-        .role(Role::Button)
-        .aria_label(SharedString::from(name.to_owned()))
-        .relative()
-        .w_full()
-        .h(px(48.))
-        .px(px(16.))
-        .gap(px(12.))
-        .cursor_pointer()
-        .map(|row| {
-            if open {
-                row.bg(paint.primary_container)
-            } else {
-                row.hover(|row| row.bg(paint.surface_container))
-            }
-        })
-        .child(face)
-        .child(div().flex_1().min_w_0().truncate().child(name.to_owned()))
-        .children(cells.into_iter().map(|cell| {
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_color(paint.on_surface_variant)
-                .child(cell)
-        }))
+    let quiet = cx.paint().on_surface_variant;
+    line(id, name, open, 44., cx)
+        .child(div().flex_none().size(px(FACE)).child(face))
+        .child(cell(share::NAME, name.to_owned()))
+        .children(
+            cells
+                .into_iter()
+                .map(|(share, text)| cell(share, text).text_color(quiet)),
+        )
 }
 
 fn together(parts: [Option<String>; 2], between: &str) -> String {
@@ -104,7 +93,13 @@ pub fn reach(contact: &Contact) -> String {
 pub fn reasons(reasons: &[String], cx: &App) -> SharedString {
     let fields: Vec<_> = reasons
         .iter()
-        .map(|id| cx.text(&format!("contacts.{id}")))
+        .map(|field| {
+            cx.text(match field.as_str() {
+                "email" => "contacts.email",
+                "phone" => "contacts.phone",
+                _ => "contacts.person",
+            })
+        })
         .collect();
     cx.text_with("contacts.match", &[("fields", fields.join(", ").into())])
 }
@@ -131,18 +126,33 @@ impl Contacts {
                     .named("empty")
                     .into_any_element();
             }
+            // Beside somebody who is open there is room for the address alone.
+            let narrow = self.shown.is_some();
+            let columns = [
+                (share::EMAIL, "contacts.email"),
+                (share::PHONE, "contacts.phone"),
+                (share::WORK, "contacts.titleCompany"),
+            ];
+            let columns = columns[..if narrow { 1 } else { 3 }].iter();
+            let columns = columns.map(|(share, text)| (*share, cx.text(text)));
+            let head = names(None, columns.collect::<Vec<_>>(), cx).child(
+                div()
+                    .flex_none()
+                    .w(px(ADD))
+                    .child(cx.text("contacts.labels")),
+            );
             let rows: Vec<_> = people
                 .iter()
                 .map(|one| {
                     let mut cells = vec![
-                        one.email.clone(),
-                        one.phone.clone().unwrap_or_default(),
-                        together([one.title.clone(), one.company.clone()], ", "),
+                        (share::EMAIL, one.email.clone()),
+                        (share::PHONE, one.phone.clone().unwrap_or_default()),
+                        (
+                            share::WORK,
+                            together([one.title.clone(), one.company.clone()], ", "),
+                        ),
                     ];
-                    if one.saved {
-                        cells.push(self.label_names(one.label_ids.as_ref()));
-                    }
-                    if self.shown.is_some() {
+                    if narrow {
                         cells.truncate(1);
                     }
                     let face = avatar(one.name.clone(), one.photo.clone(), 32.);
@@ -152,11 +162,17 @@ impl Contacts {
                     } else {
                         format!("other:{id}")
                     };
-                    line(&one.id, &one.name, face, cells, self.shows(&shown), cx)
-                        .children(
-                            (!saved)
-                                .then(|| div().flex_1().child(self.draw_add(other, &one.name, cx))),
-                        )
+                    // Those who are saved have their labels where the others have the way to save them.
+                    let last = if saved {
+                        div()
+                            .truncate()
+                            .text_color(cx.paint().on_surface_variant)
+                            .child(self.label_names(one.label_ids.as_ref()))
+                    } else {
+                        row().ml(px(-8.)).child(self.draw_add(other, &one.name, cx))
+                    };
+                    person_line(&one.id, &one.name, face, cells, self.shows(&shown), cx)
+                        .child(div().flex_none().w(px(ADD)).child(last))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if saved {
                                 this.open_contact(&id, cx);
@@ -167,12 +183,14 @@ impl Contacts {
                         .named(format!("frequent {}", one.name))
                 })
                 .collect();
-            scrolled(rows)
+            under(head, rows)
         })
     }
 
     fn draw_add(&self, id: String, name: &str, cx: &mut Context<Self>) -> Button {
         small_button("add")
+            .ghost()
+            .icon(glyph("person_add").size(px(16.)))
             .label(cx.text("contacts.add"))
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
@@ -202,7 +220,12 @@ impl Contacts {
                     };
                     let face = avatar(name.clone(), None::<String>, 32.);
                     let (added, dismissed) = (one.id.clone(), one.id.clone());
-                    line(&one.id, name, face, vec![reach], self.shows(&shown), cx)
+                    let cells = vec![(share::EMAIL, reach)];
+                    let tools = row()
+                        .flex_none()
+                        .w(px(TOOLS))
+                        .justify_end()
+                        .gap(px(4.))
                         .child(self.draw_add(added, name, cx))
                         .child(
                             small_button("dismiss")
@@ -230,7 +253,9 @@ impl Contacts {
                                     );
                                 }))
                                 .named(format!("dismiss {name}")),
-                        )
+                        );
+                    person_line(&one.id, name, face, cells, self.shows(&shown), cx)
+                        .child(tools)
                         .on_click(cx.listener(move |this, _, _, cx| this.open_card(&shown, cx)))
                         .named(format!("other {name}"))
                 })
@@ -245,7 +270,9 @@ impl Contacts {
                         .named("empty")
                         .into_any_element()
                 } else {
-                    scrolled(rows)
+                    let columns = [(share::EMAIL, cx.text("contacts.email"))];
+                    let head = names(None, columns, cx);
+                    under(head.child(div().flex_none().w(px(TOOLS))), rows)
                 })
                 .into_any_element()
         })
@@ -273,11 +300,11 @@ impl Contacts {
             let (by_department, by_group) = (this.clone(), this);
             let filters = row()
                 .flex_none()
-                .gap(px(10.))
+                .gap(px(8.))
                 .px(px(16.))
                 .py(px(8.))
                 .children((!read.departments.is_empty()).then(|| {
-                    choice_button(
+                    small_choice_button(
                         "department",
                         &self.department,
                         departments,
@@ -302,7 +329,7 @@ impl Contacts {
                             })),
                     )
                 }))
-                .child(choice_button(
+                .child(small_choice_button(
                     "group",
                     &self.group,
                     groups,
@@ -339,10 +366,19 @@ impl Contacts {
                 .size_full()
                 .into_any_element()
             };
+            let columns = [
+                (share::EMAIL, cx.text("contacts.email")),
+                (share::WORK, cx.text("contacts.department")),
+            ];
+            let columns = columns
+                .into_iter()
+                .take(if self.shown.is_some() { 1 } else { 2 });
+            let head = (!read.entries.is_empty()).then(|| names(None, columns, cx));
             column()
                 .size_full()
                 .children(restricted)
                 .child(filters)
+                .children(head)
                 .child(
                     div()
                         .relative()
@@ -357,17 +393,20 @@ impl Contacts {
     fn draw_member(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let one = self.directory.ready()?.entries.get(at)?;
         let email = one.email.clone().unwrap_or_default();
-        let work = together([one.department_path.clone(), one.title.clone()], " \u{b7} ");
-        let mut cells = vec![email, work];
+        // The path begins at the organization: the first stroke says nothing.
+        let path = one.department_path.as_deref();
+        let path = path.map(|path| path.trim_start_matches('/').to_owned());
+        let work = together([path, one.title.clone()], " \u{b7} ");
+        let mut cells = vec![(share::EMAIL, email), (share::WORK, work)];
         if self.shown.is_some() {
             cells.truncate(1);
         }
         let face = person(&one.id, one.name.clone(), one.picture.clone(), 32., cx);
         let id = one.id.clone();
-        let line = line(&one.id, &one.name, face, cells, self.shows(&id), cx)
+        let line = person_line(&one.id, &one.name, face, cells, self.shows(&id), cx)
             .on_click(cx.listener(move |this, _, _, cx| this.open_card(&id, cx)))
             .named(format!("member {}", one.name));
-        Some(line.into_any_element())
+        Some(inset(line).into_any_element())
     }
 
     pub(crate) fn draw_external(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -391,14 +430,21 @@ impl Contacts {
                 .map(|one| {
                     let shown = format!("external:{}", one.id);
                     let mut cells = vec![
-                        one.emails.first().cloned().unwrap_or_default(),
-                        together([one.company.clone(), one.title.clone()], " \u{b7} "),
+                        (
+                            share::EMAIL,
+                            one.emails.first().cloned().unwrap_or_default(),
+                        ),
+                        (
+                            share::WORK,
+                            together([one.company.clone(), one.title.clone()], " \u{b7} "),
+                        ),
                     ];
                     if self.shown.is_some() {
                         cells.truncate(1);
                     }
                     let face = avatar(one.name.full.clone(), None::<String>, 32.);
-                    line(&one.id, &one.name.full, face, cells, self.shows(&shown), cx)
+                    let name = &one.name.full;
+                    person_line(&one.id, name, face, cells, self.shows(&shown), cx)
                         .on_click(cx.listener(move |this, _, _, cx| this.open_card(&shown, cx)))
                         .named(format!("external {}", one.name.full))
                 })
@@ -412,7 +458,14 @@ impl Contacts {
                     .named("empty")
                     .into_any_element()
             } else {
-                scrolled(rows)
+                let columns = [
+                    (share::EMAIL, cx.text("contacts.email")),
+                    (share::WORK, cx.text("contacts.titleCompany")),
+                ];
+                let columns = columns
+                    .into_iter()
+                    .take(if self.shown.is_some() { 1 } else { 2 });
+                under(names(None, columns, cx), rows)
             };
             column()
                 .size_full()
@@ -442,8 +495,12 @@ impl Contacts {
                 .flex_none()
                 .justify_between()
                 .px(px(16.))
-                .py(px(10.))
-                .child(cx.text("contacts.duplicates"))
+                .py(px(12.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(cx.text("contacts.duplicates")),
+                )
                 .child(
                     small_button("merge-all")
                         .primary()
@@ -461,7 +518,7 @@ impl Contacts {
                         column()
                             .size_full()
                             .overflow_y_scrollbar()
-                            .gap(px(10.))
+                            .gap(px(12.))
                             .px(px(16.))
                             .pb(px(16.))
                             .children(pairs),
@@ -471,19 +528,29 @@ impl Contacts {
         })
     }
     fn draw_pair(&self, pair: &Pair, cx: &mut Context<Self>) -> AnyElement {
+        let hovered = cx.paint().state_hover;
         let side = |one: &Contact, cx: &mut Context<Self>| {
             let id = one.id.clone();
             row()
                 .id(SharedString::from(id.clone()))
                 .flex_1()
                 .min_w_0()
-                .gap(px(10.))
+                .gap(px(12.))
+                .p(px(8.))
+                .rounded(px(6.))
                 .cursor_pointer()
+                .hover(|side| side.bg(hovered))
                 .child(avatar(one.name.full.clone(), one.photo.clone(), 36.))
                 .child(
                     column()
+                        .flex_1()
                         .min_w_0()
-                        .child(div().truncate().child(one.name.full.clone()))
+                        .child(
+                            div()
+                                .truncate()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(one.name.full.clone()),
+                        )
                         .child(quiet(reach(one), cx).truncate()),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| this.open_contact(&id, cx)))
@@ -493,20 +560,27 @@ impl Contacts {
         card(cx)
             .relative()
             .flex_none()
-            .p(px(12.))
-            .gap(px(10.))
+            .p(px(8.))
+            .gap(px(8.))
             .child(
                 row()
-                    .gap(px(16.))
+                    .gap(px(8.))
                     .child(side(&pair.primary, cx))
                     .child(side(&pair.duplicate, cx)),
             )
             .child(
                 row()
+                    .pl(px(8.))
                     .gap(px(8.))
-                    .child(div().flex_1().child(quiet(reasons(&pair.reasons, cx), cx)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(quiet(reasons(&pair.reasons, cx), cx).truncate()),
+                    )
                     .child(
                         small_button(SharedString::from(format!("dismiss {}", pair.duplicate.id)))
+                            .ghost()
                             .label(cx.text("contacts.dismiss"))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.dismiss_pair(&dismissed, window, cx);
@@ -515,7 +589,6 @@ impl Contacts {
                     )
                     .child(
                         small_button(SharedString::from(format!("merge {}", pair.duplicate.id)))
-                            .primary()
                             .label(cx.text("contacts.mergeShort"))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.merge_pair(&merged.primary, &merged.duplicate, window, cx);
@@ -586,19 +659,24 @@ impl Contacts {
                 .h(px(44.))
                 .px(px(16.))
                 .gap(px(8.))
+                .border_b_1()
+                .border_color(cx.paint().outline_variant)
                 .child(
-                    div().relative().named("choose-all").child(
-                        Checkbox::new("choose-all")
-                            .accessibility_label(cx.text("contacts.selectAll"))
-                            .checked(every)
-                            .on_change(cx.listener(move |this, on: &bool, _, cx| {
-                                this.chosen = if *on {
-                                    ids.iter().cloned().collect()
-                                } else {
-                                    Default::default()
-                                };
-                                cx.notify();
-                            })),
+                    row().flex_none().w(px(FACE)).justify_center().child(
+                        div().relative().named("choose-all").child(
+                            Checkbox::new("choose-all")
+                                .accessibility_label(cx.text("contacts.selectAll"))
+                                .checked(every)
+                                .indeterminate(!self.chosen.is_empty() && !every)
+                                .on_change(cx.listener(move |this, on: &bool, _, cx| {
+                                    this.chosen = if *on {
+                                        ids.iter().cloned().collect()
+                                    } else {
+                                        Default::default()
+                                    };
+                                    cx.notify();
+                                })),
+                        ),
                     ),
                 )
                 .map(|head| {
@@ -652,13 +730,26 @@ impl Contacts {
                     } else {
                         "contacts.wasDeleted"
                     };
-                    let cells = vec![cx.text(reason).to_string(), cx.short(row.deleted_at).into()];
+                    let cells = [
+                        cell(share::EMAIL, cx.text(reason)),
+                        cell(share::PHONE, cx.short(row.deleted_at)),
+                    ];
+                    let cells = cells.map(|cell| cell.text_color(cx.paint().on_surface_variant));
                     let (id, one) = (contact.id.clone(), facts::named(contact));
                     let chosen = self.chosen.contains(&id);
-                    let face = avatar(name.clone(), contact.photo.clone(), 32.);
-                    line(&contact.id, &name, face, cells, chosen, cx)
+                    let face = avatar(name.clone(), contact.photo.clone(), FACE);
+                    // The whole line ticks its box.
+                    let tick = Checkbox::new("choose").checked(chosen);
+                    let tick = tick.accessibility_label(
+                        cx.text_with("contacts.selectPerson", &[("name", (&name).into())]),
+                    );
+                    line(&contact.id, &name, chosen, 44., cx)
+                        .child(face_or_box(face, div().child(tick), FACE, chosen))
+                        .child(cell(share::NAME, name.clone()))
+                        .children(cells)
                         .child(
                             small_button("recover-one")
+                                .ghost()
                                 .label(cx.text("contacts.recover"))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();
@@ -689,10 +780,20 @@ impl Contacts {
     }
 }
 
-fn scrolled(rows: Vec<impl IntoElement>) -> AnyElement {
-    div()
-        .flex_1()
-        .min_h_0()
-        .child(column().size_full().overflow_y_scrollbar().children(rows))
+/// The names of the columns, and the lines under them, which scroll.
+fn under(head: Div, rows: Vec<impl IntoElement>) -> AnyElement {
+    column()
+        .size_full()
+        .child(head)
+        .child(scrolled(rows))
         .into_any_element()
+}
+fn scrolled(rows: Vec<impl IntoElement>) -> AnyElement {
+    let rows = rows.into_iter().map(inset);
+    let rows = column()
+        .size_full()
+        .overflow_y_scrollbar()
+        .py(px(4.))
+        .children(rows);
+    div().flex_1().min_h_0().child(rows).into_any_element()
 }

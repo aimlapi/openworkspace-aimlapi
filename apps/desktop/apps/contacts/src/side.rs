@@ -2,18 +2,23 @@
 
 use crate::known::Label;
 use crate::{Contacts, Place};
-use gpui::{AnyElement, App, Context, Div, IntoElement, SharedString, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, Div, Focusable, IntoElement, SharedString, Window, div, prelude::*,
+    px,
+};
 use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, Words,
+    look::over,
     parts::{
         column, count, heading, icon_button, main_head, menu_item, row, side, side_button,
         side_head, side_row, side_section, symbol,
     },
+    pieces::finder,
 };
 
 impl Contacts {
-    pub(crate) fn draw_side(&self, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn draw_side(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let entry =
             |id: &'static str, icon: &str, text: &str, place: Place, cx: &mut Context<Self>| {
                 let open = self.place == place;
@@ -93,15 +98,7 @@ impl Contacts {
             .named("new-label");
         side(cx)
             .child(side_head(cx.text("contacts.name"), create))
-            .child(
-                div()
-                    .relative()
-                    .px(px(12.))
-                    .pb(px(8.))
-                    .text_color(cx.paint().on_surface)
-                    .child(self.lookup.clone())
-                    .named("lookup"),
-            )
+            .child(self.draw_lookup(window, cx))
             .child(
                 div().flex_1().min_h_0().child(
                     column()
@@ -123,12 +120,69 @@ impl Contacts {
             )
     }
 
+    /// The field that finds anybody, or a label, and goes there. It lies in the list's own colors until something is
+    /// written in it, as every field on the left does; the picker in it has no frame of its own.
+    fn draw_lookup(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+        let paint = cx.paint();
+        let picker = self.lookup.read(cx);
+        let on = paint.on_chrome_container;
+        let written = picker.focus_handle(cx).is_focused(window) || !picker.typed(cx).is_empty();
+        let ground = over(on, 0.12, paint.chrome_container);
+        let icon = symbol("search").size(px(16.));
+        let field = row()
+            .relative()
+            .h(px(28.))
+            .pl(px(8.))
+            .rounded(px(6.))
+            .border_1()
+            .text_size(px(13.));
+        let field = if written {
+            field
+                .bg(paint.surface)
+                .border_color(paint.primary)
+                .text_color(paint.on_surface)
+                .child(icon.text_color(paint.on_surface_variant))
+        } else {
+            field
+                .bg(ground)
+                .border_color(on.opacity(0.2))
+                .text_color(on)
+                .child(icon.text_color(on.opacity(0.86)))
+        };
+        // The picker writes its hint in the content's grey, which cannot be read here.
+        let hint = (!written).then(|| {
+            row()
+                .absolute()
+                .top(px(1.))
+                .bottom(px(1.))
+                .left(px(28.))
+                .right(px(4.))
+                .bg(ground)
+                .text_color(on.opacity(0.86))
+                .child(div().truncate().child(cx.text("contacts.findAnyone")))
+        });
+        div()
+            .relative()
+            .mx(px(12.))
+            .mb(px(8.))
+            .child(
+                field
+                    .child(div().flex_1().min_w_0().child(self.lookup.clone()))
+                    .children(hint),
+            )
+            .named("lookup")
+    }
+
     fn draw_label(&self, label: &Label, cx: &mut Context<Self>) -> AnyElement {
         let place = Place::Label(label.id.clone());
         let open = self.place == place;
         let (this, own) = (cx.entity(), label.clone());
         let menu = div()
             .relative()
+            .absolute()
+            .right(px(2.))
+            .opacity(0.)
+            .group_hover("label", |menu| menu.opacity(1.))
             .named(format!("label-menu {}", label.name))
             // The menu's button is no click on the label.
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -157,13 +211,15 @@ impl Contacts {
                 ),
             );
         side_row(SharedString::from(label.id.clone()), open, cx)
-            .pr(px(0.))
+            .group("label")
             .child(symbol("label").size(px(18.)))
             .child(div().flex_1().truncate().child(label.name.clone()))
+            // The count stands in one column with the others, and gives its place to the menu under the pointer.
             .child(
                 div()
                     .text_size(px(12.))
                     .opacity(0.8)
+                    .group_hover("label", |count| count.opacity(0.))
                     .child(label.contact_count.to_string()),
             )
             .child(menu)
@@ -174,7 +230,7 @@ impl Contacts {
             .into_any_element()
     }
 
-    fn title(&self, cx: &App) -> (SharedString, Option<i64>) {
+    pub(crate) fn title(&self, cx: &App) -> (SharedString, Option<i64>) {
         let searching = !self.query.is_empty();
         match &self.place {
             Place::Mine if searching => (cx.text("contacts.title"), self.fitting),
@@ -219,11 +275,10 @@ impl Contacts {
             }))
             .child(div().flex_1())
             .children((self.place != Place::Fix).then(|| {
-                div().relative().w(px(240.)).named("search").child(
-                    gpui_component::input::Input::new(&self.search)
-                        .prefix(symbol("search").size(px(18.)))
-                        .cleanable(true),
-                )
+                div()
+                    .relative()
+                    .named("search")
+                    .child(finder(&self.search, cx).cleanable(true))
             }))
             .children(settings)
     }
