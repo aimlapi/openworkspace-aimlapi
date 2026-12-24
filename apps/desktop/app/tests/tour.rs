@@ -60,11 +60,11 @@ fn ways(look: &str, language: Language) {
     // A search result and a notice lead into the app that has the thing.
     for word in ["Globex renewal", "Team handbook", "Grace"] {
         tour.click("find");
-        tour.wait("search");
+        tour.wait("search-all");
         tour.write(word);
         let found = first(&mut tour, "found ", word);
         tour.click(&found);
-        tour.wait_gone("search");
+        tour.wait_gone("search-all");
         read(&mut tour);
         tour.shot(&format!("found-{}", word.to_lowercase().replace(' ', "-")));
     }

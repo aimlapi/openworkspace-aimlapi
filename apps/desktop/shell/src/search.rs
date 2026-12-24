@@ -527,6 +527,6 @@ impl Render for Search {
                         )
                     }),
             )
-            .named("search")
+            .named("search-all")
     }
 }
