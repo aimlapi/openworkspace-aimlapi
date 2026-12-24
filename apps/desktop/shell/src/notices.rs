@@ -341,6 +341,19 @@ fn icon_of(app: &str) -> &'static str {
     }
 }
 
+/// Whether what is told of is open in front of the person already: the same place, or the conversation a message of it
+/// is in.
+fn is_open(link: &Route, at: &Route) -> bool {
+    let conversation = |route: &Route| match &route.path[..] {
+        [chat, sort, id, ..] if chat == "chat" && sort == "c" => Some(id.clone()),
+        _ => None,
+    };
+    match (conversation(link), conversation(at)) {
+        (Some(told), Some(open)) => told == open,
+        _ => link.path.len() > 1 && link.path == at.path,
+    }
+}
+
 /// Shows a new notification: the system's own while the person is elsewhere, and a note in the window otherwise.
 fn show(notice: &Notification, has_cards: bool, window: &mut Window, cx: &mut gpui::App) {
     let link = notice.link.clone().unwrap_or_default();
@@ -348,7 +361,10 @@ fn show(notice: &Notification, has_cards: bool, window: &mut Window, cx: &mut gp
         // A call that rings is there already, over whichever app is open and with its answer. One that was missed is not
         // urgent, and is told as everything else. Where there are cards, a card says it.
         let rings = notice.category == "call" && notice.urgency == "high" && !overs().is_empty();
-        if rings || has_cards {
+        let address = Workspace::of(cx).api.address().to_string();
+        let place = Route::parse(&link, &address);
+        let open = Workspace::at(cx).zip(place);
+        if rings || has_cards || open.is_some_and(|(at, link)| is_open(&link, &at)) {
             return;
         }
         let title = notice.title.clone();
@@ -471,5 +487,25 @@ impl Render for Notices {
                     ),
             )
             .named("notices")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_open_is_not_announced() {
+        let route = |link: &str| Route::parse(link, "").expect("a place");
+        let open = |link: &str, at: &str| is_open(&route(link), &route(at));
+        // A message of the conversation that is read, whatever else of it is open.
+        assert!(open("/#/chat/c/one/m/two", "#/chat/c/one"));
+        assert!(open("/#/chat/c/one/m/two", "#/chat/c/one/t/three"));
+        assert!(!open("/#/chat/c/one/m/two", "#/chat/c/other"));
+        assert!(!open("/#/chat/c/one", "#/chat"));
+        assert!(open("/#/tasks/item/one", "#/tasks/item/one"));
+        assert!(!open("/#/tasks/item/one", "#/tasks/item/other"));
+        // The first page of an app is no thing of its own.
+        assert!(!open("/#/calendar?event=one", "#/calendar"));
     }
 }
