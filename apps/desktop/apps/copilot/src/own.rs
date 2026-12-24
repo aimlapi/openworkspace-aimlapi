@@ -8,6 +8,7 @@ use crate::{
     frame::{Frame, Part, board, board_with, is_member},
     instructions::Instructions,
     memory::Memories,
+    own_model::OwnModel,
     private::Private,
     profile::Profile,
     rules::Permissions,
@@ -87,6 +88,14 @@ const SETTINGS: &[Part] = &[
     )
     .for_members(),
     Part::new("models", "tune", "copilot.keys.title", board!(Models)).for_members(),
+    Part::new(
+        "own-model",
+        "tune",
+        "copilot.keys.personal",
+        page!(OwnModel),
+    )
+    .for_members()
+    .by_address(),
 ];
 
 /// How high the agent stands over the parts.

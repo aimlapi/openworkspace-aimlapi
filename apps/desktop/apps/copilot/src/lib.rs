@@ -28,6 +28,7 @@ mod notebooks;
 mod notices;
 mod on_screen;
 mod output;
+mod own_model;
 mod places;
 mod private;
 mod profile;

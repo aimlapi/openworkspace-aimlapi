@@ -1,19 +1,27 @@
 //! Which apps the assistant reads and works in, and which model answers the person.
 
-use gpui::{AnyElement, App, Context, IntoElement, ParentElement, SharedString, Window, div};
-use gpui_component::Disableable;
+use crate::own_model::{bound, reach};
+use gpui::{
+    AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
+};
+use gpui_component::{
+    Disableable,
+    menu::{DropdownMenu as _, PopupMenuItem},
+};
 use ows_api::{
     copilot::{AppsStatus, AppsStatusInput, AppsStatusOutput},
     models::{
-        KeyGet, KeyGetInput, KeyGetOutput, PersonalGet, PersonalGetInput, PersonalGetOutput,
-        PersonalSet, PersonalSetInput, personal_set::Model,
+        KeyGet, KeyGetInput, KeyGetOutput, KeyList, KeyListInput, PersonalGet, PersonalGetInput,
+        PersonalGetOutput, PersonalSet, PersonalSetInput, key_get::Provider, personal_set::Model,
     },
 };
 use ows_ui::{
-    Route, Words, Workspace,
-    board::{Board, Body, Reading, Sheet, press, reading},
+    Named, Route, Words, Workspace,
+    board::{Board, Body, Reading, Sheet, press, press_first, reading},
     cards::{Tone, block, front, line, lines, note, state},
-    parts::quiet,
+    form::Form,
+    open,
+    parts::{Ask, quiet, row, toast_note},
     pick::choice_button,
     workspace::open_in_browser,
 };
@@ -180,26 +188,12 @@ fn chosen(read: &PersonalGetOutput, cx: &mut Context<Board<Models>>) -> AnyEleme
     .into_any_element()
 }
 
-/// The person's own key. It is entered in the browser alone: a key is typed nowhere else.
+/// The person's own key: what it is good for, and a conversation with it.
 fn own_key(
     board: &Board<Models>,
     key: &KeyGetOutput,
     cx: &mut Context<Board<Models>>,
 ) -> AnyElement {
-    let sources = key.sources.iter();
-    let sources = sources.map(|source| cx.text(&format!("copilot.keys.{source}")).to_string());
-    let sources = [("apps", sources.collect::<Vec<_>>().join(", ").into())];
-    let reach = match key.mode.as_str() {
-        "off" => cx.text("copilot.keys.suspended"),
-        "custom" => cx.text_with("copilot.keys.custom", &sources),
-        mode => cx.text(&format!("copilot.keys.{mode}")),
-    };
-    let bound = key.active.as_ref().map(|active| {
-        let provider = key.providers.iter().find(|one| one.id == active.preset);
-        let provider = provider.map_or(&active.preset, |provider| &provider.name);
-        let given = [("name", provider.into()), ("model", (&active.model).into())];
-        div().child(cx.text_with("copilot.keys.bound", &given))
-    });
     let mut actions = vec![];
     if key.saved {
         let clear = press("clear-key", "copilot.keys.clear", cx)
@@ -216,13 +210,110 @@ fn own_key(
             }));
         actions.push(clear.into_any_element());
     }
-    if key.mode != "off" {
-        let enter = press("enter-key", "copilot.own.enterKey", cx)
-            .on_click(|_, _, cx| open_in_browser(&Route::of(["agent", "models"]), cx));
-        actions.push(enter.into_any_element());
+    if key.mode != "off" && !key.providers.is_empty() {
+        actions.push(enter_key(key, board.busy, cx));
     }
-    block(cx.text("copilot.keys.personal"), Some(reach), actions, cx)
-        .children(bound)
+    let begin = (key.mode != "off" && key.active.is_some()).then(|| {
+        let begin = press_first("begin-own-chat", "copilot.keys.start", cx)
+            .on_click(|_, window, cx| open(Route::of(["agent", "own-model"]), window, cx));
+        row().child(begin)
+    });
+    let title = cx.text("copilot.keys.personal");
+    block(title, Some(reach(key, cx)), actions, cx)
+        .children(bound(key, cx).map(|bound| div().child(bound)))
+        .children(begin)
         .child(note("info", cx.text("copilot.keys.hint"), Tone::Plain, cx))
         .into_any_element()
+}
+
+/// Begins with whose key it is. A key is only ever asked for, and sent on, with that provider's name beside it.
+fn enter_key(key: &KeyGetOutput, off: bool, cx: &mut Context<Board<Models>>) -> AnyElement {
+    let button = press("enter-key", "copilot.own.enterKey", cx).disabled(off);
+    let view = cx.entity();
+    if let [only] = &key.providers[..] {
+        let only = only.clone();
+        let enter = cx.listener(move |board, _, window, cx| enter(board, &only, window, cx));
+        return button.on_click(enter).into_any_element();
+    }
+    let providers = key.providers.clone();
+    let menu = button
+        .dropdown_caret(true)
+        .dropdown_menu(move |menu, _, _| {
+            providers.iter().fold(menu, |menu, one| {
+                let (view, one) = (view.clone(), one.clone());
+                let (shown, name) = (one.name.clone(), format!("provider {}", one.id));
+                let item = PopupMenuItem::element(move |_, _| {
+                    div().relative().child(shown.clone()).named(name.clone())
+                });
+                let item = item.accessibility_label(one.name.clone());
+                menu.item(item.on_click(move |_, window, cx| {
+                    view.update(cx, |board, cx| enter(board, &one, window, cx));
+                }))
+            })
+        });
+    menu.into_any_element()
+}
+
+/// Asks for the key. The service then says which models it has.
+fn enter(
+    board: &mut Board<Models>,
+    provider: &Provider,
+    window: &mut Window,
+    cx: &mut Context<Board<Models>>,
+) {
+    let form = Form::new(window, cx, |form| {
+        form.secret("key", "copilot.keys.personal").needed();
+        form.note("copilot.keys.hint");
+    });
+    let words = Ask::new(provider.name.clone(), cx.text("copilot.keys.list"));
+    let preset = provider.id.clone();
+    board.ask_then(
+        words,
+        form,
+        window,
+        cx,
+        move |api, given| {
+            let key = given.text("key");
+            let input = KeyListInput {
+                preset: preset.clone(),
+                key: key.clone(),
+            };
+            Ok((preset.clone(), key, api.call::<KeyList>(&input)?.models))
+        },
+        |board, (preset, key, models), window, cx| {
+            if models.is_empty() {
+                return toast_note(cx.text("copilot.keys.nothing"), window, cx);
+            }
+            choose(board, preset, key, models, window, cx);
+        },
+    );
+}
+
+/// Asks which of its models answers, and has the key tried and kept.
+fn choose(
+    board: &mut Board<Models>,
+    preset: String,
+    key: String,
+    models: Vec<String>,
+    window: &mut Window,
+    cx: &mut Context<Board<Models>>,
+) {
+    let form = Form::new(window, cx, |form| {
+        let first = models[0].clone();
+        let models = models
+            .into_iter()
+            .map(|model| (model.clone(), model).into());
+        form.one("model", "copilot.keys.choose", &first, models.collect());
+        form.note("copilot.keys.hint");
+    });
+    let words = Ask::new(
+        cx.text("copilot.keys.personal"),
+        cx.text("copilot.keys.save"),
+    );
+    let said = "copilot.own.keySaved";
+    board.ask(words, form, said, window, cx, move |api, given| {
+        let model = given.text("model");
+        let credential = json!({ "preset": &preset, "key": &key, "model": model });
+        api.call_value("models.key.set", &json!({ "credential": credential }))
+    });
 }
