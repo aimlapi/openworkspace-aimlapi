@@ -1,12 +1,16 @@
 //! Apps, Calls: the service that carries audio and video, the relays people behind a firewall reach it through, and
-//! what the workspace found when it checked both.
+//! what the workspace found when it checked both. The business phone is a tab of its own.
+
+mod connect;
+mod phone;
+mod trial;
 
 use crate::common::*;
 use ows_api::rtc::{
     DeploymentCheck, DeploymentCheckInput, DeploymentCheckOutput as Report, RelayGet,
     RelayGetInput, RelayGetOutput as Relays, RelayUpdate, RelayUpdateInput, TurnTest,
-    TurnTestInput, TurnTestOutput as Probes, deployment_check::Check, relay_update::Versions,
-    turn_test::Result as Probe,
+    TurnTestInput, TurnTestOutput as Probes, deployment_check::Check, phone_configure::Extension,
+    relay_update::Versions, turn_test::Result as Probe,
 };
 
 const SAVED: &str = "admin.calls.relays.saved";
@@ -14,17 +18,21 @@ const SAVED: &str = "admin.calls.relays.saved";
 pub struct Calls {
     settings: Entity<Settings>,
     probes: Option<Probes>,
+    extensions: Entity<Records<Extension>>,
 }
 pub struct Read {
     report: Report,
     /// Only whoever runs the installation sees and changes them.
     relays: Option<Relays>,
+    /// None where the person has no part in the business phone.
+    phone: Option<phone::Profile>,
 }
 impl Made for Calls {
     fn new(window: &mut Window, cx: &mut Context<Board<Self>>) -> Self {
         Self {
             settings: Settings::of_module("rtc", &[], window, cx),
             probes: None,
+            extensions: phone::extensions(window, cx),
         }
     }
 }
@@ -46,10 +54,16 @@ fn change_relays(
     } else {
         "admin.calls.relays.needsKey"
     };
+    let hint = with(
+        "admin.calls.relays.tls443Hint",
+        "url",
+        "turns:<host>:443?transport=tcp",
+        cx,
+    );
     let (urls, lifetime) = (relays.urls.join("\n"), relays.lifetime);
     let form = Form::new(window, cx, |form| {
         form.lines("urls", "admin.calls.relays.addresses", &urls)
-            .help("admin.calls.relays.tls443Hint")
+            .help_of(hint)
             .secret("secret", "admin.calls.relays.key")
             .help(secret)
             .number("lifetime", "admin.calls.relays.lifetime", Some(lifetime))
@@ -122,7 +136,7 @@ fn summary(probes: &Probes, cx: &App) -> SharedString {
 
 impl Sheet for Calls {
     type Read = Read;
-    const FOLLOWS: &'static [&'static str] = &[];
+    const FOLLOWS: &'static [&'static str] = &["rtc.phone."];
 
     fn read(&self, _: &Route, cx: &App) -> Reading<Read> {
         let runs_it = Known::is_deployment(cx);
@@ -130,6 +144,7 @@ impl Sheet for Calls {
             let relays = runs_it.then(|| api.call::<RelayGet>(&RelayGetInput {}));
             Ok(Read {
                 relays: relays.transpose()?,
+                phone: phone::Profile::read(api)?,
                 report: api.call::<DeploymentCheck>(&DeploymentCheckInput {})?,
             })
         })
@@ -137,11 +152,29 @@ impl Sheet for Calls {
     fn title(&self, _: Option<&Read>, cx: &App) -> SharedString {
         cx.text("admin.calls.title")
     }
-    fn lead(&self, cx: &App) -> Option<SharedString> {
-        Some(cx.text("admin.calls.lead"))
+    fn tabs(&self, read: &Read) -> Vec<(&'static str, &'static str)> {
+        let Some(phone) = &read.phone else {
+            return vec![];
+        };
+        let mut tabs = vec![
+            ("service", "admin.calls.title"),
+            ("phone", "admin.phone.title"),
+        ];
+        if phone.installed && phone.enabled {
+            tabs.push(("extensions", "admin.phone.extensions"));
+        }
+        tabs
     }
-    fn actions(_: &Board<Self>, _: &Read, cx: &mut Context<Board<Self>>) -> Parts {
-        vec![also("again", "admin.calls.again", cx, |board, _, cx| {
+    fn actions(board: &Board<Self>, _: &Read, cx: &mut Context<Board<Self>>) -> Parts {
+        let again = match board.tab() {
+            "phone" => "admin.phone.refresh",
+            "extensions" => {
+                let label = "admin.phone.chooseMembers";
+                return vec![first("members", label, cx, phone::ask_extensions)];
+            }
+            _ => "admin.calls.again",
+        };
+        vec![also("again", again, cx, |board, _, cx| {
             board.again(cx);
         })]
     }
@@ -151,7 +184,12 @@ impl Sheet for Calls {
         _: &mut Window,
         cx: &mut Context<Board<Self>>,
     ) -> Body {
-        let mut parts = Vec::new();
+        match (board.tab(), &read.phone) {
+            ("phone", Some(phone)) => return Body::Parts(phone::draw(board, phone, cx)),
+            ("extensions", _) => return filling(vec![], board.sheet.extensions.clone()),
+            _ => {}
+        }
+        let mut parts = vec![quiet(cx.text("admin.calls.lead"), cx).into_any_element()];
         if let Some(relays) = &read.relays {
             parts.push(draw_relays(board, relays, cx));
         }

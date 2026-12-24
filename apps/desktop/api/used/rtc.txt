@@ -17,3 +17,5 @@ rtc.relay.get
 rtc.relay.update
 rtc.service.get
 rtc.turn.test
+rtc.phone.settings
+rtc.phone.configure
