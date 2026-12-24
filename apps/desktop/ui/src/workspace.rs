@@ -465,13 +465,13 @@ pub trait Calls<V: 'static> {
 /// view by its type, or only the view: it is written once, and not for each of the thousands of calls.
 type Then<V> = Box<dyn FnMut(&mut V, Found, &mut Context<V>)>;
 type ThenIn<V> = Box<dyn FnOnce(&mut V, Found, &mut Window, &mut Context<V>)>;
+type Again<V> = Rc<dyn Fn(&mut V, &mut Context<V>)>;
+type Finds = Box<dyn FnOnce(&mpsc::UnboundedSender<Found>) + Send>;
+type Takes = Box<dyn FnMut(Found, &mut AsyncApp) -> bool>;
+type TakesIn = Box<dyn FnOnce(Found, &mut AsyncWindowContext)>;
 
 /// Hands every answer on. It ends with the answers, or once `then` says that nobody waits any more.
-fn hand(
-    mut answers: mpsc::UnboundedReceiver<Found>,
-    mut then: Box<dyn FnMut(Found, &mut AsyncApp) -> bool>,
-    cx: &App,
-) {
+fn hand(mut answers: mpsc::UnboundedReceiver<Found>, mut then: Takes, cx: &App) {
     cx.spawn(async move |cx| {
         while let Some(answer) = answers.next().await {
             if !then(answer, cx) {
@@ -481,12 +481,7 @@ fn hand(
     })
     .detach();
 }
-fn hand_in(
-    answer: oneshot::Receiver<Found>,
-    then: Box<dyn FnOnce(Found, &mut AsyncWindowContext)>,
-    window: &Window,
-    cx: &App,
-) {
+fn hand_in(answer: oneshot::Receiver<Found>, then: TakesIn, window: &Window, cx: &App) {
     window
         .spawn(cx, async move |cx| {
             if let Ok(answer) = answer.await {
@@ -497,11 +492,7 @@ fn hand_in(
 }
 
 /// Does the work aside, and tells the view of everything it finds.
-fn tell<V: 'static>(
-    work: Box<dyn FnOnce(&mpsc::UnboundedSender<Found>) + Send>,
-    mut then: Then<V>,
-    cx: &Context<V>,
-) {
+fn tell<V: 'static>(work: Finds, mut then: Then<V>, cx: &Context<V>) {
     let view = cx.weak_entity();
     let (send, answers) = mpsc::unbounded();
     drop(work::aside(
@@ -530,7 +521,7 @@ fn tell_in<V: 'static>(work: work::Finds, then: ThenIn<V>, window: &Window, cx: 
 /// Calls `again` once for a burst of what concerns it.
 fn heeds<V: 'static>(
     kinds: &'static [&'static str],
-    again: Rc<dyn Fn(&mut V, &mut Context<V>)>,
+    again: Again<V>,
     cx: &mut Context<V>,
 ) -> Subscription {
     let soon = Rc::new(Cell::new(false));

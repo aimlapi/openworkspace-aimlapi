@@ -696,12 +696,10 @@ pub fn choice_button<T: Clone + PartialEq + 'static>(
         move |at: usize, window: &mut Window, cx: &mut App| chosen(choices[at].clone(), window, cx);
     choice_of(id.into(), names, Rc::new(chosen))
 }
+type Chooses = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
 /// The same for the names alone: it is there once, and not for every kind of choice.
-fn choice_of(
-    id: SharedString,
-    names: Vec<(bool, SharedString)>,
-    chosen: Rc<dyn Fn(usize, &mut Window, &mut App)>,
-) -> Div {
+fn choice_of(id: SharedString, names: Vec<(bool, SharedString)>, chosen: Chooses) -> Div {
     let label = names.iter().find(|(is_chosen, _)| *is_chosen);
     let label = label.map(|(_, name)| name.clone()).unwrap_or_default();
     div().relative().named(id.clone()).child(
