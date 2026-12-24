@@ -9,12 +9,10 @@ use crate::{
     images::Images,
     mailbox::Mailbox,
     mode::Mode,
-    notebooks::Notebooks,
     organize::Organize,
     pdf::Pdf,
     research::Research,
     scheduled::Scheduled,
-    search::Search,
     set_up::SetUp,
     talk::{Talk, Talked},
     tasks::{self, Tasks},
@@ -40,7 +38,6 @@ use ows_ui::{
 use std::ops::Range;
 
 const PARTS: &[Part] = &[
-    Part::new("search", "search", "copilot.search.title", page!(Search)),
     Part::new("tasks", "checklist", "copilot.nav.tasks", board!(Tasks)).for_members(),
     Part::new(
         "approvals",
@@ -57,13 +54,6 @@ const PARTS: &[Part] = &[
     )
     .for_members(),
     Part::new("tools", "build", "copilot.own.tools", board!(Tools)),
-    Part::new(
-        "notebooks",
-        "menu_book",
-        "copilot.notebooks.title",
-        board_with!(Notebooks::new),
-    )
-    .by_address(),
     Part::new("gems", "psychology", "copilot.bp29.mode.gems", board!(Gems)).by_address(),
     Part::new(
         "research",
@@ -351,7 +341,7 @@ impl Copilot {
 
 impl Page for Copilot {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(to) = moved(route) {
+        if let Some(to) = crate::own::elsewhere(route).or_else(|| moved(route)) {
             return open(to, window, cx);
         }
         self.talks = !self.frame.go(route, window, cx);

@@ -150,8 +150,8 @@ impl Own {
     }
 }
 
-/// Search and notebooks are an app of their own in this client, with the same places in it.
-fn elsewhere(route: &Route) -> Option<Route> {
+/// Search and notebooks are an app of their own in this client, Knowledge, with the same places in it.
+pub fn elsewhere(route: &Route) -> Option<Route> {
     let moved = matches!(route.part(1), Some("search" | "notebooks"));
     moved.then(|| {
         let mut to = route.clone();

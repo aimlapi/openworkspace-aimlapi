@@ -144,6 +144,14 @@ fn begins(look: &str, language: Language) {
     assert!(tour.sees("a file"), "back stays where the person was");
     go(&mut tour, "agent/notebooks/n1");
     tour.wait("at #/knowledge/notebooks/n1");
+    go(&mut tour, "copilot/search?q=roof");
+    tour.wait("at #/knowledge/search?q=roof");
+    go(&mut tour, "copilot/tools");
+    tour.wait("tool notebooks");
+    tour.pass(SOON);
+    tour.shot("tools");
+    tour.click("tool notebooks");
+    tour.wait("at #/knowledge/notebooks");
     // The agent's page shows its own work when it is opened next.
     go(&mut tour, "agent");
     tour.wait("agent-head");

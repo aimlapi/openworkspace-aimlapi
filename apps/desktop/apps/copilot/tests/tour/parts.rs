@@ -1,7 +1,7 @@
 //! The parts beside the conversations: what the agent does on its own, what waits for the person, what is planned, and
 //! the search.
 
-use crate::support::{answers, call, finds, script, stamp, start, tool, until};
+use crate::support::{answers, call, finds, stamp, start, tool, until};
 use ows_ui::Language;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -157,32 +157,6 @@ fn planned(look: &str, language: Language) {
     tour.shot("report");
 }
 
-fn finds_things(look: &str, language: Language) {
-    let Some(mut tour) = start("copilot-search", look, language) else {
-        return;
-    };
-    tour.click("part search");
-    tour.wait("search-words");
-    tour.shot("empty");
-    tour.click("search-words");
-    tour.write("line");
-    tour.wait("ask-found");
-    tour.shot("found");
-    let said = json!({ "found": true, "answer": "Line B waits for an inspection.", "used": [1] });
-    script(json!([{ "text": said.to_string() }]));
-    tour.click("ask-found");
-    tour.wait("found-answer");
-    tour.shot("answer");
-    tour.click("date");
-    tour.pass(Duration::from_millis(300));
-    tour.shot("dates");
-    tour.keys("escape");
-    tour.click("search-words");
-    tour.write("zzqqxx");
-    tour.pass(Duration::from_millis(1200));
-    tour.shot("nothing");
-}
-
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn parts_light_in_chinese() {
@@ -202,14 +176,4 @@ fn planned_light_in_chinese() {
 #[ignore = "needs a workspace that runs"]
 fn planned_dark_in_english() {
     planned("slack.emerald:dark", Language::English);
-}
-#[test]
-#[ignore = "needs a workspace that runs"]
-fn search_light_in_chinese() {
-    finds_things("slack:light", Language::Chinese);
-}
-#[test]
-#[ignore = "needs a workspace that runs"]
-fn search_dark_in_english() {
-    finds_things("slack.emerald:dark", Language::English);
 }

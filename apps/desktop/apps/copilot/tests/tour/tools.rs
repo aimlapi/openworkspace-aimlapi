@@ -1,5 +1,4 @@
-//! The tools beside the conversation: notebooks of chosen sources, specialists, reports, the day's briefing,
-//! pictures and presentations. What a tour makes it removes, since the workspace is used again.
+//! The tools beside the conversation: specialists, reports, the day's briefing, pictures and presentations. What a tour makes it removes, since the workspace is used again.
 
 use crate::{
     looks,
@@ -17,98 +16,6 @@ fn note(name: &str, words: &str) -> String {
         json!({ "kind": "doc", "name": name, "text": words }),
     );
     made["id"].as_str().expect("a file").to_owned()
-}
-
-/// Answers out of the sources one chose, and nothing else.
-fn notebooks(look: &str, language: Language) {
-    let Some(mut tour) = start("copilot-notebooks", look, language) else {
-        return;
-    };
-    let mark = stamp();
-    let (title, plan) = (format!("Aurora {mark}"), format!("Aurora plan {mark}"));
-    let file = note(
-        &plan,
-        "Aurora targets 99.95% uptime with regional failover.",
-    );
-    go(&mut tour, "copilot/tools");
-    tour.wait("tool notebooks");
-    tour.shot("tools");
-    tour.click("tool notebooks");
-    tour.wait("new-notebook");
-    tour.pass(SOON);
-    tour.shot("list");
-    tour.click("new-notebook");
-    fill(&mut tour, "title", &title);
-    fill(&mut tour, "about", "What we know of the launch");
-    tour.click("confirm");
-    tour.wait("find-source");
-    tour.pass(SOON);
-    tour.shot("empty");
-
-    // One source is found in the workspace, the other is pasted.
-    tour.click("find-source");
-    fill(&mut tour, "find-words", &mark);
-    tour.click("find");
-    tour.wait("add source 0");
-    tour.shot("found");
-    tour.click("add source 0");
-    let book = || {
-        let all = call("knowledge.notebook.list", json!({}));
-        let mut all = all["notebooks"].as_array().unwrap().iter();
-        let id = all.find(|book| book["title"] == title.as_str());
-        let id = id.map(|book| book["id"].clone()).unwrap_or_default();
-        call("knowledge.notebook.get", json!({ "id": id }))
-    };
-    let sources = || book()["sources"].as_array().map_or(0, Vec::len);
-    until("a source is added", || sources() == 1);
-    tour.pass(SOON);
-    tour.keys("escape");
-    tour.click("paste-note");
-    fill(&mut tour, "title", "Pilot summary");
-    fill(&mut tour, "content", "The pilot ends on December 20.");
-    tour.click("confirm");
-    until("the note is added", || sources() == 2);
-    tour.wait_gone("confirm");
-    tour.pass(SOON);
-
-    let answer = json!({
-        "found": true, "used": [1, 2],
-        "answer": "Aurora aims for 99.95% uptime [1], and its pilot ends on December 20 [2].",
-    });
-    script(json!([{ "text": answer.to_string() }]));
-    fill(
-        &mut tour,
-        "question",
-        "What are the target and the end of the pilot?",
-    );
-    tour.keys("enter");
-    tour.wait("notebook-answer");
-    tour.pass(SOON);
-    tour.shot("answer");
-    let brief = json!({
-        "title": "Aurora in short", "used": [1, 2],
-        "content": "## What to know\n\n- 99.95% uptime [1]\n- The pilot ends on December 20 [2]",
-    });
-    script(json!([{ "text": brief.to_string() }]));
-    tour.bring("briefing");
-    tour.click("briefing");
-    tour.wait("written Aurora in short");
-    tour.pass(SOON);
-    tour.bring("written Aurora in short");
-    tour.shot("brief");
-
-    tour.bring("delete-notebook");
-    tour.click("delete-notebook");
-    tour.wait("confirm");
-    tour.shot("delete");
-    tour.click("confirm");
-    tour.wait("new-notebook");
-    until("the notebook is gone", || {
-        !call("knowledge.notebook.list", json!({}))
-            .to_string()
-            .contains(&title)
-    });
-    trash(&file);
 }
 
 /// A specialist, a report and the day.
@@ -254,7 +161,6 @@ fn makes(look: &str, language: Language) {
 }
 
 looks! {
-    tools_notebooks: notebooks;
     tools_write: writes;
     tools_make: makes;
 }
