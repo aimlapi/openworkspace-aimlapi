@@ -50,12 +50,12 @@ impl Mail {
                 }
             };
             let back = elsewhere.then(|| {
-                small_button("to-inbox")
+                small_button("empty-inbox")
                     .label(cx.text("mail.folder.inbox"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.show(this.mailbox.clone(), View::Inbox, window, cx);
                     }))
-                    .named("to-inbox")
+                    .named("empty-inbox")
             });
             return empty(icon, cx.text(&text), None, cx)
                 .children(back)
