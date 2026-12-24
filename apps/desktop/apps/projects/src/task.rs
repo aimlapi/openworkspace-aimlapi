@@ -108,12 +108,13 @@ pub fn create(goal: &Entity<Goal>, draft: Draft, window: &mut Window, cx: &mut A
             _heard: heard,
         }
     });
-    let shown = compose.clone();
+    let (shown, asked) = (compose.clone(), compose.clone());
     Ask::new(
         cx.text("projects.panel.createTask"),
         cx.text("projects.panel.createTask"),
     )
     .width(560.)
+    .ready(move |cx| asked.read(cx).is_ready(cx))
     .open(
         move |_, _| shown.clone().into_any_element(),
         move |window, cx| {
@@ -125,20 +126,17 @@ pub fn create(goal: &Entity<Goal>, draft: Draft, window: &mut Window, cx: &mut A
     );
 }
 impl Compose {
+    fn is_ready(&self, cx: &App) -> bool {
+        let wrong = self.extras.read(cx).value().is_wrong() || self.span.read(cx).is_wrong(cx);
+        !wrong && !self.title.read(cx).value().trim().is_empty()
+    }
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let title = self
-            .title
-            .read(cx)
-            .value()
-            .trim()
-            .chars()
-            .take(1024)
-            .collect::<String>();
-        let place = self.extras.read(cx).value().clone();
-        let wrong = place.is_wrong() || self.span.read(cx).is_wrong(cx);
-        if self.busy || title.is_empty() || wrong {
+        if self.busy || !self.is_ready(cx) {
             return;
         }
+        let title = self.title.read(cx).value();
+        let title = title.trim().chars().take(1024).collect::<String>();
+        let place = self.extras.read(cx).value().clone();
         let mut input = json!({ "title": title, "busy": self.occupied });
         if let Some(list) = &self.record.schedule_id {
             input["list"] = list.clone().into();

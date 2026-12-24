@@ -280,18 +280,24 @@ pub fn milestone(goal: &Entity<Goal>, of: Option<Milestone>, window: &mut Window
             _heard: heard,
         }
     });
-    let shown = mark.clone();
+    let (shown, asked) = (mark.clone(), mark.clone());
     let title = if new {
         "projects.plan.new"
     } else {
         "projects.plan.edit"
     };
-    Ask::new(cx.text(title), cx.text("projects.save")).open(
-        move |_, _| shown.clone().into_any_element(),
-        move |window, cx| mark.update(cx, |mark, cx| mark.save(window, cx)),
-        window,
-        cx,
-    );
+    Ask::new(cx.text(title), cx.text("projects.save"))
+        .ready(move |cx| {
+            let asked = asked.read(cx);
+            let named = !asked.title.read(cx).value().trim().is_empty();
+            named && asked.day.read(cx).date().start().is_some()
+        })
+        .open(
+            move |_, _| shown.clone().into_any_element(),
+            move |window, cx| mark.update(cx, |mark, cx| mark.save(window, cx)),
+            window,
+            cx,
+        );
 }
 impl Mark {
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {

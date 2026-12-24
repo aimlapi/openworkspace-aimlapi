@@ -219,12 +219,13 @@ impl Analytics {
             .name
             .clone()
             .update(cx, |name, cx| name.focus(window, cx));
-        let (view, drawn) = (cx.entity(), fields.clone());
+        let (view, drawn, asked) = (cx.entity(), fields.clone(), fields.clone());
         Ask::new(
             cx.text("approvals.report.save"),
             cx.text("approvals.action.save"),
         )
         .width(460.)
+        .ready(move |cx| !asked.read(cx).name.read(cx).value().trim().is_empty())
         .open(
             move |_, _| drawn.clone().into_any_element(),
             move |window, cx| {
@@ -233,9 +234,6 @@ impl Analytics {
                     fields.name.read(cx).value().trim().to_owned(),
                     fields.frequency.clone(),
                 );
-                if name.is_empty() {
-                    return false;
-                }
                 view.update(cx, |this, cx| {
                     let filter = this.filter.update(cx, |filter, cx| filter.counted(cx));
                     let input = api::ReportSaveInput {

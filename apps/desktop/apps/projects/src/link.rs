@@ -41,13 +41,14 @@ pub fn open(goal: &Entity<Goal>, kind: Kind, window: &mut Window, cx: &mut App) 
         return;
     };
     let offers = cx.new(|cx| Offers::new(goal.clone(), of, kind, window, cx));
-    let shown = offers.clone();
+    let (shown, asked) = (offers.clone(), offers.clone());
     let title = match kind {
         Kind::Request => cx.text("projects.approval.link"),
         _ => cx.text(&format!("projects.panel.add.{}", kind.id())),
     };
     Ask::new(title, cx.text("projects.links.confirm"))
         .width(620.)
+        .ready(move |cx| asked.read(cx).chosen.is_some())
         .open(
             move |_, _| shown.clone().into_any_element(),
             move |window, cx| offers.update(cx, |offers, cx| offers.link(window, cx)),

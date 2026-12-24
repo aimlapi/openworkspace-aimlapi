@@ -47,19 +47,18 @@ pub fn ask<V: 'static>(
     then: impl Fn(&mut V, Vec<String>, &mut Context<V>) + 'static,
 ) {
     let list = cx.new(|cx| Linked::new(without, window, cx));
-    let (shown, view) = (list.clone(), cx.entity());
+    let (shown, asked, view) = (list.clone(), list.clone(), cx.entity());
     Ask::new(
         cx.text("approvals.materials.link"),
         cx.text("approvals.materials.addLinked"),
     )
     .width(600.)
+    .ready(move |cx| !asked.read(cx).chosen.is_empty())
     .open(
         move |_, _| shown.clone().into_any_element(),
         move |_, cx| {
             let chosen = list.read(cx).chosen.clone();
-            if !chosen.is_empty() {
-                view.update(cx, |view, cx| then(view, chosen, cx));
-            }
+            view.update(cx, |view, cx| then(view, chosen, cx));
             true
         },
         window,

@@ -271,9 +271,10 @@ fn version(goal: &Entity<Goal>, id: String, name: String, window: &mut Window, c
             chosen: 0,
         }
     });
-    let (goal, shown) = (goal.clone(), versions.clone());
+    let (goal, shown, asked) = (goal.clone(), versions.clone(), versions.clone());
     Ask::new(cx.text("projects.add"), cx.text("projects.link"))
         .width(460.)
+        .ready(move |cx| matches!(asked.read(cx).source, Loaded::Ready(Some(_))))
         .open(
             move |_, _| shown.clone().into_any_element(),
             move |window, cx| {

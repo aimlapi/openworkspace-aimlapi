@@ -49,20 +49,19 @@ pub(super) fn join(goal: &Entity<Goal>, groups: &[Group], window: &mut Window, c
         all,
         chosen: String::new(),
     });
-    let (goal, shown) = (goal.clone(), join.clone());
+    let (goal, shown, asked) = (goal.clone(), join.clone(), join.clone());
     Ask::new(cx.text("projects.team.link"), cx.text("projects.team.link"))
         .width(480.)
+        .ready(move |cx| !asked.read(cx).chosen.is_empty())
         .open(
             move |_, _| shown.clone().into_any_element(),
             move |window, cx| {
                 let id = join.read(cx).chosen.clone();
-                if !id.is_empty() {
-                    goal.update(cx, |goal, cx| {
-                        goal.link(GROUP, "chat_space", &id, window, cx, |_, window, cx| {
-                            window.close_dialog(cx);
-                        });
+                goal.update(cx, |goal, cx| {
+                    goal.link(GROUP, "chat_space", &id, window, cx, |_, window, cx| {
+                        window.close_dialog(cx);
                     });
-                }
+                });
                 false
             },
             window,
@@ -122,12 +121,13 @@ pub(super) fn begin(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
             busy: false,
         }
     });
-    let shown = begin.clone();
+    let (shown, asked) = (begin.clone(), begin.clone());
     Ask::new(
         cx.text("projects.team.create"),
         cx.text("projects.team.create"),
     )
     .width(540.)
+    .ready(move |cx| !asked.read(cx).name.read(cx).value().trim().is_empty())
     .open(
         move |_, _| shown.clone().into_any_element(),
         move |window, cx| {

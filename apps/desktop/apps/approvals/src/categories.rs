@@ -165,18 +165,16 @@ impl Categories {
         } else {
             "approvals.catalog.create"
         };
-        let drawn = fields.clone();
+        let (drawn, asked) = (fields.clone(), fields.clone());
         Ask::new(cx.text(title), cx.text("approvals.action.save"))
             .width(460.)
+            .ready(move |cx| !asked.read(cx).name.read(cx).value().trim().is_empty())
             .open(
                 move |_, _| drawn.clone().into_any_element(),
                 move |window, cx| {
                     let fields = fields.read(cx);
                     let (name, icon) =
                         (fields.name.read(cx).value().trim().to_owned(), fields.icon);
-                    if name.is_empty() {
-                        return false;
-                    }
                     let action = if id.is_some() { "edit" } else { "create" };
                     let input = api::CategoryChangeInput {
                         id: id.clone(),
@@ -211,12 +209,14 @@ impl Categories {
                 ("count", count.into()),
             ],
         );
-        let (view, id, drawn) = (cx.entity(), category.id.clone(), target.clone());
+        let (view, id) = (cx.entity(), category.id.clone());
+        let (drawn, asked) = (target.clone(), target.clone());
         let mut ask = Ask::new(
             cx.text("approvals.catalog.merge"),
             cx.text("approvals.catalog.merge"),
         )
-        .width(460.);
+        .width(460.)
+        .ready(move |cx| !asked.read(cx).chosen.is_empty());
         ask.danger = true;
         ask.open(
             move |_, cx| {
@@ -229,9 +229,6 @@ impl Categories {
             },
             move |window, cx| {
                 let chosen = target.read(cx).chosen.clone();
-                if chosen.is_empty() {
-                    return false;
-                }
                 let input = api::CategoryChangeInput {
                     id: Some(id.clone()),
                     target: Some(chosen),

@@ -182,12 +182,17 @@ fn ask(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
         day,
         time: Time::constant(9, 0, 0, 0),
     });
-    let (goal, shown) = (goal.clone(), reminder.clone());
+    let (goal, shown, asked) = (goal.clone(), reminder.clone(), reminder.clone());
     Ask::new(
         cx.text("projects.workspace.addWatchToggle"),
         cx.text("projects.workspace.addWatchSubmit"),
     )
     .width(520.)
+    .ready(move |cx| {
+        let asked = asked.read(cx);
+        let timed = !asked.file.is_empty() || asked.day.read(cx).date().start().is_some();
+        timed && !asked.words.read(cx).value().trim().is_empty()
+    })
     .open(
         move |_, _| shown.clone().into_any_element(),
         move |window, cx| {
@@ -205,13 +210,6 @@ fn ask(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
                 let target = json!({ "resourceType": FILE, "resourceId": asked.file });
                 ("file_change", target)
             };
-            if words.is_empty() {
-                asked
-                    .words
-                    .clone()
-                    .update(cx, |words, cx| words.focus(window, cx));
-                return false;
-            }
             goal.update(cx, |goal, cx| {
                 let input = json!({
                     "projectId": goal.id, "kind": kind, "target": target, "conditionSummary": words,

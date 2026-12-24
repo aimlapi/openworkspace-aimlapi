@@ -161,12 +161,16 @@ pub fn begin(goal: &Entity<Goal>, task: Option<&Item>, window: &mut Window, cx: 
             busy: false,
         }
     });
-    let shown = now.clone();
+    let (shown, asked) = (now.clone(), now.clone());
     Ask::new(
         cx.text("projects.plan.instant"),
         cx.text("projects.plan.startRoom"),
     )
     .width(480.)
+    .ready(move |cx| {
+        let asked = asked.read(cx);
+        asked.made.is_some() || !asked.title.read(cx).value().trim().is_empty()
+    })
     .open(
         move |_, _| shown.clone().into_any_element(),
         move |window, cx| {
@@ -328,7 +332,7 @@ pub fn schedule(
             busy: false,
         }
     });
-    let shown = event.clone();
+    let (shown, asked) = (event.clone(), event.clone());
     let title = if task.is_some() {
         "projects.plan.scheduleMeeting"
     } else {
@@ -336,6 +340,11 @@ pub fn schedule(
     };
     Ask::new(cx.text(title), cx.text("projects.plan.create"))
         .width(500.)
+        .ready(move |cx| {
+            let asked = asked.read(cx);
+            let named = !asked.title.read(cx).value().trim().is_empty();
+            named && asked.span.read(cx).value(cx).is_some()
+        })
         .open(
             move |_, _| shown.clone().into_any_element(),
             move |window, cx| {

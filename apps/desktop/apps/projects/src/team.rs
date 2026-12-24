@@ -29,7 +29,7 @@ use ows_ui::{
     Calls, Loaded, Named, Off, Paints, Route, Words,
     parts::{Ask, card, column, confirm, field, quiet, row, symbol},
     people::person,
-    pick::{Chosen, People, Someone, choice_button},
+    pick::{Chosen, People, choice_button},
 };
 use serde_json::json;
 use std::sync::Arc;
@@ -319,9 +319,10 @@ fn member(goal: &Entity<Goal>, of: Option<Participant>, window: &mut Window, cx:
             busy: false,
         }
     });
-    let shown = member.clone();
+    let (shown, asked) = (member.clone(), member.clone());
     Ask::new(cx.text(title), cx.text("projects.save"))
         .width(520.)
+        .ready(move |cx| asked.read(cx).who(cx).is_some())
         .open(
             move |_, _| shown.clone().into_any_element(),
             move |window, cx| {
@@ -333,14 +334,13 @@ fn member(goal: &Entity<Goal>, of: Option<Participant>, window: &mut Window, cx:
         );
 }
 impl Member {
+    /// Whom it is about: the one it was opened for, or who was chosen.
+    fn who(&self, cx: &App) -> Option<String> {
+        let known = self.of.as_ref().map(|one| one.user_id.clone());
+        known.or_else(|| Some(self.people.read(cx).chosen().first()?.id.clone()))
+    }
     fn save(&mut self, gone: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let someone = self.people.read(cx).chosen().first().cloned();
-        let who = self
-            .of
-            .as_ref()
-            .map(|one| one.user_id.clone())
-            .or(someone.map(|one: Someone| one.id));
-        let Some(who) = who.filter(|_| !self.busy) else {
+        let Some(who) = self.who(cx).filter(|_| !self.busy) else {
             return;
         };
         self.busy = true;

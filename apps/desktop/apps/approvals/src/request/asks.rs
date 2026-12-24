@@ -121,12 +121,13 @@ impl RequestView {
 
     pub(super) fn ask_approver(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let asker = cx.new(|cx| Approver::new(window, cx));
-        let (shown, view) = (asker.clone(), cx.entity());
+        let (shown, asked, view) = (asker.clone(), asker.clone(), cx.entity());
         Ask::new(
             cx.text("approvals.action.addApprover"),
             cx.text("approvals.action.addApprover"),
         )
         .careful()
+        .ready(move |cx| !asked.read(cx).person.read(cx).ids().is_empty())
         .open(
             move |_, _| shown.clone().into_any_element(),
             move |window, cx| {
