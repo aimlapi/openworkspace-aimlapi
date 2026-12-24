@@ -256,15 +256,14 @@ impl Render for Messages {
     }
 }
 
-fn plays(look: &str, language: Language) {
-    let folder = std::env::temp_dir().join(format!("ows-voice-{}", std::process::id()));
+/// The messages in a workspace that is not there: what is played comes from here.
+fn hears(name: &str, look: &str, language: Language) -> (Tour, Entity<Messages>) {
     let mut messages = None;
-    let mut tour = Tour::open("voices", look, language, (560., 280.), |_, cx| {
-        // Nothing listens there: what is played comes from here.
+    let tour = Tour::open(name, look, language, (560., 280.), |_, cx| {
         let address = ows_client::Address::parse("http://127.0.0.1:9").expect("an address");
         let here = Here {
             api: ows_client::Api::new(&Client::default(), address, None, language.tag()),
-            store: Store::open(&folder).expect("a folder of its own"),
+            store: Store::in_memory(),
             me: Me::default(),
             clock: Clock::new(language),
             modules: Default::default(),
@@ -275,19 +274,24 @@ fn plays(look: &str, language: Language) {
         messages = Some(made.clone());
         made
     });
-    let messages = messages.unwrap();
+    (tour, messages.unwrap())
+}
+/// Which of them play now.
+fn playing(tour: &mut Tour, messages: &Entity<Messages>) -> Vec<bool> {
+    tour.update(|_, cx| {
+        let all = messages.read(cx).0.iter();
+        all.map(|(_, player)| player.read(cx).plays()).collect()
+    })
+}
+
+fn plays(look: &str, language: Language) {
+    let (mut tour, messages) = hears("voices", look, language);
     let press = |tour: &mut Tour, at: usize| {
         let name = tour.update(|_, cx| messages.read(cx).0[at].0);
         let beside = tour.wait(name);
         tour.click_at(beside.center() + gpui::point(px(36. / 2. + 24. + 18.), px(0.)));
     };
-    let playing = |tour: &mut Tour| {
-        tour.update(|_, cx| {
-            let all = messages.read(cx).0.iter();
-            all.map(|(_, player)| player.read(cx).plays())
-                .collect::<Vec<_>>()
-        })
-    };
+    let playing = |tour: &mut Tour| playing(tour, &messages);
     press(&mut tour, 0);
     tour.wait("voice-pause");
     tour.pass(seconds(0.6));
@@ -306,7 +310,6 @@ fn plays(look: &str, language: Language) {
     assert_eq!(tour.opened().len(), 1);
     tour.wait_gone("voice-pause");
     assert_eq!(playing(&mut tour), [false; 4]);
-    let _ = std::fs::remove_dir_all(folder);
 }
 
 #[test]
@@ -316,4 +319,28 @@ fn plays_in_the_light() {
 #[test]
 fn plays_in_the_dark() {
     plays("slack:dark", Language::English);
+}
+
+#[test]
+fn an_app_starts_a_recording() {
+    let (mut tour, messages) = hears("voice-started", "google:light", Language::English);
+    let start = |tour: &mut Tour, at: usize| {
+        tour.update(|_, cx| {
+            let player = messages.read(cx).0[at].1.clone();
+            // Asked twice, it is fetched and begun once.
+            player.update(cx, Player::play);
+            player.update(cx, Player::play);
+        });
+        tour.wait("voice-pause");
+        tour.pass(seconds(0.3));
+    };
+    start(&mut tour, 1);
+    assert_eq!(playing(&mut tour, &messages), [false, true, false, false]);
+    // Asked again it goes on. Another one pauses it, as a press does.
+    start(&mut tour, 1);
+    assert_eq!(playing(&mut tour, &messages), [false, true, false, false]);
+    start(&mut tour, 0);
+    assert_eq!(playing(&mut tour, &messages), [true, false, false, false]);
+    tour.wait_gone("voice-pause");
+    assert_eq!(playing(&mut tour, &messages), [false; 4]);
 }

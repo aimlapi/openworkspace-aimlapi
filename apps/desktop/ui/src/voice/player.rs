@@ -115,14 +115,24 @@ impl Player {
         cx.notify();
     }
 
-    fn toggle(&mut self, cx: &mut Context<Self>) {
+    /// Plays it, as its button does: from where it was paused, and fetched before where that is still to be done. One
+    /// that plays, or is about to, goes on.
+    pub fn play(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.plays() {
+            return;
+        }
         self.problem = None;
+        match self.sound.clone() {
+            Some(sound) => self.begin(sound, cx),
+            None => self.get(cx),
+        }
+    }
+
+    fn toggle(&mut self, cx: &mut Context<Self>) {
         if self.plays() {
             self.stop(cx);
-        } else if let Some(sound) = self.sound.clone() {
-            self.play(sound, cx);
         } else {
-            self.get(cx);
+            self.play(cx);
         }
     }
 
@@ -158,14 +168,14 @@ impl Player {
                 self.seconds = self.seconds.or(Some(length));
                 let sound = Arc::new(sound);
                 self.sound = Some(sound.clone());
-                self.play(sound, cx);
+                self.begin(sound, cx);
             }
             Fetched::Strange => self.problem = Some(cx.text("ui.voice.cannotPlay")),
             Fetched::Failed(error) => self.problem = Some(cx.problem(&error)),
         }
     }
 
-    fn play(&mut self, sound: Arc<Samples>, cx: &mut Context<Self>) {
+    fn begin(&mut self, sound: Arc<Samples>, cx: &mut Context<Self>) {
         // This one is held here, and is not playing: another one is asked to stop.
         let own = cx.entity_id();
         let other = cx.try_global::<Plays>().map(|it| it.0.clone());
