@@ -177,8 +177,9 @@ impl Presented {
         let (mine, hosts) = (self.is_mine(cx), self.room.read(cx).hosts());
         let opens = self.may_open(cx);
         let paint = dark(cx);
+        // Where a name would keep no room beside all that can be done, that goes below it.
         let title = row()
-            .min_w_0()
+            .min_w(px(280.))
             .flex_1()
             .gap(px(8.))
             .child(symbol(kind_symbol(&now.file.kind)).size(px(18.)))
