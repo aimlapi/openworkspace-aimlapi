@@ -39,6 +39,29 @@ impl Engine {
         })
     }
 
+    /// Something has the name of `path`, and nothing had when the plan was made. Where it came since, the next plan
+    /// knows it. Otherwise it is there under another name: Windows gives a long one a second, short one as well, like
+    /// "PLANNI~1.TXT", and shows that in no folder. Then this waits.
+    pub(crate) fn in_the_way(&mut self, id: &str, path: &str, here: Option<Seen>) -> Next {
+        self.touched(path);
+        if self.is_listed(path) {
+            return Next::Again;
+        }
+        self.wait(id, path, Some(id), Why::NameTaken, here);
+        Next::Waits
+    }
+
+    /// Whether the folder shows this name now. A folder that cannot be read is one for the next plan.
+    fn is_listed(&self, path: &str) -> bool {
+        let (system, (folder, name)) = (self.files.system(), split(path));
+        let name = names::key(name, system);
+        let Ok(listed) = self.files.list(&on_disk(&self.root, folder)) else {
+            return true;
+        };
+        let mut listed = listed.iter().map(|(name, _)| name.to_string_lossy());
+        listed.any(|other| names::key(&other, system) == name)
+    }
+
     pub(crate) fn make_folder_here(
         &mut self,
         id: &str,
@@ -68,7 +91,9 @@ impl Engine {
                 self.agree_folder(id, &parent, name, seen)?;
                 Ok(Next::Again)
             }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Next::Again),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                Ok(self.in_the_way(id, &inner, None))
+            }
             Err(error) => {
                 self.wait(id, &inner, Some(id), why_here(&error), None);
                 Ok(Next::Waits)
@@ -180,7 +205,9 @@ impl Engine {
                 self.agree(entry)?;
                 Ok(Next::Anew)
             }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Next::Again),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                Ok(self.in_the_way(id, &to, Some(*seen)))
+            }
             Err(error) => {
                 self.stays(id, from, &error, Some(*seen));
                 Ok(Next::Waits)
@@ -290,11 +317,16 @@ impl Engine {
                 continue;
             };
             let path = within(&folder, &entry.here);
-            if !others.contains(&names::key(&path, system))
-                && self.files.look(&on_disk(&self.root, &path)).is_ok()
-            {
-                self.touched(&path);
-                return Ok(Next::Again);
+            if others.contains(&names::key(&path, system)) {
+                continue;
+            }
+            let Ok(there) = self.files.look(&on_disk(&self.root, &path)) else {
+                continue;
+            };
+            // Another one that only has this as its second name does not make it any less gone.
+            let is_another = there.identity.is_some() && there.identity != entry.seen.identity;
+            if !is_another || self.is_listed(&path) {
+                return Ok(self.in_the_way(id, &path, None));
             }
         }
         // What is moved to Drive's trash is what this computer knew, and nothing that anybody added since.

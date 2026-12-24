@@ -34,6 +34,7 @@ pub fn why(why: &Why, cx: &App) -> SharedString {
         Why::StorageFull => "sync.why.storageFull",
         Why::DiskFull => "sync.why.diskFull",
         Why::Denied => "sync.why.denied",
+        Why::NameTaken => "sync.why.nameTaken",
         Why::TooLong => "sync.why.tooLong",
         Why::Refused(said) => return problem("sync.why.refused", said),
         Why::System(said) => return problem("sync.why.system", said),

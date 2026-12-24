@@ -2,6 +2,7 @@
 
 mod broken;
 mod links;
+mod names;
 mod open;
 
 use ows_sync::{

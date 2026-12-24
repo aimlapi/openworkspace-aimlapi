@@ -49,6 +49,8 @@ pub enum Why {
     DiskFull,
     /// The system does not let the client read or write it.
     Denied,
+    /// The system uses its name for something else in the folder, without showing it.
+    NameTaken,
     /// Its path is longer than the system takes.
     TooLong,
     /// The workspace refused it, in its own words.

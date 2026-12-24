@@ -241,6 +241,20 @@ impl Memory {
     }
 }
 
+/// The short name Windows gives a file beside a long one. Its paths lead there, and no folder shows it.
+fn second_name(name: &str) -> Option<String> {
+    let (stem, ending) = name.rsplit_once('.').unwrap_or((name, ""));
+    let short = |text: &str, most| -> String {
+        let letters = text.chars().filter(|letter| !matches!(letter, ' ' | '.'));
+        letters.take(most).collect()
+    };
+    if short(stem, 8) == stem && short(ending, 3) == ending {
+        return None;
+    }
+    let name = format!("{}~1.{}", short(stem, 6), short(ending, 3));
+    Some(name.trim_end_matches('.').to_uppercase())
+}
+
 impl World {
     fn make(&mut self, kind: Kind) -> u64 {
         let number = self.free.pop().unwrap_or_else(|| {
@@ -271,10 +285,14 @@ impl World {
                 return Err(io::ErrorKind::NotADirectory.into());
             }
             let name = names::key(&name.to_string_lossy(), system);
-            let found = node
-                .names
-                .iter()
-                .find(|(n, _)| names::key(n, system) == name);
+            let is_second = |other: &str| {
+                system == System::Windows
+                    && second_name(other).is_some_and(|other| names::key(&other, system) == name)
+            };
+            let names = || node.names.iter();
+            let found = names()
+                .find(|(other, _)| names::key(other, system) == name)
+                .or_else(|| names().find(|(other, _)| is_second(other)));
             at = *found.ok_or(io::ErrorKind::NotFound)?.1;
         }
         Ok(at)

@@ -4,7 +4,7 @@
 //! both agree. A break in between leaves something `mend.rs` or the next plan can tell apart.
 
 use crate::{
-    act::why_here,
+    act::{Next, why_here},
     carry::{Failure, Job, Outcome, There},
     engine::{Engine, Stop, hashed},
     files::{Seen, is_absent},
@@ -301,10 +301,10 @@ impl Engine {
             Err(error) => {
                 // Whatever is where now, the note about it stands and is read before anything else happens.
                 self.mend_at = Some(0);
-                if error.kind() == io::ErrorKind::AlreadyExists {
-                    self.overtaken(job);
-                } else {
+                if error.kind() != io::ErrorKind::AlreadyExists {
                     self.stays(&entry.id, &to, &error, replaces);
+                } else if self.in_the_way(&entry.id, &to, replaces) == Next::Again {
+                    self.overtaken(job);
                 }
                 return Ok(());
             }

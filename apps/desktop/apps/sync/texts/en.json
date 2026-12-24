@@ -100,6 +100,7 @@
   "sync.why.inUse": "Another program has it open. It goes on when the file is closed.",
   "sync.why.interrupted": "The connection broke while it was on its way. It goes on by itself.",
   "sync.why.locked": "Locked in Drive. It goes on when it is unlocked.",
+  "sync.why.nameTaken": "This computer uses the name for another item in the same folder. Rename it in Drive.",
   "sync.why.noCopies": "Its owner allows viewing without downloading. Open it in Drive.",
   "sync.why.noFile": "A symbolic link or something else that is not a file. It stays on this computer.",
   "sync.why.noName": "Its name cannot be used in Drive. Rename it.",
