@@ -54,6 +54,7 @@
   "approvals.author.firstMatch": "First matching path runs",
   "approvals.author.generate": "Suggest changes",
   "approvals.author.goal": "Describe what to add or change",
+  "approvals.author.goneDepartment": "Unavailable department",
   "approvals.author.headStop": "Stop at a department head",
   "approvals.author.help.branch": "Check from top to bottom. Only the first matching path runs. All other requests take the Otherwise path.",
   "approvals.author.help.department_head": "Use the requester’s department or select a fixed department. Its current head reviews.",

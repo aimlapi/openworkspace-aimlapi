@@ -54,6 +54,7 @@
   "approvals.author.firstMatch": "按顺序执行第一个符合条件的分支",
   "approvals.author.generate": "生成建议",
   "approvals.author.goal": "描述需要新增或修改的审批流程",
+  "approvals.author.goneDepartment": "部门不可用",
   "approvals.author.headStop": "遇到部门负责人时停止",
   "approvals.author.help.branch": "从上到下判断，只执行首个匹配的分支。全部不符合时走「否则」路径。",
   "approvals.author.help.department_head": "默认由申请人所在部门的负责人审批，也可改为指定部门。发起时查找负责人。",
