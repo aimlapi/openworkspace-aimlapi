@@ -18,7 +18,7 @@ use gpui_component::{
     spinner::Spinner,
 };
 use ows_client::CallError;
-use std::rc::Rc;
+use std::{panic::Location, rc::Rc};
 
 /// An icon of `icons/`, by its name.
 pub fn symbol(name: &str) -> Icon {
@@ -372,18 +372,21 @@ pub fn empty(
 }
 
 /// What could not be read, and a way to try again.
+#[track_caller]
 pub fn failed(
     error: &CallError,
     retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Div {
+    // Several parts of a page can fail at once. Of buttons with one id only the first would hear a click.
+    let place = ElementId::CodeLocation(*Location::caller());
     let icon = if *error == CallError::Offline {
         "cloud_off"
     } else {
         "error"
     };
     empty(icon, cx.problem(error), None, cx).child(
-        Button::new("retry")
+        Button::new(place)
             .label(cx.text("ui.retry"))
             .on_click(retry)
             .named("retry"),
