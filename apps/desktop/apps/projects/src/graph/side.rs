@@ -212,7 +212,7 @@ impl Graph {
                     .child(
                         symbol(icon(item.category))
                             .size(px(16.))
-                            .text_color(color(item.category)),
+                            .text_color(paint.on_surface_variant),
                     )
                     .child(quiet(
                         cx.text(&format!("projects.graph.{}", item.category)),
