@@ -7,6 +7,8 @@
 mod bar;
 mod frames;
 mod leave;
+#[cfg(target_os = "linux")]
+mod linux;
 mod lock;
 #[cfg(target_os = "macos")]
 #[path = "mac/mod.rs"]

@@ -65,6 +65,9 @@ struct Noted {
     cookies: Vec<String>,
     /// Who spoke without the word, and by which ways: `frame/webkit`.
     spoke: Vec<String>,
+    /// Whether the page is kept back, and how often it was asked for since.
+    holds: bool,
+    held: usize,
 }
 
 pub struct Server {
@@ -87,6 +90,13 @@ impl Server {
 
     pub fn cookies(&self) -> Vec<String> {
         self.noted.lock().unwrap().cookies.clone()
+    }
+    /// From here on whoever asks for the page waits for it.
+    pub fn hold(&self) {
+        self.noted.lock().unwrap().holds = true;
+    }
+    pub fn held(&self) -> usize {
+        self.noted.lock().unwrap().held
     }
     /// By which ways the page or a frame spoke, once it has.
     pub fn spoke(&self, who: &str) -> Option<String> {
@@ -135,6 +145,13 @@ fn answer(mut wire: TcpStream, frames: u16, noted: &Mutex<Noted>) -> std::io::Re
                     .then(|| value.trim().to_owned())
             });
             let mut noted = noted.lock().unwrap();
+            if noted.holds {
+                noted.held += 1;
+                drop(noted);
+                // The connection stays open until the trial ends or whoever asked goes.
+                wire.read_to_end(&mut vec![])?;
+                return Ok(());
+            }
             noted.cookies.push(cookie.unwrap_or_default());
             page = PAGE.replace("FRAME", &format!("http://127.0.0.1:{frames}/frame"));
             ("200 OK", "text/html; charset=utf-8", page.as_str())

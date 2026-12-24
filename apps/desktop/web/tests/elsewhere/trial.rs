@@ -13,6 +13,8 @@ use ows_ui::{
     Language, Look, Named, Paints, Route, Workspace, assets::Assets, parts, speak, tour::Stands,
     when::Clock, workspace::Here,
 };
+#[cfg(target_os = "linux")]
+use ows_web::testing::{ask_a_gone_window, end_for_gone_windows};
 use ows_web::{
     Pictures, WebPage, WebText,
     testing::{ask_page, ask_text, asked, browsed, press_text},
@@ -30,7 +32,7 @@ use std::{
 };
 
 const COOKIE: &str = "trial_session=of-nobody";
-const MOST: Duration = Duration::from_secs(60);
+const MOST: Duration = Duration::from_secs(90);
 /// How long one part may take. What has not come by then is said, and the trial goes on with the next.
 const PATIENCE: Duration = Duration::from_secs(12);
 /// What is waited for, for whoever reads why the trial did not end.
@@ -74,6 +76,9 @@ pub fn main() {
         );
         exit(1);
     });
+    // A view that leaves its window too late ends the trial, although the client would go on.
+    #[cfg(target_os = "linux")]
+    end_for_gone_windows(true);
     let server = Server::start();
     gpui_platform::application()
         .with_assets(Assets)
@@ -257,6 +262,46 @@ async fn everything(server: &Server, cx: &mut AsyncApp) -> bool {
     trial.update(|window, _| window.remove_window());
     trial.pass(1000).await;
     trial.say("the window is closed with a page in it", true, &());
+
+    let two = [trial.another().await, trial.another().await];
+    for one in &two {
+        let page = one.page(server);
+        let what = "a page is shown in a window of its own";
+        one.until(what, async || {
+            one.update(|_, cx| page.read(cx).title() == "cookie: none")
+        })
+        .await;
+    }
+    for one in &two {
+        one.update(|window, _| window.remove_window());
+    }
+    trial.pass(1000).await;
+    trial.say("both windows are closed right after one another", true, &());
+
+    server.hold();
+    let one = trial.another().await;
+    one.page(server);
+    one.until("a page is asked for and does not come", async || {
+        server.held() > 0
+    })
+    .await;
+    one.update(|window, _| window.remove_window());
+    trial.pass(1000).await;
+    trial.say("its window is closed while it loads", true, &());
+    let one = trial.another().await;
+    one.page(server);
+    one.update(|window, _| window.remove_window());
+    trial.pass(1000).await;
+    trial.say("another is closed before its page has begun", true, &());
+
+    #[cfg(target_os = "linux")]
+    {
+        end_for_gone_windows(false);
+        let noted = ask_a_gone_window();
+        const CONFIGURE_WINDOW: u8 = 12;
+        let what = "what comes too late for a window is noted, and ends nothing";
+        trial.say(what, noted.contains(&CONFIGURE_WINDOW), &noted);
+    }
     !trial.failed.get()
 }
 
@@ -265,7 +310,8 @@ struct Trial {
     window: AnyWindowHandle,
     /// The window alone keeps what is in it, so that it goes with the window.
     room: WeakEntity<Room>,
-    failed: Cell<bool>,
+    /// Whether a part did not hold, in any window.
+    failed: Rc<Cell<bool>>,
 }
 
 impl Trial {
@@ -291,7 +337,14 @@ impl Trial {
             cx: cx.clone(),
             window,
             room: kept,
-            failed: Cell::new(false),
+            failed: Rc::default(),
+        }
+    }
+    /// The same in one more window.
+    async fn another(&self) -> Self {
+        Self {
+            failed: self.failed.clone(),
+            ..Self::open(&mut self.cx.clone()).await
         }
     }
     fn update<R>(&self, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {

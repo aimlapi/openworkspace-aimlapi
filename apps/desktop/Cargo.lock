@@ -6898,10 +6898,12 @@ dependencies = [
  "block2 0.6.2",
  "futures-channel",
  "futures-util",
+ "gdkx11",
  "gpui",
  "gpui-component",
  "gpui-webview",
  "gpui_platform",
+ "gtk",
  "image",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -6917,6 +6919,7 @@ dependencies = [
  "webkit2gtk",
  "webview2-com",
  "wry",
+ "x11",
 ]
 
 [[package]]

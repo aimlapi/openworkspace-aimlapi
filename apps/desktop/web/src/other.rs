@@ -33,8 +33,21 @@ pub(crate) const STAYS: bool = cfg!(not(windows));
 
 pub(crate) struct Native {
     view: Entity<WebView>,
-    handle: WebViewHandle,
+    handle: Held,
     tell: UnboundedSender<Told>,
+}
+
+/// The view itself, and what holds as long as anybody here has it.
+#[derive(Clone)]
+struct Held {
+    view: WebViewHandle,
+    #[cfg(target_os = "linux")]
+    _leaves_in_time: Rc<[gpui::Subscription; 2]>,
+}
+impl Held {
+    fn raw(&self) -> &wry::WebView {
+        self.view.raw()
+    }
 }
 
 impl Native {
@@ -90,7 +103,13 @@ impl Native {
         let view = WebView::build(builder, window, cx)?;
         follow(&view, &tell)?;
         guard(&view, plan.lock, &tell, given_text)?;
-        let handle = view.handle();
+        #[cfg(target_os = "linux")]
+        crate::linux::outlive_gone_windows();
+        let handle = Held {
+            view: view.handle(),
+            #[cfg(target_os = "linux")]
+            _leaves_in_time: Rc::new(crate::linux::leaves_in_time(&view, window, cx)),
+        };
         let _ = handle.raw().set_visible(false);
         let native = Self {
             view: cx.new(|_| view),
@@ -236,7 +255,7 @@ pub(crate) fn keys(_: &mut App) {}
 #[derive(IntoElement)]
 struct Drawn {
     view: Entity<WebView>,
-    handle: WebViewHandle,
+    handle: Held,
 }
 impl RenderOnce for Drawn {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -245,9 +264,11 @@ impl RenderOnce for Drawn {
         div().size_full().child(self.view)
     }
 }
-struct Hides(WebViewHandle);
+struct Hides(Held);
 impl Drop for Hides {
     fn drop(&mut self) {
+        // X11 gives the keyboard back to the client's window by itself, once the view's is not seen any more.
+        #[cfg(windows)]
         let _ = self.0.raw().focus_parent();
         let _ = self.0.raw().set_visible(false);
     }

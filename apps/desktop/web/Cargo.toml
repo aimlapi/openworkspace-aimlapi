@@ -38,8 +38,12 @@ objc2-web-kit = { version = "0.3", default-features = false, features = ["std", 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 gpui-webview = "=1.1.0"
 wry = "0.57"
+# GDK and Xlib as `wry` has them: a view leaves its window in time, and what comes too late ends nothing.
 [target.'cfg(target_os = "linux")'.dependencies]
+gdkx11 = "0.18"
+gtk = "0.18"
 webkit2gtk = { version = "2.0", features = ["v2_24"] }
+x11 = { version = "2.21", features = ["xlib"] }
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 

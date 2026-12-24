@@ -1,6 +1,8 @@
 //! For the tests with real pages: what stands in for the person's browser and for the dialog that saves a file, and on a
 //! Mac a window that is walked through without anyone seeing it.
 
+#[cfg(target_os = "linux")]
+pub use crate::linux::testing::{ask_a_gone_window, end_for_gone_windows};
 #[cfg(target_os = "macos")]
 pub use crate::native::stage::{OnPage, Stage, Stages, choose, play, print_into};
 
