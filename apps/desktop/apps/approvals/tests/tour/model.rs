@@ -77,6 +77,7 @@ fn drafts_with_a_model() {
             [
                 json!({ "text": back.to_string() }),
                 json!({ "status": 500 }),
+                busy(),
                 json!({ "text": "I would rather not." }),
             ],
         );
