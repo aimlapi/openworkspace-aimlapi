@@ -5,6 +5,7 @@ use super::{
     CallView,
     look::dark,
     panels::{Panel, told},
+    stage::said,
 };
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement,
@@ -153,10 +154,9 @@ impl CallView {
                 .room
                 .read(cx)
                 .name_of(&ear.participant)
-                .map(str::to_owned);
-            let name = own
-                .or(name.map(Into::into))
-                .or(ear.name.clone().map(Into::into));
+                .or(ear.name.as_deref())
+                .map(|name| said(name, cx));
+            let name = own.or(name);
             let text = who_hears(name.as_deref(), ear.notes, cx);
             let face = ear.face.as_ref().map(|face| people::Face {
                 shape: face.shape.clone(),

@@ -1,7 +1,10 @@
 //! The agent that hosts the call for a person: who it is, what it does, what it asks its person to confirm, and what it
 //! did (docs/ui/meet.md, "The hosting agent"). What a host sets of it is in `agent`.
 
-use super::{super::Room, Does, Doing, beat};
+use super::{
+    super::{Room, stage::said},
+    Does, Doing, beat,
+};
 use gpui::{App, Context, Entity, SharedString, Subscription, Task, Window};
 use ows_api::{
     meet::{
@@ -217,7 +220,7 @@ pub fn told(act: &ActivityItem, cx: &App) -> SharedString {
     };
     let reason = act.reason.as_deref().unwrap_or_default();
     let words = [
-        ("agent", act.agent.name.as_str().into()),
+        ("agent", said(&act.agent.name, cx).into()),
         ("target", target.into()),
         ("reason", reason.into()),
         ("capability", act.capability.as_str().into()),

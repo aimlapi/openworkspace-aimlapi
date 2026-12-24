@@ -67,20 +67,25 @@ pub struct Stage {
 pub(super) fn called(person: &Participant, cx: &App) -> SharedString {
     let name = &person.user.name;
     let agent = person.agent.as_ref();
-    let Some(owner) = agent.and_then(|agent| agent.for_name.as_ref()) else {
-        return name.clone().into();
-    };
-    // The server calls it by its name and by whose it is, in English: that part is said in the person's language.
-    let own = name.strip_suffix(&format!(" \u{b7} {owner}'s agent"));
-    if own.is_none() && name.contains(owner.as_str()) {
-        return name.clone().into();
+    match agent.and_then(|agent| agent.for_name.as_ref()) {
+        Some(owner) if !name.contains(owner.as_str()) => agent_of(name, owner, cx),
+        _ => said(name, cx),
     }
+}
+
+/// A name as it is said to the person. The server calls an agent by its name and by whose it is, in English, and that
+/// part is said in the person's language.
+pub(super) fn said(name: &str, cx: &App) -> SharedString {
+    let agent = name.strip_suffix("'s agent");
+    match agent.and_then(|agent| agent.rsplit_once(" \u{b7} ")) {
+        Some((own, owner)) => agent_of(own, owner, cx),
+        None => name.to_owned().into(),
+    }
+}
+fn agent_of(name: &str, owner: &str, cx: &App) -> SharedString {
     cx.text_with(
         "meet.agent.of",
-        &[
-            ("name", own.unwrap_or(name).into()),
-            ("owner", owner.into()),
-        ],
+        &[("name", name.into()), ("owner", owner.into())],
     )
 }
 
@@ -337,7 +342,7 @@ impl Stage {
         let who = if id == room.you() {
             cx.text("meet.call.you")
         } else {
-            room.name_of(id).unwrap_or_default().to_owned().into()
+            said(room.name_of(id).unwrap_or_default(), cx)
         };
         let name = cx.text_with("meet.call.screenOf", &[("name", who.as_ref().into())]);
         let why = Self::missing(room, id, Source::Screen);

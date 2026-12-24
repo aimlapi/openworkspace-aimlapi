@@ -209,6 +209,8 @@ impl CallView {
                 })
                 .rounded(px(20.))
                 .overflow_hidden()
+                .border_1()
+                .border_color(paint.outline_variant)
                 .bg(paint.surface)
                 .text_color(paint.on_surface)
                 .child(

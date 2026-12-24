@@ -1,7 +1,11 @@
 //! The agenda while the meeting runs: who asks to speak, the items and their time, and what the agent that hosts is told.
 //! It is kept as long as the call, since the current item stands over the stage for everyone.
 
-use super::{super::Room, Does, Doing, hosting::Hosting};
+use super::{
+    super::{Room, stage::said},
+    Does, Doing,
+    hosting::Hosting,
+};
 use crate::{
     meeting::AgendaPane,
     page::{
@@ -155,7 +159,7 @@ impl Agenda {
                     24.,
                     cx,
                 ))
-                .child(div().min_w_0().truncate().child(user.name.clone()))
+                .child(div().min_w_0().truncate().child(said(&user.name, cx)))
                 .named(format!("hand {}", user.name))
         });
         let lines: Vec<_> = lines.collect();

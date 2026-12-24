@@ -29,8 +29,8 @@ use self::{
 };
 use super::Room;
 use gpui::{
-    AnyElement, AnyView, App, AppContext, Context, Div, Entity, IntoElement, ParentElement,
-    SharedString, Styled, Subscription, Task, Window, div, px,
+    AnyElement, AnyView, App, AppContext, Context, Div, Entity, InteractiveElement, IntoElement,
+    ParentElement, SharedString, Styled, Subscription, Task, Window, div, px,
 };
 use gpui_component::{Disableable, Selectable, Sizable, button::Button, scroll::ScrollableElement};
 use ows_api::Capability;
@@ -154,13 +154,16 @@ impl Panels {
     /// What the open panel shows. The messages and the people keep their place by themselves, and all else scrolls.
     pub fn body(&self) -> Option<AnyElement> {
         let (panel, view) = self.open.as_ref()?;
+        // Every panel is a place of its own: one does not open as far down as the last one was scrolled.
+        let place = div().id(("panel", *panel as usize)).size_full();
         let body = div().size_full();
         Some(match panel {
-            Panel::Chat | Panel::People => body.child(view.clone()).into_any_element(),
-            _ => body
-                .overflow_y_scrollbar()
-                .child(column().px(px(20.)).pb(px(20.)).child(view.clone()))
-                .into_any_element(),
+            Panel::Chat | Panel::People => place.child(view.clone()).into_any_element(),
+            _ => {
+                let inner = column().px(px(20.)).pb(px(20.)).child(view.clone());
+                let body = body.overflow_y_scrollbar().child(inner);
+                place.child(body).into_any_element()
+            }
         })
     }
 }

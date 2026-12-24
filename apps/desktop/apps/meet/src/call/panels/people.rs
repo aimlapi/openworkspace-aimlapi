@@ -255,7 +255,7 @@ impl People {
                 button(false, "meet.people.deny"),
                 button(true, "meet.people.admit"),
             );
-            Self::line(Self::face(&person, cx), name.clone().into(), None, cx)
+            Self::line(Self::face(&person, cx), called(&person, cx), None, cx)
                 .child(row().gap(px(6.)).child(no).child(yes))
         });
         let lines: Vec<_> = lines.collect();
@@ -279,9 +279,10 @@ impl People {
         let lines = raised.iter().map(|person| {
             let name = person.user.name.clone();
             let own = vec![hand(person)];
-            let text = cx.text_with("meet.people.lowerHand", &[("name", (&name).into())]);
+            let shown = called(person, cx);
+            let text = cx.text_with("meet.people.lowerHand", &[("name", shown.clone().into())]);
             let id = SharedString::from(format!("lower {name}"));
-            Self::line(Self::face(person, cx), name.into(), None, cx).children(hosts.then(|| {
+            Self::line(Self::face(person, cx), shown, None, cx).children(hosts.then(|| {
                 div().relative().child(
                     icon_button(id.clone(), "back_hand-fill", text)
                         .on_click(

@@ -88,6 +88,8 @@ impl CallView {
             .p(px(16.))
             .gap(px(12.))
             .rounded(px(20.))
+            .border_1()
+            .border_color(paint.outline_variant)
             .bg(paint.surface)
             .text_color(paint.on_surface)
             .child(

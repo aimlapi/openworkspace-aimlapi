@@ -1,6 +1,12 @@
 //! What people in the call write to each other and the files they send with it. It stays with the call.
 
-use super::{super::Room, attached::Attached, files, files::Files, mark};
+use super::{
+    super::{Room, stage::said},
+    attached::Attached,
+    files,
+    files::Files,
+    mark,
+};
 use crate::page::parts::link;
 use gpui::{
     AnyElement, App, AppContext, ClipboardEntry, ClipboardItem, Context, Entity, ExternalPaths,
@@ -200,7 +206,7 @@ fn draw(chat: &Entity<Chat>, at: usize, window: &mut Window, cx: &mut App) -> An
     let shown = if mine {
         cx.text("meet.call.you")
     } else {
-        name.clone().into()
+        said(&name, cx)
     };
     let known = chat.read(cx).files.clone();
     let files = files.into_iter().map(|file| match file {
