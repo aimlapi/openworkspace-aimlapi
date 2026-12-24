@@ -339,7 +339,7 @@ impl Panel {
     /// The way to be helped with setting the organization up, while an administrator is in Admin.
     fn help(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let paint = cx.paint();
-        let line = Self::in_admin(cx).then(|| {
+        Self::in_admin(cx).then(|| {
             row()
                 .id("beside-setup")
                 .role(Role::Button)
@@ -361,8 +361,7 @@ impl Panel {
                 }))
                 .named("beside-setup")
                 .into_any_element()
-        });
-        line
+        })
     }
 
     fn history(&self, cx: &mut Context<Self>) -> AnyElement {

@@ -347,7 +347,7 @@ impl Inbox {
             .truncate()
             .font_weight(FontWeight::MEDIUM)
             .child(ows_ui::cut::cut(item.title.clone()));
-        let changed = small(cx.short(item.updated_at).into()).flex_none();
+        let changed = small(cx.short(item.updated_at)).flex_none();
         let words = small(Self::words(item, narrow, cx).into());
         let face = person(
             &item.requester.id,

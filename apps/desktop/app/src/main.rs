@@ -390,7 +390,7 @@ mod tests {
 
     /// The second part of an address that names a place inside an app, for the apps that take no thing there. An app
     /// that gets another opens where it was, and nobody is told.
-    const PLACES: [(&str, &[&str]); 7] = [
+    const PLACES: [(&str, &[&str]); 6] = [
         ("calendar", &["tasks", "booking", "event", "events", "day"]),
         (
             "chat",

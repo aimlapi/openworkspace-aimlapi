@@ -23,8 +23,9 @@ struct Walk {
     line: u64,
     folder: PathBuf,
     /// Asks the workspace past the client, for what is cleared away also when the client is stuck.
-    ask: Box<dyn Fn(&str, Value) -> Value>,
+    ask: Ask,
 }
+type Ask = Box<dyn Fn(&str, Value) -> Value>;
 
 impl Walk {
     fn begin(look: &str, language: Language, mark: &str) -> Option<Self> {

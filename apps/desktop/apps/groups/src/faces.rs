@@ -18,8 +18,8 @@ struct Face {
 }
 
 /// The members' faces by the group, and by whom they were read: what one person may see is not shown to another.
-static KNOWN: LazyLock<Mutex<HashMap<(String, String), Vec<Face>>>> =
-    LazyLock::new(Default::default);
+static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Default::default);
+type Known = HashMap<(String, String), Vec<Face>>;
 
 /// How many cards one call answers.
 const AT_ONCE: usize = 100;

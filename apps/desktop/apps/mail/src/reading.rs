@@ -388,8 +388,8 @@ fn begin_with(scroll: &ScrollHandle, first: usize) {
     let top = scroll.bounds().top();
     let most = scroll.max_offset().y;
     let tops = (0..=first).filter_map(|at| scroll.bounds_for_item(at));
-    let tops = tops.map(|bounds| bounds.top() - top);
-    let to = tops.filter(|top| *top <= most).last().unwrap_or_default();
+    let mut tops = tops.map(|bounds| bounds.top() - top);
+    let to = tops.rfind(|top| *top <= most).unwrap_or_default();
     scroll.set_offset(gpui::point(px(0.), -to));
 }
 
