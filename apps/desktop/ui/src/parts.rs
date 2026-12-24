@@ -2,16 +2,16 @@
 //! own color, and the content on the right. What `gpui-component` has is used as it is; these are what it has not.
 
 use crate::{
-    look::{Paints, of_person, over},
+    look::{Paints, contrast, of_person, over},
     palette::AVATARS,
     picture::picture,
     workspace::Words,
 };
 use gpui::{
     Animation, AnimationExt, AnyElement, App, BoxShadow, ClickEvent, Div, ElementId, Entity,
-    Focusable, FontWeight, Hsla, Image, ImageFormat, ImageSource, InteractiveElement, IntoElement,
-    ParentElement, RenderOnce, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
-    Window, div, ease_in_out, img, prelude::*, px, relative,
+    FocusHandle, Focusable, FontWeight, Hsla, Image, ImageFormat, ImageSource, InteractiveElement,
+    IntoElement, ParentElement, RenderOnce, Role, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Window, div, ease_in_out, img, prelude::*, px, relative,
 };
 use gpui_component::{
     Disableable, Icon, Sizable, WindowExt,
@@ -205,6 +205,57 @@ pub fn side_row_button(
     };
     on_ground(icon_button(id, icon, label), on, cx)
 }
+/// The one filled button over the list on the left. Where the primary color is lost on the chrome, as blue on navy, it
+/// has the chrome's own colors the other way round; it is told apart from the content's filled button then, too.
+pub fn side_main(id: impl Into<ElementId>, cx: &App) -> Button {
+    let (paint, button) = (cx.paint(), small_button(id));
+    if contrast(paint.primary, paint.chrome_container) >= 3. {
+        return button.primary();
+    }
+    let ground = |share| over(paint.on_chrome_container, share, paint.chrome_container);
+    let own = ButtonCustomVariant::new(cx)
+        .color(ground(0.94))
+        .foreground(paint.chrome_container)
+        .hover(ground(1.))
+        .active(ground(0.84));
+    // The component draws a fifth of a variant's color while the pointer is elsewhere: it is named again.
+    button.custom(own).bg(ground(0.94))
+}
+/// What a row of the list on the left offers beside itself, such as its menu. It is seen under the pointer and with the
+/// keyboard's focus, so that a column of the same sign does not stand beside every list. The row is the `group`; `draw`
+/// gives the button its focus.
+pub fn on_row(
+    id: impl Into<ElementId>,
+    group: impl Into<SharedString>,
+    draw: impl FnOnce(&FocusHandle) -> AnyElement + 'static,
+) -> OnRow {
+    OnRow {
+        id: id.into(),
+        group: group.into(),
+        draw: Box::new(draw),
+    }
+}
+#[derive(IntoElement)]
+pub struct OnRow {
+    id: ElementId,
+    group: SharedString,
+    draw: Box<dyn FnOnce(&FocusHandle) -> AnyElement>,
+}
+impl RenderOnce for OnRow {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let focus = window.use_keyed_state(self.id, cx, |_, cx| cx.focus_handle());
+        let focus = focus.read(cx).clone();
+        div()
+            .flex_none()
+            .when(!focus.is_focused(window), |place| {
+                place
+                    .opacity(0.)
+                    .group_hover(self.group, |place| place.opacity(1.))
+            })
+            .child((self.draw)(&focus))
+    }
+}
+
 /// A button without a ground of its own, on one that is not the content's.
 fn on_ground(button: Button, on: Hsla, cx: &App) -> Button {
     button.custom(

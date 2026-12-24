@@ -20,8 +20,9 @@ use ows_api::mail::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     parts::{
-        Ask, avatar, button, column, confirm, count, glyph, input, menu_item, row, side,
-        side_button, side_head, side_row, side_section, small_button, symbol, toast, toast_problem,
+        Ask, avatar, button, column, confirm, count, glyph, input, menu_item, on_row, row, side,
+        side_button, side_head, side_main, side_row, side_section, symbol, toast,
+        toast_problem,
     },
     workspace::open_in_browser,
 };
@@ -48,8 +49,7 @@ pub(crate) fn provider(provider: &str, cx: &App) -> SharedString {
 
 impl Mail {
     pub(crate) fn draw_side(&self, cx: &mut Context<Self>) -> Div {
-        let write = small_button("compose")
-            .primary()
+        let write = side_main("compose", cx)
             .icon(glyph("edit").size(px(16.)))
             .label(cx.text("mail.web.compose"))
             .disabled(self.sender().is_none())
@@ -406,8 +406,11 @@ impl Mail {
         let view = View::Label(label.id.clone());
         let open = self.view == view;
         let (this, own) = (cx.entity(), label.clone());
-        let button = side_button("label-menu", "more_vert", cx.text("mail.files.actions"), cx)
-            .dropdown_menu(move |menu, _, cx| {
+        let button = side_button("label-menu", "more_vert", cx.text("mail.files.actions"), cx);
+        let group = SharedString::from(label.id.clone());
+        let button = on_row("label-menu-place", group.clone(), move |focus| {
+            let button = button.track_focus(focus);
+            let button = button.dropdown_menu(move |menu, _, cx| {
                 let (rename, delete) = (own.clone(), own.clone());
                 let (first, second) = (this.clone(), this.clone());
                 let named = |id: &str, cx: &App| cx.text_with(id, &[("name", (&own.name).into())]);
@@ -430,6 +433,8 @@ impl Mail {
                     ),
                 )
             });
+            button.into_any_element()
+        });
         let menu = div()
             .relative()
             .named(format!("label-menu {}", label.name))
@@ -437,7 +442,8 @@ impl Mail {
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(button);
         let unread = label.unread.filter(|unread| *unread > 0);
-        side_row(SharedString::from(label.id.clone()), open, cx)
+        side_row(group.clone(), open, cx)
+            .group(group)
             .pr(px(0.))
             .child(symbol("label").size(px(18.)))
             .child(

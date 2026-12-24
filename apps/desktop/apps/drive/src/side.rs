@@ -10,11 +10,11 @@ use crate::{
     place::{PLACES, Place},
 };
 use gpui::{AnyElement, Context, Div, IntoElement, SharedString, div, prelude::*, px};
-use gpui_component::{button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement};
+use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, Words, Workspace,
     parts::{
-        column, glyph, row, side, side_button, side_head, side_row, side_row_button, small_button,
+        column, glyph, row, side, side_button, side_head, side_main, side_row, side_row_button,
         symbol,
     },
     when,
@@ -24,8 +24,7 @@ impl Drive {
     pub fn draw_side(&self, cx: &mut Context<Self>) -> Div {
         let view = cx.entity();
         let new = div().relative().named("new").child(
-            small_button("new")
-                .primary()
+            side_main("new", cx)
                 .icon(glyph("add").size(px(18.)))
                 .label(cx.text("drive.new"))
                 .dropdown_menu(move |menu, window, cx| menus::new_files(menu, &view, window, cx)),

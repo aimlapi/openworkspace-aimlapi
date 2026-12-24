@@ -55,6 +55,20 @@ pub fn over(color: Hsla, share: f32, ground: Hsla) -> Hsla {
     .into()
 }
 
+/// WCAG 2's contrast of two opaque colors: 1 where they are the same, 21 for black on white.
+pub fn contrast(one: Hsla, two: Hsla) -> f32 {
+    let light = |color: Hsla| {
+        let color = color.to_rgb();
+        let part = |part: f32| match part <= 0.040_45 {
+            true => part / 12.92,
+            false => ((part + 0.055) / 1.055).powf(2.4),
+        };
+        0.2126 * part(color.r) + 0.7152 * part(color.g) + 0.0722 * part(color.b)
+    };
+    let (one, two) = (light(one), light(two));
+    (one.max(two) + 0.05) / (one.min(two) + 0.05)
+}
+
 /// The ground and the letter of somebody without a picture, out of a color of theirs. Pale, with the letter in the
 /// color: a column of full colors would be louder than what stands beside it.
 pub fn of_person(color: u32, dark: bool) -> (Hsla, Hsla) {
@@ -177,6 +191,9 @@ impl Look {
             theme.radius_lg = px(12.);
             theme.switch = over(paint.on_surface, 0.3, paint.surface);
             theme.switch_thumb = gpui::white();
+            // It shows while something scrolls, over what is read: seen, and not the darkest mark there.
+            theme.scrollbar_thumb = paint.on_surface.opacity(0.22);
+            theme.scrollbar_thumb_hover = paint.on_surface.opacity(0.42);
             theme.skeleton = paint.surface_container_highest;
             theme.overlay = paint.scrim;
             // What was done is said at the foot of the side, as on the page: over the content's head it would cover its
