@@ -386,8 +386,12 @@ impl Editor {
         found.filter(|finding| finding.error).count()
     }
     /// Whether the draft may run: it is saved, checked, and nothing in it is wrong.
+    /// Whether what stands here is saved and the workspace has said what it finds.
+    fn is_checked(&self) -> bool {
+        self.status == Status::Saved && self.findings.is_some()
+    }
     fn may_run(&self) -> bool {
-        self.status == Status::Saved && self.findings.is_some() && self.errors() == 0
+        self.is_checked() && self.errors() == 0
     }
 
     fn restore(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {

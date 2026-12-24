@@ -274,6 +274,7 @@ fn fill(tour: &mut Tour, name: &str, words: &str) {
 /// Waits until the draft is saved and checked.
 fn saved(tour: &mut Tour) {
     tour.pass(Duration::from_millis(1800));
+    tour.wait("checked");
 }
 
 /// The home, the lists and the library, without changing anything.

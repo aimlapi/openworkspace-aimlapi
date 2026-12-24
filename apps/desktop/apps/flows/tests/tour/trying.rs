@@ -53,7 +53,8 @@ fn trying(look: &str, language: Language) {
     tour.shot("test-done");
     // On, and run by hand from the list.
     tour.click("turn");
-    tour.pass(Duration::from_millis(1500));
+    tour.wait("turn-off");
+    tour.pass(Duration::from_millis(600));
     tour.shot("on");
     go(&mut tour, ["flows", "mine"]);
     let run = format!("run {name}");

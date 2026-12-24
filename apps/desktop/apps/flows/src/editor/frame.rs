@@ -209,7 +209,15 @@ impl Editor {
             .child(redo)
             .children(paused)
             .child(div().flex_1())
-            .child(shown(status, self.side == Side::Checks && !adding, cx).named("checks"))
+            .child(
+                div()
+                    .child(shown(status, self.side == Side::Checks && !adding, cx).named("checks"))
+                    .named(if self.is_checked() {
+                        "checked"
+                    } else {
+                        "checking"
+                    }),
+            )
             .child(shown(runs, self.side == Side::Activity && !adding, cx).named("runs"))
             .child(self.more(cx))
     }
@@ -337,7 +345,7 @@ impl Editor {
             .child(div().flex_1())
             .child(shown(test, testing, cx).named("test"))
             .child(div().w(px(4.)))
-            .child(turn.named("turn"))
+            .child(turn.named(if flow.enabled { "turn-off" } else { "turn" }))
     }
 
     fn panel(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

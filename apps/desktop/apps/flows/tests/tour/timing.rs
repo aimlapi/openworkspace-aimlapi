@@ -94,7 +94,8 @@ fn timing(look: &str, language: Language) {
     assert_eq!(checked["findings"], json!([]), "{checked}");
     // Turned on, it says when it runs next.
     tour.click("turn");
-    tour.pass(Duration::from_millis(1500));
+    tour.wait("turn-off");
+    tour.pass(Duration::from_millis(600));
     tour.scroll("panel", 600.);
     tour.shot("on");
     let flow = server.call("automation.flow.get", json!({ "id": id }));

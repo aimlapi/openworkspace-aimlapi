@@ -188,7 +188,7 @@ fn webhook(look: &str, language: Language) {
     tour.keys("enter");
     saved(&mut tour);
     tour.click("turn");
-    tour.pass(Duration::from_millis(1500));
+    tour.wait("turn-off");
     // Another service calls it: signed it starts a run, unsigned it is refused.
     assert_eq!(deliver(&address, &secret, r#"{"amount":12}"#), "202");
     assert_eq!(deliver(&address, "whsec_AAAA", r#"{"amount":12}"#), "401");
