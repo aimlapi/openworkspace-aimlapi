@@ -354,7 +354,8 @@ impl<S: Sheet> Board<S> {
         cx.notify();
     }
 
-    fn draw_head(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// `wide` is how wide the parts under it grow, where that is less than the page.
+    fn draw_head(&self, wide: Option<f32>, cx: &mut Context<Self>) -> AnyElement {
         let title = self.sheet.title(self.read.ready(), cx);
         let mut actions = match self.read.ready() {
             Some(read) => S::actions(self, read, cx),
@@ -369,7 +370,11 @@ impl<S: Sheet> Board<S> {
                 .on_click(cx.listener(|board, _, window, cx| board.close(window, cx)))
                 .named("close-details")
         });
-        main_head(cx)
+        // What can be done stands over the right edge of what it is about, also in a wide window.
+        let line = row()
+            .w_full()
+            .gap(px(10.))
+            .when_some(wide, |line, wide| line.max_w(px(wide)))
             .child(
                 div()
                     .flex_1()
@@ -378,8 +383,8 @@ impl<S: Sheet> Board<S> {
                     .named("title"),
             )
             .children(actions)
-            .children(close)
-            .into_any_element()
+            .children(close);
+        main_head(cx).child(line).into_any_element()
     }
 
     fn draw_tabs(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -413,17 +418,21 @@ impl<S: Sheet> Board<S> {
         )
     }
 
-    fn draw_body(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    /// What the page shows, and how wide that grows.
+    fn draw_body(&self, window: &mut Window, cx: &mut Context<Self>) -> (AnyElement, Option<f32>) {
+        // Beside another page there is no room to give away, and the pane is one sheet with what is in it.
+        let pane = self.closed.is_some();
+        let wide = (!pane).then(|| self.sheet.width());
         let read = match &self.read {
             Loaded::Ready(read) => read,
-            Loaded::Waiting => return waiting(cx).into_any_element(),
+            Loaded::Waiting => return (waiting(cx).into_any_element(), wide),
             Loaded::Failed(error) => {
                 let retry = cx.listener(|board: &mut Self, _, _, cx| {
                     board.read = Loaded::Waiting;
                     board.again(cx);
                     cx.notify();
                 });
-                return failed(error, retry, cx).into_any_element();
+                return (failed(error, retry, cx).into_any_element(), wide);
             }
         };
         let lead = self.sheet.lead(cx).map(|lead| {
@@ -431,14 +440,14 @@ impl<S: Sheet> Board<S> {
             div().text_color(ink).child(lead)
         });
         match S::draw(self, read, window, cx) {
-            Body::Whole(whole) => column()
-                .size_full()
-                .children(lead.map(|lead| lead.flex_none().px(px(16.)).pt(px(10.))))
-                .child(div().flex_1().min_h_0().child(whole))
-                .into_any_element(),
+            Body::Whole(whole) => {
+                let page = column()
+                    .size_full()
+                    .children(lead.map(|lead| lead.flex_none().px(px(16.)).pt(px(10.))))
+                    .child(div().flex_1().min_h_0().child(whole));
+                (page.into_any_element(), None)
+            }
             Body::Parts(parts) => {
-                // Beside another page there is no room to give away, and the pane is one sheet with what is in it.
-                let pane = self.closed.is_some();
                 let page = match pane {
                     true => column().w_full().p(px(16.)).gap(px(16.)),
                     false => pieces::page(self.sheet.width() + 32.),
@@ -451,7 +460,7 @@ impl<S: Sheet> Board<S> {
                     .size_full()
                     .when(!pane, |room| room.bg(ground))
                     .child(parts);
-                parts.named("parts").into_any_element()
+                (parts.named("parts").into_any_element(), wide)
             }
         }
     }
@@ -465,8 +474,9 @@ impl<S: Sheet> Page for Board<S> {
 
 impl<S: Sheet> Render for Board<S> {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
         let pane = self.closed.is_some();
+        let (body, wide) = self.draw_body(window, cx);
+        let paint = cx.paint();
         row()
             .items_stretch()
             .size_full()
@@ -484,9 +494,9 @@ impl<S: Sheet> Render for Board<S> {
                     .min_w_0()
                     .h_full()
                     .when(pane, |page| page.bg(paint.surface))
-                    .child(self.draw_head(cx))
+                    .child(self.draw_head(wide, cx))
                     .children(self.draw_tabs(cx))
-                    .child(div().flex_1().min_h_0().child(self.draw_body(window, cx))),
+                    .child(div().flex_1().min_h_0().child(body)),
             )
             .children(self.beside.as_ref().map(|(_, pane)| {
                 div()
