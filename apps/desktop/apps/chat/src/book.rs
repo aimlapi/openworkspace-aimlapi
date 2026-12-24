@@ -3,19 +3,23 @@
 
 use crate::{
     secretary::{self, Prepared},
+    sections::{GROUPS, PLACES, Places},
     wire::{ListRooms, Room},
 };
-use gpui::{Context, Subscription, Task, Window};
-use ows_api::{chat, translation};
-use ows_ui::{Answer, Calls, Loaded, News, Workspace, parts::toast_problem};
+use gpui::{
+    App, AppContext, Context, Entity, EntityId, Global, Subscription, Task, WeakEntity, Window,
+};
+use ows_api::{
+    chat,
+    projects::{IdentityMe, IdentityMeInput},
+    translation,
+};
+use ows_ui::{Calls, Loaded, News, Workspace, parts::toast_problem, workspace::Organization};
 use serde_json::json;
 use std::{
     collections::{HashMap, HashSet},
     time::Duration,
 };
-
-/// Where the choice of section is kept on this computer.
-const GROUPS: &str = "chat.groups";
 
 pub struct Book {
     pub rooms: Loaded<Vec<Room>>,
@@ -35,8 +39,12 @@ pub struct Book {
     /// Whether one may write to people outside the organization, and have them in spaces.
     pub guests: bool,
     pub guest_spaces: bool,
+    /// Whether they are in a project that takes messages.
+    pub collects: bool,
     /// Conversations the person keeps under the other one of the two sections the chat has itself, on this computer.
-    groups: HashMap<String, String>,
+    pub groups: HashMap<String, String>,
+    /// Where those two sections stand among the person's own, on this computer.
+    pub places: Places,
     /// Conversations something happened in since they were read.
     changed: HashSet<String>,
     whole: bool,
@@ -44,8 +52,24 @@ pub struct Book {
     _live: Subscription,
 }
 
+/// The book of the workspace that is open, by its live channel.
+struct Shared(EntityId, WeakEntity<Book>);
+impl Global for Shared {}
+
 impl Book {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    /// The one book of every window that shows the chat.
+    pub fn shared(cx: &mut App) -> Entity<Self> {
+        let hub = Workspace::hub(cx).entity_id();
+        let kept = cx.try_global::<Shared>();
+        let kept = kept.filter(|kept| kept.0 == hub);
+        if let Some(book) = kept.and_then(|kept| kept.1.upgrade()) {
+            return book;
+        }
+        let book = cx.new(Self::new);
+        cx.set_global(Shared(hub, book.downgrade()));
+        book
+    }
+    fn new(cx: &mut Context<Self>) -> Self {
         let live = cx.subscribe(&Workspace::hub(cx), |this, _, news, cx| this.hear(news, cx));
         let mut this = Self {
             rooms: Loaded::Waiting,
@@ -59,8 +83,10 @@ impl Book {
             prepared: vec![],
             translation: None,
             guests: false,
+            collects: false,
             guest_spaces: false,
             groups: Workspace::of(cx).store.choice(GROUPS).unwrap_or_default(),
+            places: Workspace::of(cx).store.choice(PLACES).unwrap_or_default(),
             changed: HashSet::new(),
             whole: false,
             reading: None,
@@ -91,6 +117,7 @@ impl Book {
         self.read_prepared(cx);
         self.read_policy(cx);
         self.read_translation(cx);
+        self.read_projects(cx);
         cx.read::<chat::AgentHome>("", chat::AgentHomeInput {}, |this, home, _| {
             this.agents = home.map(|home| home.spaces).unwrap_or_default();
         });
@@ -113,6 +140,18 @@ impl Book {
         let input = translation::StatusGetInput::default();
         cx.call::<translation::StatusGet>(input, |this, status, cx| {
             this.translation = status.ok();
+            cx.notify();
+        });
+    }
+    /// Whether the person is in a project that takes messages as evidence.
+    fn read_projects(&mut self, cx: &mut Context<Self>) {
+        let workspace = Workspace::of(cx);
+        let guest = |own: &Organization| own.role == "guest";
+        if !workspace.has("projects") || workspace.me.workspace.as_ref().is_some_and(guest) {
+            return;
+        }
+        cx.call::<IdentityMe>(IdentityMeInput::default(), |this, me, cx| {
+            this.collects = me.is_ok_and(|me| me.has_active_collector_identity);
             cx.notify();
         });
     }
@@ -168,6 +207,9 @@ impl Book {
         };
         if event.kind.starts_with("workspace.request.") {
             return self.read_prepared(cx);
+        }
+        if event.kind.starts_with("projects.") {
+            return self.read_projects(cx);
         }
         let Some(kind) = event.kind.strip_prefix("chat.") else {
             return;
@@ -379,87 +421,5 @@ impl Book {
             }
             this.again(&id, cx);
         });
-    }
-
-    /// The section a conversation stands in: one of the person's own by its id, or `direct` or `spaces`.
-    pub fn place_of(&self, room: &str) -> String {
-        let has = |section: &&chat::section_list::Section| {
-            section.conversations.iter().any(|id| id == room)
-        };
-        if let Some(section) = self.sections.iter().find(has) {
-            return section.id.clone();
-        }
-        let built =
-            self.room(room).map_or(
-                "direct",
-                |room| {
-                    if room.is_space() { "spaces" } else { "direct" }
-                },
-            );
-        let kept = self.groups.get(room).cloned();
-        kept.unwrap_or_else(|| built.to_owned())
-    }
-    /// Moves a conversation into a section.
-    pub fn put(&mut self, room: &str, section: &str, window: &Window, cx: &mut Context<Self>) {
-        if self.place_of(room) == section {
-            return;
-        }
-        let built = matches!(section, "direct" | "spaces");
-        if built {
-            self.groups.insert(room.to_owned(), section.to_owned());
-            let store = &Workspace::of(cx).store;
-            store.choose(GROUPS, &self.groups);
-        }
-        let own = self
-            .sections
-            .iter()
-            .any(|own| own.conversations.iter().any(|id| id == room));
-        for own in &mut self.sections {
-            own.conversations.retain(|id| id != room);
-            if own.id == section {
-                own.conversations.push(room.to_owned());
-            }
-        }
-        cx.notify();
-        if own || !built {
-            let input = chat::SectionAssignInput {
-                conversation: room.to_owned(),
-                section: (!built).then(|| section.to_owned()),
-            };
-            cx.call_in::<chat::SectionAssign>(window, input, Self::arranged);
-        }
-    }
-    /// Moves one of the person's own sections up or down.
-    pub fn shift(&mut self, section: &str, by: isize, window: &Window, cx: &mut Context<Self>) {
-        let Some(at) = self.sections.iter().position(|own| own.id == section) else {
-            return;
-        };
-        let to = at.saturating_add_signed(by).min(self.sections.len() - 1);
-        self.sections.swap(at, to);
-        cx.notify();
-        let sections = self.sections.iter().map(|own| own.id.clone()).collect();
-        let input = chat::SectionReorderInput { sections };
-        cx.call_in::<chat::SectionReorder>(window, input, Self::arranged);
-    }
-    /// Opens or closes one of the person's own sections.
-    pub fn fold(&mut self, section: &str, closed: bool, window: &Window, cx: &mut Context<Self>) {
-        if let Some(own) = self.sections.iter_mut().find(|own| own.id == section) {
-            own.collapsed = closed;
-        }
-        cx.notify();
-        let input = chat::SectionUpdateInput {
-            section: section.to_owned(),
-            name: None,
-            collapsed: Some(closed),
-        };
-        cx.call_in::<chat::SectionUpdate>(window, input, Self::arranged);
-    }
-
-    /// Runs a change of sections and reads them again.
-    pub fn arranged<T>(&mut self, answer: Answer<T>, window: &mut Window, cx: &mut Context<Self>) {
-        if let Err(error) = answer {
-            toast_problem(&error, window, cx);
-        }
-        self.read_sections(cx);
     }
 }

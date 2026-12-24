@@ -66,11 +66,11 @@ impl Branches {
     }
 }
 
-/// A conversation that is dragged to another section.
+/// A conversation that is dragged to another section, or a section that is dragged to another place.
 #[derive(Clone)]
 pub struct Dragged {
     pub id: String,
-    name: SharedString,
+    pub name: SharedString,
 }
 impl Render for Dragged {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -257,6 +257,7 @@ impl Chat {
             id: room.id.clone(),
             name: name.clone(),
         };
+        let view = cx.entity().downgrade();
         let more = cx.text_with(
             "chat.sections.conversationActions",
             &[("name", (&name.to_string()).into())],
@@ -318,7 +319,10 @@ impl Chat {
                     pressed(this, event.position, window, cx);
                 }),
             )
-            .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .on_drag(dragged, move |dragged, _, _, cx| {
+                let _ = view.update(cx, |this, _| this.moves_section = false);
+                cx.new(|_| dragged.clone())
+            })
             .named(format!("room {name}"))
             .into_any_element()
     }

@@ -55,6 +55,9 @@ impl Shown {
     }
 }
 
+/// A section that is dragged to another place in the list.
+struct DraggedSection(Dragged);
+
 /// The lower edge of a section while it is drawn up or down.
 pub struct Drawn {
     section: String,
@@ -122,7 +125,7 @@ impl Chat {
             }))
             .named("new-chat");
         // While a conversation is dragged there is a place to make a section of it.
-        let new_section = cx.has_active_drag().then(|| {
+        let new_section = (cx.has_active_drag() && !self.moves_section).then(|| {
             div()
                 .id("new-section")
                 .relative()
@@ -287,18 +290,18 @@ impl Chat {
             (room.kind() != "self", std::cmp::Reverse(last))
         });
         let mut groups: Vec<(String, SharedString, Vec<Room>, &str)> = vec![];
-        for section in &book.sections {
-            let name = section.name.clone().into();
-            groups.push((section.id.clone(), name, vec![], "chat.sections.empty"));
+        for id in book.order() {
+            let (name, nothing) = match id.as_str() {
+                "direct" => (cx.text("chat.directMessages"), "chat.noDirectMessages"),
+                "spaces" => (cx.text("chat.spaces"), "chat.noSpaces"),
+                _ => {
+                    let own = book.sections.iter().find(|section| section.id == id);
+                    let name = own.map(|own| own.name.clone()).unwrap_or_default();
+                    (name.into(), "chat.sections.empty")
+                }
+            };
+            groups.push((id, name, vec![], nothing));
         }
-        let direct = (cx.text("chat.directMessages"), "chat.noDirectMessages");
-        groups.push(("direct".into(), direct.0, vec![], direct.1));
-        groups.push((
-            "spaces".into(),
-            cx.text("chat.spaces"),
-            vec![],
-            "chat.noSpaces",
-        ));
         for room in rooms {
             let place = book.place_of(&room.id);
             if let Some(group) = groups.iter_mut().find(|group| group.0 == place) {
@@ -474,6 +477,11 @@ impl Chat {
             "keyboard_arrow_down"
         };
         let (toggled, dropped, menu) = (id.to_owned(), id.to_owned(), id.to_owned());
+        let held = Dragged {
+            id: id.to_owned(),
+            name: title.clone(),
+        };
+        let (view, onto) = (cx.entity().downgrade(), id.to_owned());
         let name = title.to_string();
         let more = has_menu.then(|| {
             let label = cx.text_with("chat.sections.options", &[("name", (&name).into())]);
@@ -510,6 +518,24 @@ impl Chat {
                 this.book
                     .update(cx, |book, cx| book.put(&room, &section, window, cx));
             }))
+            .when(has_menu, |line| {
+                let line = line.on_drag(DraggedSection(held), move |held, _, _, cx| {
+                    let _ = view.update(cx, |this, _| this.moves_section = true);
+                    let held = held.0.clone();
+                    cx.new(|_| held)
+                });
+                line.drag_over::<DraggedSection>(|line, _, _, cx| {
+                    line.border_t_2().border_color(cx.paint().on_chrome)
+                })
+                .on_drop(cx.listener(
+                    move |this, held: &DraggedSection, window, cx| {
+                        let section = held.0.id.clone();
+                        this.book.update(cx, |book, cx| {
+                            book.move_section(&section, &onto, window, cx);
+                        });
+                    },
+                ))
+            })
             .child(symbol(icon).size(px(16.)))
             .child(div().flex_1().truncate().opacity(0.85).child(title))
             .children(more)

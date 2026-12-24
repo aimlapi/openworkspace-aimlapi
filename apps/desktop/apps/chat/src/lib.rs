@@ -41,6 +41,7 @@ mod rich;
 mod rows;
 mod run;
 mod secretary;
+mod sections;
 mod sending;
 mod settings;
 mod side;
@@ -111,6 +112,10 @@ pub struct Chat {
     tool: Option<Tool>,
     panel: Option<Entity<Panel>>,
     menu: Option<Popped>,
+    /// What is dragged is a section, and no conversation.
+    moves_section: bool,
+    /// A call is being started.
+    calling: bool,
     /// The sections of the list that show everything for now, and the one whose height is drawn.
     whole: HashSet<String>,
     drawn: Option<side::Drawn>,
@@ -130,7 +135,7 @@ pub struct Chat {
 impl Chat {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         format::keys(cx);
-        let book = cx.new(Book::new);
+        let book = Book::shared(cx);
         let split = Workspace::of(cx).store.choice(settings::SPLIT);
         let split = split.unwrap_or(false);
         let home = cx.new(|cx| Home::new(book.clone(), cx));
@@ -154,6 +159,8 @@ impl Chat {
             tool: None,
             panel: None,
             menu: None,
+            moves_section: false,
+            calling: false,
             whole: HashSet::new(),
             drawn: None,
             branches,

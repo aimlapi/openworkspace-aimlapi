@@ -153,6 +153,21 @@ fn list(look: &str, language: Language, mark: &str) {
     tour.wait_gone("composer");
     height(&mut tour, kept["id"].as_str().unwrap(), &section);
 
+    // A section is dragged to where another one stands.
+    let direct = format!("section {}", language.text("chat.directMessages"));
+    let above = |tour: &mut Tour| tour.wait(&head).top() < tour.wait(&direct).top();
+    assert!(!above(&mut tour), "it begins below the chat's own");
+    tour.take_up(&head);
+    tour.carry_to(&direct);
+    tour.shot("section-dragged");
+    tour.let_go();
+    tour.pass(std::time::Duration::from_millis(400));
+    assert!(above(&mut tour), "it stands above them now");
+    tour.take_up(&head);
+    tour.carry_to(&format!("section {}", language.text("chat.spaces")));
+    tour.let_go();
+    tour.pass(std::time::Duration::from_millis(400));
+
     // Dragged out of the list, a conversation makes a section of its own.
     tour.take_up(&second);
     tour.carry_to("new-section");
