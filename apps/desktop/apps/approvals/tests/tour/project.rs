@@ -2,8 +2,22 @@
 //! "Supplier offer.txt", and an approved request.
 
 use crate::common::*;
-use ows_ui::{Route, Workspace, open};
+use ows_ui::{Route, Workspace, open, tour::Tour};
 use serde_json::json;
+
+/// Where a new request for the project "Atlas launch" is written.
+pub fn new_for_atlas(tour: &mut Tour) -> Route {
+    let project = tour.update(|_, cx| {
+        let api = Workspace::of(cx).api.clone();
+        let all = api.call_value("projects.project.list", &json!({ "limit": 200 }));
+        let all = all.expect("the projects");
+        let all = all["goals"].as_array().cloned().unwrap_or_default();
+        let atlas = all.iter().find(|one| one["title"] == "Atlas launch");
+        let id = atlas.expect("Atlas launch")["id"].as_str();
+        id.expect("an id").to_owned()
+    });
+    Route::of(["approvals", "new"]).with("project", project.as_str())
+}
 
 #[test]
 #[ignore = "needs a workspace that runs"]
@@ -12,18 +26,7 @@ fn asks_for_a_project() {
         let Some(mut tour) = begin("approvals-project", look, language) else {
             return;
         };
-        let project = tour.update(|_, cx| {
-            let api = Workspace::of(cx).api.clone();
-            let all = api.call_value("projects.project.list", &json!({ "limit": 200 }));
-            let all = all.expect("the projects");
-            let all = all["goals"].as_array().cloned().unwrap_or_default();
-            let atlas = all.iter().find(|one| one["title"] == "Atlas launch");
-            atlas.expect("Atlas launch")["id"]
-                .as_str()
-                .unwrap()
-                .to_owned()
-        });
-        let to = Route::of(["approvals", "new"]).with("project", project.as_str());
+        let to = new_for_atlas(&mut tour);
         tour.update(|window, cx| open(to, window, cx));
         tour.wait("find-template");
         settle(&mut tour);

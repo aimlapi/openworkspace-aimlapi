@@ -43,6 +43,7 @@ fn copies_a_template() {
         tour.click("confirm");
         tour.wait("no-report-file");
         settle(&mut tour);
+        clear(&mut tour);
         tour.click("save-draft");
         settle(&mut tour);
         tour.wait_gone("discard-design");
@@ -52,6 +53,7 @@ fn copies_a_template() {
         tour.shot("results");
         press(&mut tour, "design", "no-report-file");
         settle(&mut tour);
+        clear(&mut tour);
         tour.click("save-draft");
         settle(&mut tour);
         tour.wait_gone("discard-design");

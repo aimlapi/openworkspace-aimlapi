@@ -24,6 +24,7 @@ fn show(tour: &mut Tour, title: &str) {
     settle(tour);
 }
 fn choose(tour: &mut Tour, entry: &str) {
+    clear(tour);
     tour.click("request-menu");
     opens(tour, entry);
     tour.click(entry);
@@ -190,7 +191,7 @@ fn decides_several() {
         settle(&mut tour);
         tour.shot("done");
         tour.click("all");
-        settle(&mut tour);
+        clear(&mut tour);
         tour.click("filters");
         tour.wait("filter-person");
         tour.click("filter-person");

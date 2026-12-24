@@ -287,3 +287,21 @@ fn asks_to_change_a_definition() {
         tour.shot("asked");
     }
 }
+
+/// Walked as someone whose turn comes later: how far the request is may be seen, and nothing it says.
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn shows_only_how_far_a_request_is() {
+    for (look, language) in LOOKS {
+        let Some(mut tour) = begin("approvals-later", look, language) else {
+            return;
+        };
+        tour.click("all");
+        settle(&mut tour);
+        settle(&mut tour);
+        if tour.first("private ").is_none() {
+            return;
+        }
+        tour.shot("later");
+    }
+}

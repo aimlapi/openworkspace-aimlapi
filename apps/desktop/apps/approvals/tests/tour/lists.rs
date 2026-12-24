@@ -24,3 +24,26 @@ fn lists() {
         tour.shot("request");
     }
 }
+
+/// Walked where the organization has published no template, as when it begins.
+#[test]
+#[ignore = "needs a workspace that runs"]
+fn begins_without_a_template() {
+    for (look, language) in LOOKS {
+        let Some(mut tour) = begin("approvals-nothing", look, language) else {
+            return;
+        };
+        tour.shot("inbox");
+        tour.click("new-request");
+        settle(&mut tour);
+        settle(&mut tour);
+        if !tour.sees("go-templates") {
+            return;
+        }
+        tour.shot("none");
+        tour.click("go-templates");
+        tour.wait("new-template");
+        settle(&mut tour);
+        tour.shot("templates");
+    }
+}

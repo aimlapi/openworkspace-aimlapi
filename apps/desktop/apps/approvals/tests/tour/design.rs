@@ -62,6 +62,7 @@ fn makes_a_template_quickly() {
         settle(&mut tour);
         tour.shot("kept");
         tour.wait_gone("discard-design");
+        clear(&mut tour);
         tour.click("publish");
         opens(&mut tour, "review");
         settle(&mut tour);
@@ -241,6 +242,7 @@ fn designs_a_template() {
         tour.shot("assistant");
         tour.keys("escape");
         tour.wait_gone("goal");
+        clear(&mut tour);
         tour.click("publish");
         opens(&mut tour, "review");
         settle(&mut tour);
