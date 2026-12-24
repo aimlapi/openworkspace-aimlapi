@@ -93,9 +93,11 @@ mod tests {
         fs::write(root.join("Team/a.txt"), "a").unwrap();
         let (tell, said) = mpsc::channel();
         let watch = watch(&root, move |paths| drop(tell.send(paths))).expect("it can be watched");
-        // macOS still speaks of what was just made.
-        std::thread::sleep(Duration::from_millis(500));
-        while said.try_recv().is_ok() {}
+        // macOS still speaks of what was just made, and later the more there is to do. Whatever is said of the last of
+        // it comes after that, all at once.
+        fs::write(root.join("last.txt"), "last").unwrap();
+        hears(&said, "the last one made", &root.join("last.txt"));
+        while said.recv_timeout(Duration::from_millis(500)).is_ok() {}
         (root, watch, said)
     }
 
