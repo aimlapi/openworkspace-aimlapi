@@ -2,7 +2,7 @@
 //! which group's exception comes first.
 
 use super::{
-    Scope,
+    Scope, is_default,
     value::{description, field, label, shown, taken},
 };
 use crate::known::Known;
@@ -98,7 +98,12 @@ pub fn change(setting: &Setting, scope: &Scope, then: Then, window: &mut Window,
         form.note_of(description(&shared, form.app()));
         field(&shared, form);
         if locks && shared.key != "localization.allowedUiLocales" {
-            form.yes("lock", "admin.lockSetting", own_lock.is_some())
+            let label = if is_default(&shared) && scope == Scope::Organization {
+                "admin.assistant.lock"
+            } else {
+                "admin.lockSetting"
+            };
+            form.yes("lock", label, own_lock.is_some())
                 .line(
                     "reason",
                     "admin.settingLockReason",
@@ -192,14 +197,17 @@ fn consequences(
     if let Some(impact) = answer.impact {
         let count = |name: &str| impact[name].as_i64().unwrap_or_default();
         said.push('\n');
+        let sample = impact["sample"].as_array();
+        let shown = sample.map_or(0, Vec::len);
         said += &cx.text_with(
             "admin.policyImpact",
             &[
                 ("changed", count("changed").into()),
                 ("count", count("evaluated").into()),
+                ("shown", shown.into()),
             ],
         );
-        for one in impact["sample"].as_array().into_iter().flatten() {
+        for one in sample.into_iter().flatten() {
             said.push('\n');
             said += one["name"].as_str().unwrap_or_default();
         }

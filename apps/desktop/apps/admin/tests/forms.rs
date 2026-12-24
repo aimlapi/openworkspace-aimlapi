@@ -63,7 +63,7 @@ const INTELLIGENCE: Forms = &[
     ("models.releases", &["register", "propose"]),
     ("models.disclosure", &["change"]),
     ("models.processes/imports", &["import"]),
-    ("copilot.agents/cadence", &["change"]),
+    ("copilot.settings/cadence", &["change"]),
 ];
 const CONNECTIONS: Forms = &[
     ("identity.platforms/targets", &["add-webhook"]),

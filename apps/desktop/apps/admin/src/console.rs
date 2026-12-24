@@ -1,7 +1,9 @@
 //! The console: its sections on the left, a search over every page and setting, and the page that is open.
 
 use crate::{
-    catalog::{self, Section, Spec},
+    account::suites,
+    assistant::{EMPLOYEES, manages_agents},
+    catalog::{self, Section, Shut, Spec},
     home::Home,
     knowledge::Knowledge,
     known::Known,
@@ -17,13 +19,15 @@ use gpui_component::{
     scroll::ScrollableElement,
 };
 use ows_ui::{
-    Named, Page, Paints, Route, Words,
-    board::Board,
+    Named, Page, Paints, Route, Words, Workspace,
+    board::{Board, press_first, with},
     cards::{front, line, lines},
     open,
     parts::{
         Parts, column, empty, heading, main_head, quiet, row, side, side_head, side_row, symbol,
+        waiting,
     },
+    texts::Language,
     workspace::Opened,
 };
 use std::collections::BTreeSet;
@@ -90,11 +94,14 @@ pub struct Place {
 pub fn places(cx: &App) -> Vec<Place> {
     let mut places: Vec<Place> = crate::pages::SPECS
         .iter()
-        .filter(|spec| spec.is_open(cx))
+        .filter(|spec| spec.is_open(cx) && !spec.unlisted)
+        // The agents of the organization have one page: with the assistant's rules where those are managed.
+        .filter(|spec| spec.id != "identity.sharedagents" || !manages_agents(cx))
         .map(|spec| place_of(spec, cx))
         .collect();
     let settings = Known::of(cx).settings.ready().cloned().unwrap_or_default();
-    let mut seen = BTreeSet::from(["drive".to_owned()]);
+    // Those of Drive are the files' own, and those of the models are a part of their page.
+    let mut seen = BTreeSet::from(["drive".to_owned(), "models".to_owned()]);
     for setting in settings.iter() {
         let module = &setting.module;
         if !seen.insert(module.clone()) || catalog::find(&format!("{module}.settings")).is_some() {
@@ -141,6 +148,9 @@ pub struct Console {
     /// What is unfolded in the navigation.
     unfolded: BTreeSet<String>,
     lost: bool,
+    /// Where the person is, and the language the pages were made in.
+    route: Route,
+    language: Language,
     _heard: Vec<Subscription>,
 }
 
@@ -151,6 +161,7 @@ impl Console {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let _heard = vec![
             cx.observe(&known, |_, _, cx| cx.notify()),
+            cx.observe_global_in::<Workspace>(window, Self::translate),
             cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
                 InputEvent::PressEnter { .. } => {
                     if let Some((route, ..)) = this.found(cx).into_iter().next() {
@@ -166,8 +177,28 @@ impl Console {
             home: cx.new(|cx| Board::new(window, cx, Home::new)),
             unfolded: BTreeSet::new(),
             lost: false,
+            route: Route::default(),
+            language: cx.language(),
             _heard,
         }
+    }
+
+    /// Makes the pages anew in another language: the server names the settings and much else in the person's own.
+    fn translate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let language = Workspace::of(cx).clock.language;
+        if language == self.language {
+            return;
+        }
+        self.language = language;
+        Known::refresh(cx);
+        let hint = cx.text("admin.searchSettings");
+        self.search.update(cx, |search, cx| {
+            search.set_placeholder(hint, window, cx);
+        });
+        self.home = cx.new(|cx| Board::new(window, cx, Home::new));
+        self.current = None;
+        let route = self.route.clone();
+        self.go(&route, window, cx);
     }
 
     fn words(&self, cx: &App) -> String {
@@ -373,6 +404,40 @@ impl Console {
     }
 }
 
+/// A page that is not there for the person: what it needs, with the way to give it that.
+fn draw_shut(shut: Shut, cx: &App) -> AnyElement {
+    let way = |id: &str, name: &str, route: Route| {
+        let is_open = catalog::find(id).is_some_and(|spec| spec.is_open(cx));
+        is_open.then(|| {
+            press_first("way", name, cx)
+                .on_click(move |_, window, cx| open(route.clone(), window, cx))
+                .into_any_element()
+        })
+    };
+    let (words, way) = match shut {
+        Shut::Given => (cx.text("admin.noPage"), None),
+        Shut::Model => {
+            let route = Route::of(["admin", "p", "models.ai", "connections"]);
+            let way = way("models.ai", "admin.noModelPage.action", route);
+            (cx.text("admin.noModelPage.body"), way)
+        }
+        Shut::Suite(suite) => {
+            let id = "workspace.featureSuites";
+            let way = way(
+                id,
+                "admin.disabledSuitePage.action",
+                Route::of(["admin", "p", id]),
+            );
+            let name = suites::name(suite, &[], cx);
+            (with("admin.disabledSuitePage.body", "suite", name, cx), way)
+        }
+    };
+    column()
+        .size_full()
+        .child(empty("search", words, None, cx).children(way))
+        .named("lost")
+        .into_any_element()
+}
 fn draw_place(place: &Place, is_open: bool, indent: f32, cx: &App) -> AnyElement {
     let route = place.route.clone();
     side_row(SharedString::from(place.id.clone()), is_open, cx)
@@ -386,6 +451,7 @@ fn draw_place(place: &Place, is_open: bool, indent: f32, cx: &App) -> AnyElement
 impl Page for Console {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
         self.lost = false;
+        self.route = route.clone();
         let (id, rest) = match (route.part(1), route.part(2)) {
             (None, _) => {
                 self.current = None;
@@ -393,6 +459,15 @@ impl Page for Console {
                 return;
             }
             (Some("p"), Some(page)) => (page.to_owned(), 3),
+            // The models' settings are the last tab of their page.
+            (Some("models"), tab) => {
+                let path = ["admin", "p", "models.ai", tab.unwrap_or("advanced")];
+                let there = Route {
+                    path: path.map(str::to_owned).to_vec(),
+                    query: route.query.clone(),
+                };
+                return self.go(&there, window, cx);
+            }
             // A module that has a page of its own for its settings opens that one.
             (Some(module), _) => {
                 let own = format!("{module}.settings");
@@ -400,6 +475,15 @@ impl Page for Console {
                 let module = if module == "drive" { "files" } else { module };
                 (own.unwrap_or_else(|| module.to_owned()), 2)
             }
+        };
+        let first = route.part(rest);
+        let id = match id.as_str() {
+            // The members' assistants stand with the assistant's settings.
+            "copilot.agents" if first.is_some_and(|tab| EMPLOYEES.contains(&tab)) => {
+                "copilot.settings".to_owned()
+            }
+            "identity.sharedagents" if manages_agents(cx) => "copilot.agents".to_owned(),
+            _ => id,
         };
         let inside = Route {
             path: route.path.iter().skip(rest).cloned().collect(),
@@ -438,8 +522,16 @@ impl Page for Console {
 
 impl Render for Console {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let open = self.current.as_ref().and_then(|(id, _)| catalog::find(id));
+        let shut = open.and_then(|spec| spec.shut(cx));
         let main = if !self.words(cx).is_empty() {
             self.draw_found(cx)
+        } else if let Some(shut) = shut {
+            if Known::of(cx).session.ready().is_some() {
+                draw_shut(shut, cx)
+            } else {
+                waiting(cx).into_any_element()
+            }
         } else if self.lost {
             empty("search", cx.text("admin.noPage"), None, cx)
                 .named("lost")

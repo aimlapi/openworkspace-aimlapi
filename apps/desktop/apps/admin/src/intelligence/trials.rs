@@ -5,7 +5,7 @@ use super::{
     datasets::release_name,
     key_of,
     learning::{Learning, Read, department},
-    number_at,
+    number_at, use_name,
 };
 use crate::common::*;
 use ows_api::models::{
@@ -16,10 +16,12 @@ use ows_api::models::{
 
 type Page = Board<Learning>;
 
-fn uses(read: &Read) -> Vec<Choice> {
+fn uses(read: &Read, cx: &App) -> Vec<Choice> {
     let uses = read.uses.iter();
-    let uses =
-        uses.map(|one| Choice::from((one.id.clone(), one.label.clone())).with(one.id.clone()));
+    let uses = uses.map(|one| {
+        let name = use_name(&one.id, &one.label, cx);
+        Choice::from((one.id.clone(), name)).with(one.id.clone())
+    });
     uses.collect()
 }
 fn models(read: &Read) -> Vec<Choice> {
@@ -38,7 +40,7 @@ pub fn evaluate(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
     let Some(read) = board.read.ready() else {
         return;
     };
-    let (uses, models) = (uses(read), models(read));
+    let (uses, models) = (uses(read, cx), models(read));
     let releases = read.releases.iter();
     let releases = releases.map(|one| Choice::from((one.id.clone(), release_name(one))));
     let releases: Vec<_> = releases.collect();
@@ -77,7 +79,7 @@ pub fn roll_out(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
     let Some(read) = board.read.ready() else {
         return;
     };
-    let (uses, models) = (uses(read), models(read));
+    let (uses, models) = (uses(read, cx), models(read));
     if models.is_empty() {
         return lacking("admin.models.models.none", window, cx);
     }

@@ -1,6 +1,5 @@
 //! What agents did where people meet and talk: the records of the audit that are about them.
 
-use super::Page;
 use crate::{common::*, reporting::event};
 pub use ows_api::admin::audit_list::Audit as Record;
 use ows_api::admin::{AuditList, AuditListInput};
@@ -22,7 +21,7 @@ fn grant(record: &Record) -> Option<String> {
         .and_then(|of| of.appointment.clone());
     operation.or_else(|| record.delegation.as_ref()?.grant.clone())
 }
-pub fn list(window: &mut Window, cx: &mut Context<Page>) -> Entity<Records<Record>> {
+pub fn list(window: &mut Window, cx: &mut App) -> Entity<Records<Record>> {
     cx.new(|cx| {
         Records::<Record>::new(
             |record| record.id.clone(),

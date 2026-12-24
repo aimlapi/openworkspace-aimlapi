@@ -14,8 +14,10 @@ const LEAST: &str = "copilot.agentWakeMinMinutes";
 const AT_ONCE: &str = "copilot.agentWakeConcurrency";
 const SCHEDULE: &str = "copilot.agentWakeSchedule";
 pub const KEYS: [&str; 4] = [MINUTES, LEAST, AT_ONCE, SCHEDULE];
-/// The longest pause between two wakes: a day.
+/// The pause between two wakes: a minute to a day, and what it is where nobody chose.
+const SHORTEST: i64 = 1;
 const LONGEST: i64 = 1440;
+const USUAL: i64 = 10;
 const MOST_AT_ONCE: i64 = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,8 +38,8 @@ impl Cadence {
             minutes: own(MINUTES)
                 .or(schedule)
                 .or_else(|| effective(MINUTES))
-                .unwrap_or(10),
-            least: effective(LEAST).unwrap_or(10),
+                .unwrap_or(USUAL),
+            least: effective(LEAST).unwrap_or(USUAL),
             at_once: effective(AT_ONCE).unwrap_or(4),
         }
     }
@@ -66,18 +68,19 @@ pub fn draw(read: &Read, cx: &mut Context<Page>) -> Parts {
     let now = Cadence::of(&read.cadence);
     let minutes = |count: i64| cx.text_with("admin.assistant.minutes", &[("count", count.into())]);
     let text = |id: &str| cx.text(&format!("admin.copilot.adminControls.cadence.{id}"));
+    let (interval, at_once) = bounds(cx);
     let set = facts(
         vec![
-            (text("intervalLabel"), minutes(now.minutes)),
+            (interval, minutes(now.minutes)),
             (text("minIntervalLabel"), minutes(now.least)),
-            (text("concurrencyLabel"), now.at_once.to_string().into()),
+            (at_once, now.at_once.to_string().into()),
         ],
         cx,
     );
     let change = also("change", "admin.assistant.change", cx, change);
     let part = block(text("settingsHeading"), None, vec![change], cx).child(set);
     let mut parts = vec![
-        quiet(text("lead"), cx).into_any_element(),
+        quiet(ranged("lead", SHORTEST, LONGEST, cx), cx).into_any_element(),
         part.into_any_element(),
     ];
     if let Some(preview) = &read.preview {
@@ -87,6 +90,22 @@ pub fn draw(read: &Read, cx: &mut Context<Page>) -> Parts {
         parts.push(part.into_any_element());
     }
     parts
+}
+/// A text that says which numbers may be chosen.
+fn ranged(id: &str, least: i64, most: i64, cx: &App) -> SharedString {
+    let given = [
+        ("minimum", least.into()),
+        ("maximum", most.into()),
+        ("default", USUAL.into()),
+    ];
+    cx.text_with(&format!("admin.copilot.adminControls.cadence.{id}"), &given)
+}
+/// How the pause between two wakes and the number of wakes at one time are called, each with what is possible.
+fn bounds(cx: &App) -> (SharedString, SharedString) {
+    (
+        ranged("intervalLabel", SHORTEST, LONGEST, cx),
+        ranged("concurrencyLabel", 1, MOST_AT_ONCE, cx),
+    )
 }
 fn expected(preview: &Preview, cx: &App) -> Vec<(SharedString, SharedString)> {
     let text = |id: &str| cx.text(&format!("admin.copilot.adminControls.cadence.{id}"));
@@ -130,7 +149,7 @@ fn change(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
         return;
     };
     let now = Cadence::of(&read.cadence);
-    let (kind, id) = place(&board.sheet.scope);
+    let (kind, id) = place(&board.sheet.controls.scope);
     let whole = kind == "organization";
     let settings = read.cadence.clone();
     let scheduled = found(&settings, SCHEDULE);
@@ -151,13 +170,11 @@ fn change(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
         let said = said.map(|(label, value)| format!("{label}: {value}"));
         SharedString::from(said.collect::<Vec<_>>().join("\n"))
     };
+    let (interval, at_once) = bounds(cx);
     let form = Form::new(window, cx, |form| {
         form.note("admin.copilot.adminControls.cadence.idleGuarantee")
-            .number(
-                "minutes",
-                "admin.copilot.adminControls.cadence.intervalLabel",
-                Some(now.minutes),
-            )
+            .number("minutes", "", Some(now.minutes))
+            .called(interval)
             .needed()
             .number(
                 "least",
@@ -166,22 +183,19 @@ fn change(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
             )
             .needed();
         if whole {
-            form.number(
-                "at-once",
-                "admin.copilot.adminControls.cadence.concurrencyLabel",
-                Some(now.at_once),
-            )
-            .needed();
+            form.number("at-once", "", Some(now.at_once))
+                .called(at_once)
+                .needed();
         }
         form.check("preview", "admin.assistant.tryOut", try_out, say);
     });
-    let wrong = cx.text("admin.copilot.adminControls.cadence.invalidMinutes");
+    let wrong = ranged("invalidMinutes", SHORTEST, LONGEST, cx);
     let title = "admin.copilot.adminControls.cadence.settingsHeading";
     let ask = asking(title, "ui.save", cx).width(560.);
     let said = "admin.copilot.adminControls.saved";
     board.ask(ask, form, said, window, cx, move |api, given| {
         let new = asked(given, now);
-        let fits = |minutes: i64| (1..=LONGEST).contains(&minutes);
+        let fits = |minutes: i64| (SHORTEST..=LONGEST).contains(&minutes);
         if !fits(new.minutes) || !fits(new.least) || !(1..=MOST_AT_ONCE).contains(&new.at_once) {
             return Err(gone(wrong.clone()));
         }

@@ -137,6 +137,13 @@ fn said<'a>(
     let translations = feature.translations.as_ref()?;
     translations.get(cx.language().tag())
 }
+/// What a feature needs a model for, in the reader's language where the texts have it.
+fn use_name(id: &str, label: &str, cx: &App) -> SharedString {
+    let words = cx
+        .language()
+        .text_if(&format!("admin.models.admin.use.{id}.label"));
+    words.unwrap_or_else(|| label.to_owned().into())
+}
 /// Why a feature cannot be used, as the workspace says it.
 pub fn usable_reason(feature: &Feature) -> Option<SharedString> {
     feature.availability.reason.clone().map(Into::into)

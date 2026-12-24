@@ -5,7 +5,7 @@ use super::{
     asked, chip, feature_about, feature_name, key_of, label,
     page::{Intelligence, Read, may_turn},
     roles::role_name,
-    sends, turning, usable,
+    sends, turning, usable, use_name,
 };
 use crate::{common::*, pages::SPECS};
 use gpui_component::switch::Switch;
@@ -98,8 +98,6 @@ fn module_name(module: &str, cx: &App) -> SharedString {
     page.map_or_else(|| module.to_owned().into(), |page| page.name(cx))
 }
 fn draw_recommended(features: &[&Feature], cx: &mut Context<Page>) -> AnyElement {
-    let names = features.iter().map(|feature| feature_name(feature, cx));
-    let names = names.collect::<Vec<_>>().join(", ");
     let ids: Vec<_> = features.iter().map(|feature| feature.id.clone()).collect();
     let label = "admin.models.setup.recommendations.enable";
     let enable = first("recommended", label, cx, move |board, window, cx| {
@@ -112,6 +110,17 @@ fn draw_recommended(features: &[&Feature], cx: &mut Context<Page>) -> AnyElement
             api.call::<SetupConfirm>(&input)
         });
     });
+    let told = recommended(features, cx);
+    let mut told = told.into_iter();
+    let title = told.next().unwrap_or_default();
+    block(title, told.next(), vec![enable], cx)
+        .children(told.map(|words| quiet(words, cx)))
+        .into_any_element()
+}
+/// What the recommended features are, what they send to which models, and what else to know of them.
+pub fn recommended(features: &[&Feature], cx: &App) -> Vec<SharedString> {
+    let names = features.iter().map(|feature| feature_name(feature, cx));
+    let names = names.collect::<Vec<_>>().join(", ");
     let mut kinds: Vec<&str> = Vec::new();
     for kind in features.iter().flat_map(|feature| &feature.sends) {
         if !kinds.contains(&kind.as_str()) {
@@ -140,12 +149,11 @@ fn draw_recommended(features: &[&Feature], cx: &mut Context<Page>) -> AnyElement
         names,
         cx,
     );
-    let mut part = block(title, Some(data), vec![enable], cx);
+    let mut told = vec![title, data];
     if features.iter().any(|feature| feature.runs == "itself") {
-        let meetings = cx.text("admin.models.setup.recommendations.meetings");
-        part = part.child(quiet(meetings, cx));
+        told.push(cx.text("admin.models.setup.recommendations.meetings"));
     }
-    part.into_any_element()
+    told
 }
 fn draw_feature(
     board: &Page,
@@ -347,7 +355,7 @@ fn draw_use(
         .named(format!("use {id}"))
         .into_any_element();
     let mut part = block(
-        one.label.clone(),
+        use_name(&one.id, &one.label, cx),
         Some(one.description.clone().into()),
         vec![switch],
         cx,
@@ -499,7 +507,12 @@ fn choose_own(
             .needed()
             .line("reason", "admin.models.features.overrideReason", &reason);
     });
-    let title = with("admin.models.uses.modelOf", "use", one.label.clone(), cx);
+    let title = with(
+        "admin.models.uses.modelOf",
+        "use",
+        use_name(&one.id, &one.label, cx),
+        cx,
+    );
     let ask = Ask::new(title, cx.text("admin.models.save"));
     let (id, version) = (one.id.clone(), one.version);
     board.ask(ask, form, "ui.saved", window, cx, move |api, given| {

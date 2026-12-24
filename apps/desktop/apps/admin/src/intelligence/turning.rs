@@ -4,7 +4,9 @@ use super::{
     asked, feature_about, feature_name, label,
     page::{Intelligence, Read},
     roles::role_name,
-    sends, usable,
+    sends,
+    setup::{ask_roles, is_ready},
+    usable, use_name,
 };
 use crate::common::*;
 use ows_api::models::{
@@ -22,6 +24,25 @@ const REASONS: [&str; 8] = [
 ];
 const FOLLOW: &str = "role";
 
+/// Turns on the one feature an app's settings lead to. Where it lacks a model or needs another feature, the quick set-up
+/// begins, which can give it both.
+pub fn set_up(
+    board: &mut Board<Intelligence>,
+    feature: String,
+    window: &mut Window,
+    cx: &mut Context<Board<Intelligence>>,
+) {
+    board.act_then(window, cx, Read::from, move |board, read, window, cx| {
+        let mut features = read.features.iter();
+        match features.find(|one| one.id == feature) {
+            Some(one) if one.enabled => {}
+            Some(one) if is_ready(one) && one.setup_requires.iter().flatten().next().is_none() => {
+                turn_on(board, one, &read, window, cx);
+            }
+            _ => ask_roles(board, read, window, cx),
+        }
+    });
+}
 /// The use takes its role's model, as long as the role has one.
 fn may_follow(one: &Use) -> bool {
     one.proposal_follows_role && one.proposal.is_some()
@@ -60,7 +81,12 @@ pub fn turn_on(
                 Some(proposal) => super::key_of(proposal),
                 None => String::new(),
             };
-            let named = with("admin.models.uses.modelOf", "use", one.label.clone(), cx);
+            let named = with(
+                "admin.models.uses.modelOf",
+                "use",
+                use_name(&one.id, &one.label, cx),
+                cx,
+            );
             form.pick(MODELS[at], "admin.models.uses.model", &now, models)
                 .called(named)
                 .needed()

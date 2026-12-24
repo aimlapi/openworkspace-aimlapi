@@ -65,8 +65,18 @@ pub enum For {
     Deployment,
     /// Anyone with some admin role.
     Any,
+    /// Whoever sees a setting of this module.
+    Setting(&'static str),
     /// Whoever holds one of these.
     Holders(&'static [&'static str]),
+}
+
+/// What a page lacks for someone who knows its address.
+pub enum Shut {
+    /// It was not given to the person.
+    Given,
+    Model,
+    Suite(&'static str),
 }
 
 pub struct Spec {
@@ -80,6 +90,8 @@ pub struct Spec {
     pub model: bool,
     /// It needs this suite of features.
     pub suite: Option<&'static str>,
+    /// It is reached from another page and is not in the navigation.
+    pub unlisted: bool,
     pub make: Make,
 }
 pub type Make = fn(&mut Window, &mut App) -> Box<dyn Opened>;
@@ -99,21 +111,34 @@ impl Spec {
     }
     /// Whether the person sees it, as the page decides; the workspace decides again.
     pub fn is_open(&self, cx: &App) -> bool {
+        self.shut(cx).is_none()
+    }
+    /// Why the person does not see it.
+    pub fn shut(&self, cx: &App) -> Option<Shut> {
         let session = Known::of(cx).session.ready();
-        let model = !self.model || session.is_some_and(|session| session.models_configured);
-        let suite = self.suite.is_none_or(|suite| {
-            session.is_some_and(|session| session.enabled_suites.iter().any(|on| on == suite))
-        });
         let allowed = match self.open_to {
             For::Deployment => Known::is_deployment(cx),
             _ if Known::is_whole(cx) => true,
             For::Whole => false,
             For::Any => !Known::of(cx).grants.is_empty(),
+            For::Setting(module) => {
+                let settings = Known::of(cx).settings.ready();
+                settings.is_some_and(|all| all.iter().any(|setting| setting.module == module))
+            }
             For::Holders(privileges) => {
                 privileges.iter().any(|privilege| Known::may(privilege, cx))
             }
         };
-        model && suite && allowed
+        let has = |suite: &str| {
+            session.is_some_and(|session| session.enabled_suites.iter().any(|on| on == suite))
+        };
+        if !allowed {
+            Some(Shut::Given)
+        } else if self.model && !session.is_some_and(|session| session.models_configured) {
+            Some(Shut::Model)
+        } else {
+            self.suite.filter(|suite| !has(suite)).map(Shut::Suite)
+        }
     }
 }
 
@@ -134,12 +159,18 @@ pub const fn page(
         open_to,
         model: false,
         suite: None,
+        unlisted: false,
         make,
     }
 }
 pub const fn needing(mut spec: Spec, model: bool, suite: &'static str) -> Spec {
     spec.model = model;
     spec.suite = Some(suite);
+    spec
+}
+
+pub const fn unlisted(mut spec: Spec) -> Spec {
+    spec.unlisted = true;
     spec
 }
 

@@ -22,7 +22,7 @@ fn named(id: &str, server: &str, part: &str, cx: &App) -> SharedString {
     let words = cx.language().text_if(&key);
     words.unwrap_or_else(|| server.to_owned().into())
 }
-fn name(id: &str, all: &[Suite], cx: &App) -> SharedString {
+pub fn name(id: &str, all: &[Suite], cx: &App) -> SharedString {
     let suite = all.iter().find(|suite| suite.id == id);
     named(id, suite.map_or(id, |suite| &suite.name), "name", cx)
 }

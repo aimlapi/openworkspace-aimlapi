@@ -1,15 +1,18 @@
 //! AI models, Connections: the providers, relays and own servers whose models the workspace may call.
 
+use super::page::may_set_up;
 use super::page::{Intelligence, Read};
 use crate::common::*;
 use ows_api::models::{
     ConnectionCreate, ConnectionCreateInput, ConnectionRemove, ConnectionRemoveInput,
-    ConnectionTest, ConnectionTestInput, ConnectionUpdate, ConnectionUpdateInput,
-    connection_create::Limits, connection_list::Connection, preset_list::Preset,
+    ConnectionTest, ConnectionTestInput, ConnectionUpdate, ConnectionUpdateInput, SetupConnect,
+    SetupConnectInput, connection_create::Limits, connection_list::Connection, preset_list::Preset,
 };
 
 type Page = Board<Intelligence>;
 const SAVED: &str = "ui.saved";
+/// The route of the server itself, which a connection has that names none.
+const DEFAULT: &str = "default";
 
 /// A preset in the reader's language where the texts have it, or the server's words.
 fn preset_text(preset: &Preset, part: &str, server: &str, cx: &App) -> SharedString {
@@ -23,7 +26,7 @@ fn preset_name(preset: &Preset, cx: &App) -> SharedString {
 /// How the server reaches a provider: by itself, or through a proxy that was set up on it.
 fn route_name(route: &str, cx: &App) -> SharedString {
     match route {
-        "default" => cx.text("admin.models.network.default"),
+        DEFAULT => cx.text("admin.models.network.default"),
         "direct" => cx.text("admin.models.network.direct"),
         "macos" => cx.text("admin.models.network.macos"),
         "system" => cx.text("admin.models.network.system"),
@@ -31,7 +34,7 @@ fn route_name(route: &str, cx: &App) -> SharedString {
     }
 }
 fn routes(presets: &[Preset], cx: &App) -> Vec<Choice> {
-    let mut routes = vec!["default".to_owned(), "direct".to_owned()];
+    let mut routes = vec![DEFAULT.to_owned(), "direct".to_owned()];
     for route in presets
         .iter()
         .flat_map(|preset| preset.routes.iter().flatten())
@@ -73,7 +76,7 @@ pub fn add(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
             .help("admin.intelligence.addressHelp")
             .lines("models", "admin.models.connections.models", "")
             .help("admin.models.connections.modelsHint")
-            .one("route", "admin.models.network.label", "default", routes)
+            .one("route", "admin.models.network.label", DEFAULT, routes)
             .help("admin.models.network.help")
             .line("region", "admin.models.connections.region", "")
             .yes("own", "admin.models.connections.private", false);
@@ -106,11 +109,87 @@ pub fn add(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
         |board, connection, window, cx| test(board, &connection.id, window, cx),
     );
 }
+/// The first connection: the workspace asks the model for a word and keeps the connection only once it came. The set-up
+/// goes on with the model of each role.
+fn start(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
+    let Some(read) = board.read.ready() else {
+        return;
+    };
+    // This one only translates, and answers no question.
+    let presets = read.presets.iter().filter(|preset| preset.id != "deepl");
+    let (mut with_key, mut own_address) = (vec![], vec![]);
+    let choices = presets.map(|preset| {
+        if preset.key == "required" {
+            with_key.push(preset.id.clone());
+        }
+        if preset.address.is_none() {
+            own_address.push(preset.id.clone());
+        }
+        let about = preset_text(preset, "description", &preset.description, cx);
+        Choice::from((preset.id.clone(), preset_name(preset, cx))).with(about)
+    });
+    let choices: Vec<_> = choices.collect();
+    let first = choices.first().map(|preset| preset.value.clone());
+    let form = Form::new(window, cx, |form| {
+        let kind = "admin.models.connections.kind";
+        form.note("admin.models.connections.guide")
+            .pick("preset", kind, &first.unwrap_or_default(), choices)
+            .needed()
+            .secret("key", "admin.models.connections.key")
+            .help("admin.models.connections.keyHint")
+            .line("address", "admin.models.connections.address", "")
+            .hint("https://models.example.com/v1")
+            .help("admin.intelligence.addressHelp");
+    });
+    let lacks = cx.text("admin.intelligence.lacks");
+    let ask = asking(
+        "admin.models.connections.start",
+        "admin.models.connections.verify",
+        cx,
+    );
+    let language = cx.language().tag().to_owned();
+    board.ask_then(
+        ask.width(580.),
+        form,
+        window,
+        cx,
+        move |api, given| {
+            let preset = given.text("preset");
+            let (key, address) = (given.some("key"), given.some("address"));
+            if key.is_none() && with_key.contains(&preset)
+                || address.is_none() && own_address.contains(&preset)
+            {
+                return Err(gone(lacks.clone()));
+            }
+            api.call::<SetupConnect>(&SetupConnectInput {
+                preset,
+                key,
+                address,
+                name: None,
+                language: Some(language.clone()),
+            })
+        },
+        |board, answer, window, cx| {
+            toast(answer.greeting, window, cx);
+            board.touched(cx);
+            board.turn_to(Route::of(["roles", "setup"]), window, cx);
+        },
+    );
+}
 fn test(board: &mut Page, id: &str, window: &mut Window, cx: &mut Context<Page>) {
     let input = ConnectionTestInput { id: id.to_owned() };
     let work = move |api: &Api| api.call::<ConnectionTest>(&input);
     board.act_then(window, cx, work, |board, answer, window, cx| {
         let words = if answer.ok {
+            if let Some(took) = answer.elapsed_ms {
+                let tested = &answer.connection;
+                let address = tested.address.clone().unwrap_or_default();
+                let route = tested.route.clone().unwrap_or_else(|| DEFAULT.into());
+                let took = took.round() as i64;
+                let known = &mut board.sheet.took;
+                let known = known.entry((tested.id.clone(), address)).or_default();
+                known.insert(route, took);
+            }
             let count = answer.models.unwrap_or(answer.connection.models);
             counted(
                 "admin.models.connections.working",
@@ -137,7 +216,7 @@ fn edit(board: &mut Page, connection: &Connection, window: &mut Window, cx: &mut
     } else {
         "admin.models.connections.keyNotSet"
     };
-    let route = now.route.clone().unwrap_or_else(|| "default".into());
+    let route = now.route.clone().unwrap_or_else(|| DEFAULT.into());
     let form = Form::new(window, cx, |form| {
         form.line("name", "admin.models.name", &now.name)
             .needed()
@@ -222,8 +301,23 @@ pub fn draw(board: &Page, read: &Read, cx: &mut Context<Page>) -> Parts {
     }
     if read.connections.is_empty() {
         let none = cx.text("admin.models.connections.none");
-        parts.push(note("smart_toy", none, Tone::Look, cx).into_any_element());
+        let part = if runs_it {
+            let begin = first("start", "admin.models.connections.start", cx, start);
+            let hint = cx.text("admin.models.connections.startHint");
+            block(none, Some(hint), vec![begin], cx)
+        } else {
+            note("smart_toy", none, Tone::Look, cx)
+        };
+        parts.push(part.into_any_element());
         return parts;
+    }
+    if let [only] = read.connections.as_slice()
+        && runs_it
+        && only.enabled
+        && only.health.is_none()
+    {
+        let hint = cx.text("admin.models.connections.testHint");
+        parts.push(note("info", hint, Tone::Look, cx).into_any_element());
     }
     let rows = read
         .connections
@@ -236,8 +330,21 @@ pub fn draw(board: &Page, read: &Read, cx: &mut Context<Page>) -> Parts {
             .child(lines(rows, cx))
             .into_any_element(),
     );
-    if read.connections.iter().any(works) {
-        parts.push(quiet(cx.text("admin.models.setup.offer"), cx).into_any_element());
+    if read.connections.iter().any(works) && may_set_up(cx) {
+        let set_up = first(
+            "set-up",
+            "admin.models.setup.open",
+            cx,
+            |board, window, cx| {
+                board.turn_to(Route::of(["roles", "setup"]), window, cx);
+            },
+        );
+        let offer = cx.text("admin.models.setup.offer");
+        parts.push(
+            note("info", offer, Tone::Plain, cx)
+                .child(set_up)
+                .into_any_element(),
+        );
     }
     parts
 }
@@ -272,12 +379,21 @@ fn draw_connection(
     about.extend(connection.region.clone().map(SharedString::from));
     if runs_it {
         about.push(route_name(
-            connection.route.as_deref().unwrap_or("default"),
+            connection.route.as_deref().unwrap_or(DEFAULT),
             cx,
         ));
     }
     let mut under = vec![SharedString::from(about.join(" \u{b7} "))];
     under.extend(connection.address.clone().map(SharedString::from));
+    let address = connection.address.clone().unwrap_or_default();
+    let took = board.sheet.took.get(&(connection.id.clone(), address));
+    under.extend(took.into_iter().flatten().map(|(route, took)| {
+        let given = [
+            ("route", route_name(route, cx).into()),
+            ("ms", (*took).into()),
+        ];
+        cx.text_with("admin.models.network.test", &given)
+    }));
     let health = connection.health.clone().unwrap_or_default();
     let (words, tone) = match (connection.enabled, health.ok) {
         (false, _) => (cx.text("admin.models.off"), Tone::Plain),

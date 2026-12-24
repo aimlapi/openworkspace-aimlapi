@@ -1,48 +1,52 @@
-//! Apps, Workspace Agent: every member's own agent, the rules all agents keep to in meetings, spaces and files, how
-//! often they wake, and what they did.
+//! Apps, Copilot for employees: how everyone's assistant behaves, every member's own agent, how often agents wake, and
+//! what waits for a person's word. The agents that stand for the organization are beside this one, in `apps::agents`.
 
-mod activity;
+pub mod activity;
 mod cadence;
-mod controls;
+pub mod controls;
 mod pending;
 mod setup;
 mod skills;
 
 use crate::common::*;
-use activity::Record;
-use controls::{Area, Controls};
+use crate::{catalog, intelligence::page::may_set_up, module::find_asked};
+use controls::{Area, Controls, Ruled};
 use ows_api::{
     admin::{SettingList, SettingListInput, setting_list::Setting},
     copilot::{
         AgentList, AgentListInput, WakePreview, WakePreviewInput, WakePreviewOutput as Preview,
         agent_get::Agent, injection_list::Injection,
     },
-    models::{FeatureList, FeatureListInput, feature_list::Feature},
     office::{WorktreeStorage, WorktreeStorageInput, WorktreeStorageOutput as Drafts},
 };
 pub use {setup::SetupHelp, skills::Skills};
 
-type Page = Board<Agents>;
+type Page = Board<Assistants>;
 
 const PERSONAS: [&str; 6] = ["cheerful", "calm", "playful", "precise", "warm", "direct"];
 
-pub struct Agents {
+/// The tabs that are about the members' agents and need more than the settings.
+pub const EMPLOYEES: [&str; 3] = ["members", "cadence", "pending"];
+/// The suite of features the assistant belongs to.
+const SUITE: &str = "ai.assistant";
+
+pub struct Assistants {
+    settings: Entity<Settings>,
     list: Entity<Records<Agent>>,
-    /// Whom the rules that are shown are for. The tabs share it, as they are of one place.
-    scope: Scope,
     controls: Controls,
     flags: Entity<Records<Injection>>,
-    activity: Entity<Records<Record>>,
 }
+/// What the tab that is open needs beyond the lists.
 pub struct Read {
-    /// What the tab that is open needs beyond the lists: which AI features its rules are about.
-    features: Vec<Feature>,
+    /// Whether the person changes how assistants behave, and whether they manage the members' agents.
+    sets: bool,
+    manages: bool,
     drafts: Option<Drafts>,
     cadence: Vec<Setting>,
     preview: Option<Preview>,
 }
 
-impl Made for Agents {
+impl Made for Assistants {
     fn new(window: &mut Window, cx: &mut Context<Page>) -> Self {
         let list = cx.new(|cx| {
             let personas = choices("admin.copilot.persona.", PERSONAS, cx);
@@ -104,35 +108,37 @@ impl Made for Agents {
         });
         Self {
             list,
-            scope: Scope::Organization,
-            controls: Controls::new(&Scope::Organization, window, cx),
+            settings: Settings::of_assistant(window, cx),
+            controls: Controls::new(&[Area::Pending], Scope::Organization, window, cx),
             flags: pending::flags(window, cx),
-            activity: activity::list(window, cx),
         }
     }
 }
-impl Sheet for Agents {
+impl Ruled for Assistants {
+    fn controls(&mut self) -> &mut Controls {
+        &mut self.controls
+    }
+}
+impl Sheet for Assistants {
     type Read = Read;
     const FOLLOWS: &'static [&'static str] = &[admin!("setting"), "copilot.agent", "models."];
 
-    fn read(&self, at: &Route, _: &App) -> Reading<Read> {
+    fn read(&self, at: &Route, cx: &App) -> Reading<Read> {
+        let manages = manages_agents(cx);
+        let sets = !manages || Known::may(admin!("settings.manage"), cx);
         let (scope, tab) = (
-            self.scope.clone(),
+            self.controls.scope.clone(),
             at.part(0).unwrap_or_default().to_owned(),
         );
         reading(move |api| {
             let mut read = Read {
-                features: vec![],
+                sets,
+                manages,
                 drafts: None,
                 cadence: vec![],
                 preview: None,
             };
             match tab.as_str() {
-                "meetings" | "spaces" => {
-                    // Whoever may not see the features still sets the rules.
-                    let found = api.call::<FeatureList>(&FeatureListInput::default());
-                    read.features = found.map(|found| found.features).unwrap_or_default();
-                }
                 "pending" => {
                     let found = api.call::<WorktreeStorage>(&WorktreeStorageInput {});
                     read.drafts = found.ok();
@@ -161,74 +167,123 @@ impl Sheet for Agents {
         })
     }
     fn title(&self, _: Option<&Read>, cx: &App) -> SharedString {
-        cx.text("admin.copilot.adminAgents.title")
+        cx.text("admin.assistant.title")
     }
-    fn tabs(&self, _: &Read) -> Vec<(&'static str, &'static str)> {
-        vec![
-            ("agents", "admin.copilot.adminControls.tab.agents"),
-            ("cadence", "admin.copilot.adminControls.tab.cadence"),
-            ("meetings", "admin.copilot.adminControls.tab.meetings"),
-            ("spaces", "admin.copilot.adminControls.tab.spaces"),
-            ("pending", "admin.copilot.adminControls.tab.pending"),
-            ("activity", "admin.copilot.adminControls.tab.activity"),
-        ]
+    fn tabs(&self, read: &Read) -> Vec<(&'static str, &'static str)> {
+        let mut tabs = vec![];
+        if read.sets {
+            tabs.push(("settings", "admin.assistant.settings"));
+        }
+        if read.manages {
+            tabs.extend([
+                ("members", "admin.assistant.members"),
+                ("cadence", "admin.assistant.cadence"),
+                ("pending", "admin.assistant.pending"),
+            ]);
+        }
+        tabs
     }
     fn actions(board: &Page, _: &Read, cx: &mut Context<Page>) -> Parts {
         match board.tab() {
-            "agents" => {
-                let shared = "admin.copilot.organizationAgents.title";
-                let mut actions = vec![also(
-                    "rules",
-                    "admin.assistant.rules",
-                    cx,
-                    |_, window, cx| {
-                        open(Route::of(["admin", "copilot"]), window, cx);
-                    },
-                )];
-                if Known::may("identity.serviceaccounts.manage", cx) {
-                    actions.push(also("shared", shared, cx, |_, window, cx| {
-                        go("identity.sharedagents", window, cx);
-                    }));
-                }
-                actions
-            }
-            "activity" => vec![also(
-                "audit",
-                "admin.assistant.openAudit",
-                cx,
-                |_, window, cx| go("console.audit", window, cx),
-            )],
-            _ => vec![controls::draw_scope(&board.sheet.scope, cx)],
+            "cadence" | "pending" => vec![controls::draw_scope(&board.sheet.controls.scope, cx)],
+            _ => vec![],
         }
     }
     fn draw(board: &Page, read: &Read, _: &mut Window, cx: &mut Context<Page>) -> Body {
-        let controls = &board.sheet.controls;
         match board.tab() {
-            "cadence" => Body::Parts(cadence::draw(read, cx)),
-            "meetings" => Body::Parts(controls.draw(Area::Meetings, &read.features, cx)),
-            "spaces" => Body::Parts(controls.draw(Area::Spaces, &read.features, cx)),
-            "pending" => {
-                let mut parts = controls.draw(Area::Pending, &[], cx);
-                parts.extend(pending::draw(board, read.drafts.as_ref(), cx));
-                Body::Parts(parts)
-            }
-            "activity" => filling(
-                vec![lead("admin.copilot.adminControls.activityLead", cx)],
-                board.sheet.activity.clone(),
-            ),
-            _ => filling(
+            "members" => filling(
                 vec![lead("admin.copilot.adminAgents.lead", cx)],
                 board.sheet.list.clone(),
             ),
+            "cadence" => Body::Parts(cadence::draw(read, cx)),
+            "pending" => {
+                let mut parts = board.sheet.controls.draw(Area::Pending, &[], cx);
+                parts.extend(pending::draw(board, read.drafts.as_ref(), cx));
+                Body::Parts(parts)
+            }
+            _ => Body::Parts(vec![
+                draw_status(cx),
+                board.sheet.settings.clone().into_any_element(),
+            ]),
         }
     }
-    fn went(board: &mut Page, _: &mut Window, _: &mut Context<Page>) {
+    fn went(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
         // Each tab needs something else, which is read again now: nothing of the last tab stands under this one.
         board.read = Default::default();
+        find_asked(&board.at, &board.sheet.settings, window, cx);
     }
     fn again(&mut self, cx: &mut Context<Page>) {
         self.list.update(cx, |list, cx| list.again(cx));
         self.flags.update(cx, |list, cx| list.again(cx));
-        self.activity.update(cx, |list, cx| list.again(cx));
+        Known::refresh(cx);
     }
+}
+/// Whether the person administers agents, which needs a model and the suite the assistant belongs to.
+pub fn manages_agents(cx: &App) -> bool {
+    catalog::find("copilot.agents").is_some_and(|page| page.is_open(cx))
+}
+/// Whether the assistant works for the person, and what it waits for where it does not.
+fn draw_status(cx: &mut Context<Page>) -> AnyElement {
+    let session = Known::of(cx).session.ready().cloned().unwrap_or_default();
+    let has_suite = session.enabled_suites.iter().any(|on| on == SUITE);
+    let has_page = |id: &str, cx: &App| catalog::find(id).is_some_and(|page| page.is_open(cx));
+    let models = has_page("models.ai", cx);
+    let (words, actions): (_, Parts) = if session.services_off.iter().any(|off| off == "copilot") {
+        ("admin.assistant.serviceOff", vec![])
+    } else if !session.models_configured {
+        if Known::is_deployment(cx) && models {
+            let connect = first(
+                "connect",
+                "admin.noModelPage.action",
+                cx,
+                |_, window, cx| {
+                    open(
+                        Route::of(["admin", "p", "models.ai", "connections"]),
+                        window,
+                        cx,
+                    );
+                },
+            );
+            ("admin.assistant.connect", vec![connect])
+        } else {
+            ("admin.assistant.askDeployment", vec![])
+        }
+    } else if !has_suite {
+        let suites = has_page("workspace.featureSuites", cx).then(|| {
+            first(
+                "suites",
+                "admin.disabledSuitePage.action",
+                cx,
+                |_, window, cx| {
+                    go("workspace.featureSuites", window, cx);
+                },
+            )
+        });
+        ("admin.assistant.suiteOff", suites.into_iter().collect())
+    } else if Workspace::of(cx).has("copilot") {
+        let mine = also("mine", "admin.assistant.mine", cx, |_, window, cx| {
+            open(Route::of(["agent", "profile"]), window, cx);
+        });
+        let talk = first("assistant", "admin.assistant.open", cx, |_, window, cx| {
+            open(Route::of(["copilot"]), window, cx);
+        });
+        ("admin.assistant.ready", vec![mine, talk])
+    } else if models && may_set_up(cx) {
+        let set_up = first("set-up", "admin.assistant.setup", cx, |_, window, cx| {
+            let place = [
+                "admin",
+                "p",
+                "models.ai",
+                "features",
+                "setup",
+                "copilot.assistant",
+            ];
+            open(Route::of(place), window, cx);
+        });
+        ("admin.assistant.check", vec![set_up])
+    } else {
+        ("admin.assistant.askAdmin", vec![])
+    };
+    let scope = cx.text("admin.assistant.scope");
+    block(cx.text(words), Some(scope), actions, cx).into_any_element()
 }

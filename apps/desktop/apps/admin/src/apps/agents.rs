@@ -1,6 +1,12 @@
-//! Apps, Shared agents: the agents several people maintain together, who answers for each, and what each did.
+//! Apps, Shared agents: the agents several people maintain together, who answers for each, and what each did. Where the
+//! assistant is managed the rules all agents keep to in meetings and spaces stand beside them.
 
 use crate::{
+    assistant::{
+        activity::{self, Record},
+        controls::{self, Area, Controls, Ruled},
+        manages_agents,
+    },
     common::*,
     security::activity::{Activity, Doer},
 };
@@ -14,12 +20,29 @@ use ows_api::{
         sharedagent_create::{AgentProfile as Profile, Face},
         sharedagent_list::Account as Agent,
     },
+    models::{FeatureList, FeatureListInput, feature_list::Feature},
 };
 
+/// The tabs. Any other place in the page is an agent.
+const TABS: [&str; 4] = ["agents", "meetings", "spaces", "activity"];
 const STYLES: [&str; 6] = ["cheerful", "calm", "playful", "precise", "warm", "direct"];
 
 pub struct SharedAgents {
     list: Entity<Records<Agent>>,
+    controls: Controls,
+    activity: Entity<Records<Record>>,
+}
+pub struct Shown {
+    /// Whether the rules of all agents are managed here too.
+    manages: bool,
+    /// The agents with the units they can be in. None where the person may not see them.
+    found: Option<SharedagentListOutput>,
+    /// The features the rules depend on.
+    features: Vec<Feature>,
+}
+fn sees_agents(cx: &App) -> bool {
+    Known::may("identity.sharedagents.manage", cx)
+        || Known::may("identity.serviceaccounts.manage", cx)
 }
 fn face(agent: &Agent, size: f32) -> ows_ui::parts::Avatar {
     let face = agent
@@ -54,10 +77,14 @@ impl Made for SharedAgents {
         let opened = on(cx, |board: &mut Board<Self>, id: String, window, cx| {
             open_agent(board, id, window, cx);
         });
+        let sees = sees_agents(cx);
         let list = cx.new(|cx| {
             Records::<Agent>::new(
                 |agent| agent.id.clone(),
-                |api, _| {
+                move |api, _| {
+                    if !sees {
+                        return Ok(vec![].into());
+                    }
                     let answer = api.call::<SharedagentList>(&SharedagentListInput::default())?;
                     Ok(answer.accounts.into())
                 },
@@ -91,7 +118,21 @@ impl Made for SharedAgents {
             .says("smart_toy", "admin.identity.shared.none", None)
             .follows(&["identity."], cx)
         });
-        Self { list }
+        Self {
+            list,
+            controls: Controls::new(
+                &[Area::Meetings, Area::Spaces],
+                Scope::Organization,
+                window,
+                cx,
+            ),
+            activity: activity::list(window, cx),
+        }
+    }
+}
+impl Ruled for SharedAgents {
+    fn controls(&mut self) -> &mut Controls {
+        &mut self.controls
     }
 }
 fn open_agent(
@@ -182,44 +223,107 @@ fn new_face(words: &str) -> Face {
 }
 
 impl Sheet for SharedAgents {
-    type Read = SharedagentListOutput;
-    const FOLLOWS: &'static [&'static str] = &["identity."];
+    type Read = Shown;
+    const FOLLOWS: &'static [&'static str] =
+        &["identity.", admin!("setting"), "copilot.agent", "models."];
 
-    fn read(&self, _: &Route, _: &App) -> Reading<SharedagentListOutput> {
-        reading(|api| api.call::<SharedagentList>(&SharedagentListInput::default()))
+    fn read(&self, at: &Route, cx: &App) -> Reading<Shown> {
+        let (sees, manages) = (sees_agents(cx), manages_agents(cx));
+        let ruled = matches!(at.part(0), Some("meetings" | "spaces"));
+        reading(move |api| {
+            let list = || api.call::<SharedagentList>(&SharedagentListInput::default());
+            // Whoever may not see the features still sets the rules.
+            let features = || api.call::<FeatureList>(&FeatureListInput {}).ok();
+            let features = ruled.then(features).flatten();
+            Ok(Shown {
+                manages,
+                found: sees.then(list).transpose()?,
+                features: features.map(|found| found.features).unwrap_or_default(),
+            })
+        })
     }
-    fn title(&self, _: Option<&SharedagentListOutput>, cx: &App) -> SharedString {
+    fn title(&self, _: Option<&Shown>, cx: &App) -> SharedString {
         cx.text("admin.page.identity.sharedagents")
     }
-    fn actions(
-        _: &Board<Self>,
-        found: &SharedagentListOutput,
-        cx: &mut Context<Board<Self>>,
-    ) -> Parts {
-        if !found.organization && found.departments.is_empty() {
+    fn tabs(&self, read: &Shown) -> Vec<(&'static str, &'static str)> {
+        if !read.manages {
             return vec![];
         }
+        vec![
+            ("agents", "admin.copilot.adminControls.tab.agents"),
+            ("meetings", "admin.copilot.adminControls.tab.meetings"),
+            ("spaces", "admin.copilot.adminControls.tab.spaces"),
+            ("activity", "admin.copilot.adminControls.tab.activity"),
+        ]
+    }
+    fn actions(board: &Board<Self>, read: &Shown, cx: &mut Context<Board<Self>>) -> Parts {
+        match board.tab() {
+            "meetings" | "spaces" => {
+                return vec![controls::draw_scope(&board.sheet.controls.scope, cx)];
+            }
+            "activity" => {
+                let audit = "admin.assistant.openAudit";
+                return vec![also("audit", audit, cx, |_, window, cx| {
+                    go("console.audit", window, cx);
+                })];
+            }
+            _ => {}
+        }
+        let members = read.manages.then(|| {
+            also("members", "admin.assistant.members", cx, |_, window, cx| {
+                open(
+                    Route::of(["admin", "p", "copilot.agents", "members"]),
+                    window,
+                    cx,
+                );
+            })
+        });
+        let mut actions: Parts = members.into_iter().collect();
+        let Some(found) = &read.found else {
+            return actions;
+        };
+        if !found.organization && found.departments.is_empty() {
+            return actions;
+        }
         let found = found.clone();
-        vec![first(
+        actions.push(first(
             "create",
             "admin.identity.shared.create",
             cx,
             move |board, window, cx| {
                 create(board, &found, window, cx);
             },
-        )]
+        ));
+        actions
     }
     fn draw(
         board: &Board<Self>,
-        _: &SharedagentListOutput,
+        read: &Shown,
         _: &mut Window,
         cx: &mut Context<Board<Self>>,
     ) -> Body {
+        let controls = &board.sheet.controls;
+        match board.tab() {
+            "meetings" => {
+                return Body::Parts(controls.draw(Area::Meetings, &read.features, cx));
+            }
+            "spaces" => return Body::Parts(controls.draw(Area::Spaces, &read.features, cx)),
+            "activity" => {
+                let above = vec![lead("admin.copilot.adminControls.activityLead", cx)];
+                return filling(above, board.sheet.activity.clone());
+            }
+            _ => {}
+        }
+        if read.found.is_none() {
+            let none = cx.text("admin.copilot.adminAgents.restricted");
+            return Body::Parts(vec![note("info", none, Tone::Plain, cx).into_any_element()]);
+        }
         let above = vec![lead("admin.identity.shared.lead", cx)];
         filling(above, board.sheet.list.clone())
     }
     fn went(board: &mut Board<Self>, window: &mut Window, cx: &mut Context<Board<Self>>) {
-        if let Some(id) = board.at.part(0).map(str::to_owned)
+        let place = board.at.part(0).map(str::to_owned);
+        if let Some(id) = place.filter(|place| !TABS.contains(&place.as_str()))
             && board.is_beside() != Some(id.as_str())
         {
             open_agent(board, id, window, cx);
@@ -227,6 +331,7 @@ impl Sheet for SharedAgents {
     }
     fn again(&mut self, cx: &mut Context<Board<Self>>) {
         self.list.update(cx, |list, cx| list.again(cx));
+        self.activity.update(cx, |list, cx| list.again(cx));
     }
 }
 

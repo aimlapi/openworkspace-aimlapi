@@ -34,6 +34,8 @@ pub const LANGUAGES: [(&str, &str); 19] = [
     ("ar-SA", "\u{627}\u{644}\u{639}\u{631}\u{628}\u{64a}\u{629}"),
     ("fa-IR", "\u{641}\u{627}\u{631}\u{633}\u{6cc}"),
 ];
+/// Those whose texts were all read by a person. The others say so, and fall back to English where a text is missing.
+const COMPLETE: [&str; 2] = ["en-US", "zh-CN"];
 const START_PAGES: [&str; 7] = [
     "chat",
     "drive",
@@ -108,7 +110,16 @@ pub fn start_pages(company: bool, cx: &App) -> Vec<Choice> {
 pub fn known_choices(setting: &Setting, cx: &App) -> Option<Vec<Choice>> {
     match setting.key.as_str() {
         "localization.uiLocale" | "localization.allowedUiLocales" => {
-            Some(LANGUAGES.map(Choice::from).into())
+            let waits = cx.text("admin.localization.packs.state.partial");
+            let languages = LANGUAGES.into_iter().map(|language| {
+                let one = Choice::from(language);
+                if COMPLETE.contains(&language.0) {
+                    one
+                } else {
+                    one.with(waits.clone())
+                }
+            });
+            Some(languages.collect())
         }
         "workspace.startPage" => Some(start_pages(true, cx)),
         "localization.timeZone" => {

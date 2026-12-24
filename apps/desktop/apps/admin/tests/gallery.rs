@@ -70,15 +70,20 @@ const DOCUMENTS: &[(&str, &[&str])] = &[
 const INTELLIGENCE: &[(&str, &[&str])] = &[
     (
         "models.ai",
-        &["connections", "models", "features", "policies", "usage"],
+        &[
+            "connections",
+            "models",
+            "features",
+            "policies",
+            "usage",
+            "advanced",
+        ],
     ),
     ("models.learning", &["feedback", "datasets", "trials"]),
     ("models.releases", &[]),
     ("models.disclosure", &["audit", "inspect"]),
-    (
-        "copilot.agents",
-        &["cadence", "meetings", "spaces", "pending", "activity"],
-    ),
+    ("copilot.settings", &["members", "cadence", "pending"]),
+    ("copilot.agents", &["meetings", "spaces", "activity"]),
     ("copilot.skills", &[]),
     ("copilot.setup", &[]),
     ("models.processes", &["traces", "imports"]),

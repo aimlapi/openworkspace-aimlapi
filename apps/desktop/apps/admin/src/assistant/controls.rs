@@ -1,7 +1,6 @@
 //! The rules agents keep to in one area, for the organization, a department or a group. Each is a setting, which the
 //! layers below can make narrower and never wider.
 
-use super::Page;
 use crate::{common::*, intelligence::feature_name};
 use ows_api::models::feature_list::Feature;
 
@@ -95,29 +94,46 @@ fn kind(area: Area) -> &'static Kind {
     }
 }
 
-/// The settings of all areas for one scope. The limits are the organization's alone.
+/// The settings of a page's areas for one scope. The limits are the organization's alone.
 pub struct Controls {
-    rules: [Entity<Settings>; 3],
-    limits: [Entity<Settings>; 3],
-    whole: bool,
+    /// Whom the rules that are shown are for. The tabs share it, as they are of one place.
+    pub scope: Scope,
+    areas: &'static [Area],
+    rules: Vec<Entity<Settings>>,
+    limits: Vec<Entity<Settings>>,
+}
+/// A page that shows rules of agents and lets one choose for whom.
+pub trait Ruled: Sheet {
+    fn controls(&mut self) -> &mut Controls;
 }
 impl Controls {
-    pub fn new(scope: &Scope, window: &mut Window, cx: &mut Context<Page>) -> Self {
+    pub fn new(areas: &'static [Area], scope: Scope, window: &mut Window, cx: &mut App) -> Self {
         let mut of = |scope: Scope, keys: &'static [&'static str]| {
             let keep = move |setting: &ows_api::admin::setting_list::Setting| {
                 keys.contains(&setting.key.as_str())
             };
             Settings::new(scope, keep, window, cx)
         };
-        let kinds = [&MEETINGS, &SPACES, &PENDING];
+        let kinds = || areas.iter().map(|area| kind(*area));
         Self {
-            rules: kinds.map(|kind| of(scope.clone(), kind.rules)),
-            limits: kinds.map(|kind| of(Scope::Organization, kind.limits)),
-            whole: *scope == Scope::Organization,
+            rules: kinds().map(|kind| of(scope.clone(), kind.rules)).collect(),
+            limits: kinds()
+                .map(|kind| of(Scope::Organization, kind.limits))
+                .collect(),
+            areas,
+            scope,
         }
     }
-    pub fn draw(&self, area: Area, features: &[Feature], cx: &mut Context<Page>) -> Parts {
-        let (at, area) = (area as usize, kind(area));
+    pub fn draw<S: Ruled>(
+        &self,
+        area: Area,
+        features: &[Feature],
+        cx: &mut Context<Board<S>>,
+    ) -> Parts {
+        let Some(at) = self.areas.iter().position(|one| *one == area) else {
+            return vec![];
+        };
+        let area = kind(area);
         let words =
             |part: &str| cx.text(&format!("admin.copilot.adminControls.{}.{part}", area.name));
         let hint = cx.text("admin.copilot.adminControls.narrowingHint");
@@ -127,7 +143,7 @@ impl Controls {
                 .child(self.rules[at].clone())
                 .into_any_element(),
         ];
-        if self.whole {
+        if self.scope == Scope::Organization {
             let label = "admin.copilot.adminControls.openAiModels";
             let models = also("models", label, cx, |_, window, cx| {
                 open(
@@ -168,7 +184,10 @@ fn draw_feature(feature: &Feature, cx: &App) -> AnyElement {
     let (words, tone) = match feature.availability.state.as_str() {
         _ if !feature.enabled => (cx.text("admin.copilot.adminControls.off"), Tone::Plain),
         "ready" => (cx.text("admin.copilot.adminControls.ready"), Tone::Good),
-        other => (cx.text(&format!("admin.models.state.{other}")), Tone::Look),
+        other => (
+            cx.text(&format!("admin.copilot.adminControls.outcome.{other}")),
+            Tone::Look,
+        ),
     };
     let reason = feature
         .availability
@@ -189,7 +208,7 @@ pub fn place(scope: &Scope) -> (&'static str, Option<String>) {
     }
 }
 /// The button that says whom the rules are for, and asks for another.
-pub fn draw_scope(scope: &Scope, cx: &Context<Page>) -> AnyElement {
+pub fn draw_scope<S: Ruled>(scope: &Scope, cx: &Context<Board<S>>) -> AnyElement {
     let name = match scope {
         Scope::Department(id) => Known::department(id, cx),
         Scope::Group(id) => Known::group(id, cx),
@@ -202,7 +221,7 @@ pub fn draw_scope(scope: &Scope, cx: &Context<Page>) -> AnyElement {
         .named("scope")
         .into_any_element()
 }
-fn ask_scope(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
+fn ask_scope<S: Ruled>(board: &mut Board<S>, window: &mut Window, cx: &mut Context<Board<S>>) {
     let known = Known::of(cx);
     let groups = known.groups.clone();
     let departments = known.departments.clone();
@@ -223,7 +242,7 @@ fn ask_scope(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
         .into_iter()
         .map(|(kind, name)| Choice::from((kind, cx.text(name))));
     let kinds: Vec<_> = kinds.collect();
-    let (now, id) = place(&board.sheet.scope);
+    let (now, id) = place(&board.sheet.controls().scope);
     let id = id.unwrap_or_default();
     let form = Form::new(window, cx, |form| {
         form.one("kind", "admin.copilot.adminControls.scope", now, kinds)
@@ -257,7 +276,7 @@ fn ask_scope(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
         })
     };
     board.ask_then(ask, form, window, cx, work, |board, scope, window, cx| {
-        board.sheet.controls = Controls::new(&scope, window, cx);
-        board.sheet.scope = scope;
+        let controls = board.sheet.controls();
+        *controls = Controls::new(controls.areas, scope, window, cx);
     });
 }

@@ -60,6 +60,8 @@ pub struct Settings {
     own: Loaded<Rc<Vec<Setting>>>,
     filter: Entity<InputState>,
     category: String,
+    /// It says of each setting whether people may choose for themselves.
+    speaks: bool,
     /// Policies of a department or a group begin with what is set there.
     all: bool,
     _heard: Vec<Subscription>,
@@ -93,6 +95,7 @@ impl Settings {
                 own: Loaded::Waiting,
                 filter,
                 category: String::new(),
+                speaks: false,
                 all,
                 _heard: heard,
             };
@@ -116,6 +119,15 @@ impl Settings {
             window,
             cx,
         )
+    }
+    /// How everyone's assistant behaves. It begins with what each person may still choose for themselves.
+    pub fn of_assistant(window: &mut Window, cx: &mut App) -> Entity<Self> {
+        let settings = Self::of_module("copilot", &[], window, cx);
+        settings.update(cx, |settings, _| {
+            settings.speaks = true;
+            settings.category = "defaults".to_owned();
+        });
+        settings
     }
     /// The settings named by their keys. One that ends with a dot names all that begin with it.
     pub fn named(keys: &'static [&'static str], window: &mut Window, cx: &mut App) -> Entity<Self> {
@@ -190,6 +202,9 @@ impl Settings {
             cx,
         );
         let mut under = vec![source(setting, cx).to_string()];
+        if self.speaks {
+            under.insert(0, cx.text(binding(setting)).into());
+        }
         if let Some(lock) = locked {
             let layer = match (
                 locked_by,
@@ -396,6 +411,24 @@ fn belongs(setting: &Setting, module: &str) -> bool {
     setting.module == module || module == "files" && setting.module == "drive"
 }
 
+/// Whether a setting is one people may change for themselves, change only one way, or not at all.
+fn binding(setting: &Setting) -> &'static str {
+    if setting.effective.locked.is_some() {
+        "admin.assistant.enforced"
+    } else if setting.narrows == Some(true) {
+        "admin.assistant.limit"
+    } else if is_default(setting) {
+        "admin.assistant.default"
+    } else {
+        "admin.assistant.policy"
+    }
+}
+/// A default of the assistant, which each person changes for themselves until it is locked.
+pub fn is_default(setting: &Setting) -> bool {
+    setting.module == "copilot"
+        && setting.narrows != Some(true)
+        && setting.scopes.iter().any(|scope| scope == "user")
+}
 /// Who set the value in effect.
 fn source(setting: &Setting, cx: &App) -> SharedString {
     let effective = &setting.effective;
@@ -494,7 +527,9 @@ fn category(setting: &Setting) -> &'static str {
             }
         }
         "copilot" => {
-            if one_of(&["agentHost", "agentHear", "call", "meeting"]) {
+            if one_of(&["profile."]) || matches!(key, "copilot.profile" | "copilot.policy") {
+                "defaults"
+            } else if one_of(&["agentHost", "agentHear", "call", "meeting"]) {
                 "meetings"
             } else if one_of(&["agentSpace", "agentOrganizationAgentSpace"]) {
                 "spaces"
@@ -507,7 +542,8 @@ fn category(setting: &Setting) -> &'static str {
         _ => "",
     }
 }
-const CATEGORIES: [&str; 15] = [
+const CATEGORIES: [&str; 16] = [
+    "defaults",
     "general",
     "storage",
     "signIn",
@@ -551,6 +587,11 @@ impl Render for Settings {
                 !name.is_empty() && mine.iter().any(|setting| category(setting) == *name)
             })
             .collect();
+        // A part that has no setting here is no choice.
+        let chosen = Some(self.category.as_str());
+        let chosen = chosen
+            .filter(|name| there.contains(name))
+            .unwrap_or_default();
         let shown: Vec<&Setting> = mine
             .iter()
             .copied()
@@ -566,7 +607,7 @@ impl Render for Settings {
                     return text.to_lowercase().contains(&words);
                 }
                 (self.all || few || is_set_here(setting))
-                    && (self.category.is_empty() || category(setting) == self.category)
+                    && (chosen.is_empty() || category(setting) == chosen)
             })
             .collect();
 
@@ -610,12 +651,17 @@ impl Render for Settings {
                     cx.text(&format!("admin.category.{name}")),
                 )
             }));
-            let choice = choice_button("category", &self.category, choices, move |name, _, cx| {
-                this.update(cx, |this, cx| {
-                    this.category = name;
-                    cx.notify();
-                });
-            });
+            let choice = choice_button(
+                "category",
+                &chosen.to_owned(),
+                choices,
+                move |name, _, cx| {
+                    this.update(cx, |this, cx| {
+                        this.category = name;
+                        cx.notify();
+                    });
+                },
+            );
             tools.push(choice.into_any_element());
         }
         let count = shown.len();

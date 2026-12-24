@@ -26,6 +26,8 @@ use std::{
 pub struct Session {
     pub enabled_suites: Vec<String>,
     pub models_configured: bool,
+    /// The parts of the workspace that are off for the person.
+    pub services_off: Vec<String>,
     pub workspaces: Vec<Organization>,
     pub methods: Vec<Method>,
 }

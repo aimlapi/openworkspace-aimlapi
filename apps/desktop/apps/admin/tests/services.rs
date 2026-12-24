@@ -36,11 +36,35 @@ fn models((look, language): (&str, Language)) {
 }
 walks!(ai_models, models);
 
+/// From the roles to the features, and to one feature by its address. What is offered is looked at and left.
+fn quick((look, language): (&str, Language)) {
+    let Some(mut tour) = console("do-set-up", look, language) else {
+        return;
+    };
+    tour.go("/p/models.ai/roles", "set-up");
+    tour.step("set-up", "confirm", "roles");
+    tour.click("cancel");
+    tour.wait_gone("confirm");
+    tour.go("/p/models.ai/advanced", "search-console");
+    tour.later("advanced");
+    // The older address of the settings leads to the same place.
+    tour.go("/models", "tab advanced");
+    tour.go("/p/models.ai/features/setup/sites.build", "confirm");
+    tour.later("feature");
+    tour.click("cancel");
+    tour.wait_gone("confirm");
+}
+walks!(quick_set_up, quick);
+
 fn agent((look, language): (&str, Language)) {
     let Some(mut tour) = console("do-agent", look, language) else {
         return;
     };
-    tour.go("/p/copilot.agents/cadence", "change");
+    tour.go("/p/copilot.settings", "tab members");
+    tour.later("assistants");
+    tour.go("/p/copilot.settings/members", "search");
+    tour.later("members");
+    tour.go("/p/copilot.settings/cadence", "change");
     tour.step("change", "confirm", "cadence");
     tour.fill("minutes", "45");
     tour.click("preview");
@@ -48,6 +72,11 @@ fn agent((look, language): (&str, Language)) {
     tour.later("cadence-tried");
     tour.agree();
     tour.later("cadence-saved");
+    // The agents a team shares stand on a page of their own, also for who comes by its older address.
+    tour.go("/p/identity.sharedagents", "tab activity");
+    tour.later("shared");
+    tour.go("/p/copilot.agents/meetings", "tab activity");
+    tour.later("meetings");
     tour.go("/p/copilot.skills", "own");
     tour.later("skills");
 }

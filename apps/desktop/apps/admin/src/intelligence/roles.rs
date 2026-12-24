@@ -1,15 +1,16 @@
 //! AI models, Roles: which model plays which part. Every AI feature follows its role unless it was given its own.
 
 use super::{
-    asked, dollars, key_of, label,
+    asked, dollars, feature_name, key_of, label,
     page::{Intelligence, Read, may_choose},
-    usable,
+    usable, use_name,
 };
 use crate::common::*;
 use ows_api::models::{
     ReleasePropose, ReleaseProposeInput, ReleaseReplay, ReleaseReplayInput, RolePreview,
     RolePreviewInput, RolePreviewOutput as Preview, RoleUpdate, RoleUpdateInput,
-    connection_list::Connection, model_list::Model, release_propose::Changes, role_list::Role,
+    connection_list::Connection, feature_list::Feature, model_list::Model,
+    release_propose::Changes, role_list::Role,
 };
 use serde_json::json;
 
@@ -102,7 +103,8 @@ fn draw_role(
     }
     let following = role.following_feature_count.max(0) as usize;
     let mut follows = counted("admin.models.roles.followingCount", following, cx).to_string();
-    let names = role.following_features.iter().map(|one| one.name.as_str());
+    let names = role.following_features.iter();
+    let names = names.map(|one| named(&one.feature, &one.name, &read.features, cx));
     let names = names.collect::<Vec<_>>().join(", ");
     if !names.is_empty() {
         follows = format!("{follows}: {names}");
@@ -117,9 +119,13 @@ fn draw_role(
     let spend = cx.text("admin.models.roles.spend30d");
     under.push(format!("{spend}: {spent} \u{b7} {calls}").into());
     for own in &role.overrides {
-        let name = match &own.feature_name {
-            Some(feature) => format!("{feature} \u{2014} {}", own.label),
-            None => own.label.clone(),
+        let part = use_name(&own.r#use, &own.label, cx);
+        let name = match (&own.feature, &own.feature_name) {
+            (Some(id), Some(feature)) => {
+                let feature = named(id, feature, &read.features, cx);
+                format!("{feature} \u{2014} {part}")
+            }
+            _ => part.to_string(),
         };
         let model = label(&read.models, &own.model);
         let why = own.override_reason.clone().map(SharedString::from);
@@ -162,15 +168,25 @@ fn icon_of(role: &str) -> &'static str {
         _ => "smart_toy",
     }
 }
+/// The name of a feature a role speaks of, in the reader's language where the feature is known.
+fn named(id: &str, name: &str, features: &[Feature], cx: &App) -> SharedString {
+    let known = features.iter().find(|feature| feature.id == id);
+    known.map_or_else(
+        || name.to_owned().into(),
+        |feature| feature_name(feature, cx),
+    )
+}
 /// What changing a role does to the features that follow it, and to what they cost.
-fn impact(preview: &Preview, cx: &App) -> SharedString {
+fn impact(preview: &Preview, features: &[Feature], cx: &App) -> SharedString {
     let count = preview
         .affected_feature_count
         .max(preview.affected_use_count);
-    let features = preview.affected_features.iter().map(|one| one.name.clone());
-    let mut names: Vec<_> = features.collect();
+    let affected = preview.affected_features.iter();
+    let affected = affected.map(|one| named(&one.feature, &one.name, features, cx));
+    let mut names: Vec<_> = affected.collect();
     if names.is_empty() {
-        names.extend(preview.affected_uses.iter().map(|one| one.label.clone()));
+        let uses = preview.affected_uses.iter();
+        names.extend(uses.map(|one| use_name(&one.r#use, &one.label, cx)));
     }
     let mut said = if count > 0 {
         let given = [("count", count.into()), ("names", names.join(", ").into())];
@@ -241,6 +257,7 @@ fn change(board: &mut Page, role: &Role, window: &mut Window, cx: &mut Context<P
         Choice::from(("trial", cx.text("admin.models.roles.replayFirst"))),
     ];
     let now = role.clone();
+    let features = read.features.clone();
     let keyed = |model: &Option<_>| model.as_ref().map(key_of).unwrap_or_default();
     let (model, second) = (keyed(&now.model), keyed(&now.fallback));
     let effort = now.reasoning_effort.clone().unwrap_or_default();
@@ -273,7 +290,7 @@ fn change(board: &mut Page, role: &Role, window: &mut Window, cx: &mut Context<P
                     fallback: Some(asked(&given.text("fallback"))),
                 })
             },
-            |preview, cx| impact(&preview, cx),
+            move |preview, cx| impact(&preview, &features, cx),
         );
         if trial {
             form.one("how", "admin.intelligence.apply", "save", how);
