@@ -17,6 +17,7 @@
   "ui.collect.message": "Chat message",
   "ui.collect.none": "You have no active projects you can add to.",
   "ui.collect.nothing": "Choose a message or comment with text.",
+  "ui.collect.open": "Open project",
   "ui.collect.privacy": "Only the text shown here will be saved. Project members need access to the original to see it. Attachments and other messages stay out.",
   "ui.collect.project": "Project",
   "ui.collect.projects": "Go to projects",

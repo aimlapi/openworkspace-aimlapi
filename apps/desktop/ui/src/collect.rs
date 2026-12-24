@@ -1,9 +1,10 @@
 //! What somebody said, added to a project: a message of a chat, a comment in a file, a paragraph of a mail. The apps
-//! that show these offer it, and the project shows what was added under its communication.
+//! that show these offer it, and the project shows what was added under its communication. What disappears by itself,
+//! as a message that expires, is not to be offered: a project keeps what it was given.
 
 use crate::{
     look::Paints,
-    parts::{Ask, Named, chip, column, failed, quiet, row, toast, toast_problem, waiting},
+    parts::{Ask, Named, chip, column, failed, quiet, row, toast_problem, toast_with, waiting},
     passage::{FILE, Passage},
     pick::choice_button,
     route::Route,
@@ -26,6 +27,9 @@ use ows_api::{
 };
 use serde_json::{Map, json};
 
+/// As much of a text as a project keeps.
+const LONGEST: usize = 4000;
+
 /// The capability with a value as what it takes: where something was said goes back as it came.
 struct Bind;
 impl Capability for Bind {
@@ -45,7 +49,8 @@ pub fn ask_collects<V: 'static>(
     });
 }
 
-/// Asks for the project this is added to. The anchor of the passage says where it was said, and its `quote` what.
+/// Asks for the project this is added to. The anchor of the passage says where it was said, and its `quote` what. The
+/// revision of a message is the time it was changed last, or else sent: the workspace refuses one that changed since.
 pub fn collect(passage: Passage, window: &mut Window, cx: &mut App) {
     let collect = cx.new(|cx| Collect::new(passage, cx));
     let (shown, asked) = (collect.clone(), collect.clone());
@@ -115,7 +120,11 @@ impl Collect {
             let title = title.map(|one| one.title.clone()).unwrap_or_default();
             window.close_dialog(cx);
             let words = cx.text_with("ui.collect.added", &[("project", title.into())]);
-            toast(words, window, cx);
+            let there = Route::of(["projects", "p", this.chosen.as_str()]);
+            let there = there.with("section", "communication");
+            let look = cx.text("ui.collect.open");
+            let there = move |window: &mut Window, cx: &mut App| open(there.clone(), window, cx);
+            toast_with(words, look, there, window, cx);
         });
     }
 }
@@ -192,7 +201,7 @@ impl Render for Collect {
                             .w_full()
                             .max_h(px(200.))
                             .overflow_y_scroll()
-                            .child(said.to_owned()),
+                            .child(said.clone()),
                     ),
             )
             .child(quiet(cx.text("ui.collect.privacy"), cx))
@@ -200,10 +209,15 @@ impl Render for Collect {
     }
 }
 
-/// The words that were said.
-fn quote(anchor: &Map<String, Value>) -> &str {
+/// The words that were said, as far as a project keeps them.
+fn quote(anchor: &Map<String, Value>) -> String {
     let quote = anchor.get("quote").and_then(|quote| quote.get("exact"));
-    quote.and_then(Value::as_str).unwrap_or_default()
+    let mut quote = quote.and_then(Value::as_str).unwrap_or_default();
+    // A paragraph of a mail begins where its anchor says, with the space that indents it in Chinese.
+    if anchor.get("kind").and_then(Value::as_str) != Some("mailPart") {
+        quote = quote.trim();
+    }
+    quote.chars().take(LONGEST).collect()
 }
 /// What a project may be linked with already, which says where this belongs: the conversation of a message, or the
 /// file of a comment.
@@ -272,6 +286,13 @@ mod tests {
         );
         assert_eq!(input["pinnedRevision"], "7");
         assert_eq!(input["resource"]["type"], "chat.message");
+        let mut long = message();
+        let words = format!(" {} ", "\u{e9}".repeat(LONGEST + 1));
+        long.anchor
+            .insert("quote".into(), json!({ "exact": words }));
+        assert_eq!(quote(&long.anchor), "\u{e9}".repeat(LONGEST));
+        long.anchor.insert("kind".into(), "mailPart".into());
+        assert!(quote(&long.anchor).starts_with(' '));
         let mut comment = message();
         comment.anchor.insert("kind".into(), "comment".into());
         assert_eq!(binding(&comment, "p").get("pinnedRevision"), None);

@@ -17,6 +17,7 @@
   "ui.collect.message": "聊天消息",
   "ui.collect.none": "暂无可添加内容的进行中项目。",
   "ui.collect.nothing": "请选择包含文字的消息或评论。",
+  "ui.collect.open": "进入项目",
   "ui.collect.privacy": "只保存上方文字，不包含附件或其他消息。项目成员需有原文访问权限才能查看。",
   "ui.collect.project": "选择项目",
   "ui.collect.projects": "前往项目",
