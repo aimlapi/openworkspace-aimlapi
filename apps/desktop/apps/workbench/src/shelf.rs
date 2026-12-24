@@ -2,16 +2,14 @@
 
 use crate::{
     activity::Kind,
-    cover::drawn,
+    cover::{drawn, kept},
     data::Row,
     file::{File, recent},
     overview::{Overview, WIDE},
     report::counted,
     rows::{card, head, tone},
 };
-use gpui::{
-    Context, Div, FontWeight, ObjectFit, Role, SharedString, Stateful, Window, div, prelude::*, px,
-};
+use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px};
 use gpui_component::{button::ButtonVariants, menu::DropdownMenu, popover::Popover};
 use ows_api::office::{DocumentCreate, DocumentCreateInput};
 use ows_client::transfer::{self, Destination};
@@ -110,9 +108,10 @@ impl Overview {
             .focus_visible(|one| one.bg(paint.state_hover))
             .on_click(move |_, window, cx| open_link(&to, window, cx))
             .child(
+                // The shape of a slide, which is the widest of them.
                 div()
-                    .h(px(120.))
                     .w_full()
+                    .aspect_ratio(16. / 9.)
                     .rounded(px(8.))
                     .overflow_hidden()
                     .border_1()
@@ -120,20 +119,19 @@ impl Overview {
                     .group_hover("cover", |place| {
                         place.border_color(paint.primary).shadow(lifted())
                     })
-                    .map(|place| match cover {
-                        // What overflows is cut off straight: the picture has the round corners itself.
-                        Some(cover) => place.child(
-                            cover
-                                .size_full()
-                                .rounded(px(7.))
-                                .object_fit(ObjectFit::Cover),
-                        ),
-                        None => {
-                            let words = file.preview.as_deref();
-                            let drawn = drawn(file.sort(), &file.name, words, (icon, color), cx);
-                            place.child(drawn.rounded(px(7.)))
+                    .relative()
+                    .child(
+                        match cover {
+                            Some(cover) => kept(file.sort(), cover),
+                            None => {
+                                let words = file.preview.as_deref();
+                                drawn(file.sort(), &file.name, words, (icon, color), cx)
+                                    .rounded(px(7.))
+                            }
                         }
-                    }),
+                        .absolute()
+                        .inset_0(),
+                    ),
             )
             .child(
                 row()

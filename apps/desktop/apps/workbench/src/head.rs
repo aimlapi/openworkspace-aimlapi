@@ -217,9 +217,12 @@ impl Overview {
             .named("search")
             .child(finder(&self.query, cx).w(px(220.)).cleanable(true));
         let refresh = icon_button("refresh", "refresh", cx.text("workbench.refresh"))
-            .loading(self.is_reading())
-            .disabled(self.is_reading())
-            .on_click(cx.listener(|this, _, _, cx| this.read_all(cx)))
+            .loading(self.refreshing)
+            .disabled(self.refreshing)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.refreshing = true;
+                this.read_all(cx);
+            }))
             .named(if self.is_reading() {
                 "refreshing"
             } else {

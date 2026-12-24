@@ -7,7 +7,7 @@ use crate::{
     history::said_of,
     overview::Overview,
     period::Period,
-    rows::{arrow, aside, card, copy, foot, head, line, note, tone, way},
+    rows::{arrow, aside, card, copy, foot, head, line, note, way},
 };
 use gpui::{
     AppContext, Bounds, Context, Div, Entity, FontWeight, Hsla, PathBuilder, Pixels, Role,
@@ -26,7 +26,8 @@ use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
     look::{Look, hsla},
     parts::{
-        chip, column, glyph, icon_button, quiet, row, small_button, small_input, waiting_rows,
+        chip, column, glyph, icon_button, quiet, row, small_button, small_input, symbol,
+        waiting_rows,
     },
     pick::{Day, date_field},
     pieces::soft_tile,
@@ -285,7 +286,7 @@ impl Overview {
                 });
                 line(SharedString::from(row.link.clone()), &row.link, cx)
                     .aria_label(format!("{label} {} {}", row.title, row.detail))
-                    .child(soft_tile(kind.icon(), tone(*kind), 28., cx))
+                    .child(mark(*kind, of_state == Some(State::Done), cx))
                     .child(copy(row.title.clone(), under, cx))
                     .children(asks)
                     .child(aside(row.detail.clone(), row.overdue, cx))
@@ -366,7 +367,8 @@ impl Overview {
                     .children(left.then(|| {
                         small_button("pending-more")
                             .ghost()
-                            .ml(px(-6.))
+                            // Its first letter stands under those of the rows.
+                            .ml(px(-10.))
                             .mr_auto()
                             .label(cx.text("workbench.loadMore"))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -553,8 +555,11 @@ impl Overview {
                 .rounded(px(8.))
                 .border_1()
                 .border_color(gpui::transparent_black())
-                .bg(color.opacity(0.18))
-                .when(count == 0, |one| one.opacity(0.6))
+                .bg(if count == 0 {
+                    ink.opacity(0.08)
+                } else {
+                    color.opacity(0.18)
+                })
                 .when(count > 0, |one| {
                     one.tab_index(0)
                         .cursor_pointer()
@@ -618,6 +623,17 @@ impl Overview {
             .child(arrow(cx))
             .named(name)
     }
+}
+
+/// What stands before something that waits: an empty circle for a to-do, and a tick only where it is done.
+fn mark(kind: Kind, is_done: bool, cx: &gpui::App) -> impl IntoElement {
+    let paint = cx.paint();
+    let (icon, ink) = match kind {
+        Kind::Tasks if is_done => ("check_circle", paint.success),
+        Kind::Tasks => ("radio_button_unchecked", paint.on_surface_variant),
+        kind => (kind.icon(), paint.on_surface_variant),
+    };
+    symbol(icon).size(px(20.)).flex_none().text_color(ink)
 }
 
 /// A half circle of short strokes, each in the color of the share it falls into.

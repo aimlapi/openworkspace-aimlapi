@@ -1,16 +1,36 @@
-//! What a file looks like, where the workspace keeps no picture of it: a small page drawn from the first words of what
-//! is written in it.
+//! What a file looks like: the picture the workspace keeps of it, or a small page drawn from the first words of what is
+//! written in it.
 
 use gpui::{
-    App, Div, FontWeight, Hsla, SharedString, div, linear_color_stop, linear_gradient, prelude::*,
-    px,
+    App, Div, FontWeight, Hsla, Img, ObjectFit, SharedString, div, linear_color_stop,
+    linear_gradient, prelude::*, px,
 };
 use ows_ui::{
     Paints,
     look::over,
-    parts::{column, row},
-    pieces::{soft_tile, tint_of},
+    parts::{column, row, symbol},
+    pieces::{ink_of, tint_of},
 };
+
+/// The picture the workspace keeps of a file, over the whole width of its frame. A page is longer than that: it ends
+/// over the round corners of the frame, since what overflows is cut off straight. A sheet's cells begin at the edge of
+/// the picture, and get the margin that the page of a document has.
+pub fn kept(sort: &str, picture: Img) -> Div {
+    let frame = div().size_full().rounded(px(7.)).bg(gpui::white());
+    let picture = picture.size_full().object_fit(ObjectFit::Cover);
+    let part = || div().size_full().overflow_hidden();
+    match sort {
+        "sheet" => frame
+            .pt(px(14.))
+            .px(px(16.))
+            .pb(px(7.))
+            .child(part().child(picture)),
+        "doc" | "smartdoc" | "pdf" => frame
+            .pb(px(7.))
+            .child(part().child(picture.rounded_t(px(7.)))),
+        _ => frame.child(picture.rounded(px(7.))),
+    }
+}
 
 /// The first words of a file as a page of it: a sheet's cells, a deck's title, a document's lines. What has no words
 /// shows its kind.
@@ -26,11 +46,12 @@ pub fn drawn(
         words.map(|words| words.replace(|one: char| one.is_control() && !"\n\t".contains(one), ""));
     let words = words.as_deref().map(str::trim);
     let words = words.filter(|words| !words.is_empty());
+    // A quiet ground: among many files the colors of their kinds would be all one sees.
     let ground = div()
         .relative()
         .size_full()
         .overflow_hidden()
-        .bg(tint_of(color, cx));
+        .bg(cx.paint().surface_container);
     match (sort, words) {
         ("sheet" | "base", Some(words)) => ground.child(cells(words, color, cx)),
         ("slide", words) => ground.child(slide(words.unwrap_or(name), color)),
@@ -39,7 +60,7 @@ pub fn drawn(
             .flex()
             .items_center()
             .justify_center()
-            .child(soft_tile(icon, color, 44., cx).bg(gpui::transparent_black())),
+            .child(symbol(icon).size(px(40.)).text_color(ink_of(color, cx))),
     }
 }
 

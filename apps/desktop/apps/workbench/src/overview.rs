@@ -72,6 +72,8 @@ pub struct Overview {
     /// The round of reading that counts: answers to one before it come too late.
     round: usize,
     reading: HashSet<Part>,
+    /// Whether the person asked for all of it anew. What is read on its own shows where it is missing.
+    pub(crate) refreshing: bool,
     stale: HashSet<Part>,
     pub(crate) policy: Option<PolicyCreationGetOutput>,
     pub(crate) may_group: bool,
@@ -142,6 +144,7 @@ impl Overview {
             worked: Worked::default(),
             round: 0,
             reading: HashSet::new(),
+            refreshing: false,
             stale: HashSet::new(),
             policy: None,
             may_group: false,
@@ -355,6 +358,7 @@ impl Overview {
                     return;
                 }
                 this.reading.remove(&part);
+                this.refreshing &= this.is_reading();
                 place(&mut this.data).take(answer);
                 if part == Part::Evidence
                     && let Some(evidence) = this.data.evidence.ready()

@@ -257,6 +257,7 @@ impl Overview {
         let more = (found.len() > limit).then(|| {
             small_button("feed-more")
                 .ghost()
+                .ml(px(-10.))
                 .label(cx.text("workbench.loadMore"))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(feed) = this.feed_of(which) {
