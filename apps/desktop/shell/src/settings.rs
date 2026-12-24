@@ -193,7 +193,7 @@ impl Settings {
         let paint = cx.paint();
         let kept = Appearance::kept(&Workspace::of(cx).store);
         let modes = [
-            ("shell.look.system", "tune", None),
+            ("shell.look.system", "computer", None),
             ("shell.look.light", "light_mode", Some(false)),
             ("shell.look.dark", "dark_mode", Some(true)),
         ];
@@ -479,29 +479,32 @@ impl Settings {
                             .icon(glyph("logout"))
                             .label(cx.text("shell.account.signOut"))
                             .named("sign-out")
-                            .on_click(cx.listener(|_, _, window, cx| {
-                                let this = cx.entity();
-                                confirm(
-                                    cx.text("shell.account.signOut.title"),
-                                    cx.text("shell.account.signOut.lead"),
-                                    cx.text("shell.account.signOut"),
-                                    false,
-                                    move |window, cx| {
-                                        let this = this.clone();
-                                        leave(window, cx, move |_, cx| {
-                                            this.update(cx, |_, cx| cx.emit(Ended::SignOut));
-                                        });
-                                    },
-                                    window,
-                                    cx,
-                                );
-                            })),
+                            .on_click(cx.listener(|this, _, window, cx| this.sign_out(window, cx))),
                     ),
             )
     }
 }
 
 impl Settings {
+    /// Asks, and signs out of this computer.
+    pub fn sign_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.entity();
+        confirm(
+            cx.text("shell.account.signOut.title"),
+            cx.text("shell.account.signOut.lead"),
+            cx.text("shell.account.signOut"),
+            false,
+            move |window, cx| {
+                let this = this.clone();
+                leave(window, cx, move |_, cx| {
+                    this.update(cx, |_, cx| cx.emit(Ended::SignOut));
+                });
+            },
+            window,
+            cx,
+        );
+    }
+
     fn own_part(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let (_, id, ..) = PARTS[self.part as usize];
         let body = match self.part {

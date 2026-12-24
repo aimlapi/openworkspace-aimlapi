@@ -834,7 +834,7 @@ impl Shell {
                                 this.open(At::Settings, None, window, cx)
                             })),
                     )
-                    .child(account_button(cx)),
+                    .child(account_button(&self.settings, cx)),
             )
     }
 
