@@ -155,9 +155,36 @@ fn put_away(tour: &mut Tour) {
     }
 }
 
+/// No card comes up outside a person's working hours, and a walk is taken at any time of the day.
+fn always_at_work(tour: &mut Tour, api: &Api, made: &mut Made) {
+    let me = tour.update(|_, cx| Workspace::of(cx).me.user.id.clone());
+    let mine = json!({ "id": format!("person:{me}") });
+    let kept = api.call_value("calendar.businesscalendar.get", &mine).ok();
+    let zone = jiff::tz::TimeZone::system();
+    let hours = |days: &[i32], start: &str, end: &str| {
+        json!({
+            "timeZone": zone.iana_name().unwrap_or("UTC"), "workingDays": days,
+            "hours": [{ "start": start, "end": end }], "holidays": [], "exceptions": [],
+        })
+    };
+    // Who never said any has these.
+    let before = match &kept {
+        Some(kept) => kept["rules"].clone(),
+        None => hours(&[1, 2, 3, 4, 5], "09:00", "17:00"),
+    };
+    let version = kept.as_ref().and_then(|kept| kept["version"].as_i64());
+    let save = "calendar.workinghours.save";
+    let all = hours(&[1, 2, 3, 4, 5, 6, 7], "00:00", "23:59");
+    let input = json!({ "rules": all, "expectedVersion": version.unwrap_or(0) });
+    let now = ask(api, save, input)["version"].clone();
+    let back = json!({ "rules": before, "expectedVersion": now });
+    made.then(api, save, back);
+}
+
 /// Puts whatever else waits for a card back into the list: a card is known by its level alone, so one that another app
 /// or an earlier walk left would be taken for the walk's own.
-fn nothing_waits(tour: &mut Tour, api: &Api) {
+fn nothing_waits(tour: &mut Tour, api: &Api, made: &mut Made) {
+    always_at_work(tour, api, made);
     for _ in 0..100 {
         let next = ask(api, "notifications.attention.nextcard", json!({}));
         let item = &next["item"];

@@ -19,6 +19,7 @@ fn quiet(how: How) {
     tour.wait_gone("notices-page");
     assert!(!tour.sees("quiet-moon"));
     let (ada, mut made) = (api(tour), Made::default());
+    always_at_work(tour, &ada, &mut made);
     let paused = |ada: &Api| ask(ada, GET, json!({}))["pausedUntil"].is_number();
     assert!(!paused(&ada), "nothing is held before the walk");
     tour.click("quiet-button");
@@ -164,10 +165,11 @@ fn settings(how: How) {
     tour.click("test");
     tour.pass(Duration::from_millis(900));
     tour.shot("test");
-    reach(tour, "reset-file");
+    let reset = format!("reset-file {file}");
+    reach(tour, &reset);
     tour.shot("files");
-    tour.click("reset-file");
-    tour.wait_gone("reset-file");
+    tour.click(&reset);
+    tour.wait_gone(&reset);
     reach(tour, "find-kind");
     tour.scroll("attention-settings", 2000.);
     tour.pass(Duration::from_millis(300));
