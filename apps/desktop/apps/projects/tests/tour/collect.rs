@@ -43,6 +43,9 @@ fn adds_what_was_said() {
         tour.shot("belongs");
         tour.click("collect-into");
         settle(&mut tour);
+        // The menu opens where the chosen one stands, and the newest is the first.
+        tour.scroll("choose Quay opening", -4000.);
+        settle(&mut tour);
         tour.click(&format!("choose {title}"));
         settle(&mut tour);
         tour.shot("chosen");

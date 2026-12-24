@@ -115,9 +115,8 @@ pub fn agree(tour: &mut Tour) {
 }
 /// Opens a project out of the list.
 pub fn project(tour: &mut Tour, title: &str) {
-    let name = format!("project {title}");
-    tour.wait(&name);
-    tour.click(&name);
+    first(tour, "project ");
+    press(tour, "projects-list", &format!("project {title}"));
     tour.wait("section progress");
     settle(tour);
 }
@@ -161,13 +160,13 @@ pub fn some_day(tour: &mut Tour, name: &str) {
     settle(tour);
     let field = tour.wait(name);
     // Low in the window the calendar opens upwards.
-    let down = if field.top() > gpui::px(600.) {
+    let down = if field.top() > gpui::px(575.) {
         -86.
     } else {
-        170.
+        172.
     };
     tour.click_at(gpui::point(
-        field.left() + gpui::px(94.),
+        field.left() + gpui::px(83.),
         field.top() + gpui::px(down),
     ));
     settle(tour);

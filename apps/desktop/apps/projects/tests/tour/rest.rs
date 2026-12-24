@@ -78,8 +78,7 @@ fn talks_and_meets() {
         settle(&mut tour);
         tour.shot("group");
         section(&mut tour, "overview");
-        tour.wait("chat-words");
-        tour.click("chat-words");
+        press(&mut tour, "project overview", "chat-words");
         tour.write("The text is ready.");
         tour.click("send-chat");
         settle(&mut tour);
@@ -126,7 +125,11 @@ fn follows_up() {
         settle(&mut tour);
         tour.shot("late");
         section(&mut tour, "approvals");
-        tour.click("request Atlas: visit the first customer");
+        press(
+            &mut tour,
+            "project approvals",
+            "request Atlas: visit the first customer",
+        );
         settle(&mut tour);
         tour.shot("request");
         tour.keys("escape");

@@ -66,9 +66,17 @@ fn sees_the_requests() {
         };
         atlas(&mut tour);
         section(&mut tour, "approvals");
-        tour.wait("request Atlas: supplier deposit");
+        reach(
+            &mut tour,
+            "project approvals",
+            "request Atlas: supplier deposit",
+        );
         for filter in ["mine", "others", "closed"] {
-            tour.click(&format!("requests {filter}"));
+            press(
+                &mut tour,
+                "project approvals",
+                &format!("requests {filter}"),
+            );
             settle(&mut tour);
             tour.shot(filter);
         }

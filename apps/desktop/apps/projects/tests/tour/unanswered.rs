@@ -28,6 +28,7 @@ fn says_that_nothing_answers() {
         tour.click("retry");
         // What stands around the project was asked for at the same time.
         tour.wait("section progress");
+        reach(&mut tour, "project overview", "retry");
         again(&mut tour, &relay, "parts", "section progress");
 
         cut(&mut tour, &relay);

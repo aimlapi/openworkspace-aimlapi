@@ -54,7 +54,7 @@ fn leads_to_other_apps() {
         settle(&mut tour);
         tour.shot("event");
         section(&mut tour, "overview");
-        tour.click("open-chat");
+        press(&mut tour, "project overview", "open-chat");
         led(&mut tour, "#/chat/c/");
         section(&mut tour, "communication");
         tour.shot("mail");
