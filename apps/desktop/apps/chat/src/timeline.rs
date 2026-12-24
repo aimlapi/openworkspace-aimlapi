@@ -226,6 +226,8 @@ impl Timeline {
                     }
                     this.mark_read(window, cx);
                 }
+                // One message that cannot be found leaves what is on the screen as it is.
+                Err(error) if this.state.ready().is_some() => toast_problem(&error, window, cx),
                 Err(error) => this.state = Loaded::Failed(error),
             }
             cx.notify();

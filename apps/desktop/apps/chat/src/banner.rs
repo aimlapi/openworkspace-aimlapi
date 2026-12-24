@@ -1,7 +1,12 @@
 //! What holds for a conversation while one reads and writes there, in lines above it: that nobody outside is listening
 //! or somebody is, that messages do not stay, that the connection is gone, and that a link led to something removed.
 
-use crate::{Chat, new::span, place::RoomPlace, wire::Room};
+use crate::{
+    Chat,
+    new::span,
+    place::{Place, RoomPlace},
+    wire::{GetPost, Room},
+};
 use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, prelude::*,
     px,
@@ -11,6 +16,9 @@ use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
     parts::{Parts, column, icon_button, quiet, row, symbol},
 };
+
+/// What is done with an address once it is known what is left there.
+type Then = fn(&mut Chat, RoomPlace, &mut Window, &mut Context<Chat>);
 
 /// How long messages stay where no history is kept, unless the conversation says otherwise.
 const HOURS: i64 = 24;
@@ -150,16 +158,44 @@ impl Chat {
             .into_any_element()
     }
 
-    /// Follows an address into a conversation. One that names a thread or a message is asked about first: what was
-    /// removed opens what is left of it, and says so.
+    /// Follows an address into a conversation. The notice of a reply names the reply alone, so its thread is asked for
+    /// first: the conversation itself does not have it.
     pub fn follow_link(
         &mut self,
         place: RoomPlace,
         window: &mut Window,
         cx: &mut Context<Self>,
-        then: fn(&mut Self, RoomPlace, &mut Window, &mut Context<Self>),
+        then: Then,
     ) {
         self.gone = None;
+        let Some(message) = place.message.clone().filter(|_| place.thread.is_none()) else {
+            return self.locate(place, window, cx, then);
+        };
+        let input = chat::MessageGetInput {
+            conversation: place.room.clone(),
+            message,
+            ..Default::default()
+        };
+        cx.call_in::<GetPost>(window, input, move |this, answer, window, cx| {
+            if this.place != Place::Room(place.clone()) {
+                return;
+            }
+            let thread = answer.ok().and_then(|post| post.thread.clone());
+            let place = place.thread(thread.as_deref().filter(|thread| !thread.is_empty()));
+            this.stand_at(place.clone(), cx);
+            this.locate(place, window, cx, then);
+        });
+    }
+
+    /// Asks what has become of the thread and the message an address names. What was removed opens what is left of it,
+    /// and says so.
+    fn locate(
+        &mut self,
+        place: RoomPlace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: Then,
+    ) {
         if place.thread.is_none() && place.message.is_none() {
             return then(self, place, window, cx);
         }
@@ -169,7 +205,7 @@ impl Chat {
             message: place.message.clone(),
         };
         cx.call_in::<chat::MessageLocate>(window, input, move |this, answer, window, cx| {
-            if !this.is_at(&place) {
+            if this.place != Place::Room(place.clone()) {
                 return;
             }
             let Ok(found) = answer else {

@@ -50,4 +50,35 @@ fn talk(look: &str, language: Language, mark: &str) {
     });
     tour.pass(std::time::Duration::from_millis(600));
     tour.shot("answered");
+
+    // The notice of a reply names the reply alone, and leads into its thread all the same.
+    let asked = sample.say(&sample.me, "Who has the keys?");
+    let input = json!({
+        "conversation": sample.room, "thread": asked["id"], "text": "They are with me",
+    });
+    tour.click("go home");
+    tour.wait_gone("field");
+    let reply = ask(&sample.other, "chat.message.send", input);
+    let end = format!("/m/{}", reply["id"].as_str().unwrap());
+    let notice = tour.until("the notice of the reply", |_| {
+        let input = json!({ "app": "chat", "limit": 20 });
+        let told = ask(&sample.me, "notifications.notification.list", input);
+        let told = told["notifications"].as_array()?.clone();
+        let of_it = |one: &&serde_json::Value| {
+            one["link"]
+                .as_str()
+                .is_some_and(|link| link.ends_with(&end))
+        };
+        Some(told.iter().find(of_it)?["id"].as_str()?.to_owned())
+    });
+    tour.click("bell");
+    let notice = format!("notice {notice}");
+    tour.wait(&notice);
+    tour.click(&notice);
+    tour.wait("thread");
+    tour.wait("message They are with me");
+    tour.wait("message Who has the keys?");
+    assert!(!tour.sees("retry"));
+    tour.pass(std::time::Duration::from_millis(600));
+    tour.shot("told");
 }

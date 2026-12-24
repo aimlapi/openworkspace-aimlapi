@@ -216,6 +216,15 @@ impl Chat {
         cx.notify();
     }
 
+    /// Goes on in a place that is known better now than its address says.
+    fn stand_at(&mut self, place: RoomPlace, cx: &mut Context<Self>) {
+        self.home.update(cx, |home, cx| {
+            home.open = Some((place.room.clone(), place.thread.clone()));
+            cx.notify();
+        });
+        self.place = Place::Room(place);
+    }
+
     /// Whether this is still where the person is: they may have gone on while something was read.
     fn is_at(&self, place: &RoomPlace) -> bool {
         matches!(&self.place, Place::Room(now) if now.room == place.room)
