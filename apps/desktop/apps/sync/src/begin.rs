@@ -3,15 +3,18 @@
 use crate::{
     choose::{Choose, whole},
     folder::Folder,
+    on::folder_tile,
     trouble::unfit,
-    view::{SyncFolder, pick, plain},
+    view::{SyncFolder, pick},
 };
 use gpui::{Context, Entity, FontWeight, SharedString, Styled, Window, div, prelude::*, px};
 use gpui_component::{Disableable, button::ButtonVariants};
 use ows_sync::folder::Unfit;
 use ows_ui::{
     Named, Paints, Words,
-    parts::{button, column, quiet, row, symbol},
+    cards::{Tone, block, line, note},
+    parts::{column, glyph, quiet, row, small_button},
+    pieces::{app_color, soft_tile},
 };
 use std::path::{Path, PathBuf};
 
@@ -84,82 +87,98 @@ impl SyncFolder {
     }
 
     pub(crate) fn begin_part(&self, begin: &Begin, cx: &mut Context<Self>) -> gpui::Div {
-        let paint = cx.paint();
-        let none = begin.choose.read(cx).chosen.is_empty();
-        let whole = whole(begin.choose.read(cx), begin.room, cx);
-        let foot = if none {
-            Some((cx.text("sync.begin.none"), true))
-        } else {
-            whole
-        };
-        let fits = foot.as_ref().is_none_or(|(_, fits)| *fits);
-        let merge = matches!(begin.unfit, Some(Unfit::NotEmpty));
-        let label = |id| div().font_weight(FontWeight::MEDIUM).child(cx.text(id));
         column()
-            .gap(px(20.))
+            .gap(px(16.))
             .child(
-                div()
-                    .text_color(paint.on_surface_variant)
-                    .child(cx.text("sync.begin.lead")),
-            )
-            .child(
-                column()
-                    .gap(px(8.))
-                    .child(label("sync.begin.where"))
+                row()
+                    .gap(px(12.))
+                    .pb(px(4.))
+                    .child(soft_tile("cloud_sync", app_color("sync"), 44., cx))
                     .child(
-                        row()
-                            .gap(px(8.))
-                            .p(px(10.))
-                            .border_1()
-                            .border_color(paint.outline_variant)
-                            .rounded(px(8.))
-                            .child(symbol("folder").size(px(20.)).flex_none())
+                        column()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(2.))
                             .child(
                                 div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .child(short(&begin.folder)),
+                                    .text_size(px(20.))
+                                    .line_height(px(28.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(cx.text("sync.begin.title")),
                             )
                             .child(
-                                button("place")
-                                    .label(cx.text("sync.begin.change"))
-                                    .named("place")
-                                    .on_click(
-                                        cx.listener(|this, _, window, cx| this.place(window, cx)),
-                                    ),
+                                div()
+                                    .text_color(cx.paint().on_surface_variant)
+                                    .child(cx.text("sync.begin.lead")),
                             ),
-                    )
-                    .children(
-                        begin
-                            .unfit
-                            .as_ref()
-                            .map(|why| plain("warning", unfit(why, cx), cx).named("unfit")),
                     ),
             )
+            .child(self.draw_where(begin, cx))
+            .child(self.draw_what(begin, cx))
+    }
+
+    /// The folder on this computer, and why it cannot be the one.
+    fn draw_where(&self, begin: &Begin, cx: &mut Context<Self>) -> gpui::Div {
+        let name = begin.folder.file_name().map(|name| name.to_string_lossy());
+        let change = small_button("place")
+            .label(cx.text("sync.begin.change"))
+            .on_click(cx.listener(|this, _, window, cx| this.place(window, cx)))
+            .named("place")
+            .into_any_element();
+        let unfit = begin.unfit.as_ref().map(|why| {
+            let tone = match why {
+                Unfit::NotEmpty | Unfit::InCloud(_) => Tone::Look,
+                _ => Tone::Bad,
+            };
+            note("warning", unfit(why, cx), tone, cx).named("unfit")
+        });
+        block(cx.text("sync.begin.where"), None, vec![], cx)
+            .child(line(
+                Some(folder_tile("folder-fill", cx).into_any_element()),
+                name.unwrap_or_default().into_owned(),
+                [short(&begin.folder)],
+                vec![change],
+                cx,
+            ))
+            .children(unfit)
+    }
+
+    /// What of Drive is kept in it, how much that is, and the beginning.
+    fn draw_what(&self, begin: &Begin, cx: &mut Context<Self>) -> gpui::Div {
+        let paint = cx.paint();
+        let none = begin.choose.read(cx).chosen.is_empty();
+        let foot = if none {
+            Some((cx.text("sync.begin.none"), false))
+        } else {
+            whole(begin.choose.read(cx), begin.room, cx)
+        };
+        let fits = none || foot.as_ref().is_none_or(|(_, fits)| *fits);
+        let merge = matches!(begin.unfit, Some(Unfit::NotEmpty));
+        let words = if merge {
+            "sync.begin.anyway"
+        } else {
+            "sync.begin"
+        };
+        let button = small_button("begin")
+            .primary()
+            .icon(glyph("cloud_sync"))
+            .label(cx.text(words))
+            .loading(begin.beginning)
+            .disabled(none || !fits || begin.beginning)
+            .named("begin")
+            .on_click(cx.listener(move |this, _, _, cx| this.start(merge, cx)));
+        block(cx.text("sync.begin.what"), None, vec![], cx)
+            .child(begin.choose.clone())
             .child(
-                column()
-                    .gap(px(8.))
-                    .child(label("sync.begin.what"))
-                    .child(begin.choose.clone())
-                    .children(foot.map(|(text, fits)| {
+                row()
+                    .gap(px(16.))
+                    .pt(px(12.))
+                    .border_t_1()
+                    .border_color(paint.divider_soft)
+                    .child(div().flex_1().min_w_0().children(foot.map(|(text, fits)| {
                         quiet(text, cx).when(!fits, |text| text.text_color(paint.error))
-                    })),
-            )
-            .child(
-                row().child(
-                    button("begin")
-                        .primary()
-                        .label(cx.text(if merge {
-                            "sync.begin.anyway"
-                        } else {
-                            "sync.begin"
-                        }))
-                        .loading(begin.beginning)
-                        .disabled(none || !fits || begin.beginning)
-                        .named("begin")
-                        .on_click(cx.listener(move |this, _, _, cx| this.start(merge, cx))),
-                ),
+                    })))
+                    .child(button),
             )
     }
 }

@@ -1,3 +1,6 @@
+call_split
 cloud_sync
 cloud_sync-fill
+folder_open
+hard_drive-fill
 pause

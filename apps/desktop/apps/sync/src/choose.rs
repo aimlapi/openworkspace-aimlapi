@@ -8,7 +8,8 @@ use gpui_component::{Disableable, checkbox::Checkbox, scroll::ScrollableElement}
 use ows_sync::remote::{Entry, Id, MINE, Remote, Sort};
 use ows_ui::{
     Answer, Loaded, Named, Paints, Words,
-    parts::{column, failed, quiet, row, side_section, symbol, waiting_rows},
+    parts::{column, failed, quiet, row, symbol, waiting_rows},
+    pieces::{app_color, ink_of},
     when::size,
     work::aside,
 };
@@ -16,6 +17,9 @@ use std::{
     collections::{BTreeSet, HashMap},
     sync::Arc,
 };
+
+/// How much of the tree is seen at once.
+const HEIGHT: f32 = 300.;
 
 /// A folder of Drive, and what would come with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -211,8 +215,9 @@ impl Choose {
                         ))
                         .aria_expanded(open)
                         .cursor_pointer()
-                        .hover(|fold| fold.bg(paint.surface_container_high))
-                        .child(symbol(shown).size(px(24.)))
+                        .hover(|fold| fold.bg(paint.state_hover))
+                        .child(symbol(shown).size(px(18.)).m(px(3.)))
+                        .text_color(paint.on_surface_variant)
                         .named(format!("fold {}", branch.name))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if !this.open.remove(&id) {
@@ -233,10 +238,11 @@ impl Choose {
         rows.push(
             row()
                 .h(px(36.))
-                .pl(px(8. + depth as f32 * 24.))
-                .pr(px(12.))
+                .pl(px(depth as f32 * 24.))
+                .pr(px(8.))
                 .gap(px(4.))
-                .hover(|row| row.bg(paint.surface_hover))
+                .rounded(px(6.))
+                .hover(|row| row.bg(paint.state_hover))
                 .child(fold)
                 .child(
                     div()
@@ -253,10 +259,14 @@ impl Choose {
                         .named(format!("keep {}", branch.name)),
                 )
                 .child(
-                    symbol("folder")
-                        .size(px(20.))
-                        .mx(px(4.))
-                        .text_color(paint.on_surface_variant),
+                    symbol(if branch.id == MINE {
+                        "hard_drive-fill"
+                    } else {
+                        "folder-fill"
+                    })
+                    .size(px(20.))
+                    .mx(px(4.))
+                    .text_color(ink_of(app_color("drive"), cx)),
                 )
                 .child(
                     div()
@@ -278,17 +288,8 @@ impl Choose {
 
 impl Render for Choose {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        let frame = |content: AnyElement| -> Div {
-            column()
-                .w_full()
-                .h(px(300.))
-                .border_1()
-                .border_color(paint.outline_variant)
-                .rounded(px(8.))
-                .overflow_hidden()
-                .child(content)
-        };
+        // The card or the dialog around it is its frame. Its height stays while folders are opened and closed.
+        let frame = |content: AnyElement| -> Div { column().w_full().h(px(HEIGHT)).child(content) };
         let trees = match &self.trees {
             Loaded::Waiting => return frame(waiting_rows(5).into_any_element()),
             Loaded::Failed(error) => {
@@ -302,7 +303,8 @@ impl Render for Choose {
             self.rows(branch, 0, false, &mut rows, cx);
         }
         if !trees.shared.is_empty() {
-            rows.push(side_section(cx.text("sync.choose.shared")).into_any_element());
+            let shared = quiet(cx.text("sync.choose.shared"), cx);
+            rows.push(shared.pt(px(12.)).pb(px(4.)).pl(px(4.)).into_any_element());
         }
         for branch in &trees.shared {
             self.rows(branch, 0, false, &mut rows, cx);
@@ -311,7 +313,6 @@ impl Render for Choose {
             column()
                 .id("folders")
                 .size_full()
-                .py(px(6.))
                 .overflow_y_scrollbar()
                 .children(rows)
                 .into_any_element(),

@@ -1,36 +1,35 @@
 //! The synced folder as the settings, its own page and the first run show it.
 
 use crate::{
-    begin::{Begin, short},
+    begin::Begin,
     choose::{Choose, whole},
     folder::{Folder, Stands},
-    trouble::{asked, stands, unfit, what, why},
+    trouble::unfit,
 };
 use gpui::{
-    AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, PathPromptOptions, Render,
-    SharedString, Subscription, Window, div, prelude::*, px,
+    App, Context, Entity, EventEmitter, PathPromptOptions, Render, Subscription, Window, div,
+    prelude::*, px,
 };
-use gpui_component::{
-    button::ButtonVariants, menu::DropdownMenu, progress::Progress, scroll::ScrollableElement,
-};
+use gpui_component::scroll::ScrollableElement;
 use ows_sync::{
     remote::Id,
-    report::{Answer, Moving, Question, State, Trouble, Weight},
+    report::State,
     run::{Shown, Sync},
 };
 use ows_ui::{
-    Named, Page, Paints, Route, When, Words, open,
+    Named, Page, Route, Words,
+    cards::{Tone, block, note},
     parts::{
-        Ask, button, card, column, confirm, glyph, icon_button, menu_item, quiet, row, symbol,
-        toast, waiting_rows,
+        Ask, card, column, confirm, glyph, heading, main_head, quiet, small_button, toast,
+        waiting_rows,
     },
-    when::size,
+    pieces,
     work::aside,
 };
 use std::path::PathBuf;
 
-/// How many entries of a list are shown until the person wants all.
-const FEW: usize = 6;
+/// How wide the page is at most: its lines are short.
+const WIDTH: f32 = 760.;
 
 /// Syncing has begun: the first run goes on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,12 +40,17 @@ pub struct SyncFolder {
     pub(crate) folder: Entity<Folder>,
     pub(crate) begin: Option<Begin>,
     /// The lists the person wants to see all of.
-    whole: Vec<&'static str>,
+    pub(crate) whole: Vec<&'static str>,
+    /// It is an app's page of its own. The settings and the first run have a head over it already.
+    alone: bool,
     _changed: Subscription,
 }
 
 impl Page for SyncFolder {
-    fn go(&mut self, _: &Route, _: &mut Window, _: &mut Context<Self>) {}
+    fn go(&mut self, _: &Route, _: &mut Window, _: &mut Context<Self>) {
+        // Only the app is opened by an address.
+        self.alone = true;
+    }
     fn waiting(&self, cx: &App) -> usize {
         match &self.folder.read(cx).stands {
             Stands::On(_, shown) => usize::from(matches!(shown.status.state, State::Asking(_))),
@@ -86,28 +90,6 @@ pub(crate) fn pick(
     .detach();
 }
 
-/// Something to know, on a ground of its own.
-pub(crate) fn plain(icon: &str, text: SharedString, cx: &App) -> Div {
-    let paint = cx.paint();
-    row()
-        .relative()
-        .items_start()
-        .gap(px(10.))
-        .p(px(12.))
-        .rounded(px(8.))
-        .bg(paint.warning_container)
-        .text_color(paint.on_warning_container)
-        .child(symbol(icon).size(px(20.)).flex_none())
-        .child(div().flex_1().min_w_0().child(text))
-}
-
-fn section(title: SharedString, content: impl IntoElement) -> Div {
-    column()
-        .gap(px(8.))
-        .child(div().font_weight(FontWeight::MEDIUM).child(title))
-        .child(content)
-}
-
 impl SyncFolder {
     pub fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
         let folder = Folder::of(cx);
@@ -116,6 +98,7 @@ impl SyncFolder {
             folder,
             begin: None,
             whole: vec![],
+            alone: false,
             _changed,
         };
         this.changed(cx);
@@ -130,7 +113,7 @@ impl SyncFolder {
         cx.notify();
     }
 
-    fn sync<'a>(&self, cx: &'a App) -> Option<(&'a Sync, &'a Shown)> {
+    pub(crate) fn sync<'a>(&self, cx: &'a App) -> Option<(&'a Sync, &'a Shown)> {
         match &self.folder.read(cx).stands {
             Stands::On(sync, shown) => Some((sync, shown)),
             _ => None,
@@ -138,7 +121,7 @@ impl SyncFolder {
     }
 
     /// The person says where the folder is now.
-    fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         pick(&self.folder, window, cx, |this, place, window, cx| {
             let Some((sync, _)) = this.sync(cx) else {
                 return;
@@ -160,7 +143,7 @@ impl SyncFolder {
         });
     }
 
-    fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, shown)) = self.sync(cx) else {
             return;
         };
@@ -177,7 +160,8 @@ impl SyncFolder {
                 .child(drawn.clone())
                 .children(whole.map(|(text, _)| quiet(text, cx)))
                 .when(leaves, |body| {
-                    body.child(plain("info", cx.text("sync.choose.leave"), cx).named("leaves"))
+                    let leave = cx.text("sync.choose.leave");
+                    body.child(note("info", leave, Tone::Look, cx).named("leaves"))
                 })
                 .into_any_element()
         };
@@ -206,7 +190,7 @@ impl SyncFolder {
             );
     }
 
-    fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let unsent = self.sync(cx).map_or(0, |(_, shown)| shown.unsent);
         let mut lead = cx.text("sync.stop.lead").to_string();
         if unsent > 0 {
@@ -225,430 +209,10 @@ impl SyncFolder {
         );
     }
 
-    fn head(&self, shown: &Shown, cx: &mut Context<Self>) -> Div {
-        let paint = cx.paint();
-        let (icon, title, lead) = stands(&shown.status, cx);
-        let paused = shown.status.state == State::Paused;
-        let stuck = matches!(shown.status.state, State::Stuck(_) | State::Broken);
-        let good = icon == "cloud_done" || icon == "sync";
-        let files = cx.text_with("sync.state.files", &[("count", shown.status.files.into())]);
-        let where_it_is = format!("{files} · {}", short(&shown.folder));
-        let (folder, this) = (shown.folder.clone(), cx.entity());
-        card(cx)
-            .p(px(16.))
-            .gap(px(14.))
-            .child(
-                row()
-                    .gap(px(14.))
-                    .child(
-                        row()
-                            .justify_center()
-                            .flex_none()
-                            .size(px(44.))
-                            .rounded_full()
-                            .map(|round| {
-                                if good {
-                                    round
-                                        .bg(paint.primary_container)
-                                        .text_color(paint.on_primary_container)
-                                } else {
-                                    round
-                                        .bg(paint.warning_container)
-                                        .text_color(paint.on_warning_container)
-                                }
-                            })
-                            .child(symbol(icon).size(px(24.))),
-                    )
-                    .child(
-                        column()
-                            .relative()
-                            .flex_1()
-                            .min_w_0()
-                            .gap(px(2.))
-                            .child(
-                                div()
-                                    .text_size(px(16.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(title),
-                            )
-                            .children(lead.map(|lead| div().child(lead)))
-                            .child(quiet(where_it_is, cx).truncate())
-                            .named(format!("state {}", name(&shown.status.state))),
-                    ),
-            )
-            .child(
-                row()
-                    .gap(px(8.))
-                    .child(
-                        button("open-folder")
-                            .icon(glyph("folder"))
-                            .label(cx.text("sync.openFolder"))
-                            .named("open-folder")
-                            .on_click(move |_, _, cx| cx.open_with_system(&folder)),
-                    )
-                    .child(if stuck {
-                        button("again")
-                            .primary()
-                            .label(cx.text("sync.tryAgain"))
-                            .named("again")
-                            .on_click(cx.listener(|this, _, _, cx| this.try_again(cx)))
-                    } else {
-                        button("pause")
-                            .icon(glyph(if paused { "play_arrow" } else { "pause" }))
-                            .label(cx.text(if paused { "sync.resume" } else { "sync.pause" }))
-                            .named("pause")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some((sync, _)) = this.sync(cx) {
-                                    sync.pause(!paused);
-                                }
-                            }))
-                    })
-                    .child(
-                        div()
-                            .relative()
-                            .child(
-                                icon_button("menu", "more_vert", cx.text("sync.menu"))
-                                    .dropdown_menu(move |menu, _, cx| {
-                                        let (again, moved, stop) =
-                                            (this.clone(), this.clone(), this.clone());
-                                        menu.item(
-                                            menu_item(
-                                                "look-again",
-                                                "refresh",
-                                                cx.text("sync.lookAgain"),
-                                            )
-                                            .on_click(move |_, _, cx| again.read(cx).try_again(cx)),
-                                        )
-                                        .item(
-                                            menu_item(
-                                                "moved",
-                                                "drive_file_move",
-                                                cx.text("sync.moved"),
-                                            )
-                                            .on_click(
-                                                move |_, window, cx| {
-                                                    moved.update(cx, |this, cx| {
-                                                        this.moved(window, cx)
-                                                    })
-                                                },
-                                            ),
-                                        )
-                                        .item(
-                                            menu_item("stop", "close", cx.text("sync.stop"))
-                                                .on_click(move |_, window, cx| {
-                                                    stop.update(cx, |this, cx| {
-                                                        this.stop(window, cx)
-                                                    })
-                                                }),
-                                        )
-                                    }),
-                            )
-                            .named("menu"),
-                    ),
-            )
-    }
-
-    fn try_again(&self, cx: &App) {
+    pub(crate) fn try_again(&self, cx: &App) {
         if let Some((sync, _)) = self.sync(cx) {
             sync.try_again();
         }
-    }
-
-    fn question(&self, question: &Question, cx: &mut Context<Self>) -> Div {
-        let paint = cx.paint();
-        let asked = asked(question, cx);
-        let gone = *question == Question::FolderGone;
-        let answers = asked
-            .answers
-            .into_iter()
-            .enumerate()
-            .map(|(at, (answer, label))| {
-                let id = if answer == Answer::Go { "go" } else { "back" };
-                let button = button(id).label(label);
-                // The one that removes nothing stands out.
-                let button = if at == 0 && !gone {
-                    button.primary()
-                } else {
-                    button
-                };
-                button
-                    .named(id)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.folder.read(cx).answer(answer);
-                    }))
-            });
-        let answers: Vec<_> = answers.collect();
-        column()
-            .relative()
-            .gap(px(10.))
-            .p(px(16.))
-            .rounded(px(8.))
-            .bg(paint.warning_container)
-            .text_color(paint.on_warning_container)
-            .child(
-                div()
-                    .text_size(px(16.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(asked.title),
-            )
-            .child(asked.lead)
-            .children(asked.some.iter().take(FEW).map(|path| {
-                row()
-                    .gap(px(8.))
-                    .text_size(px(12.))
-                    .child(symbol("description").size(px(16.)).flex_none())
-                    .child(div().min_w_0().truncate().child(path.clone()))
-            }))
-            .when(
-                asked.more + asked.some.len().saturating_sub(FEW) > 0,
-                |card| {
-                    let more = asked.more + asked.some.len().saturating_sub(FEW);
-                    let more = cx.text_with("sync.question.more", &[("count", more.into())]);
-                    card.child(div().text_size(px(12.)).child(more))
-                },
-            )
-            .child(
-                row()
-                    .gap(px(8.))
-                    .when(gone, |row| {
-                        row.child(
-                            button("where")
-                                .primary()
-                                .label(cx.text("sync.answer.moved"))
-                                .named("where")
-                                .on_click(
-                                    cx.listener(|this, _, window, cx| this.moved(window, cx)),
-                                ),
-                        )
-                    })
-                    .children(answers)
-                    .when(gone, |row| {
-                        row.child(
-                            button("again")
-                                .label(cx.text("sync.tryAgain"))
-                                .named("again")
-                                .on_click(cx.listener(|this, _, _, cx| this.try_again(cx))),
-                        )
-                    }),
-            )
-            .named("question")
-    }
-
-    fn moving(&self, moving: &[Moving], cx: &App) -> Div {
-        column()
-            .gap(px(10.))
-            .children(moving.iter().enumerate().map(|(at, one)| {
-                let name = [("name", one.name.as_str().into())];
-                let label = cx.text_with(
-                    if one.up {
-                        "sync.moving.up"
-                    } else {
-                        "sync.moving.down"
-                    },
-                    &name,
-                );
-                let of = [
-                    ("done", size(one.done as i64).into()),
-                    ("size", size(one.size as i64).into()),
-                ];
-                column()
-                    .relative()
-                    .gap(px(4.))
-                    .child(
-                        row()
-                            .gap(px(8.))
-                            .child(symbol(if one.up { "upload" } else { "download" }).size(px(18.)))
-                            .child(div().flex_1().min_w_0().truncate().child(label.clone()))
-                            .child(quiet(cx.text_with("sync.moving.of", &of), cx)),
-                    )
-                    .child(
-                        Progress::new(("moving", at))
-                            .color(cx.paint().primary)
-                            .value(100. * one.done as f32 / one.size.max(1) as f32)
-                            .accessibility_label(label),
-                    )
-                    .named(format!("moving {}", one.name))
-            }))
-    }
-
-    /// A list that shows a few entries until the person wants all.
-    fn few(
-        &self,
-        list: &'static str,
-        title: SharedString,
-        rows: Vec<AnyElement>,
-        cx: &mut Context<Self>,
-    ) -> Option<Div> {
-        if rows.is_empty() {
-            return None;
-        }
-        let more = rows.len().saturating_sub(FEW);
-        let all = more == 0 || self.whole.contains(&list);
-        let shown = if all { rows.len() } else { FEW };
-        let rows: Vec<_> = rows.into_iter().take(shown).collect();
-        let list = card(cx).children(rows).when(!all, |card| {
-            let more = cx.text_with("sync.question.more", &[("count", more.into())]);
-            card.child(
-                row().p(px(8.)).child(
-                    button(SharedString::from(format!("all {list}")))
-                        .ghost()
-                        .label(more)
-                        .named(format!("all {list}"))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.whole.push(list);
-                            cx.notify();
-                        })),
-                ),
-            )
-        });
-        Some(section(title, list))
-    }
-
-    fn troubles(&self, weight: Weight, shown: &Shown, cx: &mut Context<Self>) -> Option<Div> {
-        let (list, title, icon) = match weight {
-            Weight::Attention => ("attention", "sync.troubles", "error"),
-            Weight::Waiting => ("waiting", "sync.troubles.waiting", "schedule"),
-            Weight::Told => ("told", "sync.troubles.told", "info"),
-        };
-        let troubles = shown.status.troubles.iter();
-        let troubles = troubles.filter(|trouble| trouble.why.weight() == weight);
-        let rows = troubles.enumerate().map(|(at, trouble)| {
-            let show = self.show(trouble, shown, &format!("{list} {at}"), cx);
-            line(icon, &trouble.path, why(&trouble.why, cx), show, cx)
-        });
-        let rows: Vec<_> = rows.collect();
-        self.few(list, cx.text(title), rows, cx)
-    }
-
-    /// Leads to a file that did not go: here where it is here, and in Drive otherwise.
-    fn show(&self, trouble: &Trouble, shown: &Shown, id: &str, cx: &App) -> Option<AnyElement> {
-        let here = trouble
-            .why
-            .is_here()
-            .then(|| shown.folder.join(&trouble.path));
-        let there = trouble.id.clone();
-        let button = button(SharedString::from(id.to_owned()))
-            .ghost()
-            .label(cx.text("sync.show"));
-        let button = match (here, there) {
-            (Some(path), _) => button.on_click(move |_, _, cx| cx.reveal_path(&path)),
-            (None, Some(id)) => button
-                .on_click(move |_, window, cx| open(Route::of(["file", id.as_str()]), window, cx)),
-            (None, None) => return None,
-        };
-        Some(
-            button
-                .named(format!("show {}", trouble.path))
-                .into_any_element(),
-        )
-    }
-
-    fn happened(&self, shown: &Shown, cx: &mut Context<Self>) -> Option<Div> {
-        let rows = shown.happened.iter().enumerate().map(|(at, one)| {
-            let lead = format!("{} · {}", cx.clock().short(one.at_ms), what(one.what, cx));
-            let here = shown.folder.join(&one.name);
-            let show = one.what.leaves_a_file().then(|| {
-                button(("happened", at))
-                    .ghost()
-                    .label(cx.text("sync.show"))
-                    .on_click(move |_, _, cx| cx.reveal_path(&here))
-                    .into_any_element()
-            });
-            line("history", &one.name, lead.into(), show, cx)
-        });
-        let rows: Vec<_> = rows.collect();
-        self.few("happened", cx.text("sync.happened"), rows, cx)
-    }
-
-    fn kept(&self, shown: &Shown, cx: &mut Context<Self>) -> Div {
-        let names = shown.places.iter().map(|place| {
-            row()
-                .relative()
-                .gap(px(8.))
-                .px(px(12.))
-                .py(px(8.))
-                .child(symbol("folder").size(px(20.)).flex_none())
-                .child(div().min_w_0().truncate().child(place.name.clone()))
-                .named(format!("kept {}", place.name))
-        });
-        let list = card(cx).py(px(4.)).children(names).child(
-            row().px(px(8.)).py(px(4.)).child(
-                button("choose")
-                    .ghost()
-                    .icon(glyph("checklist"))
-                    .label(cx.text("sync.choose"))
-                    .named("choose")
-                    .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))),
-            ),
-        );
-        section(cx.text("sync.kept"), list)
-    }
-
-    fn on(&self, shown: &Shown, cx: &mut Context<Self>) -> Div {
-        let question = match &shown.status.state {
-            State::Asking(question) => Some(self.question(question, cx)),
-            _ => None,
-        };
-        let moving = &shown.status.moving;
-        column()
-            .gap(px(20.))
-            .children(question)
-            .child(self.head(shown, cx))
-            .when(!moving.is_empty(), |part| {
-                part.child(self.moving(moving, cx))
-            })
-            .children(self.troubles(Weight::Attention, shown, cx))
-            .children(self.troubles(Weight::Waiting, shown, cx))
-            .child(self.kept(shown, cx))
-            .children(self.happened(shown, cx))
-            .children(self.troubles(Weight::Told, shown, cx))
-    }
-}
-
-/// An entry of a list: what it is about, what is to be said, and a button.
-fn line(
-    icon: &str,
-    title: &str,
-    lead: SharedString,
-    more: Option<AnyElement>,
-    cx: &App,
-) -> AnyElement {
-    let paint = cx.paint();
-    row()
-        .relative()
-        .items_start()
-        .gap(px(10.))
-        .px(px(12.))
-        .py(px(8.))
-        .child(
-            symbol(icon)
-                .size(px(20.))
-                .flex_none()
-                .text_color(paint.on_surface_variant),
-        )
-        .child(
-            column()
-                .flex_1()
-                .min_w_0()
-                .child(div().truncate().child(title.to_owned()))
-                .child(quiet(lead, cx)),
-        )
-        .children(more)
-        .named(format!("line {title}"))
-        .into_any_element()
-}
-
-fn name(state: &State) -> &'static str {
-    match state {
-        State::Looking => "looking",
-        State::Working => "working",
-        State::Even => "even",
-        State::Paused => "paused",
-        State::Offline => "offline",
-        State::SignedOut => "signed-out",
-        State::Asking(_) => "asking",
-        State::Stuck(_) => "stuck",
-        State::Broken => "broken",
     }
 }
 
@@ -660,40 +224,39 @@ impl Render for SyncFolder {
             Stands::Failed(why) => Some(unfit(why, cx)),
             _ => None,
         };
-        let (title, body) = match (&self.begin, shown, failed) {
-            (_, Some(shown), _) => ("sync.name", self.on(&shown, cx)),
+        let body = match (&self.begin, shown, failed) {
+            (_, Some(shown), _) => self.on(&shown, cx),
             (_, _, Some(why)) => {
-                let again = button("retry").label(cx.text("sync.tryAgain"));
-                let again = again.named("retry").on_click(cx.listener(|this, _, _, cx| {
-                    this.folder.update(cx, |folder, cx| folder.open(cx));
-                }));
-                let body = column().gap(px(12.));
-                let body = body
-                    .child(cx.text("sync.state.failed"))
-                    .child(plain("error", why, cx));
-                ("sync.name", body.child(row().child(again)))
+                let again = small_button("retry")
+                    .icon(glyph("refresh"))
+                    .label(cx.text("sync.tryAgain"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.folder.update(cx, |folder, cx| folder.open(cx));
+                    }))
+                    .named("retry");
+                let title = cx.text("sync.state.failed");
+                block(title, None, vec![again.into_any_element()], cx).child(note(
+                    "error",
+                    why,
+                    Tone::Bad,
+                    cx,
+                ))
             }
-            (Some(begin), ..) => ("sync.begin.title", self.begin_part(begin, cx)),
-            _ => ("sync.name", waiting_rows(3)),
+            (Some(begin), ..) => self.begin_part(begin, cx),
+            _ => card(cx).child(waiting_rows(3)),
         };
-        column().size_full().min_w_0().child(
-            column()
-                .id("sync")
-                .size_full()
-                .overflow_y_scrollbar()
-                .child(
-                    column()
-                        .max_w(px(760.))
-                        .p(px(28.))
-                        .gap(px(20.))
-                        .child(
-                            div()
-                                .text_size(px(22.))
-                                .font_weight(FontWeight::BOLD)
-                                .child(cx.text(title)),
-                        )
-                        .child(body),
-                ),
-        )
+        let page = column()
+            .id("sync")
+            .size_full()
+            .overflow_y_scrollbar()
+            .child(pieces::page(WIDTH).child(body));
+        let page = div().flex_1().min_h_0().child(page);
+        let whole = column().size_full().min_w_0();
+        if self.alone {
+            let head = main_head(cx).child(heading(cx.text("sync.name")));
+            whole.child(head).child(pieces::ground(cx).child(page))
+        } else {
+            whole.child(page)
+        }
     }
 }
