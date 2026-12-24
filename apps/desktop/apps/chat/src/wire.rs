@@ -255,6 +255,12 @@ impl Attachment {
 }
 
 impl Post {
+    /// How the message is set, where that says all it says.
+    pub fn presented(&self) -> Option<&Presentation> {
+        let cards = self.links.as_deref().unwrap_or_default();
+        let shown = self.presentation.as_ref();
+        shown.filter(|shown| shown.matches(&self.text, cards))
+    }
     pub fn is_mine(&self, me: &str) -> bool {
         self.sender.kind == "person" && self.sender.platform.is_none() && self.sender.id == me
     }

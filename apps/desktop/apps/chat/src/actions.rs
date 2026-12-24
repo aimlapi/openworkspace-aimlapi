@@ -528,6 +528,9 @@ impl Timeline {
                             if let Some(said) = &removed.recalled_text {
                                 this.keep_recalled(&removed.message, Draft::recalled(said), cx);
                             }
+                            let warnings = removed.bridge_warnings.iter().flatten();
+                            let words: Vec<_> = warnings.map(|one| one.message.as_str()).collect();
+                            this.left_behind = (!words.is_empty()).then(|| words.join(" ").into());
                             this.read_one(&removed.message, cx);
                         }
                         Err(error) => toast_problem(&error, window, cx),

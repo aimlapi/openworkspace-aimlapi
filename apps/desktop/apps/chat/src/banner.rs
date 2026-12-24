@@ -101,6 +101,24 @@ impl Chat {
                     .into_any_element(),
             );
         }
+        let thread = self.thread.as_ref().map(|(_, thread)| thread);
+        for view in open.into_iter().chain(thread).cloned().collect::<Vec<_>>() {
+            let Some(words) = view.read(cx).left_behind.clone() else {
+                continue;
+            };
+            let label = cx.text("chat.bridgeWarning.dismiss");
+            let close = icon_button("close-left-behind", "close", label);
+            let close = close.on_click(cx.listener(move |_, _, _, cx| {
+                view.update(cx, |view, _| view.left_behind = None);
+                cx.notify();
+            }));
+            lines.push(
+                line("undo", words, cx)
+                    .child(close.named("close-left-behind"))
+                    .named("banner-left-behind")
+                    .into_any_element(),
+            );
+        }
         let rules = self.rules.as_ref();
         let rules = rules.map(|rules| rules.read(cx).lines(room.manages(), cx));
         for (name, words) in rules.into_iter().flatten() {

@@ -92,6 +92,8 @@ pub struct Timeline {
     pub read_in: HashMap<String, Read>,
     /// Why the workspace did not translate what was asked of it.
     pub untranslated: Option<SharedString>,
+    /// Where a message that was taken back here still stands, on a platform the conversation is connected to.
+    pub left_behind: Option<SharedString>,
     pub receipts: Receipts,
     /// What the agent can sum up of what was unread when the conversation was opened.
     pub catchup: Option<(Entity<CatchUp>, Subscription)>,
@@ -170,6 +172,7 @@ impl Timeline {
             revealed: HashSet::new(),
             read_in: HashMap::new(),
             untranslated: None,
+            left_behind: None,
             receipts: Receipts::default(),
             catchup: None,
             _subscriptions: vec![written, extra, live, back],
