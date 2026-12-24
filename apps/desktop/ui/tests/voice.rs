@@ -10,7 +10,7 @@ use ows_ui::{
     CallError, Language, Named, Paints, Workspace,
     parts::{column, icon_button, row},
     tour::Tour,
-    voice::{Clip, Mute, Player, Recorded, Recorder, pretended::Pretended, use_sound},
+    voice::{Clip, Mute, Player, Recorded, Recorder, pretended::Pretended, speaks, use_sound},
     when::Clock,
     workspace::{Here, Me},
 };
@@ -341,6 +341,8 @@ fn an_app_starts_a_recording() {
     assert_eq!(playing(&mut tour, &messages), [false, true, false, false]);
     start(&mut tour, 0);
     assert_eq!(playing(&mut tour, &messages), [true, false, false, false]);
+    assert!(tour.update(|_, cx| speaks(cx)));
     tour.wait_gone("voice-pause");
     assert_eq!(playing(&mut tour, &messages), [false; 4]);
+    assert!(!tour.update(|_, cx| speaks(cx)));
 }

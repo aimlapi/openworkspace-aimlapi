@@ -13,15 +13,31 @@ pub struct Pretended {
     mute: Option<Mute>,
     /// The microphone goes away after this long.
     goes: Option<Duration>,
+    /// Whether the person hums now. Without it they always do.
+    hums: Option<Arc<AtomicBool>>,
 }
 impl Pretended {
     pub fn without(mute: Mute) -> Self {
         let mute = Some(mute);
-        Self { mute, goes: None }
+        Self {
+            mute,
+            ..Self::default()
+        }
     }
     pub fn that_goes(after: Duration) -> Self {
         let goes = Some(after);
-        Self { mute: None, goes }
+        Self {
+            goes,
+            ..Self::default()
+        }
+    }
+    /// Somebody who hums only while `hums` is set, as in a conversation.
+    pub fn that_hums_while(hums: Arc<AtomicBool>) -> Self {
+        let hums = Some(hums);
+        Self {
+            hums,
+            ..Self::default()
+        }
     }
 }
 
@@ -50,13 +66,17 @@ impl Sound for Pretended {
         let on = Arc::new(AtomicBool::new(true));
         let held: Held = Box::new(Until(on.clone()));
         let goes = self.goes;
+        let hums = self.hums.clone();
         thread::spawn(move || {
             let _ = answer.send(Ok(held));
             let (began, mut at) = (Instant::now(), 0);
             while on.load(Ordering::Relaxed) {
                 thread::sleep(Duration::from_millis(20));
                 let to = (began.elapsed().as_secs_f32() * RATE as f32) as usize;
-                told(Heard::Values((at..to).map(hum).collect()));
+                let hums = hums.as_ref();
+                let hums = hums.is_none_or(|hums| hums.load(Ordering::Relaxed));
+                let value = |at| if hums { hum(at) } else { 0 };
+                told(Heard::Values((at..to).map(value).collect()));
                 at = to;
                 if goes.is_some_and(|goes| began.elapsed() > goes) {
                     return told(Heard::Gone);

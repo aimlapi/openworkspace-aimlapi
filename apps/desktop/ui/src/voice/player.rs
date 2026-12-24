@@ -49,6 +49,12 @@ pub fn silence(cx: &mut App) {
     }
 }
 
+/// Whether something plays: whoever listens meanwhile hears it with the person.
+pub fn speaks(cx: &App) -> bool {
+    let player = cx.try_global::<Plays>().and_then(|it| it.0.upgrade());
+    player.is_some_and(|player| player.read(cx).plays())
+}
+
 /// What became of the bytes of a recording.
 enum Fetched {
     Sound(Samples),
@@ -104,6 +110,18 @@ impl Player {
 
     pub fn plays(&self) -> bool {
         self.plays.is_some()
+    }
+    /// Whether it is on its way to being heard.
+    pub fn is_busy(&self) -> bool {
+        self.busy
+    }
+    /// Whether it was paused on its way, and goes on from there.
+    pub fn is_paused(&self) -> bool {
+        !self.plays() && !self.busy && !self.at.is_zero()
+    }
+    /// Why it could not be heard.
+    pub fn problem(&self) -> Option<&SharedString> {
+        self.problem.as_ref()
     }
 
     /// Pauses it. It goes on from there when it is played again.

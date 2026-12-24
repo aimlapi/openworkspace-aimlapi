@@ -13,7 +13,7 @@ mod recorder;
 mod wav;
 
 pub use dictation::{Dictated, Dictation};
-pub use player::{Player, silence};
+pub use player::{Player, silence, speaks};
 pub use recorder::{Recorded, Recorder};
 pub use wav::level;
 
