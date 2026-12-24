@@ -130,10 +130,10 @@ fn draws_a_plan() {
     }
 }
 
-/// Needs the project "Long road", whose twelve tasks wait for one another in sixty ways.
+/// Needs the project "Long road", whose twelve tasks wait for one another in sixty ways, with a milestone after each.
 #[test]
 #[ignore = "needs a workspace that runs"]
-fn searches_many_connections() {
+fn searches_a_long_plan() {
     for (look, language) in LOOKS {
         let Some(mut tour) = begin("projects-waits", look, language) else {
             return;
@@ -156,6 +156,19 @@ fn searches_many_connections() {
         tour.shot("found");
         tour.keys("escape");
         tour.wait_gone("find-link");
+        tour.click("item Mile 01");
+        opens(&mut tour, "extra-marks");
+        tour.click("extra-marks");
+        opens(&mut tour, "find-mark");
+        tour.click("mark Inn 03");
+        tour.click("find-mark");
+        tour.write("inn 11");
+        tour.wait_gone("mark Inn 04");
+        assert!(tour.sees("mark Inn 03") && tour.sees("mark Inn 11"));
+        settle(&mut tour);
+        tour.shot("milestones");
+        tour.keys("escape");
+        tour.wait_gone("extra-marks");
     }
 }
 

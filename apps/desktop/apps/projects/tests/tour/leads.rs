@@ -49,6 +49,11 @@ fn leads_to_other_apps() {
             return;
         };
         quay(&mut tour);
+        press(&mut tour, "project overview", "ties Permits, first round");
+        tour.wait("evidence");
+        settle(&mut tour);
+        tour.shot("event");
+        section(&mut tour, "overview");
         tour.click("open-chat");
         led(&mut tour, "#/chat/c/");
         section(&mut tour, "communication");
