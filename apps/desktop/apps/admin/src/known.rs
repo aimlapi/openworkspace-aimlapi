@@ -100,8 +100,8 @@ pub struct Known {
     pub standard_groups: Vec<Choice>,
     /// Everyone in the organization, by their ids.
     pub people: Rc<BTreeMap<String, Member>>,
-    /// Whether the names were read. A page that is made before would offer nobody in its forms.
-    pub has_names: bool,
+    /// Whether the names were read.
+    has_names: bool,
     _heard: Subscription,
 }
 struct Shared(Entity<Known>);
@@ -142,6 +142,11 @@ impl Known {
     }
     pub fn entity(cx: &App) -> Entity<Self> {
         cx.global::<Shared>().0.clone()
+    }
+    /// Whether a page can be made. One that is made before the names are there offers nobody in its forms, and one
+    /// that is made before the session leaves out what needs a model.
+    pub fn is_ready(&self) -> bool {
+        self.has_names && !matches!(self.session, Loaded::Waiting)
     }
     /// Reads everything again, after a change that is made here.
     pub fn refresh(cx: &mut App) {

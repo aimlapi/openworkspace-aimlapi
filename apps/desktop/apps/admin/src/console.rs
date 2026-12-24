@@ -164,7 +164,7 @@ impl Console {
         let _heard = vec![
             cx.observe_global_in::<Workspace>(window, Self::translate),
             cx.observe_in(&known, window, |this, _, window, cx| {
-                if this.wanted && Known::of(cx).has_names {
+                if this.wanted && Known::of(cx).is_ready() {
                     let route = this.route.clone();
                     this.go(&route, window, cx);
                 }
@@ -491,7 +491,7 @@ impl Page for Console {
         if !self.words(cx).is_empty() {
             self.forget(window, cx);
         }
-        self.wanted = route.part(1).is_some() && !Known::of(cx).has_names;
+        self.wanted = route.part(1).is_some() && !Known::of(cx).is_ready();
         if self.wanted {
             return cx.notify();
         }
