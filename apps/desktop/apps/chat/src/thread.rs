@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, px};
 use gpui_component::button::ButtonVariants;
 use ows_api::chat;
 use ows_ui::{
-    Calls, Named, Words, Workspace,
+    Calls, Named, Paints, Words, Workspace,
     parts::{glyph, row, small_button},
 };
 
@@ -14,6 +14,7 @@ impl Timeline {
     pub fn thread_tools(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let root = self.root.as_ref()?;
         let state = root.replies.as_ref()?;
+        let ink = cx.paint().primary;
         let me = &Workspace::of(cx).me.user.id;
         let may = root.sender.id == *me || (self.room.is_space() && self.room.manages());
         let input = chat::ThreadResolveInput {
@@ -29,6 +30,7 @@ impl Timeline {
             None => may.then(|| {
                 small_button("resolve-thread")
                     .ghost()
+                    .text_color(ink)
                     .label(cx.text("chat.thread.resolve"))
                     .on_click(cx.listener(move |_, _, window, cx| {
                         let (input, id) = (input.clone(), input.thread.clone());
@@ -52,6 +54,7 @@ impl Timeline {
         };
         let follow = small_button("follow-thread")
             .ghost()
+            .text_color(ink)
             .icon(glyph(if follows { "star-fill" } else { "star" }))
             .label(cx.text(words))
             .on_click(cx.listener(move |this, _, window, cx| {

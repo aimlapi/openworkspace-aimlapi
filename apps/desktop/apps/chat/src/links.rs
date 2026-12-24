@@ -20,8 +20,7 @@ use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, Words, open, open_link,
     parts::{
-        Parts, column, glyph, menu_item, quiet, row, small_button, symbol, tiny_button,
-        toast_problem,
+        Parts, column, menu_item, quiet, row, small_button, symbol, tiny_button, toast_problem,
     },
     picture::picture,
 };
@@ -198,7 +197,7 @@ impl Timeline {
         let (card, message) = (card.clone(), post.id.clone());
         let button = tiny_button(SharedString::from(format!("access {}", card.r#ref.id)))
             .label(label)
-            .icon(glyph("arrow_drop_down"))
+            .child(symbol("keyboard_arrow_down").size(px(14.)))
             .on_click(
                 cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
                     cx.stop_propagation();

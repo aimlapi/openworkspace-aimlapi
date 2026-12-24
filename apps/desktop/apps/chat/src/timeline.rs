@@ -22,7 +22,7 @@ use crate::{
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FollowMode, FontWeight, IntoElement,
     ListAlignment, ListOffset, ListState, ParentElement, Render, SharedString, Styled,
-    Subscription, Window, div, list, px,
+    Subscription, Window, div, linear_color_stop, linear_gradient, list, px,
 };
 use ows_api::chat;
 use ows_ui::{
@@ -589,6 +589,9 @@ impl Render for Timeline {
             }
             Loaded::Ready(()) => list(self.list.clone(), cx.processor(Self::row))
                 .size_full()
+                // The last message has room before the field. What is higher goes under the head and the field softly.
+                .pt(px(8.))
+                .pb(px(12.))
                 .into_any_element(),
         };
         let back = self.is_away().then(|| {
@@ -605,6 +608,20 @@ impl Render for Timeline {
                 .shadow(lifted())
                 .child(latest.named("latest"))
         });
+        let ground = cx.paint().surface;
+        // The ground comes a little way over what is cut off, and lets it through softly: nothing touches the head's line.
+        let edge = |angle: f32| {
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .h(px(20.))
+                .bg(linear_gradient(
+                    angle,
+                    linear_color_stop(ground, 0.35),
+                    linear_color_stop(ground.opacity(0.), 1.),
+                ))
+        };
         let draft = self.draft_waits(cx).map(|draft| {
             let place = div().absolute().top(px(8.)).right(px(24.));
             place.child(draft)
@@ -618,6 +635,8 @@ impl Render for Timeline {
                     .flex_1()
                     .min_h_0()
                     .child(body)
+                    .child(edge(180.).top_0())
+                    .child(edge(0.).bottom_0())
                     .children(draft)
                     .children(back)
                     .named("timeline"),

@@ -93,7 +93,8 @@ impl Timeline {
         });
     }
 
-    /// The mark at a message of one's own: a ring that is ticked once it was read, or with how many did.
+    /// The mark at a message of one's own, as quiet as the time it stands beside: one check once it is sent, two once
+    /// everyone has read it, and between them how many did.
     pub fn receipt(&self, post: &Post, cx: &mut Context<Self>) -> Option<AnyElement> {
         let paint = cx.paint();
         let mine = post.is_mine(&Workspace::of(cx).me.user.id) && post.is_whole();
@@ -101,33 +102,36 @@ impl Timeline {
             return None;
         }
         let count = self.receipts.counts.get(&post.id).copied();
-        let read = count.is_some_and(|count| count > 0);
-        let color = if read {
-            paint.primary
+        let direct = self.room.kind() == "direct";
+        let others = if direct {
+            1
         } else {
-            paint.on_surface_variant
+            self.room
+                .member_count
+                .map_or(i64::MAX, |all| (all - 1).max(1))
         };
-        let ring = row()
+        let read = count.is_some_and(|count| count >= others);
+        let some = count.filter(|count| *count > 0 && !read);
+        let mark = row()
             .id(SharedString::from(format!("receipt {}", post.id)))
             .relative()
-            .justify_center()
-            .size(px(18.))
-            .rounded_full()
-            .border_1()
-            .border_color(color)
-            .text_color(color)
-            .text_size(px(10.));
-        if self.room.kind() == "direct" {
+            .flex_none()
+            .h(px(20.))
+            .gap(px(2.))
+            .text_color(paint.on_surface_variant)
+            .text_size(px(11.))
+            .child(symbol(if read { "done_all" } else { "check" }).size(px(14.)))
+            .children(some.map(|count| count.to_string()));
+        if direct {
             let label = cx.text(if read {
                 "chat.receipts.read"
             } else {
                 "chat.receipts.pending"
             });
-            let ring = ring.children(read.then(|| symbol("check").size(px(12.))));
-            let ring =
-                ring.tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx));
+            let mark =
+                mark.tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx));
             return Some(
-                ring.named(if read { "read" } else { "not-read" })
+                mark.named(if read { "read" } else { "not-read" })
                     .into_any_element(),
             );
         }
@@ -136,9 +140,11 @@ impl Timeline {
             None => cx.text("chat.receipts.show"),
         };
         let id = post.id.clone();
-        let ring = ring
+        let mark = mark
+            .px(px(3.))
+            .rounded(px(4.))
             .cursor_pointer()
-            .child(count.map_or_else(|| "\u{2026}".into(), |count| count.to_string()))
+            .hover(|mark| mark.bg(paint.surface_container_high))
             .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
             .on_click(
                 cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
@@ -146,7 +152,7 @@ impl Timeline {
                 }),
             );
         let name = count.map_or_else(|| "readers".to_owned(), |count| format!("readers {count}"));
-        Some(ring.named(name).into_any_element())
+        Some(mark.named(name).into_any_element())
     }
 
     pub fn open_readers(

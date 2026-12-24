@@ -458,6 +458,52 @@ fn plain(nodes: &[Inline], out: &mut String) {
     }
 }
 
+/// Leaves out the lines that say nothing but the address of something, with the words that lead to it at most, where a
+/// card below stands for it. `ids` are what the cards show. A link that has a name of its own is no address.
+pub fn without_addresses(blocks: Vec<Block>, ids: &[&str]) -> Vec<Block> {
+    let is_address = |line: &[Inline]| {
+        let mut words = String::new();
+        plain(line, &mut words);
+        let words = words.trim();
+        let (lead, address) = words
+            .rsplit_once(char::is_whitespace)
+            .unwrap_or(("", words));
+        let leads = lead.is_empty() || lead.trim_end().ends_with([':', '\u{ff1a}']);
+        let here = address.contains("#/") && ids.iter().any(|id| address.contains(id));
+        leads && !lead.contains("#/") && here
+    };
+    let kept = blocks.into_iter().filter_map(|block| {
+        let Block::Paragraph(nodes) = block else {
+            return Some(block);
+        };
+        let mut lines: Vec<Vec<Inline>> = vec![vec![]];
+        for node in &nodes {
+            let Inline::Text(text) = node else {
+                lines.last_mut()?.push(node.clone());
+                continue;
+            };
+            for (at, part) in text.split('\n').enumerate() {
+                if at > 0 {
+                    lines.push(vec![]);
+                }
+                lines.last_mut()?.push(Inline::Text(part.to_owned()));
+            }
+        }
+        let all = lines.len();
+        lines.retain(|line| !is_address(line));
+        if lines.len() == all {
+            return Some(Block::Paragraph(nodes));
+        }
+        let lines: Vec<_> = lines
+            .join(&Inline::Text("\n".into()))
+            .into_iter()
+            .filter(|node| *node != Inline::Text(String::new()))
+            .collect();
+        (!lines.is_empty()).then_some(Block::Paragraph(lines))
+    });
+    kept.collect()
+}
+
 /// The text in one line without its marks, for lists, quotes and notices.
 pub fn snippet(text: &str, most: usize) -> String {
     let mut words = String::new();
@@ -696,6 +742,38 @@ mod tests {
         assert_eq!(read(&["\t".repeat(32), "\t".repeat(32)].join("\n")), None);
     }
 
+    #[test]
+    fn a_card_stands_for_a_bare_address() {
+        let id = "5d69c36b-68b3";
+        let shown = |text: &str| {
+            let left = without_addresses(blocks(text, &[], false), &[id]);
+            let words = left.iter().map(|block| {
+                let Block::Paragraph(nodes) = block else {
+                    return "a block".to_owned();
+                };
+                let mut words = String::new();
+                plain(nodes, &mut words);
+                words
+            });
+            words.collect::<Vec<_>>().join("|")
+        };
+        let own = format!("Approval requested: A trip\nOpen in Approvals: /#/approvals/{id}");
+        assert_eq!(shown(&own), "Approval requested: A trip");
+        assert_eq!(shown(&format!("http://host/#/approvals/{id}")), "");
+        // Words that say more, another address, and a link with a name stay.
+        for kept in [
+            format!("Look at /#/approvals/{id}"),
+            "Open: /#/approvals/another".to_owned(),
+            format!("```\n/#/approvals/{id}\n```"),
+        ] {
+            let whole = without_addresses(blocks(&kept, &[], false), &[id]);
+            assert_eq!(whole, blocks(&kept, &[], false), "{kept}");
+        }
+        assert_eq!(
+            shown(&format!("[the trip](http://host/#/approvals/{id})")),
+            "the trip"
+        );
+    }
     #[test]
     fn a_line_without_marks() {
         assert_eq!(snippet("*Ship* it\n_now_", 40), "Ship it now");

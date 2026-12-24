@@ -142,6 +142,14 @@ pub fn draw(
             .group_hover(MESSAGE, |time| time.opacity(1.))
             .into_any_element()
     };
+    // How far it came stands beside its time, and behind its words where the time is not told again.
+    let mut state: Vec<_> = timeline.receipt(post, cx).into_iter().collect();
+    state.extend(timeline.fades(post, cx).map(IntoElement::into_any_element));
+    let beside = if headed {
+        std::mem::take(&mut state)
+    } else {
+        vec![]
+    };
     let head = headed.then(|| {
         row()
             .gap(px(8.))
@@ -151,6 +159,7 @@ pub fn draw(
                 head.child(crate::marks::outside(cx.text("chat.external"), cx))
             })
             .child(quiet(cx.clock().time(post.sent_at), cx))
+            .children(beside)
             .when(post.starred == Some(true) && post.is_whole(), |head| {
                 let star = symbol("star-fill").size(px(14.));
                 let star = div().relative().child(star.text_color(paint.primary));
@@ -166,7 +175,7 @@ pub fn draw(
     } else if voice.is_some() || post.text.is_empty() || timeline.task_of(post).is_some() {
         None
     } else {
-        let blocks = timeline.shown_blocks(post);
+        let blocks = crate::text::without_addresses(timeline.shown_blocks(post), &carded(post));
         let large = (stickers::is_one(&post.text) || is_one_emoji(&post.text))
             && post.quote.is_none()
             && post.forwarded.is_none();
@@ -177,27 +186,31 @@ pub fn draw(
                 .into_any_element(),
         )
     };
-    let state = row()
-        .gap(px(6.))
-        .children(timeline.receipt(post, cx))
-        .children(timeline.fades(post, cx));
+    let behind = (!state.is_empty()).then(|| row().flex_none().gap(px(6.)).children(state));
+    let (words, below) = match (words, behind) {
+        (Some(words), Some(behind)) => {
+            let words = div().min_w_0().max_w_full().child(words);
+            let line = row().items_end().gap(px(6.)).child(words).child(behind);
+            (Some(line.into_any_element()), None)
+        }
+        (words, below) => (words, below),
+    };
     let id = post.id.clone();
     let lit = timeline.target.as_deref() == Some(&post.id);
     let name = format!("message {}", post.line(cx));
     let bar = lit.then(|| {
         div()
             .absolute()
-            .left(px(8.))
-            .top(px(6.))
-            .bottom(px(6.))
-            .w(px(2.))
-            .rounded_full()
-            .bg(paint.tertiary)
+            .left_0()
+            .top_0()
+            .bottom_0()
+            .w(px(3.))
+            .bg(paint.primary)
     });
     frame(headed, gutter)
         .id(SharedString::from(format!("row {id}")))
         .map(|row| {
-            let lit = lit.then(|| paint.tertiary.opacity(0.08));
+            let lit = lit.then_some(paint.surface_container);
             let hover = lit.unwrap_or(paint.state_hover);
             row.when_some(lit, |row, lit| row.bg(lit))
                 .hover(move |row| row.bg(hover))
@@ -241,13 +254,24 @@ pub fn draw(
                 .children(timeline.cards(post, window, cx))
                 .children(crate::secretary::received(post, cx))
                 .children(reactions(timeline, post, window, cx))
+                .children(below)
                 .children(timeline.review(post, window, cx))
                 .children(replies(timeline, post, cx)),
         )
-        .child(div().absolute().right(px(20.)).bottom(px(4.)).child(state))
         .children(timeline.toolbar(post, window, cx))
         .named(name)
         .into_any_element()
+}
+
+/// What the cards below a message stand for, by the ids their addresses end with.
+fn carded(post: &Post) -> Vec<&str> {
+    let links = post.links.as_deref().unwrap_or_default().iter();
+    let links = links.filter(|card| card.state == "ok");
+    let links = links.map(|card| card.r#ref.id.as_str());
+    let approval = post.approval_card.as_ref();
+    let approval = approval.and_then(|card| card.link.rsplit('/').next());
+    let all = links.chain(approval);
+    all.filter(|id| !id.is_empty()).collect()
 }
 
 fn files(

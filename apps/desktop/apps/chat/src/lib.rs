@@ -429,13 +429,9 @@ impl Chat {
             let title = column()
                 .flex_1()
                 .min_w_0()
-                .child(heading(cx.text("chat.thread")))
-                .child(quiet(name, cx).truncate());
-            let head = main_head(cx)
-                .h(px(60.))
-                .child(title)
-                .children(tools)
-                .child(close);
+                .child(heading(cx.text("chat.thread")).line_height(px(20.)))
+                .child(quiet(name, cx).line_height(px(16.)).truncate());
+            let head = main_head(cx).child(title).children(tools).child(close);
             let body = body(timeline.clone().into_any_element());
             return Some(
                 pane.child(head)
@@ -463,7 +459,7 @@ impl Chat {
                 }))
                 .named("grow-panel")
         });
-        let head = main_head(cx).h(px(60.));
+        let head = main_head(cx);
         let head = head.child(title).children(grow).child(close);
         let body = body(panel.clone().into_any_element());
         Some(

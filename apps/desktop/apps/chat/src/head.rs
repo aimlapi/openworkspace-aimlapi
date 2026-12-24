@@ -14,7 +14,7 @@ use crate::{
 };
 use gpui::{
     AnyElement, ClickEvent, Context, IntoElement, ParentElement, Pixels, Point, Styled, Window,
-    prelude::*, px,
+    div, prelude::*, px,
 };
 use gpui_component::Selectable;
 use ows_api::chat;
@@ -72,7 +72,7 @@ impl Chat {
             .rounded(px(6.))
             .cursor_pointer()
             .hover(|title| title.bg(cx.paint().state_hover))
-            .child(heading(room.name(cx)).min_w_0().truncate())
+            .child(heading(room.name(cx)).line_height(px(20.)))
             .child(
                 symbol("keyboard_arrow_down")
                     .flex_none()
@@ -95,11 +95,10 @@ impl Chat {
             .children(external)
             .children(agent);
         main_head(cx)
-            .h(px(60.))
-            // The picture stands over those of the messages.
+            // The picture stands over those of the messages, and the name over theirs.
             .pl(px(20.))
-            .gap(px(4.))
-            .child(room_face(room, 36., cx))
+            .gap(px(8.))
+            .child(room_face(room, 32., cx))
             .child(
                 column()
                     .flex_1()
@@ -197,9 +196,14 @@ impl Chat {
             .on_click(move |_, window, cx| open(search.route(), window, cx))
             .named("search-room")
             .into_any_element();
+        let quiet_ink = cx.paint().on_surface_variant;
         let tools = tools.into_iter().map(|tool| {
             let on = self.tool == Some(tool);
             icon_button(tool.name(), tool.icon(), cx.text(tool.label()))
+                // Whom one speaks with is asked for more often than what they keep.
+                .when(tool != Tool::Members && !on, |button| {
+                    button.text_color(quiet_ink)
+                })
                 .selected(on)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.use_tool((this.tool != Some(tool)).then_some(tool), window, cx);
@@ -209,12 +213,22 @@ impl Chat {
         });
         let popup = popup.map(|(id, label)| {
             icon_button("pop-out", "pip", label)
+                .text_color(quiet_ink)
                 .on_click(cx.listener(move |this, _, window, cx| this.pop_out(&id, window, cx)))
                 .named("pop-out")
                 .into_any_element()
         });
-        let tools: Vec<_> = tools.collect();
-        [search].into_iter().chain(tools).chain(popup).collect()
+        let mut tools = tools.collect::<Vec<_>>().into_iter();
+        let members = tools.next();
+        let line = div()
+            .flex_none()
+            .mx(px(4.))
+            .w(px(1.))
+            .h(px(18.))
+            .bg(cx.paint().outline_variant);
+        let first = [search].into_iter().chain(members);
+        let rest = [line.into_any_element()].into_iter().chain(tools);
+        first.chain(rest).chain(popup).collect()
     }
 
     /// What can be done with the conversation that is open.
