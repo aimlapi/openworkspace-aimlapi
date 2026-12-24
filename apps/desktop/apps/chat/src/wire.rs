@@ -1,5 +1,5 @@
 //! What the workspace says of a conversation and of a message, with what its description of them leaves out: the whole
-//! of a notice, the card of an approval, and whether a model wrote the text.
+//! of a notice, the card of an approval, and whether a model made something in a file.
 
 use crate::text::{self, Block, Named};
 use gpui::{App, SharedString};
@@ -190,6 +190,7 @@ impl Room {
 pub struct Post {
     #[serde(flatten)]
     pub message: chat::message_get::Message,
+    pub files: Vec<Attachment>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice: Option<Notice>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -197,12 +198,54 @@ pub struct Post {
     /// How the message may be shown in place of its text.
     #[serde(rename = "post", skip_serializing_if = "Option::is_none")]
     pub presentation: Option<Presentation>,
-    pub ai_generated: bool,
 }
 impl Deref for Post {
     type Target = chat::message_get::Message;
     fn deref(&self) -> &chat::message_get::Message {
         &self.message
+    }
+}
+
+impl From<chat::message_get::Message> for Post {
+    fn from(mut message: chat::message_get::Message) -> Self {
+        let files = std::mem::take(&mut message.files).into_iter();
+        let files = files.map(|file| Attachment {
+            file,
+            ..Default::default()
+        });
+        Self {
+            files: files.collect(),
+            message,
+            ..Default::default()
+        }
+    }
+}
+
+/// A file that a message carries, with what the file says of its own origin.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Attachment {
+    #[serde(flatten)]
+    pub file: chat::message_get::File,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai_disclosure: Option<Disclosure>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Disclosure {
+    pub contains_ai_generated: bool,
+}
+impl Deref for Attachment {
+    type Target = chat::message_get::File;
+    fn deref(&self) -> &chat::message_get::File {
+        &self.file
+    }
+}
+impl Attachment {
+    /// Whether a model made something in it, as the file itself says.
+    pub fn machine_made(&self) -> bool {
+        let told = self.ai_disclosure.as_ref();
+        told.is_some_and(|told| told.contains_ai_generated)
     }
 }
 
@@ -363,12 +406,21 @@ mod tests {
         let post: Post = serde_json::from_value(json!({
             "id": "m", "conversation": "c", "position": 4, "sentAt": 1_700_000_000_000_i64, "text": "",
             "sender": { "kind": "person", "id": "a", "name": "Ada" }, "mentions": [], "everyone": false,
-            "files": [], "reactions": [], "aiGenerated": true,
+            "files": [
+                { "id": "f", "state": "ok", "name": "van.png", "aiDisclosure": { "containsAiGenerated": true, "standards": [] } },
+                { "id": "g", "state": "ok", "name": "plan.pdf" },
+            ],
+            "reactions": [],
             "notice": { "kind": "added", "by": "a", "people": ["b"], "history": { "mode": "last", "count": 20 } },
         }))
         .unwrap();
         assert_eq!((post.position, post.id.as_str()), (4, "m"));
-        assert!(post.ai_generated && post.is_mine("a") && !post.is_whole());
+        assert!(post.is_mine("a") && !post.is_whole());
+        let files: Vec<_> = post.files.iter().collect();
+        let files = files
+            .iter()
+            .map(|file| (file.id.as_str(), file.machine_made()));
+        assert_eq!(files.collect::<Vec<_>>(), [("f", true), ("g", false)]);
         let notice = post.notice.unwrap();
         assert_eq!(notice.people, ["b"]);
         assert_eq!(notice.history.unwrap().count, Some(20));

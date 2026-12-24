@@ -1,11 +1,11 @@
 //! Files in messages and lists: pictures as they are, everything else as a card, and what can be done with them.
 
-use crate::viewer;
+use crate::{viewer, wire::Attachment};
 use gpui::{
     AnyElement, App, ClickEvent, Div, IntoElement, ObjectFit, ParentElement, SharedString,
     Stateful, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{Sizable, button::ButtonVariants};
+use gpui_component::{Sizable, button::ButtonVariants, tooltip::Tooltip};
 use ows_api::chat;
 use ows_client::transfer;
 use ows_ui::{
@@ -152,9 +152,28 @@ fn save_button(file: &chat::message_get::File, cx: &App) -> AnyElement {
     .into_any_element()
 }
 
+/// Says of a file that a model made something in it.
+fn machine_mark(file: &Attachment, cx: &App) -> Option<AnyElement> {
+    let paint = cx.paint();
+    let means = cx.text("chat.aiDisclosure.fileMeans");
+    file.machine_made().then(|| {
+        let words = cx.text("chat.aiDisclosure.containsAi");
+        chip(
+            words,
+            paint.surface_container_high,
+            paint.on_surface_variant,
+        )
+        .id("machine-made")
+        .relative()
+        .tooltip(move |window, cx| Tooltip::new(means.clone()).build(window, cx))
+        .named("machine-made")
+        .into_any_element()
+    })
+}
+
 /// A file as it stands in a message.
 pub fn draw(
-    file: &chat::message_get::File,
+    file: &Attachment,
     access: Option<AnyElement>,
     window: &mut Window,
     cx: &mut App,
@@ -194,7 +213,8 @@ pub fn draw(
                 row()
                     .gap(px(6.))
                     .child(quiet(name.clone(), cx))
-                    .child(save_button(file, cx)),
+                    .child(save_button(file, cx))
+                    .children(machine_mark(file, cx)),
             )
             .children(access)
             .named(format!("picture {name}"))
@@ -248,6 +268,7 @@ pub fn draw(
                         .min_w_0()
                         .child(div().truncate().child(name.clone()))
                         .child(quiet(about(file, cx), cx))
+                        .children(machine_mark(file, cx).map(|mark| row().child(mark)))
                         .children(access),
                 )
                 .children(shared)

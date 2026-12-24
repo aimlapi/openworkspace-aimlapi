@@ -151,12 +151,9 @@ pub fn draw(
             .child(quiet(cx.clock().time(post.sent_at), cx))
     });
     let voice = timeline.voice(post, cx);
-    let cards = post.links.as_deref().unwrap_or_default();
-    let presentation = post.presentation.as_ref();
-    let presentation = presentation.filter(|shown| shown.matches(&post.text, cards));
     let words = if !post.is_whole() {
         Some(gone(timeline, post, cx))
-    } else if let Some(shown) = presentation {
+    } else if let Some(shown) = post.presented() {
         Some(shown.draw(&post.id, cx))
     } else if voice.is_some() || post.text.is_empty() || timeline.task_of(post).is_some() {
         None

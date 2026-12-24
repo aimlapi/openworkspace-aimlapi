@@ -81,10 +81,22 @@ impl Timeline {
         if let Some(task) = self.task_of(post) {
             return vec![self.task_card(post, task, cx)];
         }
+        // Under a message that is set as a whole, what the person may not see is a count and no card of its own.
+        let set = post.presented().is_some();
         let links = post.links.iter().flatten();
+        let (shut, links): (Vec<_>, Vec<_>) =
+            links.partition(|card| set && card.state == "restricted");
+        let links = links.into_iter();
         let mut cards: Parts = links
             .map(|card| self.link(post, card, window, cx))
             .collect();
+        if !shut.is_empty() {
+            let count = [("count", shut.len().into())];
+            let words = quiet(cx.text_with("chat.post.restricted", &count), cx);
+            let line = row().relative().gap(px(6.));
+            let line = line.child(symbol("lock").size(px(16.))).child(words);
+            cards.push(line.named("restricted").into_any_element());
+        }
         let outside = post
             .link_preview
             .as_ref()

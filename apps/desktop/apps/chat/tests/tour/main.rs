@@ -21,6 +21,7 @@ mod list;
 mod lists;
 mod long;
 mod manage;
+mod marked;
 mod more;
 mod secretary;
 mod talk;
@@ -218,10 +219,16 @@ fn open_at(address: &str, name: &str, look: &str, language: Language) -> Tour {
     tour
 }
 
-/// A small drawing, a text and a photo, as files of the computer.
-fn files(mark: &str) -> Vec<std::path::PathBuf> {
+/// A folder on this computer, for the files of a walk.
+fn folder(mark: &str) -> std::path::PathBuf {
     let folder = std::env::temp_dir().join(format!("chat-tour-{mark}-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+/// A small drawing, a text and a photo, as files of the computer.
+fn files(mark: &str) -> Vec<std::path::PathBuf> {
+    let folder = folder(mark);
     let (picture, text) = (folder.join("plan.svg"), folder.join("notes.txt"));
     let drawn = "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='180'>\
         <rect width='320' height='180' fill='#4285f4'/><circle cx='160' cy='90' r='50' fill='#fff'/></svg>";

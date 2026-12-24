@@ -22,6 +22,7 @@ use gpui_component::{
     radio::Radio,
     scroll::ScrollableElement,
     switch::Switch,
+    tooltip::Tooltip,
 };
 use notes::Notes;
 use ows_api::chat;
@@ -51,8 +52,11 @@ const DUTIES: [&str; 7] = [
 pub fn agent_mark(cx: &App) -> AnyElement {
     let paint = cx.paint();
     let mark = cx.text("chat.spaceAgent.mark");
+    let means = cx.text("chat.spaceAgent.markMeans");
     chip(mark, paint.primary_container, paint.on_primary_container)
+        .id("agent-mark")
         .flex_none()
+        .tooltip(move |window, cx| Tooltip::new(means.clone()).build(window, cx))
         .into_any_element()
 }
 
