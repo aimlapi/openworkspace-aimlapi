@@ -18,11 +18,12 @@ use ows_api::{
 use ows_ui::{
     Named, Route, Words, Workspace,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
-    cards::{Tone, block, front, line, lines, note, state},
+    cards::{Tone, block, line, lines, note, state},
     form::Form,
     open,
     parts::{Ask, quiet, row, toast_note},
-    pick::choice_button,
+    pick::small_choice_button,
+    pieces::{app_color, soft_tile},
     workspace::open_in_browser,
 };
 use serde_json::json;
@@ -50,7 +51,37 @@ impl Sheet for Connected {
         let rows = connected.map(|app| {
             let given = [("count", app.capabilities_count.into())];
             let actions = cx.text_with("copilot.own.actions", &given);
-            line(Some(front("apps", cx)), &app.name, [actions], vec![], cx).into_any_element()
+            let icon = match app.id.as_str() {
+                "drive" => "folder",
+                "office" => "description",
+                "calendar" => "calendar_month",
+                "mail" => "mail",
+                "chat" => "forum",
+                "contacts" => "contacts",
+                "todos" => "task_alt",
+                "sites" => "web",
+                "projects" => "assignment",
+                "knowledge" => "menu_book",
+                "forms" => "list_alt",
+                "approvals" => "approval",
+                "automation" => "account_tree",
+                _ => "apps",
+            };
+            let color = match app.id.as_str() {
+                "todos" => "tasks",
+                "automation" => "flows",
+                "office" => "approvals",
+                id => id,
+            };
+            let front = soft_tile(icon, app_color(color), 32., cx);
+            line(
+                Some(front.into_any_element()),
+                &app.name,
+                [actions],
+                vec![],
+                cx,
+            )
+            .into_any_element()
         });
         let rows: Vec<_> = rows.collect();
         let title = [("count", rows.len().into())];
@@ -153,7 +184,7 @@ fn chosen(read: &PersonalGetOutput, cx: &mut Context<Board<Models>>) -> AnyEleme
     }));
     let (version, view) = (read.version, cx.entity());
     let choice = match read.allowed {
-        true => choice_button("model", &own, choices, move |model, window, cx| {
+        true => small_choice_button("model", &own, choices, move |model, window, cx| {
             let input = PersonalSetInput {
                 model: model.map(|(connection, model)| Model { connection, model }),
                 expected_version: Some(version),

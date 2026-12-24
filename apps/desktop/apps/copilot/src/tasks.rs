@@ -2,6 +2,7 @@
 //! working. The person stops it here, or lets it go on.
 
 use crate::drawn::capability_title;
+use crate::frame::front;
 use gpui::{
     AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
     div, prelude::*, px,
@@ -16,7 +17,7 @@ use ows_api::copilot::{
 use ows_ui::{
     Named, Route, When, Words,
     board::{Board, Body, Reading, Sheet, press, reading},
-    cards::{Tone, block, front, line, lines, note, state},
+    cards::{Tone, block, line, lines, note, state},
     open,
     parts::{column, empty, heading, quiet, row},
     people::{Face, agent as face_of},

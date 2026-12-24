@@ -17,6 +17,7 @@ use ows_ui::{
     cards::{Tone, block, note},
     parts::{column, field, heading, input, quiet, row},
     pick::choice_button,
+    pieces::{app_color, wash},
 };
 use serde_json::json;
 
@@ -135,14 +136,23 @@ impl Sheet for Profile {
             face: draft.face.clone(),
             ..agent.clone()
         };
-        let head = row().gap(px(20.)).child(face(&shown, "idle", 96.)).child(
-            column()
-                .flex_1()
-                .min_w_0()
-                .gap(px(4.))
-                .child(heading(whose(agent, cx)))
-                .child(quiet(cx.text("copilot.agent.intro"), cx)),
-        );
+        let paint = cx.paint();
+        let head = row()
+            .gap(px(20.))
+            .p(px(20.))
+            .bg(wash(app_color("copilot"), paint.card))
+            .border_1()
+            .border_color(paint.card_outline)
+            .rounded(px(8.))
+            .child(face(&shown, "idle", 88.))
+            .child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(4.))
+                    .child(heading(whose(agent, cx)))
+                    .child(quiet(cx.text("copilot.agent.intro"), cx)),
+            );
         let suspended = (agent.state == "suspended").then(|| {
             let text = cx.text("copilot.agent.suspended");
             note("warning", text, Tone::Bad, cx).into_any_element()
@@ -228,21 +238,28 @@ impl Sheet for Profile {
         let save = press_first("save-agent", "copilot.agent.save", cx)
             .disabled(board.busy || unnamed)
             .on_click(cx.listener(move |board, _, window, cx| save(board, version, window, cx)));
-        let about = block(cx.text("copilot.agent.title"), None, vec![], cx)
-            .child(field(
-                cx.text("copilot.agent.name"),
-                div()
-                    .relative()
-                    .max_w(px(360.))
-                    .child(input(&board.sheet.name, cx))
-                    .named("name"),
-                cx,
-            ))
-            .child(field(
-                cx.text("copilot.agent.persona"),
-                row().child(persona),
-                cx,
-            ));
+        // Two short answers stand side by side where there is room.
+        let about = block(cx.text("copilot.agent.title"), None, vec![], cx).child(
+            row()
+                .items_start()
+                .flex_wrap()
+                .gap(px(16.))
+                .child(
+                    div().flex_1().min_w(px(240.)).child(field(
+                        cx.text("copilot.agent.name"),
+                        div()
+                            .relative()
+                            .child(input(&board.sheet.name, cx))
+                            .named("name"),
+                        cx,
+                    )),
+                )
+                .child(div().flex_1().min_w(px(200.)).child(field(
+                    cx.text("copilot.agent.persona"),
+                    row().child(persona),
+                    cx,
+                ))),
+        );
         let looks = block(
             cx.text("copilot.agent.face"),
             Some(cx.text("copilot.agent.noUpload")),

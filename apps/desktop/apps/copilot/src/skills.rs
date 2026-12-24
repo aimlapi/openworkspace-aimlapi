@@ -1,6 +1,7 @@
 //! The person's skills: instructions written once, that Copilot, the agent and the flows follow. A new one is written,
 //! made from a template, drafted by the agent or read from a file, and is off until it is turned on.
 
+use crate::frame::front;
 use crate::skill_text::{self, Linked};
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
@@ -20,7 +21,7 @@ use ows_client::Api;
 use ows_ui::{
     Answer, Named, Route, Words, Workspace,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
-    cards::{Tone, block, front, line, lines, note, state},
+    cards::{Tone, block, line, lines, note, state},
     files,
     form::{Choice, Form},
     markdown::markdown,

@@ -7,6 +7,7 @@ use gpui::{
 use ows_ui::{
     Named, Route, Words, Workspace, open,
     parts::{count, side_row, symbol},
+    pieces::{app_color, soft_tile},
     workspace::Opened,
 };
 use std::collections::HashMap;
@@ -69,6 +70,11 @@ macro_rules! board_with {
     };
 }
 pub(crate) use {board, board_with};
+
+/// An icon at the front of a line, in the color of what the assistant does.
+pub fn front(icon: &str, cx: &App) -> AnyElement {
+    soft_tile(icon, app_color("copilot"), 32., cx).into_any_element()
+}
 
 /// Guests have no agent of their own.
 pub fn is_member(cx: &App) -> bool {

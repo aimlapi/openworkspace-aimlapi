@@ -2,6 +2,7 @@
 //! the person has looked at the plan and applies what they chose of it. `#/copilot/organize` is about My files,
 //! `?folder=<id>` about a folder, and `?file=<id>`, once or more, about files.
 
+use crate::frame::front;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
     Window, div, px,
@@ -19,7 +20,7 @@ use ows_client::Api;
 use ows_ui::{
     Named, Off, Route, Words,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
-    cards::{Tone, block, front, line, lines, note},
+    cards::{Tone, block, line, lines, note},
     markdown::markdown,
     parts::{Parts, column, quiet, row},
     texts::Given,

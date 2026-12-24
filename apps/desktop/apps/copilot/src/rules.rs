@@ -2,10 +2,10 @@
 //! flows whose approvals the agent gives for them.
 
 use gpui::{
-    AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, prelude::*,
-    px,
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, Role, SharedString, Styled,
+    Window, div, prelude::*, px,
 };
-use gpui_component::Disableable;
+use gpui_component::{Disableable, tooltip::Tooltip};
 use ows_api::{
     automation::{DecisionList, DecisionListInput},
     copilot::{
@@ -15,12 +15,12 @@ use ows_api::{
 };
 use ows_client::{Api, api::Answer};
 use ows_ui::{
-    Named, Route, Words,
+    Named, Paints, Route, Words,
     board::{Board, Body, Reading, Sheet, press, reading},
     cards::{block, lines},
     open,
     parts::{column, quiet, row, switch, symbol},
-    pick::choice_button,
+    pick::small_choice_button,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -91,15 +91,27 @@ pub fn rule<S: Sheet>(rule: &Policy, groups: &Groups, cx: &mut Context<Board<S>>
         let own = [("value", said(own, cx).to_string().into())];
         under.push(cx.text_with("copilot.rules.overridden", &own));
     }
-    // What cannot be chosen is told with its reason, once for all such values.
+    // What cannot be chosen is told with its reason, by the sign after the rule: it is the same for many of them.
     let refused = rule.choices.iter().filter(|choice| !choice.available);
-    under.extend(refused.map(|choice| {
+    let refused = refused.map(|choice| {
         let given = [
             ("value", said(&choice.value, cx).to_string().into()),
             ("reason", choice.reason.clone().unwrap_or_default().into()),
         ];
         cx.text_with("copilot.rules.notOffered", &given)
-    }));
+    });
+    let refused = refused.collect::<Vec<_>>().join("\n");
+    let refused = (!refused.is_empty()).then(|| {
+        let words = SharedString::from(refused);
+        let label = words.clone();
+        div()
+            .id("not-offered")
+            .role(Role::Image)
+            .aria_label(label)
+            .tooltip(move |window, cx| Tooltip::new(words.clone()).build(window, cx))
+            .text_color(cx.paint().on_surface_variant)
+            .child(symbol("info").size(px(16.)))
+    });
     let choice = match &rule.locked {
         Some(locked) => {
             let reason = [("reason", (&locked.reason).into())];
@@ -118,7 +130,7 @@ pub fn rule<S: Sheet>(rule: &Policy, groups: &Groups, cx: &mut Context<Board<S>>
             let own = rule.own.clone().unwrap_or(Value::Null);
             let (key, version) = (rule.key.clone(), rule.version);
             let board = cx.entity();
-            choice_button("rule", &own, choices.collect(), move |value, window, cx| {
+            small_choice_button("rule", &own, choices.collect(), move |value, window, cx| {
                 let input = PolicyUpdateInput {
                     key: key.clone(),
                     value,
@@ -136,13 +148,19 @@ pub fn rule<S: Sheet>(rule: &Policy, groups: &Groups, cx: &mut Context<Board<S>>
         .relative()
         .w_full()
         .gap(px(16.))
-        .py(px(10.))
+        .min_h(px(60.))
+        .py(px(8.))
         .child(
             column()
                 .flex_1()
                 .min_w_0()
                 .gap(px(2.))
-                .child(title)
+                .child(
+                    row()
+                        .gap(px(6.))
+                        .child(div().min_w_0().font_weight(FontWeight::MEDIUM).child(title))
+                        .children(refused),
+                )
                 .children(under.into_iter().map(|line| quiet(line, cx))),
         )
         .child(row().flex_none().max_w(px(300.)).child(choice))

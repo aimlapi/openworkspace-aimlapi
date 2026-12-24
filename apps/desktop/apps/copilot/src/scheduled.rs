@@ -1,6 +1,7 @@
 //! What the assistant does again and again: the actions the person planned, the brief before a meeting, and the daily
 //! report to a colleague.
 
+use crate::frame::front;
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, px,
 };
@@ -22,7 +23,7 @@ use ows_api::{
 use ows_ui::{
     Named, Route, When, Words,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
-    cards::{Tone, block, front, line, lines, note, state},
+    cards::{Tone, block, line, lines, note, state},
     form::{Choice, Form, Given, choices},
     open,
     parts::{Ask, column, confirm, quiet, row, switch, toast},

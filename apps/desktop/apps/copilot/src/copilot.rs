@@ -16,11 +16,11 @@ use crate::{
     who::Who,
 };
 use gpui::{
-    AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
+    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div, prelude::*, px, uniform_list,
 };
 use ows_ui::{
-    Loaded, Named, Page, Route, When, Words, inside, open, page,
+    Loaded, Named, Page, Route, When, Words, Workspace, inside, open, page,
     parts::{
         column, heading, main_head, row, side, side_head, side_row, side_row_button, side_section,
         symbol, waiting_rows,
@@ -85,8 +85,11 @@ pub const PLACES: [Part; 3] = [
     .by_address(),
 ];
 
-/// The search of the workspace, where the crate that draws it is there.
-fn search() -> Option<Part> {
+/// The search of the workspace, where the module that has it is on and the crate that draws it is there.
+fn search(cx: &App) -> Option<Part> {
+    if !Workspace::of(cx).has("knowledge") {
+        return None;
+    }
     let page = inside::page("copilot", "search")?;
     Some(Part::new("search", "search", "copilot.search.title", page))
 }
@@ -124,7 +127,7 @@ impl Copilot {
         let who = Who::here(cx);
         let welcome = cx.new(|cx| Welcome::new(&talk, cx));
         talk.update(cx, |talk, _| talk.welcome = Some(welcome.into()));
-        let parts = search().into_iter().chain(PARTS).chain(PLACES);
+        let parts = search(cx).into_iter().chain(PARTS).chain(PLACES);
         Self {
             _observed: [
                 cx.observe(&past, |_, _, cx| cx.notify()),
@@ -290,6 +293,9 @@ impl Page for Copilot {
         }
         self.talks = !self.frame.go(route, window, cx);
         if self.talks {
+            // Without a search its address begins a conversation.
+            let new = Route::of(["copilot"]).with("new", "1");
+            let route = if part == "search" { &new } else { route };
             self.talk
                 .update(cx, |talk, cx| talk.converse(route, window, cx));
         }

@@ -9,12 +9,12 @@ use ows_api::copilot::{
 };
 use ows_client::Api;
 use ows_ui::{
-    Route, Words,
+    Paints, Route, Words,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
     cards::{Tone, block, lines, note},
     files,
     form::{Choice, Form, choices},
-    parts::{Ask, column, quiet, toast, toast_note},
+    parts::{Ask, quiet, row, toast, toast_note},
 };
 
 const STYLES: [&str; 5] = ["balanced", "concise", "detailed", "friendly", "formal"];
@@ -84,17 +84,21 @@ impl Sheet for Instructions {
                 }
                 None => cx.text(&format!("copilot.profile.source.{}", item.source)),
             };
-            let words = column()
-                .gap(px(2.))
-                .child(div().whitespace_normal().child(value))
-                .child(quiet(source, cx));
             Some(
-                column()
+                row()
                     .w_full()
-                    .py(px(10.))
-                    .gap(px(2.))
-                    .child(quiet(cx.text(&format!("copilot.profile.{id}")), cx))
-                    .child(words)
+                    .items_start()
+                    .py(px(12.))
+                    .gap(px(16.))
+                    .child(
+                        div()
+                            .w(px(160.))
+                            .flex_none()
+                            .text_color(cx.paint().on_surface_variant)
+                            .child(cx.text(&format!("copilot.profile.{id}"))),
+                    )
+                    .child(div().flex_1().min_w_0().whitespace_normal().child(value))
+                    .child(quiet(source, cx).flex_none().pt(px(1.)))
                     .into_any_element(),
             )
         });

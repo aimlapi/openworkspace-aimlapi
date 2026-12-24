@@ -1,6 +1,7 @@
 //! What can be made at once of the projects a notice names: a table to follow them up with, and slides for the talk about
 //! them. The person sees every row and slide first; nothing is written before they keep it.
 
+use crate::frame::front;
 use crate::notices::Notices;
 use gpui::{
     AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
@@ -11,7 +12,7 @@ use ows_api::copilot::agent_conversation_get::{AgendaItem, Project};
 use ows_ui::{
     Calls, Named, Paints, Route, When, Words,
     board::press,
-    cards::{front, line, lines},
+    cards::{line, lines},
     open,
     parts::{Ask, column, heading, quiet, row, toast_problem},
 };

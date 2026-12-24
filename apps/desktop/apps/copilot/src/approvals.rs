@@ -5,6 +5,7 @@ use crate::{
     change::{facts, summary, title},
     change_details::{Details, Evidence},
     drawn::capability_title,
+    frame::front,
 };
 use gpui::{
     AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, Window,
@@ -25,8 +26,8 @@ use ows_api::{
 use ows_client::{Api, api::Answer};
 use ows_ui::{
     Named, Route, When, Words,
-    board::{Board, Body, Reading, Sheet, press, reading},
-    cards::{Tone, block, front, line, lines, note, state},
+    board::{Board, Body, Reading, Sheet, press, press_first, reading},
+    cards::{Tone, block, line, lines, note, state},
     open, open_link,
     parts::{column, empty, quiet, row, toast},
 };
@@ -344,7 +345,7 @@ fn proposal(
         .disabled(board.busy)
         .on_click(cx.listener(says(&request.id, change.as_deref(), false)))
         .named(format!("decline {}", request.id));
-    let approve = press("approve", &format!("copilot.work.{accept}"), cx)
+    let approve = press_first("approve", &format!("copilot.work.{accept}"), cx)
         .disabled(board.busy)
         .on_click(cx.listener(says(&request.id, change.as_deref(), true)))
         .named(format!("approve {}", request.id));
@@ -378,8 +379,8 @@ fn proposal(
                 .pl(px(44.))
                 .pb(px(8.))
                 .gap(px(8.))
-                .child(decline)
                 .child(approve)
+                .child(decline)
                 .child(open)
                 .children(evidence)
                 .children(why),
@@ -433,7 +434,7 @@ fn card(
     let look = look.named(format!("look {}", change.id));
     let of = change.id.clone();
     let confirm = (!gate).then(|| {
-        press("confirm-change", "copilot.pending.confirm", cx)
+        press_first("confirm-change", "copilot.pending.confirm", cx)
             .disabled(board.busy)
             .on_click(cx.listener(move |board, _, window, cx| {
                 let id = of.clone();
@@ -465,18 +466,29 @@ fn card(
             discard(board, of.clone(), window, cx);
         }))
         .named(format!("discard {}", change.id));
-    column()
-        .relative()
-        .w_full()
-        .gap(px(6.))
-        .py(px(10.))
-        .child(badges(change, cx))
+    let icon = match change.worktree_id {
+        Some(_) => "edit_note",
+        None => "approval",
+    };
+    let words = column()
+        .flex_1()
+        .min_w_0()
+        .gap(px(4.))
         .child(
-            div()
-                .font_weight(gpui::FontWeight::MEDIUM)
-                .child(title.clone()),
+            row()
+                .flex_wrap()
+                .gap_x(px(12.))
+                .gap_y(px(4.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(160.))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .child(title.clone()),
+                )
+                .child(badges(change, cx).flex_none()),
         )
-        .children(label.map(|label| quiet(label, cx)))
+        .children(label.map(|label| div().text_size(px(13.)).child(label)))
         .children(facts)
         .children(gate.then(|| {
             let gate = cx.text("copilot.pending.detailsRequired");
@@ -485,12 +497,21 @@ fn card(
         .child(
             row()
                 .flex_wrap()
+                .pt(px(4.))
                 .gap(px(8.))
-                .child(discard)
                 .children(confirm)
+                .child(discard)
                 .child(look)
                 .child(later),
-        )
+        );
+    row()
+        .relative()
+        .w_full()
+        .items_start()
+        .gap(px(12.))
+        .py(px(12.))
+        .child(front(icon, cx))
+        .child(words)
         .named(format!("change {title}"))
         .into_any_element()
 }
