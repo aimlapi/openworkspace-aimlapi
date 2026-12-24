@@ -152,6 +152,8 @@ pub struct Live {
     asking: bool,
     unasked: Vec<String>,
     ear: Option<Ear>,
+    /// How often the microphone was opened: what an earlier one still tells is not taken for what is said now.
+    ears: usize,
     muted: bool,
     words: SharedString,
     /// What was understood but not asked: the person looks at it first. The number tells one from the next.
@@ -180,6 +182,7 @@ impl Live {
             asking: false,
             unasked: vec![],
             ear: None,
+            ears: 0,
             muted: false,
             words: SharedString::default(),
             draft: None,
@@ -401,6 +404,8 @@ impl Live {
             let _ = heard.unbounded_send(Came::Heard(what));
         }));
         self.ear = Some(Ear::default());
+        self.ears += 1;
+        let ear = self.ears;
         self.listens = cx.spawn(async move |this, cx| {
             let opened = opens.await.unwrap_or(Err(Mute::Missing));
             let there = this.update(cx, |this, cx| this.opened(opened, tell, cx));
@@ -408,14 +413,16 @@ impl Live {
                 return;
             }
             while let Some(what) = came.next().await {
-                let there = this.update(cx, |this, cx| {
+                let listens = this.update(cx, |this, cx| {
                     match what {
                         Came::Heard(heard) => this.hear(heard, cx),
                         Came::Told(told) => this.told(told, cx),
                     }
                     cx.notify();
+                    this.ear.is_some() && this.ears == ear
                 });
-                if there.is_err() {
+                // A task that ends from within itself would go on with what waits already.
+                if !listens.unwrap_or_default() {
                     return;
                 }
             }
