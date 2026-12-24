@@ -85,6 +85,7 @@
   "meet.agent.speaking": "正在发言",
   "meet.agent.start": "让{name}聆听我的麦克风",
   "meet.agent.starting": "正在将你的麦克风连接到助手…",
+  "meet.agent.transcribing": "正在转写",
   "meet.agent.stop": "停止{name}聆听",
   "meet.agent.stopNow": "停止聆听",
   "meet.agent.thinking": "正在思考",

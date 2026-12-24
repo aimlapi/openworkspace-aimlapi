@@ -85,6 +85,7 @@
   "meet.agent.speaking": "Speaking",
   "meet.agent.start": "Let {name} listen to my microphone",
   "meet.agent.starting": "Connecting your microphone to your agent…",
+  "meet.agent.transcribing": "Transcribing",
   "meet.agent.stop": "Stop {name} listening",
   "meet.agent.stopNow": "Stop listening",
   "meet.agent.thinking": "Thinking",

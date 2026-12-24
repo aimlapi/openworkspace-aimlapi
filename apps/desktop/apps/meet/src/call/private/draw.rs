@@ -51,7 +51,7 @@ impl Private {
             return cx.text_with("meet.agent.awaiting", &name);
         }
         match self.phase {
-            Phase::Transcribing => cx.text("workspace.voice.transcribing"),
+            Phase::Transcribing => cx.text("meet.agent.transcribing"),
             Phase::Listening => cx.text_with("meet.agent.listening", &name),
             Phase::Off | Phase::Starting => cx.text("meet.agent.starting"),
         }
@@ -262,7 +262,7 @@ impl CallView {
             link("private-flow", "meet.agent.previewFlow", route)
         });
         let retry = asked.failed.then(|| {
-            let press = Button::new("private-retry").label(cx.text("workspace.tryAgain"));
+            let press = Button::new("private-retry").label(cx.text("ui.retry"));
             let press = press.on_click(cx.listener(|view, _, _, cx| {
                 if let Some(private) = &view.private {
                     private.update(cx, Private::verify);
