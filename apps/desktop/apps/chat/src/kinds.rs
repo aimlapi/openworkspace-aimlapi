@@ -203,7 +203,7 @@ fn said_of(id: &str, name: &str, words: String, cx: &App) -> Div {
         .items_start()
         .gap(px(6.))
         .children(face)
-        .child(words.min_w_0().line_clamp(2))
+        .child(words.min_w_0().line_clamp(2).text_ellipsis())
 }
 
 /// A meeting: when it is and what it is about, or, where only its address was sent, an invitation to it.

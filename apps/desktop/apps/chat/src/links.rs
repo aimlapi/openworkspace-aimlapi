@@ -336,7 +336,7 @@ fn preview(
     let about = page
         .description
         .clone()
-        .map(|about| quiet(about, cx).line_clamp(2));
+        .map(|about| quiet(about, cx).line_clamp(2).text_ellipsis());
     column()
         .id(SharedString::from(format!("page {}", page.url)))
         .group("page")

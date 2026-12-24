@@ -190,6 +190,7 @@ impl Draft {
             let options: Vec<_> = options.collect();
             let more = (question.options.len() < CHOICES).then(|| {
                 quiet_action(format!("more {at}"), cx.text("chat.poll.addOption"), cx)
+                    .ml(px(-10.))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let option = cx.new(|cx| InputState::new(window, cx));
                         option.update(cx, |option, cx| option.focus(window, cx));
@@ -247,6 +248,7 @@ impl Render for Draft {
             .collect();
         let more = (self.questions.len() < QUESTIONS).then(|| {
             quiet_action("add-question", cx.text("chat.survey.addQuestion"), cx)
+                .ml(px(-10.))
                 .on_click(cx.listener(|this, _, window, cx| {
                     let question = Self::question(false, window, cx);
                     this.questions.push(question);

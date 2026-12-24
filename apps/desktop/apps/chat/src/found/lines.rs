@@ -187,7 +187,7 @@ impl Found {
                     .flex_1()
                     .min_w_0()
                     .child(who)
-                    .child(div().line_clamp(2).child(words.clone()))
+                    .child(div().line_clamp(2).text_ellipsis().child(words.clone()))
                     .children(matched)
                     .children(replies),
             )

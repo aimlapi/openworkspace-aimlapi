@@ -160,7 +160,7 @@ impl Panel {
                                 .truncate()
                                 .child(pin.sender.name.clone()),
                         )
-                        .child(div().line_clamp(3).child(words.clone()))
+                        .child(div().line_clamp(3).text_ellipsis().child(words.clone()))
                         .children(pin.note.clone().map(|note| quiet(note, cx)))
                         .child(quiet(at, cx)),
                 )

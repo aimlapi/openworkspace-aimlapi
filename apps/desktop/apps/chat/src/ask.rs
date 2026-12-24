@@ -192,7 +192,7 @@ impl Question {
                     source
                         .text
                         .clone()
-                        .map(|text| quiet(text, cx).line_clamp(3)),
+                        .map(|text| quiet(text, cx).line_clamp(3).text_ellipsis()),
                 ),
             )
             .on_click(move |_, window, cx| {

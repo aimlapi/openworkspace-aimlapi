@@ -374,7 +374,7 @@ fn quote(post: &Post, cx: &App) -> Option<Div> {
                 .child("\u{201c}"),
         )
         .children(sender.map(|name| div().font_weight(FontWeight::BOLD).child(name)))
-        .child(div().line_clamp(3).child(words))
+        .child(div().line_clamp(3).text_ellipsis().child(words))
         .when_some(place, |quote, place| {
             quote
                 .rounded(px(8.))
