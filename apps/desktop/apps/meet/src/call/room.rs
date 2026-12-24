@@ -8,7 +8,7 @@ pub mod translated;
 
 use self::{interpreted::Interpreter, seat::Seat};
 use super::joining::{self, At, Joined, Way};
-use futures_channel::mpsc::unbounded;
+use futures_channel::{mpsc::unbounded, oneshot};
 use futures_util::StreamExt;
 use gpui::{Context, SharedString, Subscription, Task};
 use ows_api::{
@@ -719,6 +719,18 @@ impl Room {
         cx.call::<CallLeave>(CallLeaveInput { call, endpoint }, |_, _, _| {});
         self.finish(Ending::Left);
         cx.notify();
+    }
+
+    /// Leaves because the client ends. The answer is not looked at.
+    pub(super) fn quit(&mut self, cx: &mut Context<Self>) -> Option<oneshot::Receiver<()>> {
+        let joined = self.joined.take().filter(|_| self.goes_on())?;
+        self.finish(Ending::Left);
+        let api = ows_ui::Workspace::of(cx).api.clone();
+        let (call, endpoint) = (joined.call.id, joined.endpoint);
+        let input = CallLeaveInput { call, endpoint };
+        Some(ows_ui::work::aside(move || {
+            let _ = api.call::<CallLeave>(&input);
+        }))
     }
 
     /// Back to where the call was entered from, after it ended for this person.

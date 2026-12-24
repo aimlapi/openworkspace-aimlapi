@@ -65,7 +65,10 @@ impl Desk {
         if let Some(kept) = cx.try_global::<Kept>() {
             return kept.0.clone();
         }
-        let desk = cx.new(|_| Self::default());
+        let desk = cx.new(|cx| {
+            cx.on_app_quit(Self::quit).detach();
+            Self::default()
+        });
         cx.set_global(Kept(desk.clone()));
         desk
     }
@@ -78,6 +81,18 @@ impl Desk {
         if self.shown != shown {
             self.shown = shown;
             cx.notify();
+        }
+    }
+
+    /// The client ends: the call is left as by hand, so that the others see it at once. There is a moment for it, and
+    /// nobody to tell how it went.
+    fn quit(&mut self, cx: &mut Context<Self>) -> impl Future<Output = ()> + use<> {
+        let room = self.room.take();
+        let left = room.and_then(|room| room.update(cx, |room, cx| room.quit(cx)));
+        async move {
+            if let Some(left) = left {
+                let _ = left.await;
+            }
         }
     }
 
@@ -185,11 +200,7 @@ pub fn go(at: At, answers: bool, window: &mut Window, cx: &mut App) {
     enter(at, answers, cx);
 }
 
-fn leave_first(
-    then: impl Fn(&mut Window, &mut App) + 'static,
-    window: &mut Window,
-    cx: &mut App,
-) {
+fn leave_first(then: impl Fn(&mut Window, &mut App) + 'static, window: &mut Window, cx: &mut App) {
     let (title, lead) = (cx.text("meet.other.title"), cx.text("meet.other.lead"));
     let action = cx.text("meet.other.leave");
     confirm(title, lead, action, false, then, window, cx);

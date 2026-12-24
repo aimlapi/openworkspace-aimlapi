@@ -100,7 +100,10 @@ impl Phone {
         if let Some(kept) = cx.try_global::<Kept>() {
             return kept.0.clone();
         }
-        let phone = cx.new(|_| Self::new());
+        let phone = cx.new(|cx| {
+            cx.on_app_quit(Self::quit).detach();
+            Self::new()
+        });
         cx.set_global(Kept(phone.clone()));
         phone
     }
@@ -121,6 +124,22 @@ impl Phone {
             turn: 0,
             timer: Task::ready(()),
             _followed: None,
+        }
+    }
+
+    /// The client ends, and the call with it: the other end does not listen to silence until the server notices.
+    fn quit(&mut self, cx: &mut Context<Self>) -> impl Future<Output = ()> + use<> {
+        let ended = self.talk.take().map(|talk| {
+            let (api, device) = (Workspace::of(cx).api.clone(), self.device.clone());
+            let call = talk.id.clone();
+            work::aside(move || {
+                let _ = control(&api, &device, &call, "end", None);
+            })
+        });
+        async move {
+            if let Some(ended) = ended {
+                let _ = ended.await;
+            }
         }
     }
 
