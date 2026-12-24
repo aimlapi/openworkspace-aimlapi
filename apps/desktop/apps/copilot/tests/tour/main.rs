@@ -1,6 +1,7 @@
 //! The assistant, walked through as a person: `OWS_TOUR=… OWS_TOUR_COOKIE=… OWS_TOUR_MODEL=… cargo test -p ows-copilot
 //! --test tour -- --ignored`.
 
+mod beside;
 mod decides;
 mod own;
 mod own_model;

@@ -67,3 +67,4 @@ web
 psychology-fill
 arrow_upward
 arrow_downward
+create_new_folder

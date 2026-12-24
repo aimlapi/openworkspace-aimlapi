@@ -6,7 +6,7 @@ use gpui::{
     prelude::*, px,
 };
 use ows_ui::{
-    Named, Route, Words,
+    Named, Route, Words, Workspace,
     board::{Board, Body, Reading, Sheet},
     cards::{Tone, front, line, lines, state},
     open,
@@ -14,13 +14,16 @@ use ows_ui::{
 };
 
 /// Each with its icon and what says what it is for.
-const TOOLS: [(&str, &str, &str); 7] = [
+const TOOLS: [(&str, &str, &str); 10] = [
     ("notebooks", "menu_book", "copilot.notebooks.empty"),
     ("gems", "psychology", "copilot.bp29.gems.subtitle"),
     ("research", "description", "copilot.bp29.research.subtitle"),
     ("briefing", "schedule", "copilot.bp29.briefing.subtitle"),
     ("images", "image", "copilot.bp29.images.subtitle"),
     ("decks", "slideshow", "copilot.bp29.decks.subtitle"),
+    ("pdf", "picture_as_pdf", "copilot.pdf.lead"),
+    ("organize", "drive_file_move", "copilot.organize.lead"),
+    ("mailbox", "mail", "copilot.mailbox.lead"),
     ("setup", "settings", "copilot.setup.help.intro"),
 ];
 
@@ -38,6 +41,7 @@ impl Sheet for Tools {
 
     fn draw(_: &Board<Self>, _: &(), _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
         let is_offered = |name: &str| match name {
+            "mailbox" => Workspace::of(cx).has("mail"),
             "setup" => administers(cx),
             _ => true,
         };
@@ -45,6 +49,9 @@ impl Sheet for Tools {
         let rows = tools.map(|&(name, icon, lead)| {
             let title = match name {
                 "notebooks" => cx.text("copilot.notebooks.title"),
+                "pdf" => cx.text("copilot.drivePdf.askTitle"),
+                "organize" => cx.text("copilot.driveOrganize.title"),
+                "mailbox" => cx.text("copilot.mail.history"),
                 "setup" => cx.text("copilot.setup.help.open"),
                 name => cx.text(&format!("copilot.bp29.mode.{name}")),
             };

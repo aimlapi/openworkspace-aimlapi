@@ -7,8 +7,11 @@ use crate::{
     frame::{Frame, Part, board, board_with, is_member},
     gems::Gems,
     images::Images,
+    mailbox::Mailbox,
     mode::Mode,
     notebooks::Notebooks,
+    organize::Organize,
+    pdf::Pdf,
     research::Research,
     scheduled::Scheduled,
     search::Search,
@@ -88,6 +91,27 @@ const PARTS: &[Part] = &[
         "slideshow",
         "copilot.bp29.mode.decks",
         board_with!(Decks::new),
+    )
+    .by_address(),
+    Part::new(
+        "pdf",
+        "picture_as_pdf",
+        "copilot.drivePdf.askTitle",
+        board_with!(Pdf::new),
+    )
+    .by_address(),
+    Part::new(
+        "organize",
+        "drive_file_move",
+        "copilot.driveOrganize.title",
+        board_with!(Organize::new),
+    )
+    .by_address(),
+    Part::new(
+        "mailbox",
+        "mail",
+        "copilot.mail.history",
+        board_with!(Mailbox::new),
     )
     .by_address(),
     Part::new("setup", "settings", "copilot.setup.help.open", page!(SetUp)).by_address(),

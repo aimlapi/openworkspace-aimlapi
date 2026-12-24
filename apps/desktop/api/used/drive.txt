@@ -16,6 +16,8 @@ drive.admin.file.search
 drive.admin.file.transfer
 drive.admin.owner.transfer
 drive.admin.setting.change
+drive.ai.organize.apply
+drive.ai.organize.preview
 drive.approval.cancel
 drive.approval.decide
 drive.approval.request
@@ -53,6 +55,8 @@ drive.label.definition.archive
 drive.label.definition.create
 drive.label.definition.list
 drive.label.definition.update
+drive.pdf.ask
+drive.pdf.spoken
 drive.policy.approvals.get
 drive.policy.creation.get
 drive.policy.shareddrive.get
