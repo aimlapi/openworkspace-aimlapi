@@ -228,6 +228,7 @@ impl People {
                     this.take_typed(window, cx);
                 }
                 this.look(cx);
+                cx.notify();
             }
             InputEvent::Focus => this.look(cx),
             InputEvent::Blur => {
@@ -311,6 +312,16 @@ impl People {
     }
     pub fn chosen(&self) -> &[Someone] {
         &self.chosen
+    }
+    /// Says something else while it is empty, where what may be typed in it changes.
+    pub fn say(&self, placeholder: SharedString, window: &mut Window, cx: &mut Context<Self>) {
+        self.input.update(cx, |input, cx| {
+            input.set_placeholder(placeholder, window, cx);
+        });
+    }
+    /// What is typed and stands for nobody yet.
+    pub fn typed(&self, cx: &App) -> String {
+        self.input.read(cx).value().to_string()
     }
     pub fn ids(&self) -> Vec<String> {
         self.chosen.iter().map(|one| one.id.clone()).collect()

@@ -29,6 +29,7 @@ pub mod records;
 pub mod report;
 pub mod route;
 pub mod setup;
+pub mod telephone;
 pub mod texts;
 #[cfg(feature = "testing")]
 pub mod tour;
