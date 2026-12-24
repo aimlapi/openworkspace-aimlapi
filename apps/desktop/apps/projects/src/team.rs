@@ -12,11 +12,7 @@ use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, WindowExt,
-    button::ButtonVariants,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants, input::TextareaState};
 use joining::{begin, join};
 use ows_api::{
     Value,
@@ -445,7 +441,7 @@ impl Render for Member {
         });
         let duty = div()
             .relative()
-            .child(Textarea::new(&self.duty).off(self.busy, cx))
+            .child(ows_ui::parts::area(&self.duty, cx).off(self.busy, cx))
             .named("person-duty");
         column()
             .gap(px(16.))

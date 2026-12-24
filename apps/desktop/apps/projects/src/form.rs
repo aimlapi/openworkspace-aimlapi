@@ -11,7 +11,7 @@ use gpui_component::{
     Disableable, WindowExt,
     checkbox::Checkbox,
     date_picker::{DatePickerEvent, DatePickerState},
-    input::{InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, TextareaState},
 };
 use jiff::civil::Time;
 use ows_api::{
@@ -436,7 +436,7 @@ pub fn long(
 ) -> impl IntoElement {
     div()
         .relative()
-        .child(Textarea::new(lines).off(busy, cx))
+        .child(ows_ui::parts::area(lines, cx).off(busy, cx))
         .named(name)
 }
 

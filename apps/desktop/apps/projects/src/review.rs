@@ -4,11 +4,7 @@ use gpui::{
     App, AppContext, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, WindowExt,
-    button::ButtonVariants,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants, input::TextareaState};
 use ows_api::projects::{
     self as api, project_report_generate::Report, project_report_list::Report as Report2,
 };
@@ -212,7 +208,7 @@ impl Render for Review {
             };
             let notes = div()
                 .relative()
-                .child(Textarea::new(&self.notes).off(self.busy, cx))
+                .child(ows_ui::parts::area(&self.notes, cx).off(self.busy, cx))
                 .named("review-notes");
             let refused = self.made.as_ref().is_some_and(fell_back);
             let label = if self.busy {

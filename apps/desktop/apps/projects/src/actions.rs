@@ -1,10 +1,7 @@
 //! What ends a project or begins it again: archiving with a note, opening it anew, and deleting it for good.
 
 use gpui::{App, AppContext, Entity, IntoElement, Window, div, prelude::*, px};
-use gpui_component::{
-    WindowExt,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{WindowExt, input::TextareaState};
 use ows_api::projects as api;
 use ows_ui::{
     Named, Paints, Route, Words, open,
@@ -58,7 +55,7 @@ pub fn archive(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
                 });
                 let words = div()
                     .relative()
-                    .child(Textarea::new(&shown))
+                    .child(ows_ui::parts::area(&shown, cx))
                     .named("archive-note");
                 column()
                     .gap(px(16.))
