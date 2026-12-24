@@ -238,7 +238,7 @@ impl TextChat {
                 .max_w(px(560.))
                 .px(px(14.))
                 .py(px(8.))
-                .rounded(px(16.))
+                .rounded(px(12.))
                 .bg(paint.primary_container)
                 .text_color(paint.on_primary_container)
                 .child(SharedString::from(&turn.prompt)),

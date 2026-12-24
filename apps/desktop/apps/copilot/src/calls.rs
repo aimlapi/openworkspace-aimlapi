@@ -440,7 +440,7 @@ impl Render for Ringing {
             .w(px(360.))
             .p(px(16.))
             .gap(px(12.))
-            .rounded(px(16.))
+            .rounded(px(12.))
             .shadow_xl()
             .occlude()
             .bg(paint.surface_container_high)
