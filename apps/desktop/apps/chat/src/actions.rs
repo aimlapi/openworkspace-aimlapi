@@ -39,6 +39,7 @@ enum Act {
     Pin,
     Inbox,
     Task,
+    Evidence,
     Link,
     Copy,
     Translate,
@@ -196,6 +197,14 @@ impl Timeline {
         }
         if status.has_tasks == Some(true) {
             keep.push(offer(Act::Task, "act task", "task_alt", "chat.addToTasks"));
+        }
+        if self.is_evidence(post, cx) {
+            keep.push(offer(
+                Act::Evidence,
+                "act evidence",
+                "bookmark",
+                "chat.useAsEvidence",
+            ));
         }
         keep.push(offer(Act::Link, "act link", "link", "chat.copyLink"));
         let said = !post.text.trim().is_empty() && post.voice.is_none();
@@ -500,6 +509,7 @@ impl Timeline {
                 };
                 self.done::<chat::MessageToTask>(input, "chat.addedToTasks", window, cx);
             }
+            Act::Evidence => self.add_to_project(id, window, cx),
             Act::Link => {
                 let place = RoomPlace::of(&conversation).thread(self.thread.as_deref());
                 let address = Workspace::of(cx).api.address().to_string();

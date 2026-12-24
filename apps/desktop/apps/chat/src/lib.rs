@@ -15,6 +15,7 @@ mod composer;
 mod draft;
 mod drive;
 mod emoji;
+mod evidence;
 mod faces;
 mod feeds;
 mod form;

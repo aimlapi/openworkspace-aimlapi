@@ -10,6 +10,7 @@ use gpui_component::{
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerState},
     input::{Input, InputState, Textarea, TextareaState},
+    scroll::ScrollableElement,
 };
 use jiff::civil::Date;
 use ows_api::Capability;
@@ -37,6 +38,7 @@ enum Kind {
     /// Several of a few: each with its id, its name, whether it stays, and whether it is chosen.
     Checks(Vec<Check>),
     Note,
+    Quote,
 }
 struct Check {
     id: String,
@@ -170,6 +172,10 @@ impl Form {
     }
     pub fn note(self, words: SharedString) -> Self {
         self.with("note", words, Kind::Note)
+    }
+    /// What someone said, in full.
+    pub fn quote(self, words: SharedString) -> Self {
+        self.with("quote", words, Kind::Quote)
     }
     /// The last piece is there only while this holds.
     pub fn only_if(mut self, shown: impl Fn(&Self, &App) -> bool + 'static) -> Self {
@@ -402,6 +408,15 @@ impl Form {
             Kind::Note => {
                 let words = quiet(label, cx).relative();
                 words.named(name).into_any_element()
+            }
+            Kind::Quote => {
+                let words = div().max_h(px(160.)).overflow_y_scrollbar().child(label);
+                let quote = div()
+                    .relative()
+                    .pl(px(12.))
+                    .border_l_2()
+                    .border_color(cx.paint().outline_variant);
+                quote.child(words).named(name).into_any_element()
             }
         }
     }
