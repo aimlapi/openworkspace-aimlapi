@@ -27,11 +27,10 @@ fn kept(look: &str, language: Language, mark: &str) {
     tour.right_click("message The map of the campus");
     tour.wait("act forward");
     tour.click("act forward");
-    let found = format!("found {}", sample.name);
+    // Enter right after the name takes the one it names, and not the first of those who were offered before.
     tour.pass(Duration::from_millis(500));
     tour.write(&sample.name);
-    tour.wait(&found);
-    tour.click(&found);
+    tour.keys("enter");
     tour.wait(&format!("to {}", sample.name));
     tour.click("forward-note");
     tour.write("For Sunday");
@@ -54,13 +53,12 @@ fn kept(look: &str, language: Language, mark: &str) {
     let link = "pin https://example.invalid/packing-list";
     tour.wait(link);
     tour.wait("resource https://example.invalid/packing-list");
-    // So does a file of Drive, which is asked for by its name.
+    // So does a file of Drive, which is asked for by its name and Enter.
     tour.click("board-drive");
     tour.wait("drive-search");
+    tour.pass(Duration::from_millis(500));
     tour.write(&plan);
-    tour.wait(&format!("drive {plan}"));
-    tour.pass(Duration::from_millis(400));
-    tour.click(&format!("drive {plan}"));
+    tour.keys("enter");
     tour.wait("access");
     tour.click("confirm");
     tour.wait(&format!("resource {plan}"));

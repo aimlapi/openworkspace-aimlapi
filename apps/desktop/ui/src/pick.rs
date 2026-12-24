@@ -18,7 +18,7 @@ use gpui_component::{
     Disableable, Sizable,
     calendar::Date as Picked,
     date_picker::{DatePicker, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{Enter, Escape, Input, InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
 };
 use jiff::civil::{Date, Time};
@@ -26,7 +26,7 @@ use ows_api::contacts::{
     AddressbookResolve, AddressbookResolveInput, AddressbookSearch, AddressbookSearchInput,
     addressbook_search::Result as Found,
 };
-use std::{collections::HashMap, rc::Rc, time::Duration};
+use std::{collections::HashMap, mem, rc::Rc, time::Duration};
 
 /// The list under a field is there only while the field has the focus: whatever dialog is open is its own, and it
 /// stands over that one.
@@ -254,6 +254,10 @@ pub struct People {
     at: usize,
     open: bool,
     turn: usize,
+    /// The turn whose answer is shown. Until the next one is there, the list says who was found for something else.
+    answered: usize,
+    /// Whether Enter was pressed before the answer was there.
+    enters: bool,
     kinds: Vec<String>,
     sources: Vec<String>,
     /// The addresses behind the labels that were found.
@@ -290,10 +294,10 @@ impl People {
                 if this.addresses && this.input.read(cx).value().contains([',', ';']) {
                     this.take_typed(window, cx);
                 }
-                this.look(cx);
+                this.look(window, cx);
                 cx.notify();
             }
-            InputEvent::Focus => this.look(cx),
+            InputEvent::Focus => this.look(window, cx),
             InputEvent::Blur => {
                 // A click on someone found takes the focus first.
                 cx.spawn(async move |this, cx| {
@@ -316,6 +320,8 @@ impl People {
             at: 0,
             open: false,
             turn: 0,
+            answered: 0,
+            enters: false,
             kinds: vec!["person".into()],
             sources: vec!["directory".into()],
             behind: HashMap::new(),
@@ -463,8 +469,9 @@ impl People {
         cx.notify();
     }
 
-    fn look(&mut self, cx: &mut Context<Self>) {
+    fn look(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.turn += 1;
+        self.enters = false;
         let turn = self.turn;
         let query = self.input.read(cx).value().trim().to_owned();
         // Another one would take the place of who is chosen, so nobody is offered unasked: the list would lie over what
@@ -483,18 +490,18 @@ impl People {
             ..Default::default()
         };
         self.open = true;
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             cx.background_executor()
                 .timer(Duration::from_millis(120))
                 .await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 if this.turn != turn {
                     return;
                 }
-                cx.call::<AddressbookSearch>(input, move |this, answer, cx| {
-                    if let Ok(answer) = answer
-                        && this.turn == turn
-                    {
+                cx.call_in::<AddressbookSearch>(window, input, move |this, answer, window, cx| {
+                    if this.turn == turn {
+                        this.answered = turn;
+                        let answer = answer.unwrap_or_default();
                         let known = |one: &Someone| {
                             (this.members_only && one.guest)
                                 || this.without.contains(&one.id)
@@ -525,6 +532,9 @@ impl People {
                         }
                         this.found = found;
                         this.at = 0;
+                        if mem::take(&mut this.enters) {
+                            this.enter(window, cx);
+                        }
                         cx.notify();
                     }
                 });
@@ -534,12 +544,37 @@ impl People {
     }
 
     fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(one) = self.found.get(self.at).cloned().filter(|_| self.open) {
+        // Whoever types a name and presses Enter at once means the one who is found for it, and not the first of those
+        // who still stand there. Who was gone to with the arrows is meant as they stand.
+        let late = self.open && self.answered != self.turn && self.at == 0;
+        if let Some(one) = self.found.get(self.at).cloned()
+            && self.open
+            && !late
+        {
             return self.choose(one, window, cx);
         }
         let typed = self.input.read(cx).value().trim().to_owned();
         if self.addresses && is_address(&typed) {
             self.choose(typed_address(bare(&typed)), window, cx);
+        } else {
+            self.enters = late;
+        }
+    }
+
+    /// Enter and Escape are the list's while there is something to choose or to finish, and only then those of the form
+    /// around the field, which would be sent without who was meant, or go with all that was filled in.
+    fn on_enter(&mut self, _: &Enter, _: &mut Window, cx: &mut Context<Self>) {
+        let offers = self.open && !self.found.is_empty();
+        if !offers && self.input.read(cx).value().trim().is_empty() {
+            cx.propagate();
+        }
+    }
+    fn on_escape(&mut self, _: &Escape, _: &mut Window, cx: &mut Context<Self>) {
+        if self.open && !self.found.is_empty() {
+            self.open = false;
+            cx.notify();
+        } else {
+            cx.propagate();
         }
     }
 
@@ -676,15 +711,12 @@ impl Render for People {
         column()
             .w_full()
             .gap(px(6.))
+            .on_action(cx.listener(Self::on_enter))
+            .on_action(cx.listener(Self::on_escape))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 match event.keystroke.key.as_str() {
                     "down" => this.step(1, cx),
                     "up" => this.step(-1, cx),
-                    "escape" if this.open => {
-                        this.open = false;
-                        cx.stop_propagation();
-                        cx.notify();
-                    }
                     "backspace"
                         if this.input.read(cx).value().is_empty()
                             && this.chosen.pop().is_some() =>

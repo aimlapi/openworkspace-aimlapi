@@ -138,6 +138,7 @@ impl Search {
                 .margin_top(px(0.))
                 .mt(px(TOP - 16.))
                 .close_button(false)
+                .on_ok(|_, _, _| false)
                 .p_0()
                 .child(view.clone())
         });

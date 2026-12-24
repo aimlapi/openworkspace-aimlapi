@@ -60,9 +60,17 @@ fn list(look: &str, language: Language, mark: &str) {
     tour.click("space-name");
     tour.write(&made);
     tour.click("people");
+    tour.pass(std::time::Duration::from_millis(500));
+    // Escape takes the list away and leaves the form, and Enter chooses who was typed and sends nothing yet.
     tour.write("Grace");
     tour.wait("found Grace Hopper");
-    tour.click("found Grace Hopper");
+    tour.keys("escape");
+    tour.wait_gone("found Grace Hopper");
+    tour.wait("confirm");
+    tour.keys("backspace");
+    tour.write("e");
+    tour.keys("enter");
+    tour.wait("chosen Grace Hopper");
     tour.shot("new-space");
     tour.click("confirm");
     tour.wait_gone("space-name");

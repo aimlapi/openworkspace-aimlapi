@@ -46,7 +46,11 @@ pub fn show(
     let focus = view.read(cx).focus.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let head = view.update(cx, Viewer::head);
-        dialog.w(size.width * 0.86).title(head).child(view.clone())
+        dialog
+            .w(size.width * 0.86)
+            .on_ok(|_, _, _| false)
+            .title(head)
+            .child(view.clone())
     });
     window.focus(&focus, cx);
 }

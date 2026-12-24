@@ -15,7 +15,7 @@ use ows_ui::{
 };
 use serde::Deserialize;
 use serde_json::json;
-use std::rc::Rc;
+use std::{mem, rc::Rc};
 
 /// What was chosen.
 #[derive(Clone, Debug)]
@@ -67,6 +67,10 @@ struct Search {
     input: Entity<InputState>,
     hits: Loaded<Vec<Hit>>,
     turn: usize,
+    /// The turn whose answer is shown.
+    answered: usize,
+    /// Whether Enter was pressed before the answer was there.
+    enters: bool,
     _typed: Subscription,
 }
 impl EventEmitter<File> for Search {}
@@ -77,13 +81,10 @@ impl Search {
         input.update(cx, |input, cx| input.focus(window, cx));
         let typed = cx.subscribe(&input, |this, _, event, cx| match event {
             InputEvent::Change => this.read(cx),
-            InputEvent::PressEnter { .. } => {
-                if let Loaded::Ready(hits) = &this.hits
-                    && let Some(hit) = hits.first()
-                {
-                    cx.emit(hit.file());
-                }
-            }
+            // Whoever types a name and presses Enter at once means the file that is found for it, and not the first of
+            // those that still stand there.
+            InputEvent::PressEnter { .. } if this.answered != this.turn => this.enters = true,
+            InputEvent::PressEnter { .. } => this.take_first(cx),
             _ => {}
         });
         let mut this = Self {
@@ -91,19 +92,28 @@ impl Search {
             input,
             hits: Loaded::Waiting,
             turn: 0,
+            answered: 0,
+            enters: false,
             _typed: typed,
         };
         this.read(cx);
         this
     }
+    fn take_first(&mut self, cx: &mut Context<Self>) {
+        if let Some(hit) = self.hits.ready().and_then(|hits| hits.first()) {
+            cx.emit(hit.file());
+        }
+    }
     fn read(&mut self, cx: &mut Context<Self>) {
         self.turn += 1;
+        self.enters = false;
         let (turn, query) = (self.turn, self.input.read(cx).value().trim().to_owned());
         let input = json!({ "query": query, "limit": 40, "sort": "modifiedAt", "order": "desc" });
         cx.work(
             move |api| api.call_value("drive.file.search", &input),
-            move |this, answer, _| {
+            move |this, answer, cx| {
                 if turn == this.turn {
+                    this.answered = turn;
                     this.hits = match answer {
                         Ok(found) => {
                             let hits = Vec::<Hit>::deserialize(&found["files"]).unwrap_or_default();
@@ -115,6 +125,9 @@ impl Search {
                         }
                         Err(error) => Loaded::Failed(error),
                     };
+                    if mem::take(&mut this.enters) {
+                        this.take_first(cx);
+                    }
                 }
             },
         );

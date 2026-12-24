@@ -30,18 +30,16 @@ pub fn panel(
     window.open_dialog(cx, move |dialog, window, cx| {
         // As high as the window lets it, and scrolling inside.
         let most = window.viewport_size().height - px(200.);
-        framed(dialog, title(cx), width)
-            .child(
-                div()
-                    .id("panel")
-                    .relative()
-                    .pt(px(8.))
-                    .max_h(most)
-                    .overflow_y_scroll()
-                    .child(view.clone())
-                    .named("panel"),
-            )
-            .on_ok(|_, _, _| false)
+        framed(dialog, title(cx), width).child(
+            div()
+                .id("panel")
+                .relative()
+                .pt(px(8.))
+                .max_h(most)
+                .overflow_y_scroll()
+                .child(view.clone())
+                .named("panel"),
+        )
     });
 }
 

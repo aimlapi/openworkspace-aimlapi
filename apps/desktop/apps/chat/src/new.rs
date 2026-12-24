@@ -22,6 +22,7 @@ use ows_ui::{
     people::person,
     pick::{People, Someone},
 };
+use std::mem;
 
 pub fn open_room(room: &str, window: &mut Window, cx: &mut App) {
     open(RoomPlace::of(room).route(), window, cx);
@@ -403,6 +404,10 @@ pub struct Recipients {
     pub hits: Loaded<Vec<chat::recipient_search::Result>>,
     at: usize,
     turn: usize,
+    /// The turn whose answer is shown.
+    answered: usize,
+    /// Whether Enter was pressed before the answer was there.
+    enters: bool,
     _typed: Subscription,
 }
 impl EventEmitter<chat::recipient_search::Result> for Recipients {}
@@ -413,7 +418,7 @@ impl Recipients {
         input.update(cx, |input, cx| input.focus(window, cx));
         let typed = cx.subscribe(&input, |this, _, event, cx| match event {
             InputEvent::Change => this.read(cx),
-            InputEvent::PressEnter { .. } => this.take(this.at, cx),
+            InputEvent::PressEnter { .. } => this.enter(cx),
             _ => {}
         });
         let mut this = Self {
@@ -423,10 +428,20 @@ impl Recipients {
             hits: Loaded::Waiting,
             at: 0,
             turn: 0,
+            answered: 0,
+            enters: false,
             _typed: typed,
         };
         this.read(cx);
         this
+    }
+    /// Takes the one the arrows are at. Whoever types a name and presses Enter at once means the one who is found for
+    /// it, and not the first of those who still stand there.
+    fn enter(&mut self, cx: &mut Context<Self>) {
+        self.enters = self.answered != self.turn && self.at == 0;
+        if !self.enters {
+            self.take(self.at, cx);
+        }
     }
     fn take(&mut self, at: usize, cx: &mut Context<Self>) {
         let hit = self.hits.ready().and_then(|hits| hits.get(at));
@@ -444,6 +459,7 @@ impl Recipients {
     }
     fn read(&mut self, cx: &mut Context<Self>) {
         self.turn += 1;
+        self.enters = false;
         let (turn, query) = (self.turn, self.input.read(cx).value().trim().to_owned());
         let (purpose, from, message) = match self.finds.clone() {
             Finds::Chat => (None, None, None),
@@ -460,13 +476,16 @@ impl Recipients {
             limit: Some(20),
             ..Default::default()
         };
-        cx.call::<chat::RecipientSearch>(input, move |this, answer, _| {
+        cx.call::<chat::RecipientSearch>(input, move |this, answer, cx| {
             if turn == this.turn {
-                this.at = 0;
+                (this.at, this.answered) = (0, turn);
                 this.hits = match answer {
                     Ok(found) => Loaded::Ready(found.results),
                     Err(error) => Loaded::Failed(error),
                 };
+                if mem::take(&mut this.enters) {
+                    this.take(0, cx);
+                }
             }
         });
     }

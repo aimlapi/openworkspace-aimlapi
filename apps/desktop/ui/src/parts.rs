@@ -948,9 +948,11 @@ impl Ask {
     }
 }
 
-/// What every dialog has: its width, the room around what it shows, its letters and its title.
+/// What every dialog has: its width, the room around what it shows, its letters and its title. Enter belongs to the
+/// field it is pressed in: a dialog that does something on Enter says so with `on_ok`, and no other closes on it.
 pub fn framed(dialog: Dialog, title: impl IntoElement, width: f32) -> Dialog {
     dialog
+        .on_ok(|_, _, _| false)
         .w(px(width))
         .p(px(24.))
         .text_size(px(14.))

@@ -55,7 +55,10 @@ pub fn open_person(id: &str, name: &str, window: &mut Window, cx: &mut App) {
     let (id, name) = (id.to_owned(), name.to_owned());
     let view = cx.new(|cx| Profile::new(id, name, cx));
     window.open_dialog(cx, move |dialog, _, _| {
-        dialog.w(px(420.)).child(view.clone())
+        dialog
+            .w(px(420.))
+            .on_ok(|_, _, _| false)
+            .child(view.clone())
     });
 }
 
