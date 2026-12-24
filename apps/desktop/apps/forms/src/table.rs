@@ -281,7 +281,12 @@ impl FromTable {
                     .mx(px(0.))
                     .gap(px(10.))
                     .child(sign(cx))
-                    .child(div().flex_1().truncate().child(ows_ui::cut::cut(base.name.clone())))
+                    .child(
+                        div()
+                            .flex_1()
+                            .truncate()
+                            .child(ows_ui::cut::cut(base.name.clone())),
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.choose_base(id.clone(), window, cx);
                     }))
@@ -317,7 +322,12 @@ impl FromTable {
         row()
             .gap(px(8.))
             .child(sign(cx))
-            .child(div().min_w_0().truncate().child(ows_ui::cut::cut(read.name.clone())))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(read.name.clone())),
+            )
             .child(quiet(read.table_name.clone(), cx))
             .children(choice.map(|choice| div().named("tables").child(choice)))
             .into_any_element()

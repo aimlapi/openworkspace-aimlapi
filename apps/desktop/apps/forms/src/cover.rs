@@ -10,7 +10,9 @@ use serde_json::Value;
 use std::sync::{Arc, LazyLock};
 
 /// The page draws on a sheet of this width, and everything on it is measured by that.
-const SHEET: f32 = 320.;
+pub const SHEET: f32 = 320.;
+/// From the edge of the sheet to what stands on it.
+pub const EDGE: f32 = 18.;
 
 /// The pictures of the page's templates (`modules/forms/client/headers`), made as small as they are shown here: the
 /// page's own weigh four times as much, which every package would carry.
@@ -89,7 +91,7 @@ pub struct Cover {
 }
 
 impl Cover {
-    /// The sheet, drawn as wide as `width`. What is under its foot is for the frame around it to cut off.
+    /// The sheet, drawn as wide as `width`, and three quarters as high. Two questions stand whole on it.
     ///
     /// A form is a light page in every look, so the colors here are its own.
     pub fn draw(&self, width: f32) -> Div {
@@ -105,8 +107,14 @@ impl Cover {
                 .border_color(hsla(0., 0., 0.87, 1.))
                 .bg(gpui::white())
         };
+        // Under a picture there is less room for the rest.
+        let (top, title_high, asks_high, gap) = if self.picture.is_some() {
+            (6., 38., 48., 6.)
+        } else {
+            (14., 48., 56., 10.)
+        };
         let title = part()
-            .h(at(42.))
+            .h(at(title_high))
             .child(
                 div()
                     .flex_none()
@@ -127,16 +135,21 @@ impl Cover {
             );
         let asks = self.asks.iter().take(2).map(|asked| {
             part()
-                .h(at(50.))
+                .h(at(asks_high))
                 .px(at(14.))
-                .pt(at(6.))
+                .justify_center()
                 .gap(at(3.))
                 .child(
                     row()
                         .gap(at(4.))
                         .text_size(at(13.))
                         .line_height(at(18.))
-                        .child(div().min_w_0().truncate().child(ows_ui::cut::cut(asked.title.clone())))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(ows_ui::cut::cut(asked.title.clone())),
+                        )
                         .children(asked.required.then(|| {
                             div()
                                 .flex_none()
@@ -150,7 +163,7 @@ impl Cover {
         let unknown = self.asks.is_empty().then(|| {
             [0.62, 0.48].map(|wide| {
                 part()
-                    .h(at(50.))
+                    .h(at(asks_high))
                     .px(at(14.))
                     .justify_center()
                     .gap(at(10.))
@@ -179,9 +192,9 @@ impl Cover {
             .children(picture)
             .child(
                 column()
-                    .px(at(18.))
-                    .pt(at(if self.picture.is_some() { 7. } else { 16. }))
-                    .gap(at(7.))
+                    .px(at(EDGE))
+                    .pt(at(top))
+                    .gap(at(gap))
                     .child(title)
                     .children(asks)
                     .children(unknown.into_iter().flatten()),

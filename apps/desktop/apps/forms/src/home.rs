@@ -2,13 +2,13 @@
 
 use crate::{
     Forms,
-    cover::Cover,
+    cover::{self, Cover},
     place, place_of,
-    start::{GAP, color, columns, strip},
+    start::{GAP, Grid, color, high},
 };
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, Hsla, KeyDownEvent, Pixels, Role, SharedString,
-    Size, Stateful, Window, canvas, div, prelude::*, px, size,
+    AnyElement, App, Context, Div, FontWeight, Hsla, KeyDownEvent, ObjectFit, Pixels, Role,
+    SharedString, Size, Stateful, Window, canvas, div, prelude::*, px, size,
 };
 use gpui_component::{
     button::ButtonVariants,
@@ -46,11 +46,9 @@ const STATES: [(&str, &str); 3] = [
 ];
 /// The space beside what the page holds.
 pub const EDGE: f32 = 16.;
-/// The height of a line, and of a card with its picture: only those that are seen are drawn.
+/// The height of a line, and of what a card says under its picture: only those that are seen are drawn.
 const LINE: f32 = 60.;
-const PICTURE: f32 = 150.;
-const CARD: f32 = PICTURE + 78.;
-const NARROWEST: f32 = 226.;
+const FOOT: f32 = 68.;
 const TITLE: f32 = 40.;
 /// Under which name the client keeps whether forms stand in lines.
 pub const IN_LINES: &str = "forms in lines";
@@ -228,15 +226,15 @@ impl Forms {
                 .child(div().flex_1().min_h_0().child(state))
                 .into_any_element();
         }
-        let (many, card) = columns(width, NARROWEST, usize::MAX);
-        let rows = self.rows(forms.len(), starts, many);
+        let grid = Grid::of(width);
+        let rows = self.rows(forms.len(), starts, grid.cards);
         let heights: Rc<Vec<Size<Pixels>>> = Rc::new(
             rows.iter()
                 .map(|row| {
                     let height = match row {
-                        Row::Start => strip(width),
+                        Row::Start => grid.strip(),
                         Row::Title => TITLE,
-                        Row::Cards(_) => CARD + GAP,
+                        Row::Cards(_) => high(grid.card) + FOOT + GAP,
                         Row::Line(_) => LINE,
                     };
                     size(px(0.), px(height))
@@ -259,7 +257,7 @@ impl Forms {
                         Row::Cards(shown) => {
                             let cards: Vec<_> = forms[shown.clone()]
                                 .iter()
-                                .map(|form| this.draw_card(form, card, window, cx))
+                                .map(|form| this.draw_card(form, grid.card, window, cx))
                                 .collect();
                             row()
                                 .w_full()
@@ -346,12 +344,14 @@ impl Forms {
         let accent = accent_of(form, cx);
         let id = ows_ui::route::encode(&form.id);
         let path = format!("/workspace-api/files/{id}/cover?v={}", form.updated_at);
-        // The top of the form is what one knows it by: the picture is cut at its foot.
         let sheet = match picture(&path, window, cx) {
-            Some(picture) => {
-                let picture = picture.w_full().h(px(width * 0.75)).rounded_t(px(7.));
-                div().size_full().child(picture)
-            }
+            Some(picture) => div().size_full().child(
+                picture
+                    .w(px(width - 2.))
+                    .h(px(high(width) - 2.))
+                    .rounded_t(px(7.))
+                    .object_fit(ObjectFit::Fill),
+            ),
             None => Cover {
                 title: form.title.clone().into(),
                 accent,
@@ -359,13 +359,13 @@ impl Forms {
                 picture: None,
                 asks: vec![],
             }
-            .draw(width),
+            .draw(width - 2.),
         };
         let card = column()
             .id(SharedString::from(form.id.clone()))
             .flex_none()
             .w(px(width))
-            .h(px(CARD))
+            .h(px(high(width) + FOOT))
             .rounded(px(8.))
             .border_1()
             .border_color(paint.card_outline)
@@ -376,7 +376,7 @@ impl Forms {
                 div()
                     .flex_none()
                     .w_full()
-                    .h(px(PICTURE))
+                    .h(px(high(width) - 1.))
                     .overflow_hidden()
                     .border_b_1()
                     .border_color(paint.divider_soft)
@@ -385,7 +385,8 @@ impl Forms {
             .child(
                 row()
                     .flex_1()
-                    .pl(px(12.))
+                    // The name begins where the sheet of the picture does.
+                    .pl(px(cover::EDGE * width / cover::SHEET))
                     .pr(px(8.))
                     .gap(px(8.))
                     .child(

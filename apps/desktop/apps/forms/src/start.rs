@@ -8,7 +8,7 @@ use gpui::{
     AnyElement, App, Context, Div, FontWeight, Hsla, SharedString, Stateful, Window, div, hsla,
     prelude::*, px, rgb,
 };
-use gpui_component::scroll::ScrollableElement;
+use gpui_component::{button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::forms::{
     FormCreate, FormCreateInput, TemplatesList, TemplatesListInput, TemplatesListOutput,
 };
@@ -18,10 +18,59 @@ use ows_ui::{
 };
 use serde_json::Value;
 
-/// How the templates stand beside each other: as many as fit into the width there is, at most a blank form and five.
+/// The space between what stands beside each other.
 pub const GAP: f32 = 16.;
-const MOST: usize = 6;
-const NARROWEST: f32 = 148.;
+/// The least room a template needs, and a card of a form.
+const TILE: f32 = 140.;
+const CARD: f32 = 226.;
+
+/// How the page is divided. The cards stand on the lines of the templates over them: each takes the room of two, or of
+/// one where that is enough.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grid {
+    pub tiles: usize,
+    pub tile: f32,
+    pub cards: usize,
+    pub card: f32,
+}
+impl Grid {
+    pub fn of(width: f32) -> Self {
+        let fit = ((width + GAP) / (TILE + GAP)) as usize;
+        let tiles = (fit / 2 * 2).clamp(2, 8);
+        // Half pixels are what a screen can draw: the lines of the cards and of the templates stay the same.
+        let tile = ((width - GAP * (tiles - 1) as f32) * 2. / tiles as f32).floor() / 2.;
+        let (cards, card) = if tile < CARD {
+            (tiles / 2, tile * 2. + GAP)
+        } else {
+            (tiles, tile)
+        };
+        Self {
+            tiles,
+            tile,
+            cards,
+            card,
+        }
+    }
+    /// The height of the strip over the forms.
+    pub fn strip(&self) -> f32 {
+        16. + 28. + 12. + high(self.tile) + 46. + 12.
+    }
+}
+/// How high a frame of this width is. All pictures are four to three and are shown whole, inside a line of one pixel.
+pub fn high(width: f32) -> f32 {
+    (width - 2.) * 0.75 + 2.
+}
+/// Templates one beside the other, and the next ones under them.
+fn lines(tiles: usize, mut cards: Vec<AnyElement>) -> Div {
+    let mut lines = column().gap(px(GAP));
+    while !cards.is_empty() {
+        let rest = cards.split_off(tiles.min(cards.len()));
+        lines = lines.child(row().items_start().gap(px(GAP)).children(cards));
+        cards = rest;
+    }
+    lines
+}
+
 /// What the gallery shows of a template.
 pub struct Template {
     pub id: String,
@@ -29,22 +78,6 @@ pub struct Template {
     pub category: String,
     pub count: usize,
     pub cover: Cover,
-}
-
-/// How many cards fit beside each other into a width, and how wide each is then.
-pub fn columns(width: f32, narrowest: f32, most: usize) -> (usize, f32) {
-    let many = (((width + GAP) / (narrowest + GAP)) as usize).clamp(1, most);
-    // Whole pixels: a hair too much would send the last card of a line to the next one.
-    let card = (width - GAP * (many - 1) as f32) / many as f32;
-    (many, card.floor())
-}
-/// How high the picture of a template is, as the page cuts it: four to three.
-fn high(card: f32) -> f32 {
-    (card * 0.72).round()
-}
-/// The height of the strip over the forms.
-pub fn strip(width: f32) -> f32 {
-    16. + 28. + 12. + high(columns(width, NARROWEST, MOST).1) + 46. + 12.
 }
 
 impl Template {
@@ -113,35 +146,35 @@ impl Forms {
 
     /// A blank form and the first templates, over the person's own forms.
     pub(crate) fn draw_start(&self, width: f32, cx: &mut Context<Self>) -> Div {
-        let (many, card) = columns(width, NARROWEST, MOST);
-        let first: Vec<_> = self.offered().take(many - 1).collect();
+        let grid = Grid::of(width);
+        let first: Vec<_> = self.offered().take(grid.tiles - 1).collect();
         let cards: Vec<_> = first
             .into_iter()
-            .map(|template| self.draw_template(template, card, cx))
+            .map(|template| self.draw_template(template, grid.tile, cx))
             .collect();
         column()
             .w_full()
-            .h(px(strip(width)))
+            .h(px(grid.strip()))
             .pt(px(16.))
             .gap(px(12.))
-            .child(self.draw_start_head(cx))
+            .child(self.draw_start_head(grid, cx))
             .child(
                 row()
                     .items_start()
                     .gap(px(GAP))
-                    .child(self.draw_blank(card, cx))
+                    .child(self.draw_blank(grid.tile, cx))
                     .children(cards),
             )
     }
 
     /// A blank form and every template, over the whole page.
     pub(crate) fn draw_gallery(&self, width: f32, cx: &mut Context<Self>) -> AnyElement {
-        let (_, card) = columns(width, NARROWEST, MOST);
+        let grid = Grid::of(width);
         let all: Vec<_> = self.offered().collect();
-        let cards: Vec<_> = all
-            .into_iter()
-            .map(|template| self.draw_template(template, card, cx))
-            .collect();
+        let mut cards = vec![self.draw_blank(grid.tile, cx)];
+        for template in all {
+            cards.push(self.draw_template(template, grid.tile, cx));
+        }
         column()
             .size_full()
             .overflow_y_scrollbar()
@@ -151,20 +184,13 @@ impl Forms {
                     .pt(px(16.))
                     .pb(px(32.))
                     .gap(px(12.))
-                    .child(self.draw_start_head(cx))
-                    .child(
-                        row()
-                            .items_start()
-                            .flex_wrap()
-                            .gap(px(GAP))
-                            .child(self.draw_blank(card, cx))
-                            .children(cards),
-                    ),
+                    .child(self.draw_start_head(grid, cx))
+                    .child(lines(grid.tiles, cards)),
             )
             .into_any_element()
     }
 
-    fn draw_start_head(&self, cx: &mut Context<Self>) -> Div {
+    fn draw_start_head(&self, grid: Grid, cx: &mut Context<Self>) -> Div {
         let (icon, text) = if self.whole_gallery {
             ("keyboard_arrow_up", "forms.fewerTemplates")
         } else {
@@ -175,8 +201,10 @@ impl Forms {
         } else {
             "forms.startNew"
         };
+        // The ways beside the first one are quiet: one button of the page is filled.
         let does = |name: &'static str, icon: &str, text| {
             small_button(name)
+                .ghost()
                 .icon(symbol(icon).size(px(16.)))
                 .label(cx.text(text))
         };
@@ -184,10 +212,12 @@ impl Forms {
             .drafts
             .then(|| does("draft", "wand_stars", "forms.draftWithAi"));
         let table = does("from-table", "dataset", "forms.fromTable");
-        let gallery = does("gallery", icon, text);
+        let has_more = self.whole_gallery || self.offered().count() >= grid.tiles;
         row()
             .h(px(28.))
-            .gap(px(8.))
+            // The last word ends where the templates do.
+            .mr(px(-10.))
+            .gap(px(4.))
             .child(
                 div()
                     .flex_1()
@@ -208,8 +238,11 @@ impl Forms {
                     }))
                     .named("from-table"),
             )
-            .children((self.offered().count() >= MOST).then(|| {
-                gallery
+            .children(has_more.then(|| {
+                small_button("gallery")
+                    .ghost()
+                    .label(cx.text(text))
+                    .child(symbol(icon).size(px(16.)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.whole_gallery = !this.whole_gallery;
                         cx.notify();
@@ -255,7 +288,7 @@ impl Forms {
                 ("count", template.count.into()),
             ],
         );
-        let sheet = template.cover.draw(width);
+        let sheet = template.cover.draw(width - 2.);
         let name = template.name.clone().into();
         card(&template.id, sheet, (name, about), width, cx)
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -302,7 +335,6 @@ fn card(
             column()
                 .h(px(46.))
                 .pt(px(6.))
-                .px(px(2.))
                 .child(
                     div()
                         .truncate()
@@ -328,10 +360,13 @@ mod tests {
     }
 
     #[test]
-    fn as_many_cards_as_fit_share_the_width() {
-        assert_eq!(columns(1068., NARROWEST, MOST).0, 6);
-        assert_eq!(columns(2000., NARROWEST, MOST).0, 6);
-        assert_eq!(columns(400., NARROWEST, MOST), (2, 192.));
-        assert_eq!(columns(60., NARROWEST, MOST).0, 1);
+    fn cards_stand_on_the_lines_of_the_templates() {
+        let grid = Grid::of(1074.);
+        assert_eq!((grid.tiles, grid.cards), (6, 3));
+        assert_eq!(grid.card, grid.tile * 2. + GAP);
+        // Where there is much room a card is as wide as a template, and a page is never without either.
+        let wide = Grid::of(2200.);
+        assert_eq!((wide.tiles, wide.cards, wide.card), (8, 8, wide.tile));
+        assert_eq!((Grid::of(400.).tiles, Grid::of(60.).cards), (2, 1));
     }
 }
