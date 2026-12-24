@@ -313,7 +313,7 @@ impl Agent {
                             .child(
                                 row()
                                     .gap(px(6.))
-                                    .child(div().truncate().child(name))
+                                    .child(div().truncate().child(ows_ui::cut::cut(name)))
                                     .child(super::mark(cx)),
                             )
                             .child(quiet(state, cx)),
@@ -354,7 +354,7 @@ impl Agent {
                     .flex_1()
                     .min_w_0()
                     .child(quiet(cx.text("meet.hosting.skillLabel"), cx))
-                    .child(div().truncate().child(skill.name.clone()))
+                    .child(div().truncate().child(ows_ui::cut::cut(skill.name.clone())))
                     .child(quiet(cx.text(from), cx)),
             )
             .when(mine, |head| {

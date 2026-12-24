@@ -189,7 +189,7 @@ impl Presented {
                     .min_w_0()
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(now.file.name.clone()),
+                    .child(ows_ui::cut::cut(now.file.name.clone())),
             )
             .children(self.who(cx).map(|who| {
                 div()
@@ -419,7 +419,12 @@ impl Presented {
                         .text_right()
                         .child((at + 1).to_string()),
                 )
-                .child(div().min_w_0().truncate().child(self.title_of(at, cx)))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(self.title_of(at, cx))),
+                )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(slide) = this.deck.get(at) {
                         this.turn(slide.id.clone(), this.played.is_some(), false, cx);

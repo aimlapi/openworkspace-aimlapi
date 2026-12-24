@@ -154,7 +154,12 @@ impl Agenda {
                     24.,
                     cx,
                 ))
-                .child(div().min_w_0().truncate().child(said(&user.name, cx)))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(said(&user.name, cx))),
+                )
                 .named(format!("hand {}", user.name))
         });
         let lines: Vec<_> = lines.collect();

@@ -187,7 +187,12 @@ impl Month {
                     .on_click(move |_, window, cx| show(&goal, &shown, window, cx))
                     .child(symbol(icon).size(px(13.)))
                     .children(time.map(|time| div().flex_none().child(time)))
-                    .child(div().min_w_0().truncate().child(item.title.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(item.title.clone())),
+                    )
                     .named(format!("in the month {}", item.title)),
             )
             .into_any_element()
@@ -236,7 +241,7 @@ impl Month {
                     .line_height(px(18.))
                     .text_color(paint.error)
                     .truncate()
-                    .child(cx.text("projects.plan.deadline"))
+                    .child(ows_ui::cut::cut(cx.text("projects.plan.deadline")))
             });
             let cell = column()
                 .id(("month day", (day.day() as usize) + at as usize * 100))

@@ -186,7 +186,7 @@ impl Active {
                     .text_size(px(if small { 22. } else { 28. }))
                     .line_height(px(if small { 28. } else { 36. }))
                     .font_weight(FontWeight::MEDIUM)
-                    .child(name),
+                    .child(ows_ui::cut::cut(name)),
             )
             .child(div().text_color(paint.on_surface_variant).child(under))
     }

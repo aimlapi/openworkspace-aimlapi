@@ -285,7 +285,12 @@ impl Agents {
                 row()
                     .gap(px(8.))
                     .child(self.mark(cx))
-                    .child(div().min_w_0().truncate().child(named.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(named.clone())),
+                    )
                     .child(quiet(cx.text_with("meet.hosting.attendingFor", &whose), cx))
             })
             .collect();

@@ -104,7 +104,7 @@ impl Gantt {
                     .px(px(8.))
                     .truncate()
                     .text_size(px(12.))
-                    .child(item.title.clone())
+                    .child(ows_ui::cut::cut(item.title.clone()))
             });
             bar.left(px(left + 1.))
                 .w(px(long - 2.))
@@ -339,7 +339,7 @@ impl Gantt {
                 column()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().child(item.title.clone()))
+                    .child(div().truncate().child(ows_ui::cut::cut(item.title.clone())))
                     .child(crate::bits::small(words, urgent, cx)),
             )
             .children(seek)

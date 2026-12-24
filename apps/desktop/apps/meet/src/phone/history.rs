@@ -86,7 +86,7 @@ pub fn draw(
             column()
                 .flex_1()
                 .min_w_0()
-                .child(div().truncate().child(name))
+                .child(div().truncate().child(ows_ui::cut::cut(name)))
                 .child(quiet(format!("{} · {told}", cx.long(call.at)), cx).truncate()),
         )
         .children(lasted.map(|lasted| quiet(lasted, cx)))

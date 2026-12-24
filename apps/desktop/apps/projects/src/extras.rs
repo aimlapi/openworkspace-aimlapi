@@ -218,7 +218,7 @@ impl Extras {
             .rounded_full()
             .bg(paint.primary_container)
             .text_color(paint.on_primary_container)
-            .child(div().min_w_0().truncate().child(title))
+            .child(div().min_w_0().truncate().child(ows_ui::cut::cut(title)))
             .child(
                 tiny_icon_button(
                     SharedString::from(name.clone()),
@@ -280,7 +280,12 @@ impl Extras {
                         cx.notify();
                     }))
                     .child(symbol("add").size(px(14.)))
-                    .child(div().min_w_0().truncate().child(title.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(title.clone())),
+                    )
                     .named(format!("after {title}"))
                     .into_any_element()
             })

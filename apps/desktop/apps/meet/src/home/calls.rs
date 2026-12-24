@@ -208,7 +208,7 @@ impl Calls {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(label),
+                            .child(ows_ui::cut::cut(label)),
                     )
                     .child(
                         row()

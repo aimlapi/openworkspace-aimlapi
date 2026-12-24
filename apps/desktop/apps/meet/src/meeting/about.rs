@@ -184,7 +184,13 @@ impl Detail {
                 "link",
                 row()
                     .gap(px(4.))
-                    .child(div().flex_1().min_w_0().truncate().child(address))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(address)),
+                    )
                     .child(
                         // It is higher than the line, and must not push it down from its icon.
                         div().my(px(-4.)).child(

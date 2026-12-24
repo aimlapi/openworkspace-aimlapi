@@ -375,7 +375,7 @@ impl Timing {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .child(item.title.clone()),
+                        .child(ows_ui::cut::cut(item.title.clone())),
                 )
                 .child(quiet(when, cx))
                 .named(format!("about {}", item.title))

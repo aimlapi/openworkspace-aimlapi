@@ -261,7 +261,7 @@ impl Stage {
                                     .named(format!("muted {whose}")),
                             )
                         })
-                        .child(div().min_w_0().truncate().child(name))
+                        .child(div().min_w_0().truncate().child(ows_ui::cut::cut(name)))
                         .children(
                             agent.map(|state| mark(cx.text("meet.agent.mark"), state, paint, cx)),
                         ),
@@ -345,7 +345,7 @@ impl Stage {
             .child(
                 label_of(width)
                     .child(symbol("present_to_all-fill").size(px(16.)))
-                    .child(div().min_w_0().truncate().child(name)),
+                    .child(div().min_w_0().truncate().child(ows_ui::cut::cut(name))),
             )
             .named(format!("screen {id}"))
             .into_any_element()
@@ -517,7 +517,7 @@ impl Stage {
                         .bg(gpui::black().opacity(0.6))
                         .text_color(gpui::white())
                         .text_size(px(12.))
-                        .child(name)
+                        .child(ows_ui::cut::cut(name))
                 }))
                 .with_animation(id, Animation::new(RISES), move |rising, way| {
                     let there = 1. - (1. - way).powi(2);

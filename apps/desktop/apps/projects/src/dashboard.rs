@@ -279,7 +279,12 @@ impl Dashboard {
             .summary
             .clone()
             .filter(|words| !words.trim().is_empty());
-        let about = about.map(|words| div().min_w_0().truncate().child(words.replace('\n', " ")));
+        let about = about.map(|words| {
+            div()
+                .min_w_0()
+                .truncate()
+                .child(ows_ui::cut::cut(words.replace('\n', " ")))
+        });
         let under = row()
             .gap(px(12.))
             .text_size(px(12.))

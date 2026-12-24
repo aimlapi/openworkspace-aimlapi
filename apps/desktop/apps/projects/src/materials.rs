@@ -177,7 +177,7 @@ impl Materials {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(name.clone()),
+                            .child(ows_ui::cut::cut(name.clone())),
                     )
                     .child(small(detail, false, cx)),
             )

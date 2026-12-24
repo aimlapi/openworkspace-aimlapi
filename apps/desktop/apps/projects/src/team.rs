@@ -152,11 +152,17 @@ impl Team {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(name.clone()),
+                            .child(ows_ui::cut::cut(name.clone())),
                     )
                     .children(email.map(|email| small(email, false, cx))),
             )
-            .child(div().flex_1().min_w_0().truncate().child(duty))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(duty)),
+            )
             .children(manages.then_some(acts))
             .child(
                 row()

@@ -256,7 +256,12 @@ impl Graph {
                 .min_h(px(44.))
                 .gap(px(12.))
                 .child(symbol("folder_open").size(px(18.)))
-                .child(div().min_w_0().truncate().child(offer.title.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(offer.title.clone())),
+                )
                 .children(
                     (offer.state == "archived")
                         .then(|| plain_chip(cx.text("projects.archived"), cx)),

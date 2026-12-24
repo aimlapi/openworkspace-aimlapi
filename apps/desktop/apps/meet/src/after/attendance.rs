@@ -123,7 +123,12 @@ impl Attendance {
                     .child(
                         row()
                             .gap(px(8.))
-                            .child(div().min_w_0().truncate().child(said(&one.name, cx)))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .child(ows_ui::cut::cut(said(&one.name, cx))),
+                            )
                             .children(mark),
                     )
                     .child(quiet(format!("{joined} – {left}"), cx)),

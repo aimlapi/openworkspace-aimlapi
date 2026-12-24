@@ -351,7 +351,7 @@ impl Map {
                         .text_size(px(11.))
                         .truncate()
                         .when(chosen, |title| title.font_weight(FontWeight::BOLD))
-                        .child(item.title.clone()),
+                        .child(ows_ui::cut::cut(item.title.clone())),
                 )
         });
         let node = div()
@@ -434,7 +434,7 @@ impl Render for Map {
                                     .min_w_0()
                                     .truncate()
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(project.1.clone()),
+                                    .child(ows_ui::cut::cut(project.1.clone())),
                             ),
                     )
             });

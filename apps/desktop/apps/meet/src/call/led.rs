@@ -122,7 +122,7 @@ impl CallView {
                         .min_w_0()
                         .truncate()
                         .font_weight(FontWeight::MEDIUM)
-                        .child(title),
+                        .child(ows_ui::cut::cut(title)),
                 )
                 .children(left)
                 .on_click(cx.listener(|view, _, window, cx| {

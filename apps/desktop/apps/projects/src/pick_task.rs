@@ -97,7 +97,7 @@ impl PickTask {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .child(task.title.clone()),
+                    .child(ows_ui::cut::cut(task.title.clone())),
             )
             .child(
                 tiny_icon_button("another task", "close", cx.text("projects.plan.remove"))
@@ -125,7 +125,12 @@ impl PickTask {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.take(task.clone(), window, cx);
                 }))
-                .child(div().min_w_0().truncate().child(title.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(title.clone())),
+                )
                 .named(format!("take {title}"))
         });
         column()

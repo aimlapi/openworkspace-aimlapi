@@ -69,9 +69,13 @@ fn show_link(meeting: &Meeting, window: &mut Window, cx: &mut Context<Home>) {
                             .rounded(px(8.))
                             .bg(cx.paint().surface_container)
                             .child(
-                                fact("link", div().truncate().child(address.clone()), cx)
-                                    .flex_1()
-                                    .min_w_0(),
+                                fact(
+                                    "link",
+                                    div().truncate().child(ows_ui::cut::cut(address.clone())),
+                                    cx,
+                                )
+                                .flex_1()
+                                .min_w_0(),
                             )
                             .child(
                                 button("copy-new")

@@ -195,7 +195,7 @@ impl Render for Talk {
                             .max_w(px(180.))
                             .truncate()
                             .font_weight(FontWeight::BOLD)
-                            .child(room.title.clone()),
+                            .child(ows_ui::cut::cut(room.title.clone())),
                     )
                     .on_click(move |_, window, cx| open(to.clone(), window, cx))
                     .named("open-chat"),

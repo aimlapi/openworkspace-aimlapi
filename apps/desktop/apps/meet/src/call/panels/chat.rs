@@ -216,7 +216,7 @@ fn draw(chat: &Entity<Chat>, at: usize, window: &mut Window, cx: &mut App) -> An
             div()
                 .truncate()
                 .font_weight(FontWeight::MEDIUM)
-                .child(shown),
+                .child(ows_ui::cut::cut(shown)),
         )
         .children(agent)
         .child(quiet(cx.short(message.at), cx));

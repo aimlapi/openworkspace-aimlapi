@@ -317,7 +317,13 @@ impl Render for External {
                     .id(gpui::SharedString::from(email.clone()))
                     .gap(px(8.))
                     .child(symbol("mail").size(px(18.)))
-                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(name)),
+                    )
                     .child(
                         icon_button("revoke", "close", label)
                             .on_click(cx.listener({

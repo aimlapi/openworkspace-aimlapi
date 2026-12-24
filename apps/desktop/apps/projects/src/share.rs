@@ -379,7 +379,13 @@ impl Share {
             .h(px(40.))
             .gap(px(8.))
             .child(row().w(px(28.)).justify_center().child(face))
-            .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(name.clone())),
+            )
             .children(role.map(|role| {
                 chip(
                     cx.text(role.1),
@@ -412,7 +418,13 @@ impl Render for Share {
                     24.,
                     cx,
                 )))
-                .child(div().flex_1().min_w_0().truncate().child(name))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(name)),
+                )
                 .child(chip(
                     role_text(&one.role, cx),
                     paint.surface_container_high,

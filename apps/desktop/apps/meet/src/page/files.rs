@@ -82,7 +82,12 @@ impl Render for FileCards {
                     .cursor_pointer()
                     .hover(|card| card.bg(paint.surface_container))
                     .child(symbol(icon_of(&file.kind)).size(px(18.)))
-                    .child(div().min_w_0().truncate().child(file.name.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(file.name.clone())),
+                    )
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
                     .named(format!("file {}", file.name))
             })

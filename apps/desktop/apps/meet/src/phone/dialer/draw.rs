@@ -87,7 +87,7 @@ impl Dialer {
                     .min_w_0()
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(one.name.clone()),
+                    .child(ows_ui::cut::cut(one.name.clone())),
             )
             .child(quiet(number.clone(), cx).flex_none())
             .on_click(cx.listener(move |this, _, window, cx| {

@@ -214,7 +214,7 @@ impl Policies {
                             .min_w_0()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(policy.title.clone()),
+                            .child(ows_ui::cut::cut(policy.title.clone())),
                     )
                     .child(plain_chip(version, cx))
                     .children(updated),

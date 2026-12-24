@@ -46,7 +46,12 @@ impl Meet {
             let open = self.place == place && self.over.is_empty();
             side_row(name, open, cx)
                 .child(symbol(icon).size(px(18.)))
-                .child(div().flex_1().truncate().child(cx.text(label)))
+                .child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .child(ows_ui::cut::cut(cx.text(label))),
+                )
                 .on_click(cx.listener(move |this, _, window, cx| this.turn(place, window, cx)))
                 .named(format!("place {name}"))
         });
@@ -112,7 +117,13 @@ impl Meet {
             parts.push(
                 side_row(SharedString::from(id.clone()), false, cx)
                     .children(dot)
-                    .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(name.clone())),
+                    )
                     .child(
                         row()
                             .flex_none()

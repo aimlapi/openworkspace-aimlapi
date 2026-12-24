@@ -117,7 +117,12 @@ impl Choose {
                             None => frame.child(symbol("present_to_all").size(px(32.))),
                         }),
                 )
-                .child(div().truncate().text_size(px(13.)).child(it.name.clone()))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(13.))
+                        .child(ows_ui::cut::cut(it.name.clone())),
+                )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.chosen = Some(id.clone());
                     cx.notify();

@@ -190,14 +190,11 @@ impl Offers {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(title.clone()),
+                            .child(ows_ui::cut::cut(title.clone())),
                     )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(12.))
-                            .child(summary.unwrap_or_else(|| details(item, cx))),
-                    ),
+                    .child(div().truncate().text_size(px(12.)).child(ows_ui::cut::cut(
+                        summary.unwrap_or_else(|| details(item, cx)),
+                    ))),
             )
             .children(item.owner.as_ref().map(|owner| {
                 person(

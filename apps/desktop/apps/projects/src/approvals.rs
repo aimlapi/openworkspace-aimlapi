@@ -65,7 +65,12 @@ impl Requests {
         let stage = match active {
             Some(step) => row()
                 .gap(px(8.))
-                .child(div().min_w_0().truncate().child(step.label.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(step.label.clone())),
+                )
                 .children(
                     step.assigned_users
                         .iter()
@@ -91,7 +96,7 @@ impl Requests {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(request.title.clone()),
+                            .child(ows_ui::cut::cut(request.title.clone())),
                     )
                     .children(template.map(|name| small(name, false, cx))),
             )
@@ -111,7 +116,7 @@ impl Requests {
                         div()
                             .min_w_0()
                             .truncate()
-                            .child(request.requester_name.clone()),
+                            .child(ows_ui::cut::cut(request.requester_name.clone())),
                     ),
             )
             .child(stage.w(px(170.)).min_w_0())
@@ -202,7 +207,7 @@ impl Render for Requests {
                     .into_any_element()
             }
             Loaded::Ready(_) => {
-                let title = |label: &str| div().truncate().child(cx.text(label));
+                let title = |label: &str| div().truncate().child(ows_ui::cut::cut(cx.text(label)));
                 card(cx)
                     .relative()
                     .overflow_hidden()

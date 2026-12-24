@@ -301,7 +301,7 @@ impl Minutes {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .child(segment.text.clone()),
+                        .child(ows_ui::cut::cut(segment.text.clone())),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.speech.update(cx, |speech, cx| speech.focus(&id, cx));

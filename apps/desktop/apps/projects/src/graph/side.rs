@@ -128,7 +128,7 @@ impl Graph {
                             .flex_1()
                             .min_w_0()
                             .child(small(format!("{arrow} {kind}"), false, cx))
-                            .child(div().truncate().child(path.title.clone()))
+                            .child(div().truncate().child(ows_ui::cut::cut(path.title.clone())))
                             .children(quote.map(|quote| {
                                 div()
                                     .text_size(px(12.))
@@ -299,7 +299,7 @@ fn draw_proof(at: usize, row_of: &Path, cx: &App) -> AnyElement {
                     div()
                         .min_w_0()
                         .truncate()
-                        .child(row_of.project.title.clone()),
+                        .child(ows_ui::cut::cut(row_of.project.title.clone())),
                 ),
         )
         .children(

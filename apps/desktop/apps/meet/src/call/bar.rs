@@ -660,7 +660,7 @@ impl CallView {
             div()
                 .truncate()
                 .font_weight(FontWeight::MEDIUM)
-                .child(title)
+                .child(ows_ui::cut::cut(title))
         });
         bar.child(
             side()

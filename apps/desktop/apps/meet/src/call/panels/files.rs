@@ -206,7 +206,7 @@ pub fn draw(
             column()
                 .flex_1()
                 .min_w_0()
-                .child(div().truncate().child(name.clone()))
+                .child(div().truncate().child(ows_ui::cut::cut(name.clone())))
                 .children(kind.map(|kind| quiet(kind, cx))),
         )
         .children(saves)

@@ -181,13 +181,13 @@ impl Over {
                                     .text_size(px(20.))
                                     .line_height(px(28.))
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(name),
+                                    .child(ows_ui::cut::cut(name)),
                             )
                             .child(
                                 div()
                                     .truncate()
                                     .text_color(paint.on_surface_variant)
-                                    .child(lead),
+                                    .child(ows_ui::cut::cut(lead)),
                             ),
                     ),
             )
@@ -276,7 +276,7 @@ impl Over {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(title(call, self.names.read(cx), cx)),
+                            .child(ows_ui::cut::cut(title(call, self.names.read(cx), cx))),
                     )
                     .children(held),
             )

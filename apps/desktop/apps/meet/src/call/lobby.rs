@@ -536,7 +536,7 @@ impl Lobby {
                             .truncate()
                             .text_size(px(16.))
                             .line_height(px(22.))
-                            .child(title),
+                            .child(ows_ui::cut::cut(title)),
                     ),
             )
             .children(self.others(cx))

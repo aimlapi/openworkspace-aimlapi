@@ -233,7 +233,7 @@ impl Links {
                     24.,
                     cx,
                 ))
-                .child(div().truncate().child(owner.name.clone()))
+                .child(div().truncate().child(ows_ui::cut::cut(owner.name.clone())))
         });
         let state = (!item.status.is_empty()).then(|| {
             plain_chip(
@@ -265,7 +265,7 @@ impl Links {
                     .min_w_0()
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(item.title.clone()),
+                    .child(ows_ui::cut::cut(item.title.clone())),
             )
             .child(row().w(px(170.)).children(owner))
             .child(div().w(px(170.)).child(small(when, false, cx)))
@@ -554,7 +554,8 @@ impl Render for Links {
             let words = cx.text(&format!("projects.panel.empty.{}", self.which.id()));
             nothing(kind.icon(), words, cx).h(px(320.))
         } else {
-            let title = |label: &str, cx: &App| div().truncate().child(cx.text(label));
+            let title =
+                |label: &str, cx: &App| div().truncate().child(ows_ui::cut::cut(cx.text(label)));
             card(cx)
                 .overflow_hidden()
                 .child(

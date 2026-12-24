@@ -379,7 +379,12 @@ impl Form {
                     this.learns = (this.learns != Some(at)).then_some(at);
                     cx.notify();
                 }))
-                .child(div().min_w_0().truncate().child(goal.title.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(goal.title.clone())),
+                )
                 .named(format!("learn from {}", goal.title))
                 .into_any_element()
         });

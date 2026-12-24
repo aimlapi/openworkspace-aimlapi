@@ -231,7 +231,12 @@ impl Progressing {
                         24.,
                         cx,
                     ))
-                    .child(div().min_w_0().truncate().child(who.name.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(who.name.clone())),
+                    )
             });
             let (goal, shown) = (self.goal.clone(), item.clone());
             row()
@@ -255,7 +260,7 @@ impl Progressing {
                         .when(how == State::Done, |title| {
                             title.text_color(paint.on_surface_variant)
                         })
-                        .child(item.title.clone()),
+                        .child(ows_ui::cut::cut(item.title.clone())),
                 )
                 .child(row().w(px(160.)).min_w_0().children(who))
                 .child(small(Self::dates(item, cx), how == State::Late, cx).w(px(210.)))

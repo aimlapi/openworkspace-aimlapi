@@ -56,7 +56,7 @@ pub fn head(title: impl Into<SharedString>, end: impl IntoElement) -> Div {
                 .text_size(px(15.))
                 .line_height(px(22.))
                 .font_weight(FontWeight::BOLD)
-                .child(title.into()),
+                .child(ows_ui::cut::cut(title.into())),
         )
         .child(row().flex_none().gap(px(8.)).child(end))
 }
@@ -142,7 +142,7 @@ pub fn line(
             column()
                 .flex_1()
                 .min_w_0()
-                .child(div().truncate().child(title.into()))
+                .child(div().truncate().child(ows_ui::cut::cut(title.into())))
                 .children(under),
         )
         .children(end.map(|end| row().flex_none().gap(px(6.)).child(end)));
@@ -167,7 +167,7 @@ pub fn small(text: impl Into<SharedString>, urgent: bool, cx: &App) -> Div {
         } else {
             paint.on_surface_variant
         })
-        .child(text.into())
+        .child(ows_ui::cut::cut(text.into()))
 }
 pub fn plain_chip(text: impl Into<SharedString>, cx: &App) -> Div {
     let paint = cx.paint();

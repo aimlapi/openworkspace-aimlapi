@@ -213,7 +213,7 @@ impl Projects {
             };
             side_row(id, here, cx)
                 .child(symbol(icon).size(px(18.)))
-                .child(div().flex_1().truncate().child(label))
+                .child(div().flex_1().truncate().child(ows_ui::cut::cut(label)))
                 .on_click(move |_, window, cx| {
                     open(Route::of(["projects"]).with("scope", id), window, cx);
                 })
@@ -231,7 +231,7 @@ impl Projects {
                     div()
                         .flex_1()
                         .truncate()
-                        .child(cx.text("projects.nav.myPolicies")),
+                        .child(ows_ui::cut::cut(cx.text("projects.nav.myPolicies"))),
                 )
                 .on_click(|_, window, cx| open(Route::of(["projects", "policies"]), window, cx))
                 .named("my-policies")

@@ -325,7 +325,7 @@ impl Home {
                                 .min_w_0()
                                 .truncate()
                                 .font_weight(FontWeight::MEDIUM)
-                                .child(cx.text(label)),
+                                .child(ows_ui::cut::cut(cx.text(label))),
                         ),
                 )
                 .when(!on, |card| card.opacity(0.5).cursor_default())

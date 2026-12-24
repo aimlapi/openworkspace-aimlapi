@@ -190,7 +190,7 @@ impl List {
                             .text_size(px(15.))
                             .line_height(px(22.))
                             .font_weight(FontWeight::MEDIUM)
-                            .child(card.title.clone()),
+                            .child(ows_ui::cut::cut(card.title.clone())),
                     )
                     .children((!about.is_empty()).then(|| quiet(about, cx).min_w_0().truncate())),
             )

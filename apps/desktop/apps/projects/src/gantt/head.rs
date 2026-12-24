@@ -149,7 +149,13 @@ impl Gantt {
                         }),
                     )
                     .child(symbol(icon).size(px(14.)))
-                    .child(div().min_w_0().truncate().text_size(px(11.)).child(label))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(11.))
+                            .child(ows_ui::cut::cut(label)),
+                    )
                     .named(name)
             });
         let events = self.events.then(|| events.collect::<Vec<_>>());
@@ -396,7 +402,7 @@ pub fn list_day(goal: &Entity<Goal>, day: Date, all: Vec<Item>, window: &mut Win
                                 .flex_1()
                                 .min_w_0()
                                 .truncate()
-                                .child(item.title.clone()),
+                                .child(ows_ui::cut::cut(item.title.clone())),
                         )
                         .children(time.map(|time| quiet(time, cx)))
                         .named(format!("that day {}", item.title))

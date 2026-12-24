@@ -116,7 +116,7 @@ impl Render for Apart {
                             .min_w_0()
                             .truncate()
                             .font_weight(gpui::FontWeight::MEDIUM)
-                            .child(title),
+                            .child(ows_ui::cut::cut(title)),
                     )
                     .child(
                         row().pr(px(8.)).relative().child(

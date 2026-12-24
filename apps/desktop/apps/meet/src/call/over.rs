@@ -255,7 +255,7 @@ impl Over {
                                     .text_size(px(20.))
                                     .line_height(px(28.))
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(name),
+                                    .child(ows_ui::cut::cut(name)),
                             )
                             .child(div().text_color(paint.on_surface_variant).child(title)),
                     ),
@@ -353,7 +353,7 @@ impl Over {
                             .max_w(px(280.))
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(title),
+                            .child(ows_ui::cut::cut(title)),
                     )
                     .children(waits.then(|| {
                         div()

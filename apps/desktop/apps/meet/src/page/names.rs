@@ -125,5 +125,5 @@ pub fn line(names: &Entity<Names>, id: &str, size: f32, cx: &App) -> Div {
         .gap(px(if size < 24. { 6. } else { 8. }))
         .min_w_0()
         .child(person(id, name.clone(), picture, size, cx))
-        .child(div().min_w_0().truncate().child(name))
+        .child(div().min_w_0().truncate().child(ows_ui::cut::cut(name)))
 }

@@ -239,7 +239,7 @@ impl Held {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(title.clone()),
+                            .child(ows_ui::cut::cut(title.clone())),
                     )
                     .child(
                         row()

@@ -108,7 +108,7 @@ pub fn summary(goal: &Project, tasks: &[Item], edit: Option<Button>, cx: &App) -
                     .text_size(px(15.))
                     .line_height(px(22.))
                     .font_weight(FontWeight::BOLD)
-                    .child(mark.title.clone()),
+                    .child(ows_ui::cut::cut(mark.title.clone())),
             )
             .children(last.map(|last| {
                 let date = cx.clock().date(last);
@@ -229,7 +229,7 @@ pub fn track(
             .child(
                 column()
                     .min_w_0()
-                    .child(div().truncate().child(title.clone()))
+                    .child(div().truncate().child(ows_ui::cut::cut(title.clone())))
                     .child(quiet(words, cx).text_size(px(12.))),
             )
             .named(format!("milestone {title}"))
@@ -591,9 +591,21 @@ impl Links {
             .gap(px(8.))
             .border_b_1()
             .border_color(paint.outline_variant)
-            .child(div().flex_1().min_w_0().truncate().child(before))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(before)),
+            )
             .child(symbol("arrow_forward").size(px(16.)))
-            .child(div().flex_1().min_w_0().truncate().child(after))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(after)),
+            )
             .children(remove)
             .into_any_element()
     }
