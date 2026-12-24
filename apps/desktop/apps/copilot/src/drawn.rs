@@ -3,6 +3,7 @@
 use crate::{
     answer::{self, Piece},
     attach::icon_of,
+    order::Place,
     rating::Rating,
     said,
     talk::Talk,
@@ -62,28 +63,25 @@ pub fn capability_title(id: &str, variant: &str, title: &str, cx: &gpui::App) ->
 }
 
 impl Talk {
-    /// One entry of the list: what stands ahead, a turn, or the question that is on its way.
+    /// One entry of the list.
     pub fn draw(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let body = match (&self.ahead, at) {
-            (Some(ahead), 0) => ahead.clone().into_any_element(),
-            _ => {
-                let at = at - usize::from(self.ahead.is_some());
-                if at < self.rows.len() {
-                    self.turn(at, window, cx)
-                } else if let Some(pending) = &self.pending {
-                    let files = pending.files.iter();
-                    let files = files.map(|file| (file.name.clone(), file.kind.clone(), None));
-                    let asked = asked(&pending.prompt, files.collect(), cx);
-                    let wait = row().child(Spinner::new().small());
-                    column()
-                        .gap(px(12.))
-                        .child(asked)
-                        .child(wait)
-                        .into_any_element()
-                } else {
-                    div().into_any_element()
-                }
+        let body = match (self.place(at), &self.pending, &self.notices) {
+            (Some(Place::Told(at)), _, Some(notices)) => notices
+                .clone()
+                .update(cx, |notices, cx| notices.one(at, cx)),
+            (Some(Place::Turn(at)), ..) if at < self.rows.len() => self.turn(at, window, cx),
+            (Some(Place::Pending), Some(pending), _) => {
+                let files = pending.files.iter();
+                let files = files.map(|file| (file.name.clone(), file.kind.clone(), None));
+                let asked = asked(&pending.prompt, files.collect(), cx);
+                let wait = row().child(Spinner::new().small());
+                column()
+                    .gap(px(12.))
+                    .child(asked)
+                    .child(wait)
+                    .into_any_element()
             }
+            _ => div().into_any_element(),
         };
         let body = div().w_full().max_w(px(WIDTH)).child(body);
         div()
@@ -197,7 +195,7 @@ impl Talk {
             let skill = run.skills.iter().flatten().next();
             let skill = skill.map(|skill| skill.id.clone());
             let wanted = self
-                .is_latest(at)
+                .is_latest(at, cx)
                 .then(|| rating.update(cx, |rating, cx| rating.wanted("copilot", skill, cx)));
             body = body
                 .child(self.after(at, &rating, cx))

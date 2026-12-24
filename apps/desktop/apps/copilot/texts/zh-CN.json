@@ -33,7 +33,6 @@
   "copilot.own.deleteGem.lead": "之后无法再向它提问，它所引用的文件不受影响。",
   "copilot.own.deleteNotebook.lead": "其中的笔记和回答会一并删除，所引用的文件不受影响。",
   "copilot.own.draftReply": "起草回复",
-  "copilot.own.earlier": "{count} 条更早的消息",
   "copilot.own.editNote": "编辑笔记",
   "copilot.own.enterKey": "输入密钥",
   "copilot.own.exported": "已导出。",

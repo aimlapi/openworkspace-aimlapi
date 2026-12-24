@@ -305,6 +305,42 @@ fn talks(look: &str, language: Language) {
     assert_eq!(set(), before, "nothing is set by looking");
 }
 
+/// The history with one's agent is removed, and the conversation begins anew.
+fn forgets(look: &str, language: Language) {
+    let Some(mut tour) = start("agent-forgets", look, language) else {
+        return;
+    };
+    let mark = stamp();
+    let told = || {
+        let read = call("copilot.agent.conversation.get", json!({}));
+        let turns = call("copilot.session.read", json!({ "id": read["session"] }));
+        turns["turns"].as_array().map_or(0, Vec::len)
+    };
+    go(&mut tour, "agent/talk");
+    tour.wait("composer");
+    tour.pass(SOON);
+    tour.click("remove-history");
+    tour.wait("confirm");
+    tour.shot("asks");
+    tour.keys("escape");
+    tour.wait_gone("confirm");
+    tour.pass(SOON);
+    tour.click("remove-history");
+    tour.wait("confirm");
+    tour.click("confirm");
+    until("the history is gone", || told() == 0);
+    tour.wait("hello");
+    tour.pass(SOON);
+    tour.shot("anew");
+    answers(&mark, [json!({ "text": "Good morning." })]);
+    tour.click("field");
+    tour.write(&format!("Are you there? {mark}"));
+    tour.keys("enter");
+    tour.wait("copy-answer");
+    tour.shot("again");
+    assert_eq!(told(), 1, "the conversation goes on");
+}
+
 /// The agent tells no more of a project that has ended.
 fn end(project: &Value) {
     let gone = json!({ "projectId": project["id"], "state": "cancelled" });
@@ -515,6 +551,7 @@ looks! {
     own_works: works;
     own_learns: learns;
     own_talks: talks;
+    own_forgets: forgets;
     own_follows: follows;
     own_proposes: proposes;
 }

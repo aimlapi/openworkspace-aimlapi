@@ -164,16 +164,38 @@ impl Welcome {
     }
 }
 
+fn greeting(cx: &App) -> SharedString {
+    let name = Workspace::of(cx).me.user.name.clone();
+    let first = name.split_whitespace().next().unwrap_or(&name).to_owned();
+    cx.text_with("copilot.greeting", &[("name", first.into())])
+}
+
+/// What the conversation with one's own agent begins with, before either said anything.
+pub struct Hello;
+impl Render for Hello {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let greeting = div()
+            .text_size(px(28.))
+            .font_weight(FontWeight::MEDIUM)
+            .child(greeting(cx));
+        column()
+            .relative()
+            .size_full()
+            .items_center()
+            .justify_center()
+            .gap(px(8.))
+            .child(greeting)
+            .child(quiet(cx.text("copilot.howCanIHelp"), cx))
+            .named("hello")
+    }
+}
+
 impl Render for Welcome {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let greeting = match self.talk.read(cx).mode {
             Mode::SetUp => cx.text("copilot.setup.help.intro"),
-            _ => {
-                let name = Workspace::of(cx).me.user.name.clone();
-                let first = name.split_whitespace().next().unwrap_or(&name).to_owned();
-                cx.text_with("copilot.greeting", &[("name", first.into())])
-            }
+            _ => greeting(cx),
         };
         let cards = self.cards(cx).into_iter().map(|card| {
             let name = format!("suggest {}", card.name);

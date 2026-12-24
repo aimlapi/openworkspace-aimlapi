@@ -7,6 +7,7 @@ use crate::{
     notices::{Noticed, Notices},
     sources::{Kind, Source},
     talk::Talk,
+    welcome::Hello,
 };
 use gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window,
@@ -40,6 +41,11 @@ impl Private {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let talk = cx.new(|cx| Talk::new(Mode::Private, window, cx));
         let notices = cx.new(|_| Notices::new());
+        let hello = cx.new(|_| Hello);
+        talk.update(cx, |talk, cx| {
+            talk.hears(notices.clone(), cx);
+            talk.welcome = Some(hello.into());
+        });
         let answered = cx.subscribe_in(&notices, window, |this, _, said, window, cx| match said {
             Noticed::Answered => this.read(window, cx),
             Noticed::Ask(projects, question) => {
@@ -98,15 +104,9 @@ impl Private {
                     notices.take(read);
                     cx.notify();
                 });
-                let asked = this.notices.read(cx).asked.is_some();
-                let ahead = asked || !read.notices.is_empty();
-                let ahead = ahead.then(|| this.notices.clone().into());
                 let session = Some(read.session.clone());
-                let told = this.notices.read(cx).last_at();
                 let generation = read.generation;
                 this.talk.update(cx, |talk, cx| {
-                    talk.ahead = ahead;
-                    talk.told = told;
                     talk.generation = generation;
                     talk.show(session, window, cx);
                 });
@@ -202,7 +202,6 @@ impl Page for Private {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
         let asked = route.get("notice").map(str::to_owned);
         if asked.is_some() {
-            self.talk.update(cx, |talk, cx| talk.show_start(cx));
             // It may have come since the conversation was read.
             self.read(window, cx);
         }
@@ -250,6 +249,7 @@ impl Render for Private {
             "delete",
             cx.text("copilot.private.delete"),
         )
+        .disabled(self.read.ready().is_none())
         .on_click(cx.listener(|this, _, window, cx| this.remove(window, cx)))
         .named("remove-history");
         let body = match &self.read {

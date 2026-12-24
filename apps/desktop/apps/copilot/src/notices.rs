@@ -1,6 +1,7 @@
 //! What the agent told the person of its own accord: each notice with what it is about and what can be done at once.
 
 use crate::{
+    drawn::WIDTH,
     proposed::{ordered, review},
     rating::Rating,
     reviewed::delivered,
@@ -29,8 +30,6 @@ use ows_ui::{
 };
 use std::collections::HashMap;
 
-/// How many are shown before the person asks for the earlier ones.
-const FIRST: usize = 3;
 const HOUR: i64 = 60 * 60_000;
 const FORMATS: [&str; 4] = ["todo", "doc", "sheet", "slide"];
 
@@ -38,7 +37,6 @@ pub struct Notices {
     pub all: Vec<Notice>,
     /// The delivery a notification led to, while the person looks at that alone.
     pub asked: Option<String>,
-    whole: bool,
     pub busy: bool,
     /// What the person thinks of each notice, by its id.
     rated: HashMap<String, Entity<Rating>>,
@@ -100,7 +98,6 @@ impl Notices {
         Self {
             all: vec![],
             asked: None,
-            whole: false,
             busy: false,
             rated: HashMap::new(),
             answered: 0.,
@@ -614,69 +611,65 @@ fn propose(notice: String, mail: &Followup, window: &mut Window, cx: &mut Contex
     );
 }
 
+/// All the projects that were told of, for the last of the notices that names some.
+fn named(all: &[Notice], at: usize) -> Option<Vec<Project>> {
+    let projects = |notice: &Notice| notice.projects.as_ref().is_some_and(|all| !all.is_empty());
+    let latest = all.iter().rposition(projects);
+    let told = all.iter().filter_map(|notice| notice.projects.as_ref());
+    (latest == Some(at)).then(|| told.flatten().cloned().collect())
+}
+
 impl Notices {
     pub fn take(&mut self, conversation: &AgentConversationGetOutput) {
         self.all.clone_from(&conversation.notices);
         self.all.sort_by_key(|notice| notice.at);
     }
+
+    /// The conversation shows everything again, and no more what one notification was about.
+    pub fn show_all(&mut self, cx: &mut Context<Self>) {
+        if self.asked.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// One of the notices, as it stands between the turns of the conversation.
+    pub fn one(&mut self, at: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some(notice) = self.all.get(at).cloned() else {
+            return div().into_any_element();
+        };
+        let named = named(&self.all, at);
+        self.draw(&notice, at, named.as_deref(), cx)
+    }
 }
 
+/// What one notification was about, alone.
 impl gpui::Render for Notices {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let asked = self.asked.as_ref();
-        let asked = asked.map(|reference| delivered(&self.all, reference));
-        let hidden = match self.whole || asked.is_some() {
-            true => 0,
-            false => self.all.len().saturating_sub(FIRST),
-        };
-        let earlier = (hidden > 0).then(|| {
-            let words = cx.text_with("copilot.own.earlier", &[("count", hidden.into())]);
-            row().justify_center().child(
-                press("earlier-notices", "copilot.own.earlier", cx)
-                    .small()
-                    .ghost()
-                    .label(words)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.whole = true;
-                        cx.notify();
-                    })),
-            )
-        });
-        let history = asked.is_some().then(|| {
-            let button = press("history", "copilot.reminder.history", cx)
-                .small()
-                .ghost()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.asked = None;
-                    cx.notify();
-                }));
-            row().justify_center().child(button)
-        });
-        let nothing = asked.as_ref().is_some_and(Vec::is_empty);
-        let nothing = nothing.then(|| {
+        let reference = self.asked.as_deref().unwrap_or_default();
+        let told = delivered(&self.all, reference);
+        let nothing = told.is_empty().then(|| {
             let words = quiet(cx.text("copilot.reminder.caughtUp"), cx);
             row().justify_center().child(words).named("caught-up")
         });
-        let told = asked.as_ref().unwrap_or(&self.all).iter();
-        let named = told.filter_map(|notice| notice.projects.as_ref());
-        let named: Vec<_> = named.flatten().cloned().collect();
-        let shown = asked.unwrap_or_else(|| self.all[hidden..].to_vec());
-        let projects =
-            |notice: &Notice| notice.projects.as_ref().is_some_and(|all| !all.is_empty());
-        let latest = shown.iter().rposition(projects);
-        let shown = shown.iter().enumerate();
-        let shown = shown.map(|(at, one)| {
-            let named = (latest == Some(at)).then_some(&named[..]);
-            self.draw(one, at, named, cx)
-        });
+        let shown = told.iter().enumerate();
+        let shown = shown.map(|(at, one)| self.draw(one, at, named(&told, at).as_deref(), cx));
         let shown: Vec<_> = shown.collect();
-        column()
+        let history = press("history", "copilot.reminder.history", cx)
+            .small()
+            .ghost()
+            .on_click(cx.listener(|this, _, _, cx| this.show_all(cx)));
+        let all = column()
             .w_full()
+            .max_w(px(WIDTH))
             .gap(px(12.))
-            .py(px(12.))
-            .children(earlier)
             .children(nothing)
             .children(shown)
-            .children(history)
+            .child(row().justify_center().child(history));
+        row()
+            .w_full()
+            .justify_center()
+            .px(px(20.))
+            .py(px(26.))
+            .child(all)
     }
 }

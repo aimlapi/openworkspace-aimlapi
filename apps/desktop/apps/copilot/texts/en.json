@@ -33,7 +33,6 @@
   "copilot.own.deleteGem.lead": "Nobody can ask it anymore. The files it reads stay where they are.",
   "copilot.own.deleteNotebook.lead": "Its notes and answers are deleted with it. The files it reads stay where they are.",
   "copilot.own.draftReply": "Draft a reply",
-  "copilot.own.earlier": "{count, plural, one {# earlier message} other {# earlier messages}}",
   "copilot.own.editNote": "Edit note",
   "copilot.own.enterKey": "Enter a key",
   "copilot.own.exported": "Exported.",

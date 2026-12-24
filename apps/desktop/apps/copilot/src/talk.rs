@@ -4,7 +4,9 @@
 use crate::{
     composer::{Action, Composer, Message, Wish},
     mode::{self, Mode},
+    notices::Notices,
     on_screen::OnScreen,
+    order::Place,
     output::Output,
     rating::Rating,
     shown::{Draft, Insert, Shown},
@@ -16,8 +18,8 @@ use futures_channel::mpsc;
 use futures_util::StreamExt;
 use gpui::{
     AnyView, App, AppContext, Context, Entity, EventEmitter, FollowMode, IntoElement,
-    ListAlignment, ListOffset, ListState, ParentElement, Render, SharedString, Styled,
-    Subscription, Window, div, list, prelude::*, px,
+    ListAlignment, ListState, ParentElement, Render, SharedString, Styled, Subscription, Window,
+    div, list, prelude::*, px,
 };
 use gpui_component::{input::InputEvent, scroll::ScrollableElement};
 use ows_api::{
@@ -86,14 +88,14 @@ pub struct Talk {
     hint: SharedString,
     /// What an empty conversation shows.
     pub welcome: Option<AnyView>,
-    /// What stands above the first turn, such as the notices of an agent.
-    pub ahead: Option<AnyView>,
-    /// When the last of them came.
-    pub told: f64,
+    /// What the person's own agent told them between the turns.
+    pub notices: Option<Entity<Notices>>,
+    /// What the list shows, from the top.
+    pub order: Vec<Place>,
     /// Which history of the person and their agent this is. It counts on when they remove one.
     pub generation: Option<i64>,
     pub aloud: Aloud,
-    _subscriptions: Vec<Subscription>,
+    pub subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Talked> for Talk {}
 
@@ -133,11 +135,11 @@ impl Talk {
             changing: None,
             hint: SharedString::default(),
             welcome: None,
-            ahead: None,
-            told: 0.,
+            notices: None,
+            order: vec![],
             generation: None,
             aloud: Aloud::default(),
-            _subscriptions: vec![wished, written, changed, readers],
+            subscriptions: vec![wished, written, changed, readers],
         };
         this.ask_who_reads(cx);
         this
@@ -222,8 +224,9 @@ impl Talk {
     }
 
     /// The list has other rows now.
-    fn measure(&mut self, cx: &mut Context<Self>) {
-        let count = self.count();
+    pub fn measure(&mut self, cx: &mut Context<Self>) {
+        self.order = self.placed(cx);
+        let count = self.order.len();
         let known = self.list.item_count();
         if count > known {
             self.list.splice(known..known, count - known);
@@ -243,29 +246,12 @@ impl Talk {
         });
         cx.notify();
     }
-    /// What stands ahead of the turns is looked for: the conversation shows its beginning.
-    pub fn show_start(&mut self, cx: &mut Context<Self>) {
-        self.list.set_follow_mode(FollowMode::Normal);
-        self.list.scroll_to(ListOffset::default());
-        cx.notify();
-    }
-
-    /// The turns, the question on its way, and what stands ahead of them.
-    fn count(&self) -> usize {
-        self.rows.len() + usize::from(self.pending.is_some()) + usize::from(self.ahead.is_some())
-    }
-
     pub fn running(&self) -> Option<&Row> {
         self.rows.iter().find(|row| !row.turn.ended())
     }
     fn row(&mut self, run: &str) -> Option<&mut Row> {
         self.rows.iter_mut().find(|row| row.turn.run.id == run)
     }
-    pub fn place_of(&self, run: &str) -> Option<usize> {
-        let at = self.rows.iter().position(|row| row.turn.run.id == run)?;
-        Some(at + usize::from(self.ahead.is_some()))
-    }
-
     /// What the conversation sets up, as the workspace calls it.
     fn sets_up(&self) -> Option<&'static str> {
         let first = self
@@ -274,20 +260,6 @@ impl Talk {
             .and_then(|row| row.turn.run.context.as_ref());
         self.mode
             .sets_up(first.and_then(|context| context.provider_id.as_deref()))
-    }
-
-    /// The last turn that has an answer, and when it was asked.
-    fn answered(&self) -> Option<(usize, f64)> {
-        let mut rows = self.rows.iter().enumerate().rev();
-        let last = rows.find(|(_, row)| row.turn.ended() && !row.turn.run.answer.trim().is_empty());
-        last.map(|(at, row)| (at, row.turn.run.started_at))
-    }
-    pub fn answered_at(&self) -> f64 {
-        self.answered().map_or(0., |(_, when)| when)
-    }
-    /// Whether a turn is the last thing the assistant said here: only about that is anyone asked.
-    pub fn is_latest(&self, at: usize) -> bool {
-        (self.answered()).is_some_and(|(last, when)| last == at && when > self.told)
     }
 
     /// The words in the empty field say what the next ones are for.
@@ -343,6 +315,9 @@ impl Talk {
         }
         self.stop_reading(cx);
         self.problem = None;
+        if let Some(notices) = &self.notices {
+            notices.update(cx, |notices, cx| notices.show_all(cx));
+        }
         if let Some(run) = self.running().map(|row| row.turn.run.id.clone()) {
             return self.steer(run, message, window, cx);
         }
@@ -716,8 +691,8 @@ impl Talk {
 
     /// Something of a row was opened or closed.
     pub fn grew(&mut self, at: usize, cx: &mut Context<Self>) {
-        let at = at + usize::from(self.ahead.is_some());
-        self.list.remeasure_items(at..at + 1);
+        let run = self.rows[at].turn.run.id.clone();
+        self.remeasure(&run);
         cx.notify();
     }
 }
@@ -753,26 +728,28 @@ pub fn decide(api: &ows_client::Api, id: String, allow: bool) -> Answer<()> {
 impl Render for Talk {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.hint(window, cx);
-        let count = self.count();
-        if count != self.list.item_count() {
+        if self.order != self.placed(cx) {
             self.measure(cx);
         }
+        let reminder = self.notices.as_ref();
+        let reminder = reminder.filter(|notices| notices.read(cx).asked.is_some());
+        let alone: Option<AnyView> = match reminder {
+            Some(reminder) => Some(reminder.clone().into()),
+            None if self.order.is_empty() => self.welcome.clone(),
+            None => None,
+        };
         let body = match &self.read {
             Loaded::Waiting => waiting_rows(4).into_any_element(),
             Loaded::Failed(error) => {
                 let again = cx.listener(|this, _, _, cx| this.again(cx));
                 failed(error, again, cx).into_any_element()
             }
-            Loaded::Ready(()) if self.rows.is_empty() && self.pending.is_none() => {
-                let ahead = self.ahead.clone();
-                let shown = ahead.or_else(|| self.welcome.clone());
-                div()
-                    .id("welcome")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .children(shown)
-                    .into_any_element()
-            }
+            Loaded::Ready(()) if alone.is_some() || self.order.is_empty() => div()
+                .id("welcome")
+                .size_full()
+                .overflow_y_scroll()
+                .children(alone)
+                .into_any_element(),
             Loaded::Ready(()) => div()
                 .size_full()
                 .child(list(self.list.clone(), cx.processor(Self::draw)).size_full())

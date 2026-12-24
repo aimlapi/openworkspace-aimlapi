@@ -31,6 +31,7 @@ mod notebooks;
 mod notices;
 mod on_call;
 mod on_screen;
+mod order;
 mod organize;
 mod output;
 mod own_model;
