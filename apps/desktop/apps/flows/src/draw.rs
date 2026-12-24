@@ -5,15 +5,24 @@ use gpui::{
     AnyElement, App, ClickEvent, Div, Entity, Hsla, IntoElement, SharedString, Stateful, Window,
     div, prelude::*, px,
 };
-use gpui_component::input::InputState;
+use gpui_component::{
+    button::Button,
+    input::InputState,
+    menu::{DropdownMenu, PopupMenuItem},
+};
 use ows_ui::{
     CallError, Named, Paints, Words,
+    cut::cut,
     parts::{
         column, empty, failed, glyph, heading, main_head, row, small_button, small_input, symbol,
     },
     pieces::{app_color, filter, finder, ground, page, soft_tile},
 };
 use serde_json::Value;
+use std::rc::Rc;
+
+/// How high a field of the editor's panel is: one line of a text that may grow.
+const FIELD: f32 = 38.;
 
 /// What could not be read. That something is not there, or not for this person, is said in the client's own words: the
 /// server has them in English alone.
@@ -42,6 +51,60 @@ pub fn typed(name: &str, input: &Entity<InputState>, cx: &App) -> Div {
         .w_full()
         .child(ows_ui::parts::input(input, cx))
         .named(name)
+}
+/// The same in the editor's panel and where a flow asks for values, as high as the other fields there.
+pub fn entered(name: &str, state: &Entity<InputState>, cx: &App) -> Div {
+    let field = Styled::h(ows_ui::parts::input(state, cx), px(FIELD));
+    div().relative().w_full().child(field).named(name)
+}
+
+/// A field that holds one of several values: its line, its height and where its words begin are those of the fields
+/// that are typed in, and it is as wide as its room.
+pub fn holds(name: impl Into<SharedString>, value: SharedString, cx: &App) -> Button {
+    Button::new(name.into())
+        .border_color(cx.paint().line())
+        .h(px(FIELD))
+        .px(px(12.))
+        .accessibility_label(value.clone())
+        .child(
+            row()
+                .w_full()
+                .gap(px(8.))
+                .child(div().flex_auto().min_w_0().child(cut(value)))
+                .child(
+                    symbol("keyboard_arrow_down")
+                        .size(px(18.))
+                        .mr(px(-3.))
+                        .flex_none(),
+                ),
+        )
+}
+/// The same with the values in a menu, and the one that holds marked there.
+pub fn offered(
+    name: impl Into<SharedString>,
+    value: SharedString,
+    offers: Vec<(bool, SharedString)>,
+    cx: &App,
+    chosen: impl Fn(usize, &mut Window, &mut App) + 'static,
+) -> Div {
+    let (name, chosen) = (name.into(), Rc::new(chosen));
+    let field = holds(name.clone(), value, cx).dropdown_menu(move |menu, _, _| {
+        let menu = menu.scrollable(true).max_h(px(320.));
+        let offers = offers.iter().enumerate();
+        offers.fold(menu, |menu, (at, (holds, label))| {
+            let (chosen, shown) = (chosen.clone(), label.clone());
+            let name = format!("choose {label}");
+            menu.item(
+                PopupMenuItem::element(move |_, _| {
+                    div().relative().child(shown.clone()).named(name.clone())
+                })
+                .accessibility_label(label.clone())
+                .checked(*holds)
+                .on_click(move |_, window, cx| chosen(at, window, cx)),
+            )
+        })
+    });
+    div().relative().min_w_0().child(field).named(name)
 }
 /// The field of a head that looks through what is under it.
 pub fn searched(name: &str, input: &Entity<InputState>, cx: &App) -> Div {

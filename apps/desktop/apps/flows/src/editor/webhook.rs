@@ -5,7 +5,11 @@ use super::{
     Editor,
     form::{hint, labeled, link, wrong},
 };
-use crate::{draw::typed, flow::Plain, model::schedule::metadata};
+use crate::{
+    draw::{entered, offered},
+    flow::Plain,
+    model::schedule::metadata,
+};
 use gpui::{
     AppContext, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, Render,
     SharedString, Window, div, prelude::*, px,
@@ -23,7 +27,6 @@ use ows_api::automation::{
 use ows_ui::{
     CallError, Calls, Loaded, Named, Off, Paints, When, Words, Workspace,
     parts::{banner, column, confirm, failed, icon_button, row, small_button, waiting_rows},
-    pick::choice_button,
 };
 use serde_json::{Value, json};
 
@@ -411,7 +414,13 @@ impl Webhook {
             })
             .ok();
         };
-        div().child(choice_button(name, &current.to_owned(), options, write))
+        let offers = options.iter();
+        let offers = offers.map(|(value, label)| (value == current, label.clone()));
+        let label = options.iter().find(|(value, _)| value == current);
+        let label = label.map(|(_, label)| label.clone()).unwrap_or_default();
+        offered(name, label, offers.collect(), cx, move |at, window, cx| {
+            write(options[at].0.clone(), window, cx);
+        })
     }
 
     /// The address to give to the service, and the secret while it can still be read.
@@ -458,7 +467,7 @@ impl Webhook {
 
     fn provider(&self, cx: &mut Context<Self>) -> Div {
         let field = |label: &str, name: &str, state: &Entity<InputState>, cx: &Context<Self>| {
-            labeled(cx.text(label), typed(name, state, cx), cx)
+            labeled(cx.text(label), entered(name, state, cx), cx)
         };
         let encodings = ["hex", "base64"].map(|one| {
             let label = cx.text(&format!("flows.webhook.encoding.{one}"));
@@ -607,7 +616,7 @@ impl Render for Webhook {
             .relative()
             .font_family("Menlo")
             .text_size(px(12.))
-            .child(ows_ui::parts::area(&self.schema, cx).off(!self.editable, cx))
+            .child(super::text::area(&self.schema, cx).off(!self.editable, cx))
             .named("payload-schema");
         let mut run_as = vec![("owner".to_owned(), cx.text("flows.webhook.runAs.owner"))];
         if Workspace::of(cx).me.administers() || self.run_as == SERVICE {
@@ -686,12 +695,12 @@ impl Render for Webhook {
             )
             .child(labeled(
                 cx.text("flows.webhook.maxBodyBytes"),
-                typed("max-body", &self.size, cx),
+                entered("max-body", &self.size, cx),
                 cx,
             ))
             .child(labeled(
                 cx.text("flows.webhook.rateLimit"),
-                typed("rate-limit", &self.rate, cx),
+                entered("rate-limit", &self.rate, cx),
                 cx,
             ))
             .child(

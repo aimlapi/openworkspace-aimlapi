@@ -15,7 +15,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    input::{InlineToken, InputContent, InputEvent, TextareaState},
+    input::{InlineToken, InputContent, InputEvent, Textarea, TextareaState},
 };
 use ows_ui::{
     Named, Paints, Words,
@@ -136,6 +136,11 @@ fn kept(kind: Kind, before: &Value, content: &InputContent) -> Option<Option<Val
     }
 }
 
+/// A field of the panel that is typed in. Its words begin where those of the choices around it do.
+pub(super) fn area(state: &Entity<TextareaState>, cx: &App) -> Textarea {
+    ows_ui::parts::area(state, cx).px(px(2.))
+}
+
 impl Editor {
     /// Draws a field. The same `key` is the same field as long as it is drawn each time.
     pub(super) fn typed(
@@ -196,7 +201,7 @@ impl Editor {
             }
         };
         let paint = cx.paint();
-        let written = ows_ui::parts::area(&state, cx)
+        let written = area(&state, cx)
             .readonly(!self.is_editable())
             .when(matches!(kind, Kind::Json), |field| {
                 field.font_family("Menlo").text_size(px(12.))

@@ -6,16 +6,18 @@ use super::{
     text::{Kind, Line},
 };
 use crate::{
+    draw::offered,
     library::Zone,
     model::schedule::{Length, Repeat, Timing, Unit, metadata},
     words,
 };
 use gpui::{App, Context, Div, FontWeight, SharedString, Window, div, prelude::*, px};
+use jiff::civil;
 use ows_api::Capability;
 use ows_ui::{
-    Paints, When, Words,
-    parts::{chip, column, row},
-    pick::time_button,
+    Language, Paints, When, Words,
+    parts::{chip, column, quiet, row},
+    when::offset,
 };
 use serde_json::{Value, json};
 
@@ -31,6 +33,18 @@ fn part(zone: &str) -> &'static str {
         Some("Australia" | "Pacific") => "flows.groups.oceania",
         _ => "flows.groups.other",
     }
+}
+
+/// A time without a zone, as the server writes it, the way a person reads one.
+fn read_as(time: &str, cx: &App) -> Option<String> {
+    let time: civil::DateTime = time.parse().ok()?;
+    let clock = cx.clock();
+    let join = match cx.language() {
+        Language::English => ", ",
+        Language::Chinese => " ",
+    };
+    let (day, time) = (clock.date_of(time.date()), clock.time_as(time.time()));
+    Some(format!("{day}{join}{time}"))
 }
 
 impl Editor {
@@ -187,17 +201,20 @@ impl Editor {
             },
         );
         form = form.child(labeled(cx.text("flows.schedule.expired"), choice, cx));
-        form.children(self.next_active(cx))
-            .children(is_cron.then(|| self.upcoming(&zone, &dst, cx)))
+        let (coming, first) = match is_cron {
+            true => self.upcoming(&zone, &dst, cx),
+            false => (None, None),
+        };
+        form.children(self.next_active(first.as_ref(), cx))
+            .children(coming)
     }
 
     /// The time of the day, and the day where one is chosen.
     fn clock_time(&mut self, timing: &Timing, cx: &mut Context<Self>) -> Div {
-        let time = jiff::civil::time(timing.hour as i8, timing.minute as i8, 0, 0);
+        let time = civil::time(timing.hour as i8, timing.minute as i8, 0, 0);
         let editor = cx.entity().downgrade();
         let before = timing.clone();
-        let chosen = move |time: Option<jiff::civil::Time>, _: &mut Window, cx: &mut App| {
-            let Some(time) = time else { return };
+        let chosen = move |time: civil::Time, cx: &mut App| {
             let next = Timing {
                 hour: time.hour() as u8,
                 minute: time.minute() as u8,
@@ -209,12 +226,19 @@ impl Editor {
                 })
                 .ok();
         };
-        let shown: gpui::AnyElement = if self.is_editable() {
-            time_button("time", Some(time), None, chosen).into_any_element()
+        let label = SharedString::from(time.strftime("%H:%M").to_string());
+        let shown = if self.is_editable() {
+            let half_hours = (0..48).map(|half| civil::time(half / 2, half % 2 * 30, 0, 0));
+            let times: Vec<_> = half_hours.collect();
+            let offers = times.iter().map(|one| {
+                let label = one.strftime("%H:%M").to_string();
+                (*one == time, label.into())
+            });
+            offered("time", label, offers.collect(), cx, move |at, _, cx| {
+                chosen(times[at], cx);
+            })
         } else {
-            div()
-                .child(time.strftime("%H:%M").to_string())
-                .into_any_element()
+            div().child(label)
         };
         let line = row().items_start().gap(px(12.)).child(labeled(
             cx.text("flows.schedule.time"),
@@ -293,45 +317,71 @@ impl Editor {
         })
     }
 
-    /// When the version that is on runs next.
-    fn next_active(&self, cx: &App) -> Option<Div> {
+    /// When the version that is on runs next, unless what is drawn below begins with the same time.
+    fn next_active(&self, first: Option<&Value>, cx: &App) -> Option<Div> {
         let flow = self.flow.ready().filter(|flow| flow.enabled)?;
         let schedule = flow.schedule.as_ref()?;
-        let when = schedule.next.as_ref()?.occurrence.clone();
+        let next = &schedule.next.as_ref()?.occurrence;
+        if first.is_some_and(|first| first["occurrence"] == next.as_str()) {
+            return None;
+        }
+        let when = read_as(next, cx)?;
         let zone = schedule.time_zone.clone();
         let words = [("local", when.into()), ("zone", zone.into())];
         Some(hint(cx.text_with("flows.schedule.nextActive", &words), cx))
     }
 
-    /// The next times of the expression, as the server counts them.
-    fn upcoming(&mut self, zone: &str, dst: &Value, cx: &mut Context<Self>) -> Div {
+    /// The next times of the expression, as the server counts them, and the first of them.
+    fn upcoming(
+        &mut self,
+        zone: &str,
+        dst: &Value,
+        cx: &mut Context<Self>,
+    ) -> (Option<Div>, Option<Value>) {
         let mut ask = json!({ "cron": self.at("/schedule/cron"), "dst": dst, "count": 3 });
         if !zone.is_empty() {
             ask["timeZone"] = zone.into();
         }
         let answer = match self.fact(ows_api::automation::SchedulePreview::ID, ask, cx) {
-            Fact::Waiting => return div(),
-            Fact::Failed => return wrong(cx.text("flows.schedule.cronHint"), cx),
+            Fact::Waiting => return (None, None),
+            Fact::Failed => {
+                let why = wrong(cx.text("flows.schedule.cronHint"), cx);
+                return (Some(why), None);
+            }
             Fact::Ready(answer) => answer,
         };
         let paint = cx.paint();
         let clock = cx.clock();
         let zone = answer["timeZone"].as_str().unwrap_or_default();
+        let elsewhere = clock.zone.iana_name() != Some(zone);
         let title = format!("{} ({zone})", cx.text("flows.schedule.previewTitle"));
-        let next = answer["occurrences"].as_array().into_iter().flatten();
-        let lines = next.take(3).map(|one| {
+        let next: Vec<_> = answer["occurrences"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(3)
+            .collect();
+        let first = next.first().map(|one| (*one).clone());
+        let lines = next.into_iter().map(|one| {
             let shown = one["shownAs"].as_str().or(one["occurrence"].as_str());
-            let at = one["at"]
+            let shown = shown.and_then(|time| read_as(time, cx));
+            // On the clock of the flow, and on the person's own where that is another.
+            let own = one["at"]
                 .as_str()
-                .and_then(|at| at.parse::<jiff::Timestamp>().ok());
-            let at = at.map(|at| clock.long(at.as_millisecond()));
+                .filter(|_| elsewhere)
+                .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+                .map(|at| {
+                    let time = clock.long(at.as_millisecond());
+                    format!("{time} {}", offset(&clock.zone, at))
+                });
             let applied = one["applied"]
                 .as_str()
                 .filter(|applied| *applied != "exact");
             let when = row()
-                .gap(px(8.))
-                .child(shown.unwrap_or_default().to_owned())
-                .children(at.map(|at| hint(at, cx)));
+                .flex_wrap()
+                .gap_x(px(8.))
+                .children(shown)
+                .children(own.map(|own| quiet(own, cx)));
             // Beside the times there is no room for it in the panel.
             let mark = applied.map(|applied| {
                 let label = cx.text(&format!("flows.schedule.applied.{applied}"));
@@ -343,11 +393,11 @@ impl Editor {
             });
             column()
                 .gap(px(4.))
-                .text_size(px(12.))
+                .text_size(px(13.))
                 .child(when)
                 .children(mark)
         });
-        column()
+        let shown = column()
             .gap(px(6.))
             .p(px(12.))
             .rounded(px(8.))
@@ -358,7 +408,8 @@ impl Editor {
                     .font_weight(FontWeight::MEDIUM)
                     .child(title),
             )
-            .children(lines)
+            .children(lines);
+        (Some(shown), first)
     }
 
     /// A length of time: a count and its unit.
@@ -407,7 +458,12 @@ impl Editor {
         );
         column()
             .gap(px(4.))
-            .child(row().gap(px(6.)).child(number.w(px(120.))).child(choice))
+            .child(
+                row()
+                    .gap(px(6.))
+                    .child(number.flex_1())
+                    .child(choice.flex_1()),
+            )
             .child(hint(words::length(&value, cx), cx))
     }
 }

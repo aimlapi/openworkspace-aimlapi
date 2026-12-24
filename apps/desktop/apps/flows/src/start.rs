@@ -1,7 +1,7 @@
 //! What a flow asks for before it runs.
 
 use crate::{
-    draw::typed,
+    draw::{entered, offered},
     flow::{Flow, Plain},
 };
 use gpui::{
@@ -12,7 +12,6 @@ use ows_api::automation::FlowRun;
 use ows_ui::{
     Calls, Paints, Route, Words, open,
     parts::{Ask, column, field, quiet},
-    pick::choice_button,
 };
 use serde_json::{Map, Value, json};
 
@@ -57,25 +56,25 @@ impl Asked {
     fn control(&self, cx: &App) -> Div {
         let name = format!("value {}", self.name);
         if self.kind != "boolean" {
-            return typed(&name, &self.input, cx);
+            return entered(&name, &self.input, cx);
         }
-        let options = vec![
-            (SharedString::default(), "\u{2014}".into()),
-            ("true".into(), cx.text("flows.panel.yes")),
-            ("false".into(), cx.text("flows.panel.no")),
+        let values = ["", "true", "false"];
+        let labels = [
+            "\u{2014}".into(),
+            cx.text("flows.panel.yes"),
+            cx.text("flows.panel.no"),
         ];
+        let current = self.input.read(cx).value();
+        let at = values.iter().position(|value| current == *value);
+        let at = at.unwrap_or_default();
+        let offers = labels.iter().enumerate();
+        let offers = offers.map(|(one, label)| (one == at, label.clone()));
         let input = self.input.clone();
-        let chosen = move |value: SharedString, window: &mut Window, cx: &mut App| {
-            input.update(cx, |input, cx| input.set_value(value, window, cx));
+        let chosen = move |at: usize, window: &mut Window, cx: &mut App| {
+            input.update(cx, |input, cx| input.set_value(values[at], window, cx));
             window.refresh();
         };
-        let current = self.input.read(cx).value();
-        div().child(choice_button(
-            SharedString::from(name),
-            &current,
-            options,
-            chosen,
-        ))
+        offered(name, labels[at].clone(), offers.collect(), cx, chosen)
     }
 }
 impl Fields {

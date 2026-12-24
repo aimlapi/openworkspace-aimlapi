@@ -199,7 +199,7 @@ impl Editor {
             );
             return row()
                 .gap(px(4.))
-                .child(number.w(px(180.)))
+                .child(number.flex_1())
                 .children(self.whole(at, schema, cx));
         }
         if takes("boolean") && !words {
@@ -222,7 +222,7 @@ impl Editor {
             );
             return row()
                 .gap(px(4.))
-                .child(choice)
+                .child(choice.flex_1())
                 .children(self.whole(at, schema, cx));
         }
         if takes("object") {
@@ -285,7 +285,7 @@ impl Editor {
         );
         row()
             .gap(px(4.))
-            .child(choice)
+            .child(choice.flex_1())
             .children(self.whole(at, schema, cx))
     }
 
@@ -604,8 +604,8 @@ impl Editor {
         );
         row()
             .gap(px(6.))
-            .child(number.w(px(180.)))
-            .child(choice)
+            .child(number.flex_1())
+            .child(choice.flex_1())
             .children(self.whole(at, schema, cx))
     }
 }

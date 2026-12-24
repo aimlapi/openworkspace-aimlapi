@@ -4,6 +4,7 @@
 use super::Editor;
 use crate::{
     choose::{Offer, choose},
+    draw::{holds, offered},
     model::expression::{Reference, body, is_expression},
 };
 use gpui::{App, Context, Div, SharedString, Window, div, prelude::*, px};
@@ -13,8 +14,7 @@ use gpui_component::{
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{button, column, glyph, quiet, row, small_button},
-    pick::choice_button,
+    parts::{column, glyph, quiet, row, small_button},
 };
 use serde_json::Value;
 use std::rc::Rc;
@@ -110,38 +110,30 @@ impl Editor {
             view.update(cx, |this, cx| chosen(this, value, window, cx));
         };
         if options.len() <= IN_A_MENU {
-            let known = options.iter().any(|(value, _)| value == current);
             let mut options = options;
-            if !known {
+            if !options.iter().any(|(value, _)| value == current) {
                 options.insert(0, (current.to_owned(), label.clone()));
             }
             // Nothing to choose from: there is nothing, or it is still being read.
             if options.len() < 2 && label == cx.text("flows.panel.choose") {
-                let empty = button(name).disabled(true).label(label);
-                return div().child(empty.dropdown_caret(true));
+                return div().child(holds(name, label, cx).disabled(true));
             }
-            return div().child(choice_button(name, &current.to_owned(), options, chosen));
+            let offers = options.iter();
+            let offers = offers.map(|(value, label)| (value == current, label.clone()));
+            return offered(name, label, offers.collect(), cx, move |at, window, cx| {
+                chosen(options[at].0.clone(), window, cx);
+            });
         }
-        let offers = options;
-        div()
-            .relative()
-            .max_w_full()
-            .child(
-                button(name.clone())
-                    .max_w_full()
-                    .label(label)
-                    .dropdown_caret(true)
-                    .on_click(move |_, window, cx| {
-                        let offers = offers
-                            .iter()
-                            .map(|(value, label)| Offer::new(value, label.clone()))
-                            .collect();
-                        let title = cx.text("flows.panel.choose");
-                        let hint = cx.text("flows.choose.search");
-                        choose(title, hint, offers, chosen.clone(), window, cx);
-                    }),
-            )
-            .named(name)
+        let field = holds(name.clone(), label, cx).on_click(move |_, window, cx| {
+            let offers = options
+                .iter()
+                .map(|(value, label)| Offer::new(value, label.clone()))
+                .collect();
+            let title = cx.text("flows.panel.choose");
+            let hint = cx.text("flows.choose.search");
+            choose(title, hint, offers, chosen.clone(), window, cx);
+        });
+        div().relative().min_w_0().child(field).named(name)
     }
 
     /// A line that opens and closes what stands under it.

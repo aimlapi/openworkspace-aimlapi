@@ -130,6 +130,9 @@ impl Chart {
             _ => paint.on_surface_variant,
         };
         let said = format!("{title}. {line}");
+        let small = zoom < 0.55;
+        // The words leave room for the button that stands over their end as long as the card is chosen.
+        let managed = selected && self.editable && node.is_some() && !small;
         let whole = row()
             .id(SharedString::from(format!("card {pointer}")))
             .role(Role::Button)
@@ -173,6 +176,7 @@ impl Chart {
                 column()
                     .flex_1()
                     .min_w_0()
+                    .when(managed, |words| words.pr(px(24.)))
                     .child(
                         row().gap(at(6.)).child(
                             div()
@@ -204,7 +208,6 @@ impl Chart {
                         .text_color(paint.on_surface_variant),
                 )
             });
-        let small = zoom < 0.55;
         let whole = whole.when_some(folds.filter(|_| !small), |card, (folded, _)| {
             let label = cx.text(if folded {
                 "flows.chart.unfold"
@@ -222,6 +225,8 @@ impl Chart {
                         let pointer = pointer.clone();
                         move |this, _, _, cx| this.fold(&pointer, cx)
                     }))
+                    // The sign itself ends where the room of the card does, not the ground of its button.
+                    .mr(px(-6.))
                     .named(format!("fold {name}")),
             )
         });
@@ -234,20 +239,24 @@ impl Chart {
             .group(group.clone())
             .on_drag(carried, |carried, _, _, cx| cx.new(|_| carried.clone()))
             .when(!small, |card| {
+                let more = icon_button(
+                    SharedString::from(format!("manage {pointer}")),
+                    "more_vert",
+                    cx.text("flows.chart.manage"),
+                )
+                .named(format!("manage {name}"))
+                .dropdown_menu(move |popup, _, cx| menu(popup, cx));
+                // It takes no room from the words while it is not there, and lies over their end as the pointer comes.
                 card.child(
-                    div()
+                    row()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .right(at(12.) + px(if folds.is_some() { 24. } else { -6. }))
+                        .child(div().rounded(px(6.)).bg(paint.card).child(more))
                         .when(!selected, |more| {
                             more.invisible().group_hover(group, |more| more.visible())
-                        })
-                        .child(
-                            icon_button(
-                                SharedString::from(format!("manage {pointer}")),
-                                "more_vert",
-                                cx.text("flows.chart.manage"),
-                            )
-                            .named(format!("manage {name}"))
-                            .dropdown_menu(move |popup, _, cx| menu(popup, cx)),
-                        ),
+                        }),
                 )
             })
             .named(format!("step {name}"))

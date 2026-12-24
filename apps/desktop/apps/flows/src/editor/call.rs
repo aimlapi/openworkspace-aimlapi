@@ -322,7 +322,7 @@ impl Editor {
         let words = json!({ "type": "string" });
         let line = row()
             .gap(px(4.))
-            .child(choice)
+            .child(choice.flex_1())
             .children(self.whole(at, &words, cx));
         labeled(format!("{} *", cx.text("flows.drive.template")), line, cx)
             .children(none.then(|| hint(cx.text("flows.drive.templateMissing"), cx)))
@@ -388,10 +388,7 @@ impl Editor {
         let variable = self.variable(&at, &schema, true, cx, move |this, one, _, cx| {
             this.put(&whole, Some(of_reference(&one)), cx);
         });
-        let line = row()
-            .gap(px(4.))
-            .child(typed.w(px(240.)))
-            .children(variable);
+        let line = row().gap(px(4.)).child(typed.flex_1()).children(variable);
         labeled(label, line, cx).children(problem)
     }
 

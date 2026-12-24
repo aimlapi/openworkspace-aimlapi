@@ -140,6 +140,8 @@ impl Editor {
         cx: &mut Context<Self>,
     ) -> Self {
         let chart = cx.new(Chart::new);
+        // The panel begins with what starts the flow, and the canvas shows whose settings stand there.
+        chart.update(cx, |chart, cx| chart.select(Some(STARTER.to_owned()), cx));
         let name = cx.new(|cx| InputState::new(window, cx));
         let subscriptions = vec![
             cx.subscribe_in(&chart, window, |this, _, act: &Act, window, cx| {
@@ -217,6 +219,8 @@ impl Editor {
             self.revision = flow.draft_revision;
             if !first && tree::task(&self.definition, &self.selected).is_none() {
                 self.selected = STARTER.to_owned();
+                self.chart
+                    .update(cx, |chart, cx| chart.select(Some(STARTER.to_owned()), cx));
             }
         }
         let editable = flow.can_edit == Some(true);
