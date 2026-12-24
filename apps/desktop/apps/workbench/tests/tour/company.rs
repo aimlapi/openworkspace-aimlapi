@@ -36,7 +36,8 @@ fn others(look: (&str, Language)) {
     let tour = &mut tour;
     let (ada, grace) = (api(tour), grace(tour));
     let me = tour.update(|_, cx| Workspace::of(cx).me.user.id.clone());
-    let (room, request, group) = (own("room"), own("request"), own("group"));
+    // The card of the groups shows the first of them by name.
+    let (room, request, group) = (own("room"), own("request"), format!("A {}", own("group")));
 
     let space = json!({ "kind": "space", "people": [me], "name": room });
     let space = id_of(&call(&grace, "chat.conversation.create", space));
