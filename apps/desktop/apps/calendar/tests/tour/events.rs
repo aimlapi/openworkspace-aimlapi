@@ -69,6 +69,7 @@ fn event(how: (&str, Language), hour: f32) {
     tour.shot("full");
     tour.click("location");
     tour.write("Room 4");
+    tour.bring("description");
     tour.click("description");
     tour.write("Bring the plan");
     tour.click("save");

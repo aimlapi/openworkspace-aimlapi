@@ -29,6 +29,8 @@ pub(crate) struct Small {
     pub hover: Hsla,
     /// The day the calendar is on, and its colors.
     pub chosen: Option<(Date, Hsla, Hsla)>,
+    /// The first and the last of the days that are open beside it, and the ground they stand on.
+    pub open: Option<(Date, Date, Hsla)>,
     pub press: Press,
 }
 
@@ -90,7 +92,25 @@ impl Calendar {
             paint.primary
         };
         let label = cx.clock().day_of(day);
-        row().flex_1().justify_center().child(
+        let week = cx.clock().first_day;
+        let round = px(small.cell / 2.);
+        let place = row().flex_1().justify_center().map(|place| {
+            let Some((first, last, ground)) = small
+                .open
+                .filter(|(first, last, _)| (*first..=*last).contains(&day))
+            else {
+                return place;
+            };
+            place
+                .bg(ground)
+                .when(day == first || day.weekday() == week, |place| {
+                    place.rounded_l(round)
+                })
+                .when(day == last || day.weekday() == week.previous(), |place| {
+                    place.rounded_r(round)
+                })
+        });
+        place.child(
             row()
                 .id(SharedString::from(name.clone()))
                 .role(Role::Button)
@@ -138,6 +158,7 @@ impl Calendar {
             ink: paint.on_surface,
             hover: paint.state_hover,
             chosen: None,
+            open: None,
             press: Rc::new(|this, day, window, cx| this.turn(View::Day, day, window, cx)),
         };
         let months: Vec<_> = (1..=12)

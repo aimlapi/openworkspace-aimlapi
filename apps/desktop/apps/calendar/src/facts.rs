@@ -1,7 +1,7 @@
 //! Draws an event as it is read.
 
 use crate::{
-    calm::{self, OUT},
+    calm::{self, LOW, OUT},
     details::{Details, Left},
     fields::{lead_text, reminder},
     model::{color, own_time_text, repeat_text, title_of, when_text},
@@ -273,7 +273,7 @@ impl Details {
             let may = self.shown.it.can_edit && Workspace::of(cx).has("meet");
             let event = event.clone();
             return may.then(|| {
-                let add = calm::act("add-meeting", cx.text("calendar.meet.add"), cx)
+                let add = calm::act("add-meeting", cx.text("calendar.meet.add"), LOW, cx)
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(Left::Edit(Box::new(event.clone()), true));
                     }))
@@ -432,6 +432,7 @@ impl Details {
                 self.reminder,
                 self.own_reminder,
                 &self.minutes,
+                LOW,
                 move |lead, window, cx| {
                     this.update(cx, |this, cx| this.choose_reminder(lead, window, cx));
                 },
@@ -445,7 +446,7 @@ impl Details {
                     .on_click(cx.listener(|this, _, window, cx| this.save_own_reminder(window, cx)))
                     .named("save-reminder")
             });
-            line("notifications", field.children(save), cx)
+            line("notifications", field.ml(px(-OUT)).children(save), cx)
         });
         let meeting = self.draw_meeting(event, cx);
         let brief = self.draw_brief(cx);

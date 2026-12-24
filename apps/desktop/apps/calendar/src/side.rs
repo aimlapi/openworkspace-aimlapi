@@ -2,7 +2,7 @@
 
 use crate::{
     Calendar,
-    calm::{self, Ground},
+    calm::{self, Ground, LOW},
     form::Kind,
     layout::{View, step},
     model::{color, ink_on, may_manage},
@@ -109,12 +109,21 @@ impl Calendar {
 
     fn draw_small_month(&self, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
+        // The days among the hours are one band here; more than a week of them is the month itself.
+        let open = match self.drawn.days[..] {
+            [first, .., last] if self.drawn.days.len() <= 7 => {
+                let ground = over(paint.on_chrome_container, 0.1, paint.chrome_container);
+                Some((first, last, ground))
+            }
+            _ => None,
+        };
         let small = Small {
             name: "small",
             cell: 26.,
             ink: paint.on_chrome_container,
             hover: paint.chrome_hover,
             chosen: Some((self.date, paint.chrome_selected, paint.on_chrome_selected)),
+            open,
             press: Rc::new(|this, day, window, cx| {
                 let view = if this.view == View::Year {
                     View::Day
@@ -212,12 +221,13 @@ impl Calendar {
         let on = Ground {
             ground: paint.chrome_container,
             rest: ground,
+            line: gpui::transparent_black(),
             ink: ink.opacity(0.86),
             hover: over(ink, 0.08, ground),
         };
         let says = cx.text("calendar.searchPeople");
         let field = if met.is_empty() {
-            calm::people(&self.met, says, Some("group"), on, window, cx)
+            calm::people(&self.met, says, Some("group"), on, LOW, window, cx)
         } else {
             div()
                 .relative()

@@ -214,9 +214,8 @@ impl Render for Words {
             .border_color(if writes {
                 paint.focus_ring
             } else {
-                gpui::transparent_black()
+                paint.soft_line()
             })
-            .bg(paint.surface_container)
             .child(
                 row()
                     .gap(px(2.))
@@ -269,9 +268,9 @@ impl Render for Words {
                     .cursor_text()
                     // The field is as high as its words: a click under them writes on all the same.
                     .on_click(move |_, window, cx| handle.focus(window, cx))
-                    // The words begin where those of the other fields do: this one has more space of its own.
+                    // The words begin where those of the other fields do, which have more room in the full form.
                     .child(
-                        div().ml(px(-3.)).child(
+                        div().ml(px(if self.least > 0. { 1. } else { -3. })).child(
                             Textarea::new(&self.text)
                                 .appearance(false)
                                 .px_0()

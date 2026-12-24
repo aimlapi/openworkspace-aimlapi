@@ -204,12 +204,11 @@ impl Details {
                             .flex_1()
                             .min_w_0()
                             .child(
-                                // The answers stand in a column of their own, at the end.
+                                // The answer is read with the name it belongs to.
                                 row()
                                     .gap(px(8.))
                                     .child(
                                         div()
-                                            .flex_1()
                                             .min_w_0()
                                             .truncate()
                                             .child(ows_ui::cut::cut(name.clone())),

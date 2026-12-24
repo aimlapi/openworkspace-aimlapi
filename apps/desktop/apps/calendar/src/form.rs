@@ -461,7 +461,7 @@ impl Form {
         let times = self.times.read(cx);
         let (slot, zone) = (times.slot(), times.time_zone(cx));
         let guests = self.people(cx);
-        if !guests.is_empty() || self.finding {
+        if !guests.is_empty() || self.finding || self.full {
             self.lanes
                 .update(cx, |lanes, cx| lanes.follow(slot, zone.clone(), guests, cx));
         }
@@ -596,12 +596,12 @@ impl Form {
         self.follow_times(window, cx);
     }
     /// Takes more room, and what was typed along.
-    pub(crate) fn go_full(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn go_full(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.full = true;
         self.times_open = true;
         self.settings_open = true;
         cx.emit(Said::InFull);
-        cx.notify();
+        self.follow_times(window, cx);
     }
 }
 

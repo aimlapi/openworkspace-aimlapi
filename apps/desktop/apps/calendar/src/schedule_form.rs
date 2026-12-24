@@ -1,7 +1,7 @@
 //! Draws the form of a booking page, with the week it makes beside it.
 
 use crate::{
-    calm,
+    calm::{self, LOW},
     choice::choice,
     dialogs::problem_text,
     periods::{WORKDAY, another},
@@ -531,6 +531,7 @@ impl Render for Schedule {
             .child(div().pl(px(WORDS)).child(calm::title(
                 "schedule-title",
                 &self.title,
+                LOW,
                 window,
                 cx,
             )))

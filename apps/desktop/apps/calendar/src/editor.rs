@@ -7,18 +7,17 @@ use crate::{
     times::{WORDS, line, told},
 };
 use gpui::{
-    AnyElement, Context, Div, FontWeight, KeyDownEvent, Render, Role, SharedString, Window, div,
-    prelude::*, px,
+    AnyElement, Context, Div, KeyDownEvent, Render, Role, SharedString, Window, div, prelude::*, px,
 };
 use gpui_component::{button::ButtonVariants, checkbox::Checkbox, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, heading, icon_button, main_head, row, small_button, tiny_icon_button},
+    parts::{HEAD, column, heading, icon_button, main_head, row, small_button, tiny_icon_button},
     pieces::{tab, tabs},
 };
 
-/// How wide the full form is at most: as much as a window of the usual size has for it.
-const FORM: f32 = 1108.;
+/// How wide the full form is at most. What a wider window has beyond that goes to the day beside it.
+const FORM: f32 = 780.;
 
 impl Form {
     /// What is done here.
@@ -50,7 +49,7 @@ impl Form {
             .pb(px(16.))
             .child(
                 div()
-                    .pl(px(WORDS))
+                    .pl(px(WORDS - OUT))
                     .pb(px(8.))
                     .child(self.draw_kinds(more, cx)),
             )
@@ -91,7 +90,7 @@ impl Form {
                 small_button("more-options")
                     .ghost()
                     .label(cx.text("calendar.moreOptions"))
-                    .on_click(cx.listener(|this, _, _, cx| this.go_full(cx)))
+                    .on_click(cx.listener(|this, _, window, cx| this.go_full(window, cx)))
                     .named("more-options")
             }))
             .child(self.draw_save(cx));
@@ -153,13 +152,10 @@ impl Form {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         tab(name, cx.text(id), on, cx)
-            .on_click(cx.listener(move |this, _, window, cx| match name {
-                "tab-details" => this.find_time(false, window, cx),
-                "tab-find" => this.find_time(true, window, cx),
-                _ => {
-                    this.helping = name == "tab-suggest";
-                    cx.notify();
-                }
+            .h_full()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.helping = name == "tab-suggest";
+                cx.notify();
             }))
             .named(name)
     }
@@ -191,15 +187,28 @@ impl Form {
                     cx,
                 )
             });
+        let google = self.calendar.starts_with("google-");
+        let permissions = (!google).then(|| self.draw_permissions(cx));
+        let guests = self.draw_guests(window, cx);
         let meet = self.draw_meet(cx);
+        let rooms = self.draw_rooms(cx);
         let files = self.draw_files(cx);
+        let part = || {
+            let line = div().h(px(1.)).bg(cx.paint().divider_soft);
+            div().pl(px(WORDS - OUT)).py(px(4.)).child(line)
+        };
+        let (who, how) = (part(), part());
         column()
-            .gap(px(12.))
+            .gap(px(self.gap()))
+            .child(column().gap(px(14.)).child(guests).children(permissions))
+            .child(who)
             .children(meet)
             .child(self.draw_location(window, cx))
+            .children(rooms)
+            .child(how)
             .child(self.draw_settings(cx))
             .children(history.map(|history| told("history", history, cx)))
-            .children(files.map(|files| line("attach_file", files, cx)))
+            .children(files.map(|files| self.line("attach_file", files, cx)))
             .children(outside)
             // The words take the rest of the page, so nothing is pushed out of sight below them.
             .child(self.draw_words(cx))
@@ -233,15 +242,20 @@ impl Form {
                     .named(format!("guests-{name}"))
             })
             .collect();
-        let head = div()
-            .py(px(4.))
-            .font_weight(FontWeight::MEDIUM)
-            .child(cx.text("calendar.guestPermissions"));
-        line(
-            "tune",
-            column().gap(px(8.)).child(head).children(checks),
-            cx,
-        )
+        let checks = row()
+            .id("guest-permissions")
+            .role(Role::Group)
+            .aria_label(cx.text("calendar.guestPermissions"))
+            .flex_wrap()
+            .gap_x(px(20.))
+            .gap_y(px(8.))
+            .child(
+                div()
+                    .text_color(cx.paint().on_surface_variant)
+                    .child(cx.text("calendar.guestPermissions")),
+            )
+            .children(checks);
+        div().pl(px(WORDS - OUT)).child(checks)
     }
 
     /// The rooms and the equipment that can be booked, and those that are.
@@ -281,13 +295,13 @@ impl Form {
             options,
             &None,
             true,
+            self.high(),
             move |room: Option<String>, _, cx| {
                 this.update(cx, |this, cx| {
                     this.booked.extend(room);
                     cx.notify();
                 });
             },
-            cx,
         );
         let known = self
             .event
@@ -344,45 +358,50 @@ impl Form {
             .gap(px(6.))
             .child(row().ml(px(-OUT)).child(menu))
             .children(booked);
-        Some(line("apartment", body, cx))
+        Some(self.line("apartment", body, cx))
     }
 
-    fn draw_side(&mut self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let wish = self.wish(cx);
+    /// The day beside the form: who is busy when, and where the event stands in it.
+    fn draw_side(&mut self, cx: &mut Context<Self>) -> Div {
         let timed = !self.times.read(cx).slot().all_day;
         let suggest = self.services.suggest && timed;
         let helping = self.helping && suggest;
         if helping {
+            let wish = self.wish(cx);
             self.helper.update(cx, |helper, _| helper.follow(wish));
         }
-        let google = self.calendar.starts_with("google-");
-        let guests = self.draw_guests(window, cx);
-        let rooms = self.draw_rooms(cx);
-        let permissions = (!google && !helping).then(|| self.draw_permissions(cx));
+        let suggested =
+            suggest.then(|| self.draw_tab("tab-suggest", "calendar.suggestedTimes", helping, cx));
+        // As high as the head of the form beside it.
+        let head = tabs(cx)
+            .h(px(HEAD))
+            .child(self.draw_tab("tab-find", "calendar.findTime", !helping, cx))
+            .children(suggested);
+        let least = self.lanes.read(cx).least();
         column()
-            .gap(px(12.))
-            .child(
-                tabs(cx)
-                    .px_0()
-                    .child(self.draw_tab("tab-guests", "calendar.guests", !helping, cx))
-                    .children(suggest.then(|| {
-                        self.draw_tab("tab-suggest", "calendar.suggestedTimes", helping, cx)
-                    })),
-            )
-            .child(guests)
-            .children(helping.then(|| self.helper.clone()))
-            .children(permissions)
-            .children(rooms)
+            .flex_1()
+            .min_w(px(least))
+            .h_full()
+            .border_l_1()
+            .border_color(cx.paint().outline_variant)
+            .child(head)
+            .child(if helping {
+                let helper = div().p(px(16.)).child(self.helper.clone());
+                let helper = column().size_full().overflow_y_scrollbar().child(helper);
+                div().flex_1().min_h_0().child(helper)
+            } else {
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .px(px(16.))
+                    .pt(px(8.))
+                    .pb(px(16.))
+                    .child(self.lanes.clone())
+            })
     }
 
     fn draw_full(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let task = self.kind == Kind::Task;
-        let widest = if task { 760. } else { FORM };
-        let head = row()
-            .w_full()
-            .max_w(px(widest))
-            .px(px(16.))
-            .gap(px(10.))
+        let head = main_head(cx)
             .child(
                 icon_button("close-form", "close", cx.text("calendar.close"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Closed)))
@@ -390,78 +409,45 @@ impl Form {
             )
             .child(heading(self.says(cx)).flex_1().truncate())
             .child(self.draw_save(cx));
-        // What saves the form stands over its right edge, also where the window is wider than the form.
-        let head = main_head(cx).px_0().child(head);
         let over = column()
             .pl(px(WORDS))
             .pb(px(4.))
             .gap(px(12.))
             .child(self.draw_title(window, cx))
             .child(row().ml(px(-OUT)).child(self.draw_kinds(false, cx)));
-        let top = column()
-            .gap(px(12.))
+        let task = self.kind == Kind::Task;
+        let body = column()
+            .gap(px(self.gap()))
+            .pl(px(24.))
+            // The fields end where the head's button does.
+            .pr(px(16.))
+            .pt(px(16.))
+            .pb(px(20.))
             .child(over)
             .children(self.draw_decline(window, cx))
             .child(self.draw_times(cx))
             .children(self.draw_problem(cx));
-        if task {
-            let body = column()
-                .gap(px(12.))
-                .px(px(16.))
-                .py(px(20.))
-                .max_w(px(widest))
-                .child(top)
-                .child(self.draw_words(cx))
-                .when(!self.lists.is_empty(), |body| {
-                    body.child(self.draw_list(cx))
-                });
-            return column()
-                .size_full()
-                .child(head)
-                .child(column().flex_1().overflow_y_scrollbar().child(body))
-                .into_any_element();
-        }
-        let finding = self.finding;
-        let tabs = tabs(cx)
-            .px_0()
-            .child(self.draw_tab("tab-details", "calendar.eventDetails", !finding, cx))
-            .child(self.draw_tab("tab-find", "calendar.findTime", finding, cx));
-        let left = column().gap(px(12.)).child(tabs).child(if finding {
-            div()
-                .h(px(620.))
-                .child(self.lanes.clone())
-                .into_any_element()
+        let body = if task {
+            let list = (!self.lists.is_empty()).then(|| self.draw_list(cx));
+            body.child(self.draw_words(cx)).children(list)
         } else {
-            self.draw_details(window, cx).into_any_element()
-        });
-        let body = column()
-            .gap(px(16.))
-            .px(px(16.))
-            .py(px(20.))
-            .max_w(px(widest))
-            .child(top)
-            .child(
-                row()
-                    .items_start()
-                    .gap(px(32.))
-                    .child(div().flex_1().min_w_0().child(left))
-                    .child(
-                        div()
-                            .w(px(320.))
-                            .flex_none()
-                            .child(self.draw_side(window, cx)),
-                    ),
-            );
-        column()
-            .size_full()
+            body.child(self.draw_details(window, cx))
+        };
+        let body = column().size_full().overflow_y_scrollbar().child(body);
+        // What saves the form stands over its right edge, also where the window is wider than the form.
+        let form = column()
+            .w(px(FORM))
+            .min_w_0()
+            .flex_shrink(1.)
+            .h_full()
             .child(head)
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(column().size_full().overflow_y_scrollbar().child(body)),
-            )
+            .child(div().relative().flex_1().min_h_0().child(body));
+        let side = (!task).then(|| self.draw_side(cx));
+        row()
+            .size_full()
+            .items_stretch()
+            .child(form)
+            .children(side)
             .into_any_element()
     }
 }

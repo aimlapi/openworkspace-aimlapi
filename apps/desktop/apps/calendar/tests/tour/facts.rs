@@ -72,9 +72,10 @@ fn facts(how: (&str, Language), hour: i8) {
     tour.click(&file.expect("a file of Globex"));
     tour.shot("files");
     tour.click("confirm");
-    tour.wait("detach 1");
+    tour.bring("detach 1");
     // The dialog fades away over what is clicked next.
     tour.pass(Duration::from_millis(500));
+    tour.bring("show-as");
     tour.click("show-as");
     tour.keys("down");
     tour.keys("down");
@@ -284,8 +285,11 @@ fn whole(how: (&str, Language)) {
     tour.click("all-day");
     tour.wait_gone("time-zone");
     tour.click("reminder");
-    tour.keys("up");
-    tour.keys("enter");
+    // The menu may open under the pointer, which then has a say in what the arrows lead to.
+    tour.click(match how.1 {
+        Language::Chinese => "reminder \u{81ea}\u{5b9a}\u{4e49}\u{65f6}\u{95f4}",
+        Language::English => "reminder Custom time",
+    });
     tour.wait("reminder-minutes");
     tour.click("reminder-minutes");
     tour.keys("secondary-a");

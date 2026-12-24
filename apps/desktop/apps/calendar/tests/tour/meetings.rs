@@ -37,10 +37,9 @@ fn meeting(how: (&str, Language), hour: f32) {
     tour.wait("chosen Grace Hopper");
     tour.click("tab-find");
     tour.shot("find");
-    tour.click("tab-details");
     tour.click("tab-suggest");
     tour.shot("suggest");
-    tour.click("tab-guests");
+    tour.click("tab-find");
     tour.click("event-color");
     tour.shot("colors");
     tour.keys("escape");

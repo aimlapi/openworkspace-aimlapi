@@ -125,7 +125,6 @@
   "calendar.endDate": "结束日期",
   "calendar.endsBefore": "结束时间必须晚于开始时间。",
   "calendar.eventColor": "选择活动颜色",
-  "calendar.eventDetails": "活动详情",
   "calendar.eventKind.autoDecline": "自动拒绝冲突的会议邀请",
   "calendar.eventKind.autoDeclineShort": "自动拒绝",
   "calendar.eventKind.default": "日程",

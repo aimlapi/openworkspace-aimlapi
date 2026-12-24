@@ -1,7 +1,7 @@
 //! The part of a form that says when: days, hours, the time zone, and how it repeats.
 
 use crate::{
-    calm::{self, OUT, choice},
+    calm::{self, LOW, OUT, choice},
     model::{RULE_DAYS, Rule, instant, repeat_choices, repeat_text, rule_day},
     slot::Slot,
 };
@@ -15,7 +15,7 @@ use gpui_component::{
     calendar::Date as Picked,
     checkbox::Checkbox,
     date_picker::{DatePickerEvent, DatePickerState},
-    input::{InputEvent, InputState},
+    input::{Input, InputEvent, InputState},
     select::{SearchableVec, Select, SelectEvent, SelectState},
 };
 use jiff::{
@@ -24,7 +24,7 @@ use jiff::{
 };
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{column, quiet, row, small_input, symbol},
+    parts::{column, input, quiet, row, small_input, symbol},
     pick::{Day, date_field},
 };
 
@@ -49,6 +49,7 @@ pub struct Times {
     pub repeats: bool,
     /// The space between its lines, which is that of the form it stands in.
     pub gap: f32,
+    pub high: f32,
     first: Entity<DatePickerState>,
     last: Entity<DatePickerState>,
     start: Entity<TimeFieldState>,
@@ -198,6 +199,7 @@ impl Times {
             rule,
             repeats: true,
             gap: 8.,
+            high: LOW,
             first,
             last,
             start,
@@ -366,13 +368,19 @@ impl Times {
             options,
             &now,
             true,
+            self.high,
             move |rule, window, cx| this.update(cx, |this, cx| this.repeat(rule, window, cx)),
-            cx,
         );
-        column()
-            .gap(px(8.))
-            .child(row().ml(px(-OUT)).child(menu))
-            .children(self.rule.as_ref().map(|rule| self.draw_rule(rule, cx)))
+        div().child(menu)
+    }
+
+    /// A number, in a field as high as those beside it.
+    fn number(&self, field: &Entity<InputState>, cx: &gpui::App) -> Input {
+        if self.high > LOW {
+            input(field, cx)
+        } else {
+            small_input(field, cx)
+        }
     }
 
     /// A rule in parts: every so many, on which days, and until when.
@@ -398,7 +406,7 @@ impl Times {
                 div()
                     .relative()
                     .w(px(56.))
-                    .child(small_input(&self.interval, cx))
+                    .child(self.number(&self.interval, cx))
                     .named("interval"),
             )
             .child(choice(
@@ -407,6 +415,7 @@ impl Times {
                 units,
                 &rule.every,
                 true,
+                self.high,
                 move |every, _, cx| {
                     this.update(cx, |this, cx| {
                         let first = this.slot.first.weekday();
@@ -422,7 +431,6 @@ impl Times {
                         cx.notify();
                     });
                 },
-                cx,
             ));
         let endings = [
             (Ending::Never, "calendar.project.noEnd"),
@@ -440,23 +448,26 @@ impl Times {
                 endings,
                 &ending,
                 true,
+                self.high,
                 move |ending, window, cx| {
                     this.update(cx, |this, cx| this.end_by(ending, window, cx));
                 },
-                cx,
             ))
             .children((ending == Ending::On).then(|| {
                 div()
                     .relative()
                     .w(px(150.))
-                    .child(Day::new(&self.until).small().cleanable(false))
+                    .child({
+                        let day = Day::new(&self.until).cleanable(false);
+                        if self.high > LOW { day } else { day.small() }
+                    })
                     .named("until")
             }))
             .children((ending == Ending::After).then(|| {
                 div()
                     .relative()
                     .w(px(64.))
-                    .child(small_input(&self.count, cx))
+                    .child(self.number(&self.count, cx))
                     .named("count")
             }));
         column()
@@ -541,11 +552,15 @@ pub const WORDS: f32 = 36.;
 
 /// A part of a form with the icon that says what it is.
 pub fn line(icon: &str, body: impl IntoElement, cx: &gpui::App) -> Div {
+    line_of(LOW, icon, body, cx)
+}
+/// The same beside fields that are `high`.
+pub fn line_of(high: f32, icon: &str, body: impl IntoElement, cx: &gpui::App) -> Div {
     row()
         .items_start()
         .gap(px(WORDS - 20.))
         .child(
-            row().h(px(28.)).flex_none().child(
+            row().h(px(high)).flex_none().child(
                 symbol(icon)
                     .size(px(20.))
                     .text_color(cx.paint().on_surface_variant),
@@ -564,18 +579,18 @@ impl Render for Times {
         let paint = cx.paint();
         let all_day = self.slot.all_day;
         let date = |name: &'static str, id: &str, state: &Entity<DatePickerState>| {
-            calm::date(name, state, cx.text(id), window, cx)
+            calm::date(name, state, cx.text(id), self.high, window, cx)
         };
         let time = |name: &'static str, state: &Entity<TimeFieldState>| {
-            calm::time(name, state, window, cx)
+            calm::time(name, state, self.high, window, cx)
         };
         let wrong = self.slot.range().is_none();
         let first = row()
-            .gap(px(4.))
+            .gap(px(self.gap / 2.))
             .child(date("first", "calendar.startDate", &self.first))
             .children((!all_day).then(|| time("start", &self.start)));
         let last = row()
-            .gap(px(4.))
+            .gap(px(self.gap / 2.))
             .children((!all_day).then(|| time("end", &self.end)))
             .child(date("last", "calendar.endDate", &self.last));
         let whole = Checkbox::new("all-day")
@@ -595,38 +610,45 @@ impl Render for Times {
         // The arrow stands beside the name of the zone, whatever that is.
         let zone = SharedString::from(self.zone.clone());
         let zones = (!all_day).then(|| {
-            let field = div()
+            let field = row()
+                .id("zone")
                 .relative()
-                .ml(px(-OUT))
-                .w(calm::wide(&zone, window) + px(42.))
+                .items_center()
+                .h(px(self.high))
+                .px(px((self.high - LOW) / 2.))
+                .w(calm::wide(&zone, window) + px(42. + self.high - LOW))
                 .rounded(px(6.))
-                .bg(paint.surface_container)
-                .hover(|field| field.bg(paint.surface_container_high))
+                .border_1()
+                .border_color(paint.soft_line())
+                .hover(|zone| zone.bg(paint.state_hover))
+                // As high as the component draws it, so that its words stand in the middle.
                 .child(
-                    Select::new(&self.zones)
-                        .small()
-                        .appearance(false)
-                        .menu_width(px(280.))
-                        .text_size(px(14.))
-                        .accessibility_label(cx.text("calendar.timeZone")),
+                    div().w_full().h(px(LOW)).mt(px(1.)).child(
+                        Select::new(&self.zones)
+                            .small()
+                            .appearance(false)
+                            .menu_width(px(280.))
+                            .text_size(px(14.))
+                            .accessibility_label(cx.text("calendar.timeZone")),
+                    ),
                 )
                 .named("time-zone");
-            line("public", row().h(px(28.)).child(field), cx)
+            div().child(field)
         });
         let days = column()
             .gap(px(4.))
             .child(
                 row()
                     .flex_wrap()
-                    .gap_x(px(4.))
-                    .gap_y(px(self.gap))
+                    .gap_x(px(8.))
+                    .gap_y(px(8.))
                     .ml(px(-OUT))
                     .child(first)
                     .child(quiet("\u{2013}", cx))
                     .child(last)
                     .child(
                         row()
-                            .h(px(28.))
+                            .h(px(self.high))
                             .pl(px(OUT))
                             .child(div().relative().child(whole).named("all-day")),
                     ),
@@ -639,12 +661,25 @@ impl Render for Times {
                     .child(cx.text("calendar.endsBefore"))
                     .named("ends-before")
             }));
+        // How often, and by which clock.
         let repeat = self.repeats.then(|| self.draw_repeat(cx));
+        let icon = if self.repeats { "repeat" } else { "language" };
+        let more = row()
+            .flex_wrap()
+            .gap(px(8.))
+            .ml(px(-OUT))
+            .children(repeat)
+            .children(zones);
+        let rule = self.repeats.then_some(self.rule.as_ref()).flatten();
+        let rule = rule.map(|rule| self.draw_rule(rule, cx));
+        let more = (self.repeats || !all_day).then(|| {
+            let body = column().gap(px(8.)).child(more).children(rule);
+            line_of(self.high, icon, body, cx)
+        });
         column()
             .gap(px(self.gap))
-            .child(line("schedule", days, cx))
-            .children(zones)
-            .children(repeat.map(|repeat| line("repeat", repeat, cx)))
+            .child(line_of(self.high, "schedule", days, cx))
+            .children(more)
     }
 }
 impl Focusable for Times {

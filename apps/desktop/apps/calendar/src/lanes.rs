@@ -27,7 +27,11 @@ use ows_ui::{
 use std::{cell::Cell, rc::Rc};
 
 const HOUR: f32 = 44.;
-const GUTTER: f32 = 56.;
+const GUTTER: f32 = 64.;
+/// The room for the scroll bar beside the last lane.
+const BAR: f32 = 12.;
+/// The least a lane is wide, with a time or a name in it.
+const NARROW: f32 = 84.;
 
 /// Said when another time was chosen.
 pub struct SlotChosen(pub Slot);
@@ -88,6 +92,12 @@ impl Lanes {
     }
     fn range(&self) -> Option<(i32, i32)> {
         self.slot.range().filter(|_| !self.slot.all_day)
+    }
+
+    /// The room it needs for everyone who has a lane.
+    pub fn least(&self) -> f32 {
+        let lanes = self.lanes.len() as f32;
+        (lanes * NARROW + GUTTER + BAR + 34.).clamp(296., 560.)
     }
 
     /// Takes the time and the guests of the form, and asks who is busy where that is another question.
@@ -255,44 +265,49 @@ impl Lanes {
         let paint = cx.paint();
         let clock = cx.clock();
         let say = |minutes: i32| crate::layout::at_minutes(self.slot.first, minutes).time();
-        let blocks: Vec<_> = lane
-            .busy
-            .iter()
-            .flatten()
-            .filter_map(|(start, end)| {
-                let (top, bottom) = ((*start).max(0), (*end).min(DAY));
-                let clash = range.is_some_and(|range| meet((*start, *end), range));
-                (top < bottom).then(|| {
-                    div()
-                        .absolute()
-                        .left(px(2.))
-                        .right(px(2.))
-                        .top(px(top as f32 / 60. * HOUR))
-                        .h(px((bottom - top) as f32 / 60. * HOUR - 1.))
-                        .px(px(6.))
-                        .rounded(px(4.))
-                        .overflow_hidden()
-                        .text_size(px(11.))
-                        .line_height(px(16.))
-                        .map(|block| {
-                            if clash {
-                                block
-                                    .bg(paint.error_container)
-                                    .text_color(paint.on_error_container)
-                            } else {
-                                block
-                                    .bg(paint.surface_container_high)
-                                    .text_color(paint.on_surface_variant)
-                            }
-                        })
-                        .child(clock.times(say(*start), say(*end)))
+        let blocks: Vec<_> =
+            lane.busy
+                .iter()
+                .flatten()
+                .filter_map(|(start, end)| {
+                    let (top, bottom) = ((*start).max(0), (*end).min(DAY));
+                    let clash = range.is_some_and(|range| meet((*start, *end), range));
+                    (top < bottom).then(|| {
+                        div()
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .top(px(top as f32 / 60. * HOUR + 1.))
+                            .h(px((bottom - top) as f32 / 60. * HOUR - 2.))
+                            .px(px(8.))
+                            .when(bottom - top >= 30, |block| block.py(px(4.)))
+                            .rounded(px(4.))
+                            .overflow_hidden()
+                            .text_size(px(11.))
+                            .line_height(px(16.))
+                            .map(|block| {
+                                if clash {
+                                    block
+                                        .bg(paint.error_container)
+                                        .text_color(paint.on_error_container)
+                                } else {
+                                    block
+                                        .bg(paint.surface_container_high)
+                                        .text_color(paint.on_surface_variant)
+                                }
+                            })
+                            .child(
+                                row().gap(px(6.)).child(cx.text("calendar.busy")).child(
+                                    div().truncate().child(clock.times(say(*start), say(*end))),
+                                ),
+                            )
+                    })
                 })
-            })
-            .collect();
+                .collect();
         div()
             .relative()
             .flex_1()
-            .min_w(px(110.))
+            .min_w(px(NARROW))
             .h_full()
             .when(at > 0, |lane| {
                 lane.border_l_1().border_color(paint.divider_soft)
@@ -316,7 +331,7 @@ impl Lanes {
             });
         row()
             .flex_1()
-            .min_w(px(110.))
+            .min_w(px(NARROW))
             .gap(px(8.))
             .px(px(8.))
             .py(px(8.))
@@ -356,12 +371,26 @@ impl Lanes {
                     }),
                 )
         };
+        // Over the lanes of several people the words would lie on theirs.
+        let says = (self.lanes.len() < 2 && end - start >= 30).then(|| {
+            let at = |minutes| crate::layout::at_minutes(self.slot.first, minutes).time();
+            div()
+                // With the band's line, where the words of the others begin.
+                .px(px(6.))
+                .py(px(2.))
+                .text_size(px(11.))
+                .line_height(px(16.))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(paint.primary)
+                .child(cx.clock().times(at(start), at(end)))
+        });
         div()
             .absolute()
             .left_0()
             .right_0()
             .top(px(start as f32 / 60. * HOUR))
-            .h(px((bottom - start).max(SHORTEST) as f32 / 60. * HOUR))
+            // What follows does not touch it.
+            .h(px((bottom - start).max(SHORTEST) as f32 / 60. * HOUR - 1.))
             .rounded(px(4.))
             .border_2()
             .border_color(paint.primary)
@@ -374,6 +403,7 @@ impl Lanes {
                     this.press(Pull::Move, event.position.y, cx);
                 }),
             )
+            .children(says)
             .child(edge(Pull::Start).top_0())
             .children((end <= DAY).then(|| edge(Pull::End).bottom_0()))
             .named("band")
@@ -475,6 +505,8 @@ impl Render for Lanes {
             clock.times(slot.start, slot.end)
         });
         let day = clock.day_of(self.slot.first);
+        // Who is free and when all are is asked once someone else comes.
+        let with_others = !self.people.is_empty();
         let hours: Vec<_> = (1..24)
             .map(|hour| {
                 row()
@@ -556,8 +588,8 @@ impl Render for Lanes {
             .size_full()
             .gap(px(8.))
             .child(head)
-            .children(self.summary(cx))
-            .children(self.draw_openings(cx))
+            .children(with_others.then(|| self.summary(cx)).flatten())
+            .children(with_others.then(|| self.draw_openings(cx)).flatten())
             .child(if self.waiting && self.lanes.is_empty() {
                 waiting(cx).into_any_element()
             } else {
@@ -571,13 +603,15 @@ impl Render for Lanes {
                     .child(
                         row()
                             .flex_none()
+                            .pr(px(BAR))
                             .border_b_1()
                             .border_color(paint.outline_variant)
                             .child(
                                 row()
                                     .w(px(GUTTER))
                                     .flex_none()
-                                    .justify_center()
+                                    .justify_end()
+                                    .pr(px(8.))
                                     .text_size(px(11.))
                                     .text_color(paint.on_surface_variant)
                                     .child(zone),
@@ -599,6 +633,7 @@ impl Render for Lanes {
                                         row()
                                             .items_stretch()
                                             .h(px(24. * HOUR))
+                                            .pr(px(BAR))
                                             .child(
                                                 div()
                                                     .relative()

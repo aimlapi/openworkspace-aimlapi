@@ -364,7 +364,8 @@ pub fn moved(
 /// Where a card that belongs to `anchor` stands: beside it on the right, on the left where the right is too narrow,
 /// and otherwise in the middle of `panel`. All are distances from the window's left.
 pub fn beside(anchor: (f32, f32), width: f32, panel: (f32, f32)) -> f32 {
-    const GAP: f32 = 12.;
+    // It ends where the column beside does, so that nothing of what is in that looks out from under it.
+    const GAP: f32 = 4.;
     const MARGIN: f32 = 16.;
     if panel.1 - anchor.1 - GAP - MARGIN >= width {
         anchor.1 + GAP
@@ -663,8 +664,8 @@ mod tests {
 
     #[test]
     fn a_card_stands_beside_what_it_belongs_to() {
-        assert_eq!(beside((300., 420.), 448., (256., 1440.)), 432.);
-        assert_eq!(beside((1000., 1120.), 448., (256., 1440.)), 540.);
+        assert_eq!(beside((300., 420.), 448., (256., 1440.)), 424.);
+        assert_eq!(beside((1000., 1120.), 448., (256., 1440.)), 548.);
         assert_eq!(beside((300., 1400.), 448., (256., 1440.)), 624.);
     }
 }

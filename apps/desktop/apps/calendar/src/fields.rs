@@ -1,23 +1,22 @@
 //! The parts of an event's form that stand in the small one as in the full one.
 
 use crate::{
-    calm::{self, Ground, OUT, choice},
+    calm::{self, Ground, HIGH, LOW, OUT, choice},
     form::{Form, Kind, Meet, Said, USUAL_MEETING},
-    model::{COLORS, color},
-    times::{WORDS, line},
+    model::color,
+    times::{WORDS, line, line_of},
 };
 use gpui::{Context, Div, Entity, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
     Disableable, Selectable, Sizable,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
-    color_picker::ColorPicker,
     input::InputState,
     radio::{Radio, RadioGroup},
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, glyph, quiet, row, small_button, small_input, tiny_icon_button},
+    parts::{column, input, quiet, row, small_button, small_input, tiny_icon_button},
     pieces::{segment, segments},
 };
 
@@ -40,6 +39,7 @@ pub fn reminder(
     now: Option<i64>,
     own: bool,
     field: &Entity<InputState>,
+    high: f32,
     choose: impl Fn(Lead, &mut Window, &mut gpui::App) + Clone + 'static,
     cx: &gpui::App,
 ) -> Div {
@@ -59,7 +59,11 @@ pub fn reminder(
                 div()
                     .relative()
                     .w(px(72.))
-                    .child(small_input(field, cx))
+                    .child(if high > LOW {
+                        input(field, cx)
+                    } else {
+                        small_input(field, cx)
+                    })
                     .named("reminder-minutes"),
             )
             .child(quiet(cx.text("calendar.reminder.minutes"), cx))
@@ -67,15 +71,14 @@ pub fn reminder(
     row()
         .flex_wrap()
         .gap(px(8.))
-        .ml(px(-OUT))
         .child(choice(
             "reminder",
             cx.text("calendar.myReminder"),
             options,
             &chosen,
             true,
+            high,
             choose,
-            cx,
         ))
         .children(written)
 }
@@ -83,11 +86,19 @@ pub fn reminder(
 impl Form {
     /// The title stands over the words of the lines, not over their icons.
     pub(crate) fn draw_title(&self, window: &Window, cx: &Context<Self>) -> Div {
-        calm::title("event-title", &self.title, window, cx)
+        calm::title("event-title", &self.title, self.high(), window, cx)
     }
     /// The space between the lines: the small form has less room.
     pub(crate) fn gap(&self) -> f32 {
-        if self.full { 12. } else { 8. }
+        if self.full { 16. } else { 8. }
+    }
+    /// How high its fields are.
+    pub(crate) fn high(&self) -> f32 {
+        if self.full { HIGH } else { LOW }
+    }
+    /// A line of the form, with its icon in the middle of the first field.
+    pub(crate) fn line(&self, icon: &str, body: impl IntoElement, cx: &gpui::App) -> Div {
+        line_of(self.high(), icon, body, cx)
     }
 
     /// What it is: an event, a to-do, and what keeps the time free.
@@ -143,7 +154,8 @@ impl Form {
                     cx.notify();
                 }));
             let note = self.decline.then(|| {
-                calm::text("decline-note", &self.decline_note, window, cx).max_w(px(480.))
+                calm::text("decline-note", &self.decline_note, self.high(), window, cx)
+                    .max_w(px(480.))
             });
             let check = div().relative().child(check).named("decline");
             let body = column()
@@ -183,9 +195,10 @@ impl Form {
                 )
                 .named("clocks")
         });
-        let gap = self.gap();
+        let (gap, high) = (self.gap(), self.high());
         let body = if self.times_open {
-            self.times.update(cx, |times, _| times.gap = gap);
+            self.times
+                .update(cx, |times, _| (times.gap, times.high) = (gap, high));
             self.times.clone().into_any_element()
         } else {
             let (days, under) = self.times.read(cx).say(cx);
@@ -242,26 +255,29 @@ impl Form {
 
     pub(crate) fn draw_guests(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
-        let some = !self.guests.read(cx).chosen().is_empty();
+        // The full form has the day beside it, which says who is free.
+        let some = !self.full && !self.guests.read(cx).chosen().is_empty();
         let free = some
             .then(|| self.lanes.update(cx, |lanes, cx| lanes.summary(cx)))
             .flatten();
         let find = (!self.full).then(|| {
-            calm::act("find-time", cx.text("calendar.findTime"), cx)
+            calm::act("find-time", cx.text("calendar.findTime"), LOW, cx)
                 .selected(self.finding)
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.find_time(!this.finding, window, cx);
                 }))
                 .named("find-time")
         });
+        let ground = paint.surface;
         let on = Ground {
-            ground: paint.surface,
-            rest: paint.surface_container,
+            ground,
+            rest: ground,
+            line: paint.soft_line(),
             ink: paint.on_surface_variant,
-            hover: paint.surface_container_high,
+            hover: ground,
         };
         let says = cx.text("calendar.addGuests");
-        let field = calm::people(&self.guests, says, None, on, window, cx);
+        let field = calm::people(&self.guests, says, None, on, self.high(), window, cx);
         let under = find.is_some() || free.is_some();
         let under = under.then(|| {
             row()
@@ -273,10 +289,10 @@ impl Form {
         });
         // The field is higher than a line, and its words begin where those of the others do.
         let body = column()
-            .my(px(-4.))
+            .when(!self.full, |body| body.my(px(-4.)))
             .child(field.ml(px(-OUT)).named("guests"))
             .children(under);
-        line("group", body, cx)
+        self.line("group", body, cx)
     }
 
     pub(crate) fn draw_meet(&self, cx: &mut Context<Self>) -> Option<Div> {
@@ -292,7 +308,7 @@ impl Form {
             };
             row()
                 .gap(px(6.))
-                .h(px(28.))
+                .h(px(self.high()))
                 .child(div().flex_1().child(cx.text(text)))
                 .child(
                     tiny_icon_button("no-meet", "close", cx.text("calendar.meet.remove"))
@@ -304,24 +320,24 @@ impl Form {
                 )
         } else {
             row().ml(px(-OUT)).child(
-                calm::act("add-meet", cx.text("calendar.meet.add"), cx)
+                calm::act("add-meet", cx.text("calendar.meet.add"), self.high(), cx)
                     .on_click(cx.listener(|this, _, window, cx| this.add_meeting(window, cx)))
                     .named("add-meet"),
             )
         };
-        Some(line("videocam", body, cx))
+        Some(self.line("videocam", body, cx))
     }
 
     pub(crate) fn draw_location(&self, window: &Window, cx: &Context<Self>) -> Div {
-        let field = calm::text("location", &self.location, window, cx);
-        line("location_on", field, cx)
+        let field = calm::text("location", &self.location, self.high(), window, cx);
+        self.line("location_on", field, cx)
     }
     pub(crate) fn draw_words(&self, cx: &mut Context<Self>) -> Div {
         // A page has room for what is to be talked about.
-        let least = if self.full { 180. } else { 0. };
+        let least = if self.full { 150. } else { 0. };
         self.words.update(cx, |words, _| words.least = least);
         let words = div().ml(px(-OUT)).child(self.words.clone());
-        line("notes", words, cx)
+        self.line("notes", words, cx)
     }
 
     /// The calendar it is in and its color, how it counts, who sees it, and when the person is reminded.
@@ -352,27 +368,22 @@ impl Form {
                 calendars.collect(),
                 &self.calendar,
                 !locked,
+                self.high(),
                 move |calendar, _, cx| {
                     changed.update(cx, |this, cx| {
                         this.calendar = calendar;
                         cx.notify();
                     });
                 },
+            ))
+            .child(calm::hue(
+                "event-color",
+                &self.colors,
+                ground,
+                cx.text("calendar.eventColor"),
+                self.high(),
                 cx,
             ))
-            .child(div().size(px(14.)).rounded_full().bg(ground))
-            .child(
-                div()
-                    .relative()
-                    .child(
-                        ColorPicker::new(&self.colors)
-                            .small()
-                            .icon(glyph("palette"))
-                            .accessibility_label(cx.text("calendar.eventColor"))
-                            .featured_colors(COLORS.iter().map(|hex| color(hex)).collect()),
-                    )
-                    .named("event-color"),
-            )
             .children(self.color.is_some().then(|| {
                 tiny_icon_button(
                     "calendar-color",
@@ -396,38 +407,36 @@ impl Form {
             })
             .to_vec();
         let (counted, seen, reminded) = (this.clone(), this.clone(), this);
-        let how = row()
-            .flex_wrap()
-            .gap(px(8.))
-            .ml(px(-OUT))
-            .child(choice(
+        let how = [
+            choice(
                 "show-as",
                 cx.text("calendar.showAs"),
                 counts,
                 &self.is_busy(cx),
                 true,
+                self.high(),
                 move |busy, _, cx| {
                     counted.update(cx, |this, cx| {
                         this.busy = Some(busy);
                         cx.notify();
                     });
                 },
-                cx,
-            ))
-            .child(choice(
+            ),
+            choice(
                 "visibility",
                 cx.text("calendar.visibility"),
                 sights,
                 &self.visibility,
                 true,
+                self.high(),
                 move |sight, _, cx| {
                     seen.update(cx, |this, cx| {
                         this.visibility = sight;
                         cx.notify();
                     });
                 },
-                cx,
-            ));
+            ),
+        ];
         let reminders = match &self.event {
             Some((event, _)) => event.reminder_minutes.is_some() || event.invited != Some(true),
             None => own.is_none_or(|one| one.reminders_available != Some(false)),
@@ -437,6 +446,7 @@ impl Form {
                 self.reminder,
                 self.own_reminder,
                 &self.minutes,
+                self.high(),
                 move |lead, window, cx| {
                     reminded.update(cx, |this, cx| {
                         this.own_reminder = lead == Lead::Own;
@@ -456,12 +466,22 @@ impl Form {
                 },
                 cx,
             );
-            line("notifications", field, cx)
+            self.line("notifications", field.ml(px(-OUT)), cx)
         });
         column()
             .gap(px(self.gap()))
-            .child(line("event", where_it_is, cx))
-            .child(line("lock", how, cx))
+            .map(|lines| {
+                if self.full {
+                    // There is room for how it counts beside the calendar it is in.
+                    let both = where_it_is.children(how);
+                    lines.child(self.line("event", both, cx))
+                } else {
+                    let how = row().flex_wrap().gap(px(8.)).ml(px(-OUT)).children(how);
+                    lines
+                        .child(self.line("event", where_it_is, cx))
+                        .child(self.line("lock", how, cx))
+                }
+            })
             .children(remind)
     }
     /// The same in one line, for the small form.
@@ -531,15 +551,15 @@ impl Form {
             lists.collect(),
             &self.list,
             true,
+            self.high(),
             move |list, _, cx| {
                 this.update(cx, |this, cx| {
                     this.list = list;
                     cx.notify();
                 });
             },
-            cx,
         );
-        line("checklist", row().ml(px(-OUT)).child(lists), cx)
+        self.line("checklist", row().ml(px(-OUT)).child(lists), cx)
     }
 
     pub(crate) fn draw_problem(&self, cx: &Context<Self>) -> Option<Div> {
@@ -560,6 +580,7 @@ impl Form {
     pub(crate) fn draw_save(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         small_button("save")
             .primary()
+            .min_w(px(72.))
             .loading(self.saving)
             .disabled(self.saving || self.over_limit(cx) || self.calendar.is_empty())
             .label(cx.text("calendar.save"))

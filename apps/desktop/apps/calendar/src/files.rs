@@ -217,7 +217,6 @@ impl Form {
         if !services.drive && self.files.is_empty() {
             return None;
         }
-        let paint = cx.paint();
         let files: Vec<_> = self
             .files
             .iter()
@@ -233,7 +232,7 @@ impl Form {
                     .h(px(28.))
                     .pl(px(8.))
                     .rounded(px(6.))
-                    .bg(paint.surface_container)
+                    .bg(cx.paint().surface_container)
                     .child(symbol("description").size(px(16.)))
                     .child(
                         div()
@@ -261,17 +260,23 @@ impl Form {
                 .child(
                     row()
                         .flex_wrap()
+                        .gap(px(8.))
                         .ml(px(-OUT))
                         .children(services.documents.then(|| {
-                            calm::act("make-notes", cx.text("calendar.meetingNotes"), cx)
-                                .disabled(self.saving)
-                                .on_click(
-                                    cx.listener(|this, _, window, cx| this.make_notes(window, cx)),
-                                )
-                                .named("make-notes")
+                            calm::act(
+                                "make-notes",
+                                cx.text("calendar.meetingNotes"),
+                                self.high(),
+                                cx,
+                            )
+                            .disabled(self.saving)
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.make_notes(window, cx)),
+                            )
+                            .named("make-notes")
                         }))
                         .children(services.drive.then(|| {
-                            calm::act("attach", cx.text("calendar.attachFile"), cx)
+                            calm::act("attach", cx.text("calendar.attachFile"), self.high(), cx)
                                 .on_click(
                                     cx.listener(|this, _, window, cx| this.ask_files(window, cx)),
                                 )

@@ -125,7 +125,6 @@
   "calendar.endDate": "End date",
   "calendar.endsBefore": "Choose an end time after the start.",
   "calendar.eventColor": "Select event color",
-  "calendar.eventDetails": "Event details",
   "calendar.eventKind.autoDecline": "Automatically decline meetings",
   "calendar.eventKind.autoDeclineShort": "Auto-decline",
   "calendar.eventKind.default": "Event",
