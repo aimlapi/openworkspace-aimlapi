@@ -22,9 +22,9 @@ fn change((look, language): (&str, Language)) {
     assert!(tour.reach("change files.maxUploadMegabytes"));
     tour.update(|_, cx| Workspace::speak(language, cx));
     tour.later("back");
-    tour.go("/p/region.settings", "search-console");
+    tour.go("/p/region.settings", "parts");
     tour.later("regions");
-    tour.go("/p/console.operations", "search-console");
+    tour.go("/p/region.operations", "parts");
     tour.later("operations");
 }
 walks!(the_language, change);
@@ -34,10 +34,15 @@ fn pack((look, language): (&str, Language)) {
         return;
     };
     let mark = own(language);
-    let (place, hello) = match language {
+    tour.go("/p/localization.packs", "parts");
+    tour.later("all");
+    // A language that is translated in part takes words only where the deployment manages its packs.
+    let (partial, hello) = match language {
         Language::Chinese => ("fr-FR", "Bonjour"),
         _ => ("de-DE", "Hallo"),
     };
+    let is_managed = tour.reach(&format!("manage {partial}"));
+    let place = if is_managed { partial } else { "zh-CN" };
     let path = std::env::temp_dir().join(format!("pack-{mark}.json"));
     let text = |source: &str, text: &str| serde_json::json!({ "source": source, "text": text, "reviewed": true });
     let words = serde_json::json!({ "locale": place, "entries": {
@@ -45,10 +50,8 @@ fn pack((look, language): (&str, Language)) {
         "walk.mark": text("Mark", &mark),
     } });
     std::fs::write(&path, words.to_string()).expect("a file");
-    tour.go("/p/localization.packs", "search-console");
     let manage = format!("manage {place}");
-    assert!(tour.reach(&manage));
-    tour.later("all");
+    tour.bring(&manage);
     tour.click(&manage);
     tour.wait("upload");
     tour.answer([path.clone()]);
