@@ -33,6 +33,7 @@ mod talk;
 mod translated;
 mod unsent;
 mod vanish;
+mod voice;
 mod write;
 
 use ows_client::{Address, Api, Client};

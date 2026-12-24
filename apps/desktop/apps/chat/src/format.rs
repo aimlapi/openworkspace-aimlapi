@@ -17,7 +17,10 @@ use ows_ui::{
 };
 use std::ops::Range;
 
-actions!(chat, [Bold, Italic, Underline, Strike, Bullets, Link]);
+actions!(
+    chat,
+    [Bold, Italic, Underline, Strike, Bullets, Link, Dictate]
+);
 pub const CONTEXT: &str = "ChatField";
 
 pub fn keys(cx: &mut App) {
@@ -27,7 +30,8 @@ pub fn keys(cx: &mut App) {
     let link = gpui::KeyBinding::new(main_key!("k"), Link, Some(CONTEXT));
     let strike = gpui::KeyBinding::new(main_key!("shift-x"), Strike, Some(CONTEXT));
     let bullets = gpui::KeyBinding::new(main_key!("shift-8"), Bullets, Some(CONTEXT));
-    cx.bind_keys([bold, italic, underline, link, strike, bullets]);
+    let dictate = gpui::KeyBinding::new(main_key!("shift-s"), Dictate, Some(CONTEXT));
+    cx.bind_keys([bold, italic, underline, link, strike, bullets, dictate]);
 }
 
 const COLORS: [(&str, Color); 6] = [

@@ -8,7 +8,7 @@ use crate::{
     arrange,
     book::Book,
     catchup::CatchUp,
-    composer::{Composer, Extra},
+    composer::{Composer, Extra, Spoken},
     draft::{Draft, Quoted},
     message, poll,
     proposal::Minutes,
@@ -28,6 +28,7 @@ use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace,
     parts::{column, empty, failed, icon_button, row, toast, toast_problem, waiting_rows},
+    voice::Player,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -84,6 +85,8 @@ pub struct Timeline {
     pub minutes: HashMap<String, Minutes>,
     /// The messages whose cards are doing something.
     pub busy: HashSet<String>,
+    /// What plays the recordings, by the message.
+    pub players: HashMap<String, (Entity<Player>, Subscription)>,
     /// The recordings whose words are shown.
     pub unfolded: HashSet<String>,
     /// The messages of people one has blocked that are shown nevertheless.
@@ -116,6 +119,12 @@ impl Timeline {
         let written = cx.subscribe_in(&composer, window, Self::written);
         let extra = cx.subscribe_in(&composer, window, |this, _, extra: &Extra, window, cx| {
             this.add(extra, window, cx);
+        });
+        let spoken = cx.subscribe_in(&composer, window, |this, _, Spoken(post), window, cx| {
+            this.kept_unread = false;
+            this.put(post.clone());
+            this.lay(cx);
+            this.latest(window, cx);
         });
         let live = cx.subscribe(&Workspace::hub(cx), |this, _, news, cx| this.hear(news, cx));
         let back = cx.observe_window_activation(window, Self::mark_read_in);
@@ -168,6 +177,7 @@ impl Timeline {
             picked: HashMap::new(),
             minutes: HashMap::new(),
             busy: HashSet::new(),
+            players: HashMap::new(),
             unfolded: HashSet::new(),
             revealed: HashSet::new(),
             read_in: HashMap::new(),
@@ -175,7 +185,7 @@ impl Timeline {
             left_behind: None,
             receipts: Receipts::default(),
             catchup: None,
-            _subscriptions: vec![written, extra, live, back],
+            _subscriptions: vec![written, extra, spoken, live, back],
         };
         let drafts = cx.observe(&this.book, |this, _, cx| this.drafts_changed(cx));
         this._subscriptions.push(drafts);
@@ -429,6 +439,7 @@ impl Timeline {
             });
             before = Some(post);
         }
+        self.lay_players(cx);
         let places = self.posts.iter().enumerate();
         self.places = places.map(|(at, post)| (post.id.clone(), at)).collect();
         rows.extend(

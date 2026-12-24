@@ -24,6 +24,7 @@ pub type JoinRoom = As<chat::ConversationJoin, Room>;
 pub type ListPosts = As<chat::MessageList, Posts>;
 pub type GetPost = As<chat::MessageGet, Post>;
 pub type SendPost = As<chat::MessageSend, Post>;
+pub type SendVoice = As<chat::VoiceSend, Post>;
 pub type EditPost = As<chat::MessageEdit, Post>;
 pub type React = As<chat::ReactionAdd, Post>;
 pub type Unreact = As<chat::ReactionRemove, Post>;

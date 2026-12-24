@@ -6,7 +6,7 @@ use crate::{
     attach::Attached,
     book::Book,
     draft::{Draft, Pick, Quoted},
-    format::{self, Bold, Bullets, Italic, Line, Link, Strike, Underline},
+    format::{self, Bold, Bullets, Dictate, Italic, Line, Link, Strike, Underline},
     mention::Offers,
     picker::{Picked, Picker},
     text::{self, LIMIT, units},
@@ -14,8 +14,8 @@ use crate::{
 };
 use gpui::{
     AnyElement, App, AppContext, ClipboardEntry, ClipboardItem, Context, DismissEvent, Entity,
-    EventEmitter, ExternalPaths, IntoElement, ParentElement, Pixels, Point, Render, SharedString,
-    Styled, Subscription, Task, Window, anchored, deferred, div, prelude::*, px,
+    EventEmitter, ExternalPaths, Focusable, IntoElement, ParentElement, Pixels, Point, Render,
+    SharedString, Styled, Subscription, Task, Window, anchored, deferred, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable, Selectable, Sizable,
@@ -31,6 +31,10 @@ use ows_ui::{
 use std::{collections::HashMap, time::Duration};
 
 mod closed;
+mod voice;
+
+use voice::Speech;
+pub use voice::Spoken;
 
 /// How long the person pauses before what they wrote is kept and its links are looked up.
 const PAUSE: Duration = Duration::from_millis(400);
@@ -80,6 +84,7 @@ pub struct Composer {
     /// The message waits for an answer about who can open its files.
     pub busy: bool,
     looking: Option<Task<()>>,
+    speech: Option<Speech>,
     _subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Written> for Composer {}
@@ -109,6 +114,8 @@ impl Composer {
             }
             _ => {}
         });
+        let speech =
+            (room.kind() != "ephemeral").then(|| Speech::new(field.focus_handle(cx), window, cx));
         let left = cx.on_release(|this: &mut Self, cx| this.keep(cx));
         let mut this = Self {
             book,
@@ -128,6 +135,7 @@ impl Composer {
             dismissed: vec![],
             busy: false,
             looking: None,
+            speech,
             _subscriptions: vec![typed, left],
         };
         let kept: Option<Draft> = Workspace::of(cx).store.choice(&this.place());
@@ -526,7 +534,15 @@ impl Composer {
             }))
     }
 
-    fn buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn buttons(&self, cx: &mut Context<Self>) -> AnyElement {
+        let speech = self.speech(cx);
+        if self
+            .speech
+            .as_ref()
+            .is_some_and(|speech| speech.is_busy(cx))
+        {
+            return row().w_full().children(speech).into_any_element();
+        }
         let plain = self.room.kind() == "ephemeral";
         let editing = self.editing.is_some();
         let format = icon_button("format", "text_format", cx.text("chat.formatting"))
@@ -560,6 +576,7 @@ impl Composer {
             .children((!plain && !editing).then(|| self.plus(cx)))
             .children((!plain).then(|| format.named("format")))
             .child(emoji.named("emoji"))
+            .children(speech)
             .child(div().flex_1())
             .children(left)
             .child(send.named(if self.thread.is_some() {
@@ -567,6 +584,7 @@ impl Composer {
             } else {
                 "send"
             }))
+            .into_any_element()
     }
 }
 
@@ -640,7 +658,7 @@ impl Render for Composer {
             .capture_action(cx.listener(|this, enter: &Enter, window, cx| {
                 // Enter goes no further: the field would hand it on, and the system write a line break of its own.
                 if !enter.shift {
-                    if !this.take(window, cx) {
+                    if !this.ends_dictation(true, window, cx) && !this.take(window, cx) {
                         this.submit(window, cx);
                     }
                     cx.stop_propagation();
@@ -654,7 +672,10 @@ impl Render for Composer {
                 cx.stop_propagation();
             }))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
-                if this.offers.take().is_some() || this.give_up(window, cx) {
+                if this.offers.take().is_some()
+                    || this.ends_dictation(false, window, cx)
+                    || this.give_up(window, cx)
+                {
                     cx.stop_propagation();
                     cx.notify();
                 }
@@ -669,6 +690,7 @@ impl Render for Composer {
                 this.line(Line::Bullet, window, cx);
             }))
             .on_action(cx.listener(|this, _: &Link, window, cx| this.ask_link(window, cx)))
+            .on_action(cx.listener(|this, _: &Dictate, window, cx| this.dictate(window, cx)))
             .children(self.above(cx))
             .child(boxed)
             .children(emoji)

@@ -44,6 +44,11 @@ pub fn picture_of(file: &chat::message_get::File) -> Option<String> {
             .unwrap_or_else(|| transfer::content_of(&file.id))
     })
 }
+/// Whether a file is sound that was attached, which is played where it stands.
+pub fn is_sound(file: &chat::message_get::File) -> bool {
+    let kind = file.media_type.as_deref().unwrap_or_default();
+    has(file) && is_upload(file) && kind.starts_with("audio/")
+}
 /// What kind of file it is, and how large.
 pub fn about(file: &chat::message_get::File, cx: &App) -> SharedString {
     if !has(file) {

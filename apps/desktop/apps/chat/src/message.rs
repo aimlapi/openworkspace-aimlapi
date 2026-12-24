@@ -239,7 +239,10 @@ fn files(
                 .card
                 .as_ref()
                 .and_then(|card| timeline.access(card, post, cx));
-            card::draw(file, access, window, cx)
+            let player = timeline.players.get(&file.id);
+            let player = player.map(|(player, _)| player.clone());
+            let drawn = card::draw(file, access, window, cx);
+            column().gap(px(4.)).child(drawn).children(player)
         });
         let files: Vec<_> = files.collect();
         row()

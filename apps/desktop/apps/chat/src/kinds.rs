@@ -3,26 +3,33 @@
 
 use crate::{
     actions::now,
+    card::is_sound,
     place::RoomPlace,
     poll::card,
     timeline::Timeline,
     wire::{Approval, Notice, Post},
 };
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled,
-    Window, div, prelude::*, px,
+    AnyElement, App, AppContext, Context, Div, FontWeight, IntoElement, ParentElement,
+    SharedString, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable, Selectable, Sizable,
     button::{Button, ButtonVariants},
 };
 use ows_api::{chat, todos};
+use ows_client::{Api, transfer};
 use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace, open, open_link,
-    parts::{Parts, chip, column, icon_button, quiet, row, symbol},
+    parts::{Parts, chip, column, quiet, row, symbol},
+    voice::Player,
     when,
-    workspace::open_in_browser,
 };
+use std::collections::HashMap;
+
+/// The most of attached sound that is played here, an hour of it uncompressed. Longer sound is offered in the browser.
+const SOUND: u64 = 120 * 1024 * 1024;
 
 /// The time a meeting or a slot begins, which the workspace gives as `2026-12-24T09:00:00Z`.
 fn moment(time: &str) -> Option<i64> {
@@ -218,28 +225,59 @@ impl Timeline {
         cards
     }
 
-    /// A recording: how loud it was, how long it is, and its words once they are written down. It plays in the browser.
+    /// Gives every recording that is there a player of its own, which goes on while its message is scrolled away: a
+    /// voice message by the message, and sound that was attached by the file.
+    pub fn lay_players(&mut self, cx: &mut Context<Self>) {
+        let mut before = std::mem::take(&mut self.players);
+        let mut players = HashMap::new();
+        for post in self.root.iter().chain(self.posts()) {
+            if !post.is_whole() {
+                continue;
+            }
+            let route = RoomPlace::of(&post.conversation).thread(post.thread.as_deref());
+            let route = route.message(&post.id).route();
+            let mut add = |id: &str, made: &dyn Fn(&mut Context<Player>) -> Player| {
+                let kept = before.remove(id).unwrap_or_else(|| {
+                    let (route, message) = (route.clone(), post.id.clone());
+                    let player = cx.new(|cx| made(cx).or_in_browser(route));
+                    // Why it does not play stands below it.
+                    let grows = cx.observe(&player, move |this, _, cx| this.measure(&message, cx));
+                    (player, grows)
+                });
+                players.insert(id.to_owned(), kept);
+            };
+            if let Some(voice) = &post.voice {
+                add(&post.id, &|cx| {
+                    let input = chat::VoiceGetInput {
+                        conversation: post.conversation.clone(),
+                        message: post.id.clone(),
+                    };
+                    let fetch = move |api: &Api| {
+                        let voice = api.call::<chat::VoiceGet>(&input)?;
+                        Ok((voice.audio, voice.media_type))
+                    };
+                    Player::new(Some(voice.seconds), voice.waveform.clone(), fetch, cx)
+                });
+            }
+            for file in post.files.iter().filter(|file| is_sound(file)) {
+                add(&file.id, &|cx| {
+                    let path = transfer::content_of(&file.id);
+                    let fetch = move |api: &Api| {
+                        let (kind, sound) = api.bytes(&path, SOUND)?;
+                        Ok((STANDARD.encode(sound), kind))
+                    };
+                    Player::new(None, vec![], fetch, cx)
+                });
+            }
+        }
+        self.players = players;
+    }
+
+    /// A recording: how loud it was, how long it is, and its words once they are written down.
     pub fn voice(&self, post: &Post, cx: &mut Context<Self>) -> Option<AnyElement> {
         let paint = cx.paint();
         let voice = post.voice.as_ref().filter(|_| post.is_whole())?;
-        let bars = voice.waveform.iter().map(|height| {
-            let height = (*height).clamp(0, 100) as f32 * 0.22 + 2.;
-            div()
-                .w(px(2.))
-                .h(px(height))
-                .rounded(px(1.))
-                .bg(paint.primary)
-        });
-        let route = RoomPlace::of(&post.conversation).thread(post.thread.as_deref());
-        let route = route.message(&post.id).route();
-        let label = cx.text("chat.voice.playInBrowser");
-        let play = icon_button(
-            SharedString::from(format!("play {}", post.id)),
-            "play_arrow",
-            label,
-        )
-        .on_click(move |_, _, cx| open_in_browser(&route, cx))
-        .named("play-voice");
+        let (player, _) = self.players.get(&post.id)?;
         let shows = self.unfolded.contains(&post.id);
         let words = match voice.transcript.as_str() {
             "ready" if !post.text.is_empty() => {
@@ -261,17 +299,14 @@ impl Timeline {
             "failed" => Some(quiet(cx.text("chat.voice.noTranscript"), cx).into_any_element()),
             _ => None,
         };
-        let length = when::length(voice.seconds.round() as i64);
         let line = row()
             .relative()
-            .gap(px(8.))
-            .px(px(8.))
+            .pl(px(4.))
+            .pr(px(12.))
             .py(px(4.))
             .rounded(px(20.))
             .bg(paint.surface_container)
-            .child(play)
-            .child(row().h(px(26.)).gap(px(2.)).children(bars))
-            .child(quiet(length, cx));
+            .child(player.clone());
         let said = shows.then(|| div().child(post.text.clone()));
         Some(
             column()

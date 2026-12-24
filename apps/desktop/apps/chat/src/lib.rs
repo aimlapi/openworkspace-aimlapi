@@ -635,7 +635,7 @@ impl Render for Chat {
 mod tests {
     /// What begins like the id of a text and is none, apart from the capabilities the client calls: names the server
     /// gives, and names under which something is kept.
-    const NO_TEXTS: [&str; 10] = [
+    const NO_TEXTS: [&str; 12] = [
         "chat.agent.decision",
         "chat.agent.welcome",
         "chat.externalMessaging",
@@ -646,6 +646,8 @@ mod tests {
         "chat.secretary.prepare",
         "chat.section.places",
         "chat.split",
+        "chat.voice",
+        "chat.voiceMode",
     ];
 
     /// The code of a folder and of those in it.
