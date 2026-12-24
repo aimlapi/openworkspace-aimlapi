@@ -364,6 +364,7 @@
   "notices.files.resetDone": "已恢复该文件的默认通知设置。",
   "notices.files.summary": "评论：{comments} · 编辑：{edits}",
   "notices.files.title": "已自定义通知的文件",
+  "notices.files.unnamed": "未能取得名称的文件",
   "notices.markAllRead": "全部标为已读",
   "notices.markAllReadCount": "全部标为已读（{count}）",
   "notices.markRead": "标记为已读",

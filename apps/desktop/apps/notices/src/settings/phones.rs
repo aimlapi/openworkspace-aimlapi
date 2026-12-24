@@ -192,7 +192,10 @@ impl Settings {
                 let files = files.clone();
                 let lines = files.into_iter().map(|file| {
                     let id = file.resource.id.clone();
-                    let name = self.names.get(&id).cloned().unwrap_or_else(|| id.clone());
+                    // Neither one that was deleted nor one in a Drive of a team is in the list the names come from.
+                    let known = self.names.get(&id).cloned();
+                    let reset = format!("reset-file {id}");
+                    let name = known.map_or_else(|| cx.text("notices.files.unnamed"), Into::into);
                     let of = |what: &str, level: &str| {
                         cx.text(&format!("notices.fileNotifications.{what}.{level}"))
                     };
@@ -220,9 +223,9 @@ impl Settings {
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.reset(&file, window, cx);
                                 }))
-                                .named("reset-file"),
+                                .named(reset),
                         );
-                    line(name.into(), Some(said), buttons, "file", cx)
+                    line(name, Some(said), buttons, "file", cx)
                 });
                 between(lines.collect(), cx)
             }

@@ -364,6 +364,7 @@
   "notices.files.resetDone": "File notification settings reset to default.",
   "notices.files.summary": "Comments: {comments} · Edits: {edits}",
   "notices.files.title": "Files with custom notifications",
+  "notices.files.unnamed": "File name not available",
   "notices.markAllRead": "Mark all as read",
   "notices.markAllReadCount": "Mark all as read ({count})",
   "notices.markRead": "Mark as read",
