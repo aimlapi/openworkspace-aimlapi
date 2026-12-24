@@ -103,7 +103,8 @@ fn suggested(look: &str, language: Language) {
     };
     server.until("automation.template.list", &json!({}), is_suggested);
     go(&mut tour, ["flows", "mine"]);
-    tour.wait("search-flows");
+    // The search of the list is there only for whoever has a flow already.
+    tour.pass(Duration::from_millis(600));
     go(&mut tour, ["flows"]);
     tour.wait("use-featured");
     tour.shot("for-you");
