@@ -171,8 +171,10 @@ impl Requests {
             .relative()
             .items_start()
             .gap(px(12.))
-            .p(px(8.))
-            .rounded(px(6.))
+            .px(px(16.))
+            .py(px(10.))
+            .border_b_1()
+            .border_color(paint.divider_soft)
             .cursor_pointer()
             .when(self.at.as_ref() == Some(&request.id), |row| {
                 row.bg(paint.item_highlight)
@@ -229,7 +231,7 @@ impl Render for Requests {
                     .relative()
                     .size_full()
                     .overflow_y_scrollbar()
-                    .child(column().w_full().gap(px(2.)).p(px(8.)).children(rows))
+                    .child(column().w_full().pb(px(32.)).children(rows))
                     .named("requests")
                     .into_any_element()
             }
