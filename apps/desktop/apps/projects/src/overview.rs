@@ -224,6 +224,7 @@ impl Overview {
         };
         // The one card with a color of its own: what is done next is seen first.
         card(cx)
+            .relative()
             .p(px(16.))
             .gap(px(16.))
             .justify_between()
@@ -232,6 +233,7 @@ impl Overview {
                 linear_color_stop(over(paint.primary, 0.14, paint.card), 0.),
                 linear_color_stop(paint.card, 1.),
             ))
+            .child(rings(paint.primary.opacity(0.16)))
             .child(body)
             .child(
                 row()
@@ -650,6 +652,29 @@ pub fn draw_report(report: &Report, cx: &App) -> AnyElement {
             cx,
         ))
         .into_any_element()
+}
+
+/// Quiet rings in the corner of the card, as the page draws them: they fill what its few words leave free.
+fn rings(color: gpui::Hsla) -> Div {
+    let rings = (1..18).map(|at| {
+        let radius = at as f32 * 8.;
+        div()
+            .absolute()
+            .left(px(124. - radius))
+            .top(px(32. - radius))
+            .size(px(radius * 2.))
+            .rounded_full()
+            .border_1()
+            .border_color(color)
+    });
+    div()
+        .absolute()
+        .top_0()
+        .right_0()
+        .w(px(156.))
+        .h(px(148.))
+        .overflow_hidden()
+        .children(rings)
 }
 
 impl Render for Overview {

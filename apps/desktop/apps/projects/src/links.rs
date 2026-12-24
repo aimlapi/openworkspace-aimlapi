@@ -10,7 +10,9 @@ use gpui::{
 use gpui_component::{Disableable, WindowExt, button::ButtonVariants, input::InputState};
 use ows_api::projects::project_get::Project;
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
+    Calls, Loaded, Named, Paints, Route, When, Words, Workspace,
+    beside::ask,
+    open,
     parts::{
         Ask, Pressed, card, column, confirm, field, glyph, quiet, row, small_button, symbol, toast,
         toast_problem, waiting_rows,
@@ -512,18 +514,18 @@ impl Render for Links {
                 .named("link-more")
         });
         let flows = (self.which == Which::Automation).then(|| {
-            let ask = Workspace::of(cx).has("copilot").then(|| {
+            let asks = Workspace::of(cx).has("copilot").then(|| {
                 small_button("ask-secretary")
                     .ghost()
                     .icon(glyph("wand_stars").size(px(16.)))
                     .label(cx.text("projects.secretary.workflow"))
                     .on_click(|_, window, cx| {
                         let words = cx.text("projects.secretary.flowPrompt").to_string();
-                        open(assistant(words), window, cx);
+                        ask(assistant(words), window, cx);
                     })
                     .named("ask-secretary")
             });
-            row().gap(px(6.)).children(ask.filter(|_| edits)).child(
+            row().gap(px(6.)).children(asks.filter(|_| edits)).child(
                 small_button("open-studio")
                     .ghost()
                     .label(cx.text("projects.panel.studio"))

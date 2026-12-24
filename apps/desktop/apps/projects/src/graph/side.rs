@@ -10,7 +10,9 @@ use crate::{
 use gpui::{AnyElement, App, Context, Div, FontWeight, SharedString, div, prelude::*, px};
 use gpui_component::button::ButtonVariants;
 use ows_ui::{
-    Named, Paints, When, Words, Workspace, open,
+    Named, Paints, When, Words, Workspace,
+    beside::ask,
+    open,
     parts::{Pressed, card, column, glyph, icon_button, quiet, row, small_button, symbol},
     people::person,
     pick::choice_button,
@@ -168,7 +170,7 @@ impl Graph {
             (_, true) => Some("projects.graph.same"),
             _ => None,
         };
-        let ask = Workspace::of(cx).has("copilot").then(|| {
+        let asks = Workspace::of(cx).has("copilot").then(|| {
             let mut words = cx
                 .text_with(
                     "projects.graph.why",
@@ -184,7 +186,7 @@ impl Graph {
                 .icon(glyph("wand_stars").size(px(16.)))
                 .label(cx.text("projects.graph.ask"))
                 .on_click(move |_, window, cx| {
-                    open(assistant(words.as_str()), window, cx);
+                    ask(assistant(words.as_str()), window, cx);
                 })
                 .named("ask-connection")
         });
@@ -239,7 +241,7 @@ impl Graph {
             .children(self.draw_ties(group, shown, cx))
             .child(title(cx.text("projects.graph.record")))
             .children(proofs)
-            .children(ask.map(|ask| row().child(ask)))
+            .children(asks.map(|asks| row().child(asks)))
             .named("evidence")
             .into_any_element()
     }

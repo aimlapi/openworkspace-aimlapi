@@ -11,7 +11,8 @@ use gpui_component::{
 };
 use ows_api::projects::{self as api, project_list::Card};
 use ows_ui::{
-    Calls, Loaded, Named, Paints, When, Words, Workspace, open,
+    Calls, Loaded, Named, Paints, When, Words, Workspace,
+    beside::ask,
     parts::{
         Pressed, button, column, empty, failed, glyph, heading, main_head, quiet, small_button,
         waiting_rows,
@@ -228,7 +229,7 @@ impl Render for List {
                 .label(cx.text("projects.secretary.start"))
                 .on_click(|_, window, cx| {
                     let words = cx.text("projects.secretary.prompt");
-                    open(assistant(words), window, cx);
+                    ask(assistant(words), window, cx);
                 })
                 .named("plan-with-secretary")
         });

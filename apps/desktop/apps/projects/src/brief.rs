@@ -5,13 +5,14 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    Window, canvas, div, prelude::*, px,
 };
 use gpui_component::button::ButtonVariants;
 use ows_api::projects::{self as api, ProjectDigestOutput, project_digest::Signal};
 use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace,
+    beside::ask,
     look::hsla,
     open, open_link,
     palette::AVATARS,
@@ -24,6 +25,7 @@ use ows_ui::{
 
 use crate::{
     bits::{assistant, small},
+    excerpt::{plain, two_lines},
     facts::{Fact, Seen, facts, words_of},
     goal::{Goal, Record},
     report::ask_models,
@@ -37,6 +39,8 @@ const PARTS: [(&str, &str, &str); 3] = [
 ];
 /// How often a model may be asked again while people write.
 const PAUSE: Duration = Duration::from_secs(300);
+/// What parts one of its columns from the next, on both sides of the line between them.
+const APART: f32 = 20.;
 
 pub struct Brief {
     goal: Entity<Goal>,
@@ -49,6 +53,8 @@ pub struct Brief {
     looked: i64,
     turn: usize,
     version: i64,
+    /// How wide its three parts are together, as they were drawn last.
+    width: f32,
     _heard: [Subscription; 2],
 }
 
@@ -95,6 +101,7 @@ impl Brief {
             looked,
             turn: 0,
             version,
+            width: 0.,
             _heard: heard,
         };
         brief.read(cx);
@@ -185,15 +192,23 @@ impl Brief {
             .collect()
     }
 
-    fn draw_line(&self, at: usize, line: &Line, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_line(
+        &self,
+        at: usize,
+        line: &Line,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let paint = cx.paint();
+        // The three parts share what the gaps between them leave, and all but the first have a hairline before them.
+        let width = px((self.width - 2. * APART) / 3. - APART - 1.);
         let body = |at: usize, words: SharedString| {
             div()
                 .id(("brief", at))
                 .pressed(paint.focus_ring)
                 .rounded(px(6.))
                 .hover(|line| line.text_color(paint.primary))
-                .child(words)
+                .child(div().line_clamp(2).child(two_lines(&words, width, window)))
         };
         match line {
             Line::Fact(fact) => {
@@ -211,6 +226,7 @@ impl Brief {
                 let under =
                     since.map_or(when.to_string(), |since| format!("{since} \u{b7} {when}"));
                 column()
+                    .gap(px(4.))
                     .child(
                         body(at, words).on_click(move |_, window, cx| open(to.clone(), window, cx)),
                     )
@@ -219,7 +235,7 @@ impl Brief {
             }
             Line::Signal(signal) => {
                 let link = signal.href.clone();
-                let words: SharedString = words_of(signal).to_owned().into();
+                let words: SharedString = plain(words_of(signal)).into();
                 let when = cx.short(signal.at as i64);
                 let author = signal.author.clone().map(|name| {
                     let id = signal.author_id.clone().unwrap_or_default();
@@ -259,7 +275,7 @@ impl Brief {
                                 div()
                                     .id(("earlier", at))
                                     .pressed(paint.focus_ring)
-                                    .child(evidence.text.clone())
+                                    .child(plain(&evidence.text))
                                     .on_click(move |_, window, cx| open_link(&link, window, cx)),
                             )
                             .child(small(cx.short(evidence.at as i64), false, cx))
@@ -281,7 +297,7 @@ impl Brief {
                         .children(told)
                 });
                 column()
-                    .gap(px(2.))
+                    .gap(px(4.))
                     .child(
                         body(at, words).on_click(move |_, window, cx| open_link(&link, window, cx)),
                     )
@@ -300,7 +316,7 @@ impl Brief {
 }
 
 impl Render for Brief {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let lines = self.lines(cx);
         let (talks, goal) = (self.talks(cx), self.goal.read(cx));
@@ -322,7 +338,7 @@ impl Render for Brief {
             let most = if self.more { usize::MAX } else { 2 };
             let shown = these.iter().take(most).map(|line| {
                 at += 1;
-                self.draw_line(at, line, cx)
+                self.draw_line(at, line, window, cx)
             });
             let shown = shown.collect::<Vec<_>>();
             let nothing = these.is_empty().then(|| {
@@ -350,7 +366,7 @@ impl Render for Brief {
                 .min_w_0()
                 .gap(px(8.))
                 .when(kind != PARTS[0].0, |part| {
-                    part.pl(px(20.))
+                    part.pl(px(APART))
                         .border_l_1()
                         .border_color(paint.divider_soft)
                 })
@@ -365,7 +381,7 @@ impl Render for Brief {
                         )
                         .children(count),
                 )
-                .children(shown)
+                .children((!shown.is_empty()).then(|| column().gap(px(12.)).children(shown)))
                 .children(nothing)
         });
         let more = (hidden > 0).then(|| {
@@ -398,15 +414,33 @@ impl Render for Brief {
             cx.text("projects.brief.private"),
             cx.text(basis)
         );
-        let ask = id.filter(|_| Workspace::of(cx).has("copilot")).map(|id| {
+        let asks = id.filter(|_| Workspace::of(cx).has("copilot")).map(|id| {
             small_button("ask-project")
                 .icon(glyph("wand_stars"))
                 .label(cx.text("projects.context.ask"))
                 .on_click(move |_, window, cx| {
-                    open(assistant("").with("project", id.as_str()), window, cx);
+                    ask(assistant("").with("project", id.as_str()), window, cx);
                 })
                 .named("ask-project")
         });
+        let brief = cx.weak_entity();
+        let measure = canvas(
+            move |bounds, window, cx| {
+                let (now, brief) = (f32::from(bounds.size.width), brief.clone());
+                // A view cannot ask to be drawn again while it is drawn.
+                window.defer(cx, move |_, cx| {
+                    let _ = brief.update(cx, |brief, cx| {
+                        if brief.width != now {
+                            brief.width = now;
+                            cx.notify();
+                        }
+                    });
+                });
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full();
         card(cx)
             .relative()
             .p(px(16.))
@@ -425,9 +459,16 @@ impl Render for Brief {
                     )
                     .child(small(basis, false, cx))
                     .child(div().flex_1())
-                    .children(ask),
+                    .children(asks),
             )
-            .child(row().items_stretch().gap(px(20.)).children(parts))
+            .child(
+                row()
+                    .relative()
+                    .items_stretch()
+                    .gap(px(APART))
+                    .child(measure)
+                    .children(parts),
+            )
             .children(more)
             .named("brief")
     }

@@ -9,6 +9,7 @@ mod brief;
 mod checks;
 mod communication;
 mod dashboard;
+mod excerpt;
 mod extras;
 mod facts;
 mod files;
