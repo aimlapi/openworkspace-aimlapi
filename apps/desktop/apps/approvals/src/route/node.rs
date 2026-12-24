@@ -154,7 +154,31 @@ impl Designer {
             field(cx.text("approvals.detail.stepLabel"), line, cx)
         });
         let settings = (open && !is_branch).then(|| self.draw_target(&place, window, cx));
-        let branches = is_branch.then(|| self.draw_branches(&place, open, window, cx));
+        let folded = self.folded.contains(&id);
+        let fold = is_branch.then(|| {
+            let (icon, word) = if folded {
+                ("chevron_right", "approvals.author.expand")
+            } else {
+                ("keyboard_arrow_down", "approvals.author.collapse")
+            };
+            let button = Button::new(SharedString::from(format!("fold {id}")));
+            row().child(
+                button
+                    .ghost()
+                    .small()
+                    .icon(symbol(icon).size(px(16.)))
+                    .label(cx.text(word))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.folded.remove(&id) {
+                            this.folded.insert(id.clone());
+                        }
+                        cx.notify();
+                    }))
+                    .named(format!("fold {label}")),
+            )
+        });
+        let shown = is_branch && !folded;
+        let branches = shown.then(|| self.draw_branches(&place, open, window, cx));
         column()
             .gap(px(12.))
             .p(px(12.))
@@ -169,6 +193,7 @@ impl Designer {
             .child(head)
             .children(name)
             .children(settings)
+            .children(fold)
             .children(branches)
     }
 

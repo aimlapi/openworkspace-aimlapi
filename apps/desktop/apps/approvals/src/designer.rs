@@ -27,7 +27,7 @@ use ows_ui::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub use begin::{Begin, rules};
 
@@ -133,6 +133,8 @@ pub struct Designer {
     pub compared: usize,
     /// The step whose settings are open.
     pub open: Option<String>,
+    /// The conditions whose branches are out of the way.
+    pub folded: HashSet<String>,
     /// The routes of the quick setup that were left for another, to come back to.
     pub left: HashMap<String, Value>,
     pub before: Vec<Value>,
@@ -178,6 +180,7 @@ impl Designer {
             versions: vec![],
             compared: 0,
             open: None,
+            folded: HashSet::new(),
             left: HashMap::new(),
             before: vec![],
             after: vec![],
