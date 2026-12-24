@@ -70,8 +70,9 @@ fn a_new_name_or_a_folder_that_is_a_second_name_waits() {
     even_but_for(
         &mut desk,
         &[
-            ("My files/PLANNI~1.TXT", Why::NameTaken),
             ("My files/QUARTE~1", Why::NameTaken),
+            // Where it is, not where it cannot go.
+            ("My files/a.txt", Why::NameTaken),
         ],
     );
     assert_eq!(desk.here(), before);

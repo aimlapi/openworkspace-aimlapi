@@ -303,8 +303,11 @@ impl Engine {
                 self.mend_at = Some(0);
                 if error.kind() != io::ErrorKind::AlreadyExists {
                     self.stays(&entry.id, &to, &error, replaces);
-                } else if self.in_the_way(&entry.id, &to, replaces) == Next::Again {
-                    self.overtaken(job);
+                } else {
+                    let here = replaces.map(|seen| (to.as_str(), seen));
+                    if self.in_the_way(&entry.id, &to, here) == Next::Again {
+                        self.overtaken(job);
+                    }
                 }
                 return Ok(());
             }

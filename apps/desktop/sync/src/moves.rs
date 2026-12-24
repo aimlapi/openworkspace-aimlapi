@@ -41,13 +41,14 @@ impl Engine {
 
     /// Something has the name of `path`, and nothing had when the plan was made. Where it came since, the next plan
     /// knows it. Otherwise it is there under another name: Windows gives a long one a second, short one as well, like
-    /// "PLANNI~1.TXT", and shows that in no folder. Then this waits.
-    pub(crate) fn in_the_way(&mut self, id: &str, path: &str, here: Option<Seen>) -> Next {
+    /// "PLANNI~1.TXT", and shows that in no folder. Then this waits. What is here already is told of where it is.
+    pub(crate) fn in_the_way(&mut self, id: &str, path: &str, here: Option<(&str, Seen)>) -> Next {
         self.touched(path);
         if self.is_listed(path) {
             return Next::Again;
         }
-        self.wait(id, path, Some(id), Why::NameTaken, here);
+        let (told, seen) = here.map_or((path, None), |(at, seen)| (at, Some(seen)));
+        self.wait(id, told, Some(id), Why::NameTaken, seen);
         Next::Waits
     }
 
@@ -206,7 +207,7 @@ impl Engine {
                 Ok(Next::Anew)
             }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                Ok(self.in_the_way(id, &to, Some(*seen)))
+                Ok(self.in_the_way(id, &to, Some((from, *seen))))
             }
             Err(error) => {
                 self.stays(id, from, &error, Some(*seen));
