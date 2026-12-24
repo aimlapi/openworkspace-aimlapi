@@ -90,7 +90,7 @@ impl Chat {
             side_row(label, open_now, cx)
                 .child(symbol(icon).size(px(20.)))
                 .child(div().flex_1().child(cx.text(label)))
-                .children(count(waiting, cx).map(|count| count.mr(px(2.))))
+                .children(count(waiting, cx))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named(format!("go {icon}"))
                 .into_any_element()

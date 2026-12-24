@@ -252,7 +252,11 @@ impl Chat {
             };
             small("timer", why)
         });
-        let mention = (room.mentions > 0).then(|| marks::named(cx));
+        let new = marks::named(&room.id, waiting, room.mentions, cx);
+        let new = new.or_else(|| {
+            let new = marks::new_in_side(waiting, is_open, cx);
+            new.map(IntoElement::into_any_element)
+        });
         let draft = (!self.is_open(&room.id)).then_some(&self.book.read(cx).prepared);
         let draft = draft.and_then(|drafts| secretary::marker(room, drafts, cx));
         let huddle = room.huddle.clone().map(|call| {
@@ -343,8 +347,7 @@ impl Chat {
                 (room.paused_until(cx).is_some() && !room.muted())
                     .then(|| small("notifications_paused", "chat.pauseNotifications")),
             )
-            .children(mention)
-            .children(marks::new_in_side(waiting, is_open, cx));
+            .children(new);
         side_row(id.clone(), is_open, cx)
             .group("room")
             .min_h(px(LINE))

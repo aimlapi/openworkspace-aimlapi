@@ -321,6 +321,8 @@ impl Home {
                 .truncate()
                 .when(bold, |words| words.text_color(paint.on_surface))
         });
+        let new = marks::named(&room.id, unread, mentions, cx);
+        let new = new.or_else(|| marks::new(unread, cx).map(IntoElement::into_any_element));
         // The time is on the line of the name and what is new under it, so that both make one column in all rows.
         let end = column()
             .flex_none()
@@ -328,13 +330,7 @@ impl Home {
             .items_end()
             .group_hover("line", |end| end.opacity(0.))
             .child(quiet(cx.clock().short(entry.at), cx).line_height(px(20.)))
-            .child(
-                row()
-                    .h(px(18.))
-                    .gap(px(4.))
-                    .children((mentions > 0).then(|| marks::named(cx)))
-                    .children(marks::new(unread, cx)),
-            );
+            .child(row().h(px(18.)).children(new));
         let named = if thread.is_some() {
             "home-thread"
         } else {

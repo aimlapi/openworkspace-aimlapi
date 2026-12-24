@@ -2,9 +2,12 @@
 //! count, so that they stand in one line and in one column. A number says that something was written; only being named
 //! is in the color of what must not be missed.
 
-use gpui::{App, Div, FontWeight, Hsla, ParentElement, SharedString, Styled, px};
+use gpui::{
+    AnyElement, App, Div, FontWeight, Hsla, ParentElement, SharedString, Styled, prelude::*, px,
+};
+use gpui_component::tooltip::Tooltip;
 use ows_ui::{
-    Paints,
+    Paints, Words,
     parts::{chip, row},
 };
 
@@ -31,15 +34,22 @@ fn number(count: i64) -> SharedString {
     }
 }
 
-/// Someone named the person.
-pub fn named(cx: &App) -> Div {
-    let paint = cx.paint();
-    pill("@", paint.error, paint.on_error)
-}
 /// How many messages are new, in the content.
 pub fn new(count: i64, cx: &App) -> Option<Div> {
     let paint = cx.paint();
     (count > 0).then(|| pill(number(count), paint.primary, paint.on_primary))
+}
+/// The one count of a conversation where someone named the person: in a conversation that is quiet otherwise it says how
+/// often. `id` tells it from others, for its tooltip.
+pub fn named(id: &str, count: i64, mentions: i64, cx: &App) -> Option<AnyElement> {
+    let paint = cx.paint();
+    let why = cx.text("chat.mentions");
+    (mentions > 0).then(|| {
+        pill(number(count.max(mentions)), paint.error, paint.on_error)
+            .id(SharedString::from(format!("named {id}")))
+            .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
+            .into_any_element()
+    })
 }
 /// The same in the list on the left, whose rows say by their weight already that something is new.
 pub fn new_in_side(count: i64, open: bool, cx: &App) -> Option<Div> {
