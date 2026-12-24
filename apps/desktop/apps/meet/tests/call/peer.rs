@@ -93,7 +93,9 @@ impl Peer {
     }
     /// Calls a number of the workspace.
     pub fn rings(&self, number: &str) {
-        let id = format!("from-outside-{}", self.shared.next());
+        // A number no earlier walk has used: the service knows a call by it for a while.
+        let since = std::time::SystemTime::UNIX_EPOCH.elapsed();
+        let id = format!("from-outside-{}", since.unwrap().as_millis());
         let to = format!("sip:{number}@{}", self.shared.service);
         *self.shared.call.lock().unwrap() = (id, to.clone(), format!("<{to}>"));
         self.shared.ask("INVITE", 1, &self.shared.sound());
