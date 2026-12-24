@@ -54,8 +54,8 @@ impl Filter {
     pub fn new(about: Entity<About>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let hint = cx.text("approvals.filter.personPlaceholder");
         let person = cx.new(|cx| People::new(hint, window, cx).one().inline());
-        let from = cx.new(|cx| DatePickerState::new(window, cx));
-        let to = cx.new(|cx| DatePickerState::new(window, cx));
+        let from = ows_ui::pick::date_field(None, window, cx);
+        let to = ows_ui::pick::date_field(None, window, cx);
         let heard = [
             cx.subscribe(&person, |_, _, _: &Chosen, cx| cx.emit(Narrowed)),
             cx.subscribe(&from, |_, _, _: &DatePickerEvent, cx| cx.emit(Narrowed)),

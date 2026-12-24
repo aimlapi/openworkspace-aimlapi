@@ -396,7 +396,7 @@ impl Categories {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(category.name.clone()),
+                            .child(ows_ui::cut::cut(category.name.clone())),
                     )
                     .child(quiet(state, cx)),
             )

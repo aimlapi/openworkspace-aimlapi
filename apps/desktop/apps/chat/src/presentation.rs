@@ -244,7 +244,7 @@ fn asset(
                 .min_w_0()
                 .truncate()
                 .font_weight(FontWeight::MEDIUM)
-                .child(name.clone()),
+                .child(ows_ui::cut::cut(name.clone())),
         )
         .child(symbol("open_in_new").size(px(14.)).flex_none());
     let frame = div().id(id).relative().flex().overflow_hidden();

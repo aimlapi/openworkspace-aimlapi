@@ -6,8 +6,8 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, WindowExt,
-    date_picker::{DatePicker, DatePickerState},
+    WindowExt,
+    date_picker::DatePickerState,
     input::{InputState, Textarea, TextareaState},
     radio::{Radio, RadioGroup},
 };
@@ -93,8 +93,8 @@ impl Vacation {
             enabled: false,
             subject: cx.new(|cx| InputState::new(window, cx)),
             text: cx.new(|cx| TextareaState::new(window, cx)),
-            first: cx.new(|cx| DatePickerState::new(window, cx)),
-            last: cx.new(|cx| DatePickerState::new(window, cx)),
+            first: ows_ui::pick::date_field(None, window, cx),
+            last: ows_ui::pick::date_field(None, window, cx),
             problem: None,
         };
         this.read(window, cx);
@@ -215,7 +215,9 @@ impl Render for Vacation {
             }));
         let zone = cx.clock().zone.iana_name().unwrap_or("UTC").to_owned();
         let day = |name: &str, label: &str, state: &Entity<DatePickerState>| {
-            let picker = DatePicker::new(state).cleanable(true).disabled(fixed);
+            let picker = ows_ui::pick::Day::new(state)
+                .cleanable(true)
+                .disabled(fixed);
             let picker = div().relative().w(px(200.)).child(picker).named(name);
             field(cx.text(label), picker, cx)
         };

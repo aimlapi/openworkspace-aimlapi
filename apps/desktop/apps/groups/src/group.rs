@@ -29,6 +29,7 @@ impl Detail {
             move |api| prefer(&api, &seen, |input| input.visit = Some(true)),
             |_, _, _| {},
         );
+        crate::faces::read(vec![id.clone()], cx, |_, cx| cx.notify());
         let board = cx.weak_entity();
         let conversations = cx.new(|cx| Conversations::new(id.clone(), board, window, cx));
         let board = cx.weak_entity();
@@ -174,6 +175,7 @@ impl Sheet for Detail {
         }
     }
     fn again(&mut self, cx: &mut Context<Board<Self>>) {
+        crate::faces::read(vec![self.id.clone()], cx, |_, cx| cx.notify());
         self.conversations.update(cx, |list, cx| list.again(cx));
         self.members.update(cx, |list, cx| list.again(cx));
         self.moderation.update(cx, |list, cx| list.again(cx));
@@ -197,11 +199,19 @@ fn draw_what(group: &Group, cx: &App) -> AnyElement {
     row()
         .flex_none()
         .min_w_0()
-        .gap(px(10.))
+        .gap(px(12.))
         .px(px(16.))
-        .py(px(10.))
-        .child(portrait(group, 32.))
-        .children((!words.is_empty()).then(|| quiet(words.join(" \u{b7} "), cx).truncate()))
+        .py(px(8.))
+        .border_b_1()
+        .border_color(cx.paint().divider_soft)
+        .child(portrait(group, 32., cx))
+        .children((!words.is_empty()).then(|| {
+            div()
+                .min_w_0()
+                .truncate()
+                .text_color(cx.paint().on_surface_variant)
+                .child(words.join(" \u{b7} "))
+        }))
         .children(role)
         .children(inbox)
         .children(fixed)

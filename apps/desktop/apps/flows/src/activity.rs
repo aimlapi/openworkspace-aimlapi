@@ -353,7 +353,7 @@ impl Activity {
                             .child(
                                 row()
                                     .gap(px(8.))
-                                    .child(div().truncate().child(name.clone()))
+                                    .child(div().truncate().child(ows_ui::cut::cut(name.clone())))
                                     .children(test),
                             )
                             .children(why.map(|why| quiet(why, cx).truncate())),

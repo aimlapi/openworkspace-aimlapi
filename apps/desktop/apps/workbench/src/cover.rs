@@ -125,7 +125,7 @@ fn cells(words: &str, color: Hsla, cx: &App) -> Div {
                     .pt(px(2.))
                     .truncate()
                     .when(at > 0, |cell| cell.border_l_1().border_color(rule))
-                    .child(cell)
+                    .child(ows_ui::cut::cut(cell))
             }))
     }))
 }
@@ -168,6 +168,6 @@ fn slide(words: &str, color: Hsla) -> Div {
                 .text_size(px(8.))
                 .line_height(px(12.))
                 .text_color(gpui::white().opacity(0.85))
-                .child(under)
+                .child(ows_ui::cut::cut(under))
         }))
 }

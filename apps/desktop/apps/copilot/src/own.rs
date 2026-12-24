@@ -170,8 +170,14 @@ impl Render for Own {
                     column()
                         .flex_1()
                         .min_w_0()
-                        .child(div().truncate().child(agent.name.clone()))
-                        .child(div().text_size(px(12.)).opacity(0.8).truncate().child(said)),
+                        .child(div().truncate().child(ows_ui::cut::cut(agent.name.clone())))
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .opacity(0.8)
+                                .truncate()
+                                .child(ows_ui::cut::cut(said)),
+                        ),
                 )
                 .named("agent-head")
         });

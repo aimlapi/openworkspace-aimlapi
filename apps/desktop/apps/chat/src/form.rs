@@ -112,7 +112,7 @@ impl Form {
         window: &mut Window,
         cx: &mut App,
     ) -> Self {
-        let state = cx.new(|cx| DatePickerState::new(window, cx));
+        let state = ows_ui::pick::date_field(None, window, cx);
         state.update(cx, |state, cx| {
             state.set_date(calendar::Date::Single(value), window, cx);
         });

@@ -128,7 +128,12 @@ impl Overview {
             return Some(
                 row().child(
                     shortcut("project-off".into())
-                        .child(div().min_w_0().truncate().child(project.title.clone()))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(ows_ui::cut::cut(project.title.clone())),
+                        )
                         .child(quiet(cx.text("workbench.clearFilter"), cx).flex_none())
                         .child(symbol("close").size(px(16.)).flex_none())
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -154,7 +159,12 @@ impl Overview {
                     let link = project.link.clone();
                     let name = format!("related {}", project.title);
                     shortcut(name.clone().into())
-                        .child(div().min_w_0().truncate().child(project.title.clone()))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(ows_ui::cut::cut(project.title.clone())),
+                        )
                         .child(quiet(grouped(of.len() as i64), cx).flex_none())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.feed.project = Some(link.clone());
@@ -523,7 +533,7 @@ impl Overview {
                 .text_size(px(12.))
                 .text_color(paint.on_surface_variant)
                 .child(symbol("folder").size(px(14.)).flex_none())
-                .child(div().min_w_0().truncate().child(project))
+                .child(div().min_w_0().truncate().child(ows_ui::cut::cut(project)))
         }))
         .children(reopened.then(|| tag(cx.text("workbench.reopened"), tone(Kind::Tasks), cx)))
         .children((!timed).then(|| aside(cx.short(record.at), false, cx)))

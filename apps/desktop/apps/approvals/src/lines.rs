@@ -73,7 +73,7 @@ impl Lines {
         let cells = self.columns.clone().into_iter().map(|column| {
             let value = &values[&column.id];
             if column.r#type == "date" {
-                let day = cx.new(|cx| DatePickerState::new(window, cx));
+                let day = ows_ui::pick::date_field(None, window, cx);
                 if let Some(date) = value.as_str().and_then(|date| date.parse().ok()) {
                     day.update(cx, |day, cx| {
                         day.set_date(Picked::Single(Some(date)), window, cx)

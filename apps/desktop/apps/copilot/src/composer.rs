@@ -583,7 +583,7 @@ impl Composer {
                         .flex_none()
                         .max_w(relative(0.6))
                         .truncate()
-                        .child(offer.name().to_owned()),
+                        .child(ows_ui::cut::cut(offer.name().to_owned())),
                 )
                 .child(quiet(lead.clone(), cx).min_w_0().truncate())
                 // The field keeps the focus: losing it would close the list before the click arrives.

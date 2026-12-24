@@ -200,7 +200,12 @@ impl Profile {
                         .cursor_pointer()
                         .hover(|line| line.bg(paint.surface_hover))
                         .child(cover(&name, room.avatar_url.as_deref(), &people, 28., cx))
-                        .child(div().min_w_0().truncate().child(name.clone()))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(ows_ui::cut::cut(name.clone())),
+                        )
                         .on_click(move |_, window, cx| {
                             window.close_dialog(cx);
                             open(RoomPlace::of(&id).route(), window, cx);

@@ -171,7 +171,11 @@ impl Render for Chooser {
                                     column()
                                         .min_w_0()
                                         .flex_1()
-                                        .child(div().truncate().child(option.label.clone()))
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .child(ows_ui::cut::cut(option.label.clone())),
+                                        )
                                         .when(!option.line.is_empty(), |text| {
                                             text.child(quiet(option.line.clone(), cx).truncate())
                                         }),

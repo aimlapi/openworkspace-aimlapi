@@ -283,7 +283,13 @@ fn answers(
             .w_full()
             .gap(px(16.))
             .py(px(8.))
-            .child(gpui::div().flex_1().min_w_0().truncate().child(label))
+            .child(
+                gpui::div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(label)),
+            )
             .child(gpui::div().relative().child(switch).named(name))
             .into_any_element()
     };

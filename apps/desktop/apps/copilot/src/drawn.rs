@@ -398,7 +398,13 @@ fn asked(
                     .flex_none()
                     .text_color(paint.primary),
             )
-            .child(div().min_w_0().max_w(px(260.)).truncate().child(name));
+            .child(
+                div()
+                    .min_w_0()
+                    .max_w(px(260.))
+                    .truncate()
+                    .child(ows_ui::cut::cut(name)),
+            );
         let card = match id {
             Some(id) => card
                 .cursor_pointer()

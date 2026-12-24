@@ -16,7 +16,10 @@ use ows_api::organization::{
     GroupTopicManageInput,
 };
 use ows_ui::parts::menu_item;
-use ows_ui::parts::{glyph, small_button};
+use ows_ui::{
+    parts::{glyph, small_button},
+    people::person,
+};
 
 pub struct Thread {
     group: String,
@@ -283,22 +286,39 @@ impl Thread {
             };
             draw_decision(message, self.board.clone(), cx)
         });
-        column()
-            .gap(px(8.))
-            .py(px(12.))
-            .border_b_1()
-            .border_color(cx.paint().outline_variant)
+        let face = person(
+            &post.author_id,
+            post.author_name.clone(),
+            picture(&post.author_id, cx),
+            36.,
+            cx,
+        );
+        row()
+            .items_start()
+            .gap(px(12.))
+            .child(face.square())
             .child(
-                row()
-                    .gap(px(10.))
-                    .child(who(&post.author_id, &post.author_name, None, None, cx))
-                    .children(by_mail)
-                    .children(moderation_chip(&post.moderation_state, cx))
-                    .child(div().flex_1())
-                    .child(quiet(when(post.created_at, cx), cx).text_size(px(12.))),
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(4.))
+                    .child(
+                        row()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(post.author_name.clone()),
+                            )
+                            .child(quiet(when(post.created_at, cx), cx).flex_none())
+                            .children(by_mail)
+                            .children(moderation_chip(&post.moderation_state, cx)),
+                    )
+                    .child(div().line_height(px(22.)).child(post.body.clone()))
+                    .children(decision),
             )
-            .child(div().child(post.body.clone()))
-            .children(decision)
             .into_any_element()
     }
 }
@@ -331,26 +351,42 @@ impl Render for Thread {
         let count = [("count", (topic.post_count as i64).into())];
         let empty = self.draft(cx).trim().is_empty();
         let reply = (rights.posts && approved).then(|| {
-            row()
-                .flex_none()
-                .items_end()
-                .gap(px(8.))
-                .p(px(12.))
-                .border_t_1()
-                .border_color(cx.paint().outline_variant)
+            let answers = with("groups.replyTo", "name", &group.name, cx);
+            // One frame around the words and what is done with them, as every place to write in has.
+            let frame = column()
+                .rounded(px(8.))
+                .border_1()
+                .border_color(cx.paint().line())
+                .child(
+                    row()
+                        .gap(px(6.))
+                        .px(px(12.))
+                        .pt(px(8.))
+                        .text_size(px(12.))
+                        .line_height(px(18.))
+                        .text_color(cx.paint().on_surface_variant)
+                        .child(symbol("reply").size(px(14.)))
+                        .child(div().min_w_0().truncate().child(answers)),
+                )
                 .child(
                     div()
                         .relative()
-                        .flex_1()
-                        .min_w_0()
-                        .child(Textarea::new(&self.reply))
+                        .child(Textarea::new(&self.reply).appearance(false).bordered(false))
                         .named("reply"),
                 )
                 .child(
-                    press_first("send", "groups.app.sendReply", cx)
-                        .disabled(empty || self.busy)
-                        .on_click(cx.listener(|this, _, window, cx| this.send(window, cx))),
-                )
+                    row().justify_end().px(px(8.)).pb(px(8.)).child(
+                        press_first("send", "groups.app.sendReply", cx)
+                            .disabled(empty || self.busy)
+                            .on_click(cx.listener(|this, _, window, cx| this.send(window, cx))),
+                    ),
+                );
+            div()
+                .flex_none()
+                .px(px(24.))
+                .pt(px(8.))
+                .pb(px(16.))
+                .child(div().max_w(px(820.)).child(frame))
         });
         column()
             .size_full()
@@ -358,11 +394,29 @@ impl Render for Thread {
                 div().flex_1().min_h_0().child(
                     div().size_full().overflow_y_scrollbar().child(
                         column()
-                            .max_w(px(820.))
-                            .p(px(16.))
-                            .gap(px(10.))
-                            .child(heading(topic.subject.clone()))
-                            .child(quiet(cx.text_with("groups.app.postCount", &count), cx))
+                            .max_w(px(868.))
+                            .px(px(24.))
+                            .py(px(16.))
+                            .gap(px(20.))
+                            .child(
+                                row()
+                                    .items_start()
+                                    .gap(px(12.))
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .text_size(px(16.))
+                                            .line_height(px(22.))
+                                            .font_weight(FontWeight::BOLD)
+                                            .child(topic.subject.clone()),
+                                    )
+                                    .child(
+                                        quiet(cx.text_with("groups.app.postCount", &count), cx)
+                                            .flex_none()
+                                            .pt(px(2.)),
+                                    ),
+                            )
                             .children(inbox.then(|| self.draw_inbox(topic, rights, cx)))
                             .children(posts),
                     ),

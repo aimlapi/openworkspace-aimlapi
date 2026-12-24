@@ -134,7 +134,7 @@ impl Connections {
                 .child(
                     column()
                         .min_w_0()
-                        .child(div().truncate().child(provider.name))
+                        .child(div().truncate().child(ows_ui::cut::cut(provider.name)))
                         .child(quiet(cx.text(how), cx).truncate()),
                 )
                 .named(format!("provider {}", provider.id))

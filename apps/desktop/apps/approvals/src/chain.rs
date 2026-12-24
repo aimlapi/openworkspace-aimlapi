@@ -166,7 +166,12 @@ pub fn someone(id: &str, name: &str, words: Option<String>, cx: &App) -> Div {
         .bg(paint.surface_container_high)
         .text_size(px(13.))
         .child(person(id, name.to_owned(), None, 20., cx))
-        .child(div().min_w_0().truncate().child(name.to_owned()))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(ows_ui::cut::cut(name.to_owned())),
+        )
         .children(words.map(|words| quiet(words, cx).min_w_0().truncate()))
 }
 

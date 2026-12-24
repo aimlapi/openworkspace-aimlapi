@@ -39,7 +39,11 @@ impl Render for Import {
                             }))
                             .named("import-file"),
                     )
-                    .children(self.file.clone().map(|file| div().truncate().child(file))),
+                    .children(
+                        self.file
+                            .clone()
+                            .map(|file| div().truncate().child(ows_ui::cut::cut(file))),
+                    ),
             )
             .child(field(
                 cx.text("flows.import.content"),

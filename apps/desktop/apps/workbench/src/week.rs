@@ -338,7 +338,7 @@ impl Overview {
                             .text_size(px(16.))
                             .line_height(px(22.))
                             .font_weight(FontWeight::BOLD)
-                            .child(title),
+                            .child(ows_ui::cut::cut(title)),
                     )
                     .named(format!("next {}", next.title)),
             )
@@ -389,7 +389,13 @@ impl Overview {
             row()
                 .gap(px(8.))
                 .child(div().size(px(8.)).rounded_full().bg(color))
-                .child(div().flex_1().min_w_0().truncate().child(cx.text(label)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(cx.text(label))),
+                )
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)

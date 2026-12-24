@@ -32,10 +32,10 @@ use std::{collections::HashMap, rc::Rc, time::Duration};
 const OVER_DIALOGS: usize = usize::MAX / 4;
 
 /// A field for a date, in the person's week and language.
-pub fn date_field<V>(
+pub fn date_field(
     date: Option<Date>,
     window: &mut Window,
-    cx: &mut Context<V>,
+    cx: &mut App,
 ) -> Entity<DatePickerState> {
     let first_day = cx.clock().first_day;
     let format = match cx.language() {

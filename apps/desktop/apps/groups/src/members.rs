@@ -267,14 +267,19 @@ fn direct(
         .column("groups.name", |member, _| member.name.clone().into())
         .drawn(|member, cx| {
             if member.kind == "user" {
-                return who(&member.id, &member.name, None, None, cx);
+                let picture = picture(&member.id, cx);
+                return who(&member.id, &member.name, picture.as_ref(), None, cx);
             }
             let face = ows_ui::parts::avatar(member.name.clone(), None::<String>, 28.).square();
             row()
                 .min_w_0()
                 .gap(px(10.))
                 .child(face)
-                .child(div().truncate().child(member.name.clone()))
+                .child(
+                    div()
+                        .truncate()
+                        .child(ows_ui::cut::cut(member.name.clone())),
+                )
                 .into_any_element()
         })
         .column("groups.email", |member, _| {
@@ -337,7 +342,7 @@ fn reached(id: String, window: &mut Window, cx: &mut Context<Members>) -> Entity
             who(
                 &member.user_id,
                 &member.name,
-                None,
+                picture(&member.user_id, cx).as_ref(),
                 member.email.as_ref(),
                 cx,
             )

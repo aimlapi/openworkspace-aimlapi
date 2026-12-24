@@ -1,6 +1,9 @@
 //! What the parts of the app share: the names they are written with, and what a person may do in a group.
 
-pub use crate::group::Detail;
+pub use crate::{
+    faces::{picture, portrait},
+    group::Detail,
+};
 pub use gpui::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
     SharedString, Styled, WeakEntity, Window, div, prelude::*, px,
@@ -23,8 +26,8 @@ pub use ows_ui::{
     form::{Choice, Form, Given, Making, choices},
     open,
     parts::{
-        Ask, Parts, column, empty, failed, heading, icon_button, quiet, row, side, side_button,
-        side_head, side_row, symbol, toast, toast_problem, waiting, waiting_rows,
+        Ask, Parts, column, empty, failed, icon_button, quiet, row, side, side_button, side_head,
+        side_row, symbol, toast, toast_problem, waiting, waiting_rows,
     },
     pick::choice_button,
     records::Records,
@@ -97,13 +100,6 @@ impl Rights {
             fixed: group.automatic == Some(true) || group.membership_locked,
         }
     }
-}
-
-/// A group's picture, or its letter, on a square ground, as nobody's face is.
-pub fn portrait(group: &Group, size: f32) -> AnyElement {
-    ows_ui::parts::avatar(group.name.clone(), group.picture.clone(), size)
-        .square()
-        .into_any_element()
 }
 
 /// The group whose page a part of it stands on, once it is read.

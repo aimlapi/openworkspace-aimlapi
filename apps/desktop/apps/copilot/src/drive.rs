@@ -153,7 +153,13 @@ impl Choice {
                 .hover(|line| line.bg(cx.paint().surface_hover))
                 .child(Checkbox::new(("tick", at)).checked(chosen))
                 .child(symbol(icon_of(&file.name, &file.kind)).size(px(20.)))
-                .child(div().flex_1().min_w_0().truncate().child(file.name.clone()))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(file.name.clone())),
+                )
                 .child(quiet(cx.clock().short(*at_time), cx))
                 .on_click(cx.listener(move |this, _, _, cx| this.turn_over(&one, cx)));
             Some(line.named(format!("file {}", file.name)).into_any_element())

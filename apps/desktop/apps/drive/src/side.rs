@@ -51,7 +51,12 @@ impl Drive {
             let to = place.clone();
             let mut entry = side_row(name, open, cx)
                 .child(symbol(icon).size(px(18.)))
-                .child(div().flex_1().truncate().child(cx.text(&text)))
+                .child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .child(ows_ui::cut::cut(cx.text(&text))),
+                )
                 .on_click(cx.listener(move |_, _, window, cx| go(&to, window, cx)));
             if place == Place::Drives {
                 let icon = if self.drives_shown {
@@ -134,7 +139,12 @@ impl Drive {
         let ground = cx.paint().chrome_selected;
         side_row(SharedString::from(drive.id.clone()), open, cx)
             .ml(px(30.))
-            .child(div().flex_1().truncate().child(drive.name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .truncate()
+                    .child(ows_ui::cut::cut(drive.name.clone())),
+            )
             .on_click(cx.listener(move |_, _, window, cx| go(&place, window, cx)))
             .when(drive.capabilities.can_create_child, |row| {
                 row.drag_over::<Dragged>(move |row, _, _, _| row.bg(ground))

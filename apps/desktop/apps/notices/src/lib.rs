@@ -93,7 +93,12 @@ impl Notices {
             let new = if *id == "unread" { unread } else { 0 };
             side_row(*id, on_inbox && state == *id, cx)
                 .child(symbol(icon).size(px(18.)))
-                .child(div().flex_1().truncate().child(cx.text(label)))
+                .child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .child(ows_ui::cut::cut(cx.text(label))),
+                )
                 .children(count(new, cx))
                 .on_click(move |_, window, cx| {
                     let route = Route::of(["notifications"]).with("status", *id);
@@ -111,7 +116,12 @@ impl Notices {
             let waits = if at == 0 { waiting } else { 0 };
             side_row(*id, on_requests && role == at, cx)
                 .child(symbol(icon).size(px(18.)))
-                .child(div().flex_1().truncate().child(cx.text(label)))
+                .child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .child(ows_ui::cut::cut(cx.text(label))),
+                )
                 .children(count(waits, cx))
                 .on_click(move |_, window, cx| {
                     open(Route::of(["requests"]).with("role", *id), window, cx);

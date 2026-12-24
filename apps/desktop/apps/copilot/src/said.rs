@@ -200,7 +200,12 @@ fn source(
                 .flex_none()
                 .text_color(paint.primary),
         )
-        .child(div().min_w_0().truncate().child(name.to_owned()));
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(ows_ui::cut::cut(name.to_owned())),
+        );
     match link {
         Some(link) => chip
             .role(Role::Link)

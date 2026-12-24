@@ -226,7 +226,7 @@ impl Details {
             row()
                 .gap(px(6.))
                 .child(quiet(app, cx).flex_none())
-                .child(div().min_w_0().truncate().child(place))
+                .child(div().min_w_0().truncate().child(ows_ui::cut::cut(place)))
         });
         Some(section(cx.text("drive.sentIn"), cx).children(places))
     }
@@ -407,7 +407,7 @@ impl Render for Details {
                     .text_size(px(15.))
                     .line_height(px(22.))
                     .font_weight(FontWeight::BOLD)
-                    .child(self.file.name.clone()),
+                    .child(ows_ui::cut::cut(self.file.name.clone())),
             )
             .child(
                 icon_button("close-details", "close", cx.text("drive.close"))

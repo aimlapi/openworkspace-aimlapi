@@ -4,6 +4,7 @@
 mod app;
 mod conversations;
 mod create;
+mod faces;
 mod group;
 mod list;
 mod members;

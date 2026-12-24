@@ -54,7 +54,13 @@ impl Agents {
     ) -> AnyElement {
         side_row(name, chosen, cx)
             .child(symbol(icon).size(px(18.)))
-            .child(div().flex_1().min_w_0().truncate().child(title))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(title)),
+            )
             .on_click(move |_, window, cx| open(to.clone(), window, cx))
             .named(format!("part {name}"))
             .into_any_element()

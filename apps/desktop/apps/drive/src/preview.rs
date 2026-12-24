@@ -388,7 +388,7 @@ impl Preview {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .child(entry.path.clone()),
+                    .child(ows_ui::cut::cut(entry.path.clone())),
             )
             .child(quiet(when::size(entry.size), cx))
             .named(format!("entry {}", entry.path));

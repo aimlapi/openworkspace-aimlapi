@@ -235,7 +235,7 @@ impl Panel {
                     column()
                         .flex_1()
                         .min_w_0()
-                        .child(div().truncate().child(who))
+                        .child(div().truncate().child(ows_ui::cut::cut(who)))
                         .children(
                             member
                                 .email

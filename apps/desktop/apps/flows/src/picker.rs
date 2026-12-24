@@ -385,7 +385,7 @@ impl Picker {
                     .child(
                         column()
                             .min_w_0()
-                            .child(div().truncate().child(name.clone()))
+                            .child(div().truncate().child(ows_ui::cut::cut(name.clone())))
                             .child(
                                 quiet(cx.text_with("flows.catalog.counts", &counts), cx).truncate(),
                             ),
@@ -470,7 +470,11 @@ impl Picker {
                 column()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().child(entry.label.clone()))
+                    .child(
+                        div()
+                            .truncate()
+                            .child(ows_ui::cut::cut(entry.label.clone())),
+                    )
                     .child(
                         quiet(
                             match group_words {

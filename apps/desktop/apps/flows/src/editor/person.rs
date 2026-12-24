@@ -119,7 +119,13 @@ impl Editor {
                 row()
                     .gap(px(8.))
                     .child(person(id, said.clone(), None, 24., cx))
-                    .child(div().flex_1().min_w_0().truncate().child(said))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(said)),
+                    )
                     .when(self.is_editable(), |row| {
                         row.child(
                             ows_ui::parts::icon_button(button.clone(), "close", label)

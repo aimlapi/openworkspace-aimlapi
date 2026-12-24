@@ -200,7 +200,7 @@ impl Chat {
                     div()
                         .font_weight(FontWeight::BOLD)
                         .truncate()
-                        .child(name.clone()),
+                        .child(ows_ui::cut::cut(name.clone())),
                 )
                 .child(div().text_size(px(12.)).opacity(0.8).child(from))
                 .child(buttons);
@@ -274,7 +274,7 @@ impl Chat {
                                 .truncate()
                                 .opacity(0.7)
                                 .text_size(px(12.))
-                                .child(one.space.clone()),
+                                .child(ows_ui::cut::cut(one.space.clone())),
                         ),
                 )
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
@@ -553,7 +553,13 @@ impl Chat {
                 ))
             })
             .child(symbol(icon).size(px(16.)))
-            .child(div().flex_1().truncate().opacity(0.86).child(title))
+            .child(
+                div()
+                    .flex_1()
+                    .truncate()
+                    .opacity(0.86)
+                    .child(ows_ui::cut::cut(title)),
+            )
             .children(more.map(|more| {
                 // Quiet until the mouse or the keyboard is on the section.
                 let more = div().opacity(0.).child(more);

@@ -184,7 +184,7 @@ impl Viewer {
                     .min_w_0()
                     .truncate()
                     .mr(px(8.))
-                    .child(self.name.clone()),
+                    .child(ows_ui::cut::cut(self.name.clone())),
             )
             .children(zoom)
             .child(save.named("save-picture"))

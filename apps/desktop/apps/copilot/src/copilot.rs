@@ -169,7 +169,13 @@ impl Copilot {
             let title = session.title.clone();
             let line = side_row(("session", at), is_open, cx)
                 .group("session")
-                .child(div().flex_1().min_w_0().truncate().child(title.clone()))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(title.clone())),
+                )
                 // The time gives way to what can be done with the conversation.
                 .child(
                     div()
@@ -235,7 +241,13 @@ impl Copilot {
         let line = |id: &'static str, icon: &str, words: &str, chosen: bool| {
             side_row(id, chosen, cx)
                 .child(symbol(icon).size(px(18.)))
-                .child(div().flex_1().min_w_0().truncate().child(cx.text(words)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(cx.text(words))),
+                )
         };
         let begins = self.talks && self.talk.read(cx).session.is_none();
         let new = line("new", "edit_square", "copilot.newConversation", begins)

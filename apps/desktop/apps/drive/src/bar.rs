@@ -221,7 +221,7 @@ impl Drive {
                     .line_height(px(22.))
                     .text_color(paint.on_surface_variant)
                     .hover(|step| step.bg(paint.state_hover))
-                    .child(text)
+                    .child(ows_ui::cut::cut(text))
                     .on_click(cx.listener(move |_, _, window, cx| go(&place, window, cx)))
                     .when_some(folder, |step, folder| {
                         step.drag_over::<Dragged>(move |step, _, _, _| step.bg(ground))

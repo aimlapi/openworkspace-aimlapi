@@ -201,7 +201,7 @@ impl Chooser {
                                     .text_size(px(15.))
                                     .line_height(px(22.))
                                     .font_weight(FontWeight::BOLD)
-                                    .child(name.clone()),
+                                    .child(ows_ui::cut::cut(name.clone())),
                             )
                             .child(quiet(named, cx)),
                     )

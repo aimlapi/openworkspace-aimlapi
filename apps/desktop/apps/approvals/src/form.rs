@@ -139,7 +139,7 @@ impl Form {
                 Control::Text(cx.new(|_| Writing::new(name, state)))
             }
             "date" => {
-                let state = cx.new(|cx| DatePickerState::new(window, cx));
+                let state = ows_ui::pick::date_field(None, window, cx);
                 if let Some(date) = value.as_str().and_then(|date| date.parse().ok()) {
                     state.update(cx, |state, cx| {
                         state.set_date(Picked::Single(Some(date)), window, cx)

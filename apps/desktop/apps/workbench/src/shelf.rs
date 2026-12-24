@@ -148,7 +148,7 @@ impl Overview {
                             .min_w_0()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(file.name.clone()),
+                            .child(ows_ui::cut::cut(file.name.clone())),
                     )
                     .children(opened.map(|opened| quiet(opened, cx).flex_none())),
             )
@@ -248,7 +248,13 @@ impl Overview {
                         crate::rows::line(("made", at), to, cx)
                             .mx_0()
                             .min_h(px(32.))
-                            .child(div().flex_1().min_w_0().truncate().child(title.clone()))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .child(ows_ui::cut::cut(title.clone())),
+                            )
                             .child(crate::rows::aside(when.clone(), false, cx))
                             .named(name)
                     });

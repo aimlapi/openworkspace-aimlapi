@@ -223,7 +223,13 @@ impl Materials {
             .pressed(paint.focus_ring)
             .hover(|line| line.bg(paint.surface_container_high))
             .child(symbol(icon).size(px(18.)))
-            .child(div().flex_1().min_w_0().truncate().child(label))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(label)),
+            )
             .children(bytes)
             .children(self.draw_remove(&name, at, true, cx))
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
@@ -268,7 +274,11 @@ impl Materials {
                 column()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().child(request.title.clone()))
+                    .child(
+                        div()
+                            .truncate()
+                            .child(ows_ui::cut::cut(request.title.clone())),
+                    )
                     .child(quiet(words.join(" \u{b7} "), cx)),
             )
             .children(self.draw_remove(&request.title, at, false, cx))

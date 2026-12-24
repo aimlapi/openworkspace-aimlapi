@@ -102,11 +102,12 @@ pub fn draw(group: &Group, cx: &mut Context<Board<Detail>>) -> Parts {
         },
     );
     let details = block(cx.text("groups.groupDetails"), None, vec![details], cx)
-        .child(row().gap(px(14.)).child(portrait(group, 56.)).child(two(
-            group.name.clone(),
-            text(&group.description),
-            cx,
-        )))
+        .child(
+            row()
+                .gap(px(16.))
+                .child(portrait(group, 56., cx))
+                .child(two(group.name.clone(), text(&group.description), cx)),
+        )
         .children(group.department_id.is_some().then(|| {
             note(
                 "domain",

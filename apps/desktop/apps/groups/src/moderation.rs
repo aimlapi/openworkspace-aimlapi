@@ -140,7 +140,7 @@ impl Render for Moderation {
                         .child(who(
                             &topic.author_id,
                             &topic.author_name,
-                            None,
+                            picture(&topic.author_id, cx).as_ref(),
                             topic.author_email.as_ref(),
                             cx,
                         ))
@@ -156,7 +156,7 @@ impl Render for Moderation {
                 column()
                     .max_w(px(820.))
                     .p(px(16.))
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .children(cards),
             )
             .into_any_element()

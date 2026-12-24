@@ -172,7 +172,7 @@ fn line(
                 .child(
                     row()
                         .gap(px(6.))
-                        .child(div().truncate().child(name))
+                        .child(div().truncate().child(ows_ui::cut::cut(name)))
                         .children(you),
                 )
                 .children(email.map(|email| hint(email, cx).truncate()))

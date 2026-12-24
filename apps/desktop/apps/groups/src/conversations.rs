@@ -10,7 +10,7 @@ use gpui_component::{
 use ows_api::organization::{
     GroupTopicCreate, GroupTopicCreateInput, GroupTopicList, GroupTopicListInput,
 };
-use ows_ui::parts::input;
+use ows_ui::{parts::tiny_icon_button, people::person, pick::small_choice_button, pieces::finder};
 
 pub struct Conversations {
     id: String,
@@ -23,6 +23,16 @@ pub struct Conversations {
     /// Replies that were begun, by their conversations.
     drafts: std::collections::BTreeMap<String, String>,
     _heard: Vec<Subscription>,
+}
+
+/// A line of small quiet words.
+fn quiet_row(cx: &App) -> gpui::Div {
+    row()
+        .min_w_0()
+        .gap(px(6.))
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .text_color(cx.paint().on_surface_variant)
 }
 
 impl Conversations {
@@ -171,11 +181,17 @@ impl Conversations {
         let inbox = group.settings.collaborative_inbox == Some(true);
         let place = Route::of(["groups", &self.id, "conversations", &topic.id]);
         let one = topic.clone();
-        let star = icon_button(
+        let ink = if starred {
+            paint.primary
+        } else {
+            paint.on_surface_variant
+        };
+        let star = tiny_icon_button(
             SharedString::from(format!("star-{}", topic.id)),
             if starred { "star-fill" } else { "star" },
             cx.text("groups.starTopic"),
         )
+        .text_color(ink)
         .on_click(cx.listener(move |this, _, window, cx| {
             cx.stop_propagation();
             this.star(&one, !starred, window, cx);
@@ -185,59 +201,74 @@ impl Conversations {
         let posts = cx.text_with("groups.app.postCount", &count);
         let assigned = topic.assignee_name.as_ref();
         let assigned = assigned.map(|name| with("groups.app.assignedTo", "name", name, cx));
+        let author = person(
+            &topic.author_id,
+            topic.author_name.clone(),
+            picture(&topic.author_id, cx),
+            20.,
+            cx,
+        );
+        // In a shared inbox a conversation also has a state, and somebody who looks after it.
         let state = inbox.then(|| {
-            row()
-                .gap(px(4.))
+            quiet_row(cx)
                 .child(symbol(status_icon(&topic.status)).size(px(14.)))
-                .child(status_text(&topic.status, cx))
+                .child(div().flex_none().child(status_text(&topic.status, cx)))
+                .children(assigned.map(|words| div().min_w_0().truncate().child(words)))
         });
         row()
             .id(SharedString::from(format!("topic-{}", topic.id)))
             .role(Role::ListItem)
             .items_start()
-            .gap(px(6.))
-            .px(px(10.))
-            .py(px(10.))
+            .gap(px(8.))
+            .mx(px(8.))
+            .p(px(8.))
+            .rounded(px(6.))
             .cursor_pointer()
-            .border_b_1()
-            .border_color(paint.outline_variant)
-            .when(is_open, |row| row.bg(paint.primary_container))
-            .when(!is_open, |row| row.hover(|row| row.bg(paint.surface_hover)))
+            .map(|row| {
+                if is_open {
+                    row.bg(paint.primary_container)
+                } else {
+                    row.hover(|row| row.bg(paint.state_hover))
+                }
+            })
             .child(star)
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(3.))
+                    .gap(px(4.))
                     .child(
                         row()
+                            .min_h(px(24.))
                             .gap(px(8.))
                             .child(
                                 div()
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
-                                    .font_weight(FontWeight::BOLD)
+                                    .font_weight(FontWeight::SEMIBOLD)
                                     .child(topic.subject.clone()),
                             )
-                            .children(moderation_chip(&topic.moderation_state, cx)),
+                            .children(moderation_chip(&topic.moderation_state, cx))
+                            .child(
+                                quiet_row(cx)
+                                    .flex_none()
+                                    .child(when(topic.last_post_at, cx)),
+                            ),
                     )
                     .child(
-                        row()
-                            .gap(px(8.))
-                            .text_size(px(12.))
-                            .child(div().min_w_0().truncate().child(topic.author_name.clone()))
+                        quiet_row(cx)
+                            .child(author)
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .child(topic.author_name.clone()),
+                            )
                             .child(div().flex_none().child(posts)),
                     )
-                    .child(
-                        row()
-                            .gap(px(8.))
-                            .text_size(px(12.))
-                            .children(state)
-                            .children(assigned.map(|words| div().min_w_0().truncate().child(words)))
-                            .child(div().flex_1())
-                            .child(div().flex_none().child(when(topic.last_post_at, cx))),
-                    ),
+                    .children(state),
             )
             .on_click(move |_, window, cx| open(place.clone(), window, cx))
             .named(format!("topic {}", topic.subject))
@@ -272,7 +303,7 @@ impl Conversations {
                     div()
                         .size_full()
                         .overflow_y_scrollbar()
-                        .child(column().children(rows))
+                        .child(column().gap(px(2.)).pb(px(8.)).children(rows))
                         .into_any_element()
                 }
             }
@@ -283,7 +314,7 @@ impl Conversations {
                 states.push((state.to_owned(), status_text(state, cx)));
             }
             let view = cx.weak_entity();
-            choice_button("state", &self.state, states, move |state, _, cx| {
+            small_choice_button("state", &self.state, states, move |state, _, cx| {
                 let _ = view.update(cx, |this, cx| {
                     this.state = state;
                     cx.notify();
@@ -300,24 +331,22 @@ impl Conversations {
                 column()
                     .flex_none()
                     .gap(px(8.))
-                    .p(px(10.))
+                    .px(px(16.))
+                    .py(px(12.))
                     .child(
                         row()
                             .gap(px(8.))
-                            .justify_between()
-                            .children(compose)
-                            .children(states),
-                    )
-                    .child(
-                        div()
-                            .relative()
                             .child(
-                                input(&self.search, cx)
-                                    .cleanable(true)
-                                    .prefix(symbol("search").size(px(16.))),
+                                div()
+                                    .relative()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(finder(&self.search, cx).w_full().cleanable(true))
+                                    .named("search-topics"),
                             )
-                            .named("search-topics"),
+                            .children(compose),
                     )
+                    .children(states.map(|states| row().child(states)))
                     .children((!rights.posts).then(|| quiet(cx.text("groups.readOnly"), cx))),
             )
             .child(div().flex_1().min_h_0().child(list))
@@ -361,8 +390,6 @@ impl Render for Conversations {
         row()
             .items_stretch()
             .size_full()
-            .border_t_1()
-            .border_color(cx.paint().outline_variant)
             .child(
                 div()
                     .w(px(360.))

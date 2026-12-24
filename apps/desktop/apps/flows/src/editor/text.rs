@@ -362,7 +362,7 @@ impl Editor {
                 .rounded(px(8.))
                 .bg(paint.primary_container)
                 .text_color(paint.on_primary_container)
-                .child(div().min_w_0().truncate().child(label))
+                .child(div().min_w_0().truncate().child(ows_ui::cut::cut(label)))
                 .when(self.is_editable(), |chip| {
                     chip.child(
                         tiny_icon_button(id.clone(), "close", remove)

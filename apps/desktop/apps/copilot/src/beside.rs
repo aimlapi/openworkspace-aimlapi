@@ -224,7 +224,7 @@ impl Panel {
             .text_size(px(15.))
             .line_height(px(22.))
             .font_weight(FontWeight::BOLD)
-            .child(title);
+            .child(ows_ui::cut::cut(title));
         main_head(cx)
             .pl(px(if talks { 16. } else { 10. }))
             .pr(px(8.))
@@ -271,7 +271,13 @@ impl Panel {
             let line = line("beside-work")
                 .role(Role::Status)
                 .child(Spinner::new().small())
-                .child(div().flex_1().min_w_0().truncate().child(words))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(words)),
+                )
                 .child(stop)
                 .on_click(|_, window, cx| {
                     beside::close(window, cx);
@@ -298,7 +304,13 @@ impl Panel {
                     .size(px(18.))
                     .text_color(paint.on_surface_variant),
             )
-            .child(div().flex_1().min_w_0().truncate().child(cx.text(words)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(cx.text(words))),
+            )
             .children(waiting)
             .child(symbol("chevron_right").size(px(18.)).mr(px(4.)))
             .on_click(move |_, window, cx| {
@@ -410,7 +422,7 @@ impl Panel {
                 column()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().child(title.clone()))
+                    .child(div().truncate().child(ows_ui::cut::cut(title.clone())))
                     .child(quiet(cx.clock().long(session.updated_at as i64), cx)),
             )
             .child(

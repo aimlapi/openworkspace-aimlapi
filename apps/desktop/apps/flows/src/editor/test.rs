@@ -281,7 +281,13 @@ impl Render for Test {
                     .cursor_pointer()
                     .hover(|line| line.bg(paint.state_hover))
                     .child(symbol(mark).size(px(18.)).text_color(ink))
-                    .child(div().flex_1().min_w_0().truncate().child(label))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(label)),
+                    )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.picked = id.clone();
                         cx.notify();

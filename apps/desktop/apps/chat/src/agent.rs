@@ -88,7 +88,7 @@ pub fn agent_member(room: &Room, cx: &App) -> Option<AnyElement> {
         .on_click(move |_, window, cx| open_agent(&shown, window, cx));
     let name = row()
         .gap(px(6.))
-        .child(div().truncate().child(agent.name.clone()))
+        .child(div().truncate().child(ows_ui::cut::cut(agent.name.clone())))
         .child(agent_mark(cx));
     let line = row()
         .w_full()

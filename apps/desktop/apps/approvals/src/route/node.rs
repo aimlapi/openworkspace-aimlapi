@@ -132,7 +132,7 @@ impl Designer {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(format!("{}. {label}", at + 1)),
+                            .child(ows_ui::cut::cut(format!("{}. {label}", at + 1))),
                     )
                     .child(quiet(words, cx)),
             )

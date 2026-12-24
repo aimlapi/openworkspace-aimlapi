@@ -180,7 +180,7 @@ impl Chart {
                                 .truncate()
                                 .text_size(at(14.))
                                 .font_weight(gpui::FontWeight::MEDIUM)
-                                .child(title),
+                                .child(ows_ui::cut::cut(title)),
                         ),
                     )
                     .when(!line.is_empty(), |text| {
@@ -396,7 +396,7 @@ impl Chart {
                                     .when(!is_taken, |more| {
                                         more.text_color(paint.on_surface_variant)
                                     })
-                                    .child(more),
+                                    .child(ows_ui::cut::cut(more)),
                             )
                         })
                         .named(name),

@@ -6,12 +6,8 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::ButtonVariants,
-    date_picker::{DatePicker, DatePickerState},
-    input::InputState,
+    Disableable, button::ButtonVariants, date_picker::DatePickerState, input::InputState,
 };
-use jiff::civil::Date;
 use ows_api::drive::{
     FileLabelList, FileLabelListInput, FileLabelRemove, FileLabelRemoveInput, FileLabelSet,
     FileLabelSetInput, LabelDefinitionList, LabelDefinitionListInput,
@@ -105,13 +101,7 @@ impl Labels {
                 let entry = match field.r#type.as_str() {
                     "boolean" => Entry::Yes(value.and_then(Value::as_bool) == Some(true)),
                     "selection" => Entry::Choice(text),
-                    "date" => Entry::Day(cx.new(|cx| {
-                        let mut state = DatePickerState::new(window, cx);
-                        if let Ok(day) = text.parse::<Date>() {
-                            state.set_date(day, window, cx);
-                        }
-                        state
-                    })),
+                    "date" => Entry::Day(ows_ui::pick::date_field(text.parse().ok(), window, cx)),
                     _ => Entry::Text(cx.new(|cx| InputState::new(window, cx).default_value(text))),
                 };
                 (field.clone(), entry)
@@ -332,7 +322,7 @@ impl Labels {
                 label,
                 div()
                     .relative()
-                    .child(DatePicker::new(state).small().cleanable(true))
+                    .child(ows_ui::pick::Day::new(state).small().cleanable(true))
                     .named(name),
                 cx,
             )

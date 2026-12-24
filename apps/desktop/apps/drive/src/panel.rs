@@ -117,7 +117,7 @@ impl Transfers {
                         column()
                             .flex_1()
                             .min_w_0()
-                            .child(div().truncate().child(name.clone()))
+                            .child(div().truncate().child(ows_ui::cut::cut(name.clone())))
                             .child(quiet(state, cx)),
                     )
                     .children(actions),
@@ -179,7 +179,7 @@ impl Render for Transfers {
                             .flex_1()
                             .truncate()
                             .font_weight(gpui::FontWeight::BOLD)
-                            .child(self.title(cx)),
+                            .child(ows_ui::cut::cut(self.title(cx))),
                     )
                     .children((going > 1).then(|| {
                         small_button("stop-all")

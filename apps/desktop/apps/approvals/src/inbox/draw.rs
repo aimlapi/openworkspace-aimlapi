@@ -300,7 +300,7 @@ impl Inbox {
                         .child(
                             div()
                                 .truncate()
-                                .child(format!("{} \u{b7} {number}", item.title)),
+                                .child(ows_ui::cut::cut(format!("{} \u{b7} {number}", item.title))),
                         )
                         .child(stages(progress, cx))
                         .child(quiet(cx.text("approvals.progress.private"), cx)),
@@ -319,20 +319,20 @@ impl Inbox {
                 .text_size(px(12.))
                 .line_height(px(18.))
                 .text_color(ink)
-                .child(words)
+                .child(ows_ui::cut::cut(words))
         };
         let waits = item.due_at.filter(|_| item.status == "pending");
         let sum = item.amount.map(|sum| {
             div()
                 .truncate()
                 .font_weight(FontWeight::MEDIUM)
-                .child(money(sum, item.currency.as_deref(), cx))
+                .child(ows_ui::cut::cut(money(sum, item.currency.as_deref(), cx)))
         });
         let title = div()
             .min_w_0()
             .truncate()
             .font_weight(FontWeight::MEDIUM)
-            .child(item.title.clone());
+            .child(ows_ui::cut::cut(item.title.clone()));
         let changed = small(cx.short(item.updated_at).into()).flex_none();
         let words = small(Self::words(item, narrow, cx).into());
         let face = person(

@@ -311,7 +311,7 @@ impl Mine {
                                     div()
                                         .truncate()
                                         .font_weight(FontWeight::MEDIUM)
-                                        .child(flow.name.clone()),
+                                        .child(ows_ui::cut::cut(flow.name.clone())),
                                 )
                                 .children(shared),
                         )
@@ -328,7 +328,7 @@ impl Mine {
                     column()
                         .w(px(250.))
                         .min_w_0()
-                        .child(div().truncate().child(starter))
+                        .child(div().truncate().child(ows_ui::cut::cut(starter)))
                         .children(next.map(|next| quiet(next, cx))),
                 )
                 .child(div().w(px(130.)).children(last))

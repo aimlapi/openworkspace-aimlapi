@@ -366,16 +366,21 @@ fn draw_copied(
     row()
         .relative()
         .w_full()
+        // In a long text the button stays at its beginning.
+        .items_start()
         .gap(px(8.))
         .pl(px(10.))
         .pr(px(4.))
-        .py(px(4.))
+        .py(px(3.))
         .rounded(px(6.))
+        .border_1()
+        .border_color(paint.outline_variant)
         .bg(paint.surface_container)
         .child(
             div()
                 .flex_1()
                 .min_w_0()
+                .py(px(4.))
                 .font_family(cx.theme().mono_font_family.clone())
                 .text_size(px(12.5))
                 .child(value),

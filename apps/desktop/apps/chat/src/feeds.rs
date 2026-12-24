@@ -193,7 +193,7 @@ impl Chat {
                         .flex_1()
                         .truncate()
                         .when(waiting > 0, |name| name.font_weight(FontWeight::BOLD))
-                        .child(cx.text(teller.name)),
+                        .child(ows_ui::cut::cut(cx.text(teller.name))),
                 )
                 .children(marks::new_in_side(waiting, here, cx))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))

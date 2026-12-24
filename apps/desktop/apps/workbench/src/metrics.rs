@@ -370,7 +370,7 @@ impl Overview {
                             .min_w_0()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(label),
+                            .child(ows_ui::cut::cut(label)),
                     )
                     .child(arrow(cx)),
             )

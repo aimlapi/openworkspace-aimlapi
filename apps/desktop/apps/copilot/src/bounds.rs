@@ -27,7 +27,13 @@ fn limit(icon: &str, name: SharedString) -> gpui::Div {
         .rounded(px(6.))
         .text_size(px(13.))
         .child(symbol(icon).size(px(16.)).flex_none())
-        .child(div().min_w_0().max_w(px(320.)).truncate().child(name))
+        .child(
+            div()
+                .min_w_0()
+                .max_w(px(320.))
+                .truncate()
+                .child(ows_ui::cut::cut(name)),
+        )
 }
 
 impl Composer {

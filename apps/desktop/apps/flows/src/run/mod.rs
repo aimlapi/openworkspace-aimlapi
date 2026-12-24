@@ -611,7 +611,7 @@ fn rows(output: &Value, cx: &App) -> Option<Div> {
                     .flex_none()
                     .p(px(6.))
                     .truncate()
-                    .child(cell)
+                    .child(ows_ui::cut::cut(cell))
             }))
     };
     let shown = |row: &Value| {

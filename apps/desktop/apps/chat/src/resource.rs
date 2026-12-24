@@ -144,7 +144,7 @@ pub fn draw(
         .truncate()
         .font_weight(FontWeight::SEMIBOLD)
         .group_hover(CARD, |title| title.underline())
-        .child(name);
+        .child(ows_ui::cut::cut(name));
     let copy = card.url.clone().map(|url| copy_link(&url, cx));
     let tools: Parts = more.tools.into_iter().chain(copy).collect();
     // They keep their room, so that the name does not move when they appear.

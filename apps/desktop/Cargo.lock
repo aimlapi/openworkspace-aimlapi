@@ -6523,7 +6523,6 @@ dependencies = [
 name = "ows-copilot"
 version = "0.1.0"
 dependencies = [
- "base64 0.23.1",
  "futures-channel",
  "futures-util",
  "gpui",

@@ -66,7 +66,7 @@ impl Drive {
                                 .min_w_0()
                                 .truncate()
                                 .font_weight(FontWeight::MEDIUM)
-                                .child(file.name.clone()),
+                                .child(ows_ui::cut::cut(file.name.clone())),
                         )
                         .children(self.signs(file, cx).into_iter().take(2)),
                 )
@@ -132,7 +132,7 @@ impl Drive {
                                     div()
                                         .truncate()
                                         .font_weight(FontWeight::MEDIUM)
-                                        .child(file.name.clone()),
+                                        .child(ows_ui::cut::cut(file.name.clone())),
                                 )
                                 .child(
                                     row()

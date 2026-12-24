@@ -185,7 +185,7 @@ impl Render for Output {
                                 div()
                                     .truncate()
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(file.name.clone()),
+                                    .child(ows_ui::cut::cut(file.name.clone())),
                             )
                             .child(quiet(cx.text(lead), cx)),
                     )

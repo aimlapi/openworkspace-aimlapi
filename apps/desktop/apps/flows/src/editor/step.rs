@@ -407,6 +407,6 @@ pub fn heading(icon: &str, title: impl Into<SharedString>, cx: &App) -> Div {
                 .text_size(px(15.))
                 .line_height(px(22.))
                 .font_weight(FontWeight::BOLD)
-                .child(title.into()),
+                .child(ows_ui::cut::cut(title.into())),
         )
 }

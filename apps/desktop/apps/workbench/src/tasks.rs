@@ -585,7 +585,7 @@ impl Overview {
                         .truncate()
                         .text_size(px(12.))
                         .line_height(px(18.))
-                        .child(name),
+                        .child(ows_ui::cut::cut(name)),
                 )
                 .named(format!("state {}", state.id()))
         });

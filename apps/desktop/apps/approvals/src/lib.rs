@@ -331,7 +331,12 @@ impl Approvals {
             let open_now = self.place == place;
             side_row(id, open_now, cx)
                 .child(symbol(icon).size(px(18.)))
-                .child(div().flex_1().truncate().child(cx.text(label)))
+                .child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .child(ows_ui::cut::cut(cx.text(label))),
+                )
                 .children(count(badge, cx))
                 .on_click(cx.listener(move |this, _, window, cx| this.go_to(&place, window, cx)))
                 .named(id)

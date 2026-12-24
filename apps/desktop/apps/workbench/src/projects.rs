@@ -154,7 +154,12 @@ impl Overview {
                     .child(div().flex_none().child(
                         cx.text_with("workbench.projectActivity", &[("count", of.len().into())]),
                     ))
-                    .child(div().min_w_0().truncate().child(latest.title.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(latest.title.clone())),
+                    )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.feed = Feed {
                             project: Some(link.clone()),

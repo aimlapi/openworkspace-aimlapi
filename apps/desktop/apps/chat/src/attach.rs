@@ -287,7 +287,7 @@ impl Composer {
                         viewer::show(&file.id, file.name.clone().into(), None, window, cx);
                     })
                 })
-                .child(div().truncate().child(name.clone()))
+                .child(div().truncate().child(ows_ui::cut::cut(name.clone())))
                 .child(
                     quiet(lead, cx)
                         .truncate()

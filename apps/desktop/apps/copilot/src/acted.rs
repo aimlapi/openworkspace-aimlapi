@@ -108,7 +108,7 @@ impl Talk {
                     .flex_none()
                     .text_color(paint.success),
             )
-            .child(div().min_w_0().truncate().child(words))
+            .child(div().min_w_0().truncate().child(ows_ui::cut::cut(words)))
             .child(arrow(open))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if !this.open.remove(&key) {
@@ -178,7 +178,7 @@ impl Talk {
                     .min_w_0()
                     .truncate()
                     .when(!went_well, |title| title.text_color(paint.on_surface))
-                    .child(title_of(step, variant, scoped, cx)),
+                    .child(ows_ui::cut::cut(title_of(step, variant, scoped, cx))),
             )
             .when(!went_well, |line| line.child(quiet(word, cx).flex_none()))
             .child(arrow(open))

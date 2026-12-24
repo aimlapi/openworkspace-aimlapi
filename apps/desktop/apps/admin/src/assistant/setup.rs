@@ -43,7 +43,7 @@ impl Sheet for SetupHelp {
         let part = match feature {
             Some(feature) if feature.enabled => {
                 let begin = first("begin", "admin.assistant.openHelp", cx, |_, window, cx| {
-                    open(Route::of(["copilot", "setup"]), window, cx);
+                    ows_ui::beside::ask(Route::of(["copilot", "setup"]), window, cx);
                 });
                 let title = cx.text("admin.copilot.setup.help.intro");
                 let about = cx.text("admin.assistant.helpLead");

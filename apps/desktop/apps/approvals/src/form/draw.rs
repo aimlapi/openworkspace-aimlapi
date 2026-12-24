@@ -355,7 +355,13 @@ impl Form {
                 .rounded(px(6.))
                 .bg(paint.surface_container)
                 .child(symbol("draft").size(px(16.)))
-                .child(div().flex_1().min_w_0().truncate().child(name))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(name)),
+                )
                 .child(
                     tiny_icon_button(("take-file", at), "close", label)
                         .disabled(off)

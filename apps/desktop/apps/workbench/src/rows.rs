@@ -62,7 +62,7 @@ pub fn head(title: impl Into<SharedString>, count: Option<String>, cx: &App) -> 
                     .text_size(px(15.))
                     .line_height(px(22.))
                     .font_weight(FontWeight::BOLD)
-                    .child(title.into()),
+                    .child(ows_ui::cut::cut(title.into())),
             )
             .children(count.map(|count| {
                 row()
@@ -107,7 +107,7 @@ pub fn copy(title: impl Into<SharedString>, under: Option<SharedString>, cx: &Ap
     column()
         .flex_1()
         .min_w_0()
-        .child(div().truncate().child(title.into()))
+        .child(div().truncate().child(ows_ui::cut::cut(title.into())))
         .children(
             under
                 .filter(|under| !under.is_empty())

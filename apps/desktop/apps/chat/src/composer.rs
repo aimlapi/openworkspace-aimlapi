@@ -461,7 +461,12 @@ impl Composer {
                 .border_color(paint.outline_variant)
                 .rounded(px(6.))
                 .child(symbol(icon).size(px(16.)))
-                .child(div().min_w_0().truncate().child(name.clone()))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(name.clone())),
+                )
                 .child(away.named(format!("away {name}")))
                 .named(format!("card {name}"))
         });

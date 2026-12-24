@@ -211,7 +211,7 @@ impl Analytics {
                                 .text_size(px(20.))
                                 .line_height(px(28.))
                                 .font_weight(FontWeight::BOLD)
-                                .child(value),
+                                .child(ows_ui::cut::cut(value)),
                         ),
                 )
         });
@@ -307,7 +307,10 @@ impl Analytics {
                     )
                     .into_any_element()
             } else {
-                div().truncate().child(name).into_any_element()
+                div()
+                    .truncate()
+                    .child(ows_ui::cut::cut(name))
+                    .into_any_element()
             };
             let bar = div()
                 .h(px(4.))

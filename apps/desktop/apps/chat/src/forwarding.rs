@@ -619,7 +619,12 @@ impl Forwarding {
                 row()
                     .gap(px(6.))
                     .child(cx.text("chat.rules.target"))
-                    .child(div().min_w_0().truncate().child(one.name.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(one.name.clone())),
+                    )
                     .child(drop.named("rule-target-gone")),
             )
             .children(receives)

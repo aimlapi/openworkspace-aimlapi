@@ -408,7 +408,11 @@ impl Render for Traces {
                     .child(
                         column()
                             .min_w_0()
-                            .child(div().truncate().child(cx.clock().long(trace.started_at)))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .child(ows_ui::cut::cut(cx.clock().long(trace.started_at))),
+                            )
                             .child(quiet(said, cx)),
                     )
                     .named("trace")

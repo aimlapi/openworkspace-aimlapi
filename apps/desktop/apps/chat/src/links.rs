@@ -363,7 +363,7 @@ fn preview(
                         .min_w_0()
                         .truncate()
                         .font_weight(FontWeight::MEDIUM)
-                        .child(page.title.clone()),
+                        .child(ows_ui::cut::cut(page.title.clone())),
                 )
                 .child(copy),
         )

@@ -116,7 +116,11 @@ impl Templates {
                 column()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().child(template.title.clone()))
+                    .child(
+                        div()
+                            .truncate()
+                            .child(ows_ui::cut::cut(template.title.clone())),
+                    )
                     .child(quiet(about.join(" \u{b7} "), cx))
                     .children((!template.description.is_empty()).then(|| {
                         div()

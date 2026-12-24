@@ -332,7 +332,7 @@ impl Managing {
                     .child(
                         row()
                             .gap(px(6.))
-                            .child(div().min_w_0().truncate().child(name))
+                            .child(div().min_w_0().truncate().child(ows_ui::cut::cut(name)))
                             .when(me, |row| row.child(quiet(cx.text("drive.share.you"), cx))),
                     )
                     .children(email.map(|email| hint(email, cx))),

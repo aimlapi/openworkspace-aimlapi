@@ -67,8 +67,8 @@ impl Delegations {
         let hint = cx.text("approvals.delegation.delegatePlaceholder");
         let person = cx.new(|cx| People::new(hint, window, cx).one());
         let (from, to) = (
-            cx.new(|cx| DatePickerState::new(window, cx)),
-            cx.new(|cx| DatePickerState::new(window, cx)),
+            ows_ui::pick::date_field(None, window, cx),
+            ows_ui::pick::date_field(None, window, cx),
         );
         let hint = cx.text("approvals.delegation.reasonPlaceholder");
         let reason = line(hint, "", window, cx);
@@ -559,7 +559,7 @@ impl Delegations {
                         div()
                             .truncate()
                             .font_weight(FontWeight::MEDIUM)
-                            .child(name.clone()),
+                            .child(ows_ui::cut::cut(name.clone())),
                     )
                     .child(quiet(words, cx)),
             )

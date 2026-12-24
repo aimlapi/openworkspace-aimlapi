@@ -144,7 +144,12 @@ impl Render for Dragged {
             .text_color(paint.on_surface)
             .shadow(lifted())
             .child(first.mark(18., cx))
-            .child(div().max_w(px(220.)).truncate().child(first.name.clone()))
+            .child(
+                div()
+                    .max_w(px(220.))
+                    .truncate()
+                    .child(ows_ui::cut::cut(first.name.clone())),
+            )
             .children((self.files.len() > 1).then(|| {
                 chip(
                     self.files.len().to_string(),
@@ -683,7 +688,12 @@ impl Drive {
                     .flex_1()
                     .min_w_0()
                     .gap(px(6.))
-                    .child(div().min_w_0().truncate().child(file.name.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(file.name.clone())),
+                    )
                     .children(self.signs(file, cx)),
             )
             .children(self.columns().iter().map(|(column, width)| {

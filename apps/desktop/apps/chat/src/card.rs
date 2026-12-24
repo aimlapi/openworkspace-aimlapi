@@ -134,7 +134,7 @@ pub fn line(file: &chat::message_get::File, lead: SharedString, cx: &App) -> Sta
             column()
                 .flex_1()
                 .min_w_0()
-                .child(div().truncate().child(name.clone()))
+                .child(div().truncate().child(ows_ui::cut::cut(name.clone())))
                 .child(quiet(lead, cx).truncate()),
         )
         .children(saves)

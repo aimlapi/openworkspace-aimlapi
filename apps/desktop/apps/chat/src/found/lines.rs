@@ -158,7 +158,7 @@ impl Found {
                     .max_w(relative(0.6))
                     .font_weight(FontWeight::BOLD)
                     .truncate()
-                    .child(post.sender.name.clone()),
+                    .child(ows_ui::cut::cut(post.sender.name.clone())),
             )
             .children(where_it_is.map(|place| place.min_w_0()))
             .child(div().flex_1())
@@ -212,7 +212,12 @@ impl Found {
             .cursor_pointer()
             .hover(|line| line.bg(cx.paint().state_hover))
             .child(room_face(room, 32., cx))
-            .child(div().flex_1().truncate().child(name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .truncate()
+                    .child(ows_ui::cut::cut(name.clone())),
+            )
             .child(quiet(cx.clock().short(room.last_at()), cx))
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
             .named(format!("found {name}"))
@@ -271,7 +276,7 @@ impl Found {
                         div()
                             .font_weight(FontWeight::BOLD)
                             .truncate()
-                            .child(name.clone()),
+                            .child(ows_ui::cut::cut(name.clone())),
                     )
                     .children(about.map(|about| quiet(about, cx).truncate()))
                     .child(quiet(members, cx)),

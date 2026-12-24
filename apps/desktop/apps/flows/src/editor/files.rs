@@ -180,7 +180,13 @@ impl Editor {
                     .rounded(px(8.))
                     .bg(paint.surface_container)
                     .child(symbol(icon(kind.unwrap_or_default())).size(px(18.)))
-                    .child(div().flex_1().min_w_0().truncate().child(title.clone()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(title.clone())),
+                    )
                     .when(self.is_editable(), |line| {
                         line.child(
                             icon_button(button.clone(), "close", said)

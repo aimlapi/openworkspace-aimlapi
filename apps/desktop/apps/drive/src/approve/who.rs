@@ -190,7 +190,13 @@ impl Approving {
                 .size(px(18.))
                 .into_any_element(),
             })
-            .child(div().flex_1().min_w_0().truncate().child(label.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(label.clone())),
+            )
             .children(up)
             .children(down)
             .child(

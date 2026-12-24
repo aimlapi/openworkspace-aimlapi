@@ -158,7 +158,7 @@ impl Panel {
                             div()
                                 .font_weight(FontWeight::BOLD)
                                 .truncate()
-                                .child(pin.sender.name.clone()),
+                                .child(ows_ui::cut::cut(pin.sender.name.clone())),
                         )
                         .child(div().line_clamp(3).text_ellipsis().child(words.clone()))
                         .children(pin.note.clone().map(|note| quiet(note, cx)))
@@ -187,7 +187,12 @@ impl Panel {
                         .size(px(18.))
                         .text_color(paint.on_surface_variant),
                 )
-                .child(div().flex_1().truncate().child(words.clone()))
+                .child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .child(ows_ui::cut::cut(words.clone())),
+                )
                 .when(may_pin, |line| {
                     line.cursor_pointer()
                         .hover(|line| line.bg(paint.state_hover))
@@ -308,7 +313,7 @@ impl Panel {
                     .flex_1()
                     .truncate()
                     .text_color(cx.paint().primary)
-                    .child(link.to_owned()),
+                    .child(ows_ui::cut::cut(link.to_owned())),
             )
             .on_click(move |_, window, cx| open_link(&opened, window, cx))
             .named(format!("resource {link}"))

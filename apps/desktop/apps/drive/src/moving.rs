@@ -115,7 +115,13 @@ impl Folders {
             .cursor_pointer()
             .hover(|line| line.bg(paint.surface_container_high))
             .child(symbol(icon.0).size(px(20.)).text_color(icon.1))
-            .child(div().flex_1().min_w_0().truncate().child(text))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(text)),
+            )
             .child(
                 symbol("chevron_right")
                     .size(px(18.))
@@ -185,7 +191,7 @@ impl Render for Folders {
                             .flex_1()
                             .truncate()
                             .font_weight(gpui::FontWeight::MEDIUM)
-                            .child(title),
+                            .child(ows_ui::cut::cut(title)),
                     ),
             )
             .child(

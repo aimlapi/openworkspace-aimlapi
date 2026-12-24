@@ -151,7 +151,13 @@ impl Chat {
             .gap(px(10.))
             .text_size(px(13.))
             .child(symbol(icon).size(px(14.)))
-            .child(div().flex_1().min_w_0().truncate().child(title.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(ows_ui::cut::cut(title.clone())),
+            )
             .children(marks::new_in_side(unread, here, cx))
             .on_click(move |_, window, cx| {
                 open(crate::place::Place::Room(place.clone()).route(), window, cx);
@@ -352,7 +358,7 @@ impl Chat {
                     .truncate()
                     .when(bold, |name| name.font_weight(FontWeight::BOLD))
                     .when(room.muted(), |name| name.opacity(0.7))
-                    .child(name.clone()),
+                    .child(ows_ui::cut::cut(name.clone())),
             )
             .children(huddle)
             .children(draft)

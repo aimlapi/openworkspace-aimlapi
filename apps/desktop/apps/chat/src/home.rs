@@ -292,7 +292,7 @@ impl Home {
                 div()
                     .truncate()
                     .when(bold, |name| name.font_weight(FontWeight::BOLD))
-                    .child(name.clone()),
+                    .child(ows_ui::cut::cut(name.clone())),
             )
             .children(
                 (thread.is_none() && room.pinned_at.is_some())

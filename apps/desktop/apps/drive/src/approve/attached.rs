@@ -32,7 +32,13 @@ impl Approving {
                 row()
                     .gap(px(8.))
                     .child(file.mark(18., cx))
-                    .child(div().flex_1().min_w_0().truncate().child(file.name.clone()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(file.name.clone())),
+                    )
                     .child(
                         icon_button(
                             SharedString::from(format!("detach {id}")),
@@ -64,7 +70,12 @@ impl Approving {
                     .cursor_pointer()
                     .hover(|row| row.bg(paint.state_hover))
                     .child(file.mark(18., cx))
-                    .child(div().min_w_0().truncate().child(name.clone()))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(name.clone())),
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.attached.push(file.clone());
                         this.looked_for

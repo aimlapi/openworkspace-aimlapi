@@ -150,7 +150,13 @@ impl Frame {
             let title: SharedString = cx.text(part.title);
             side_row(part.name, chosen, cx)
                 .child(symbol(part.icon).size(px(18.)))
-                .child(div().flex_1().min_w_0().truncate().child(title))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(ows_ui::cut::cut(title)),
+                )
                 .children(count(counts(part.name), cx))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named(format!("part {}", part.name))

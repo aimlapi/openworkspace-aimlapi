@@ -83,7 +83,12 @@ pub fn show(request: Request, window: &mut Window, cx: &mut App) {
                     let state = cx.text(&format!("approvals.stepStatus.{}", step.status));
                     row()
                         .gap(px(8.))
-                        .child(div().min_w_0().truncate().child(step.label.clone()))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(ows_ui::cut::cut(step.label.clone())),
+                        )
                         .child(quiet(state, cx))
                 });
                 column()
@@ -217,13 +222,13 @@ impl Linked {
                 column()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().child(item.title.clone()))
+                    .child(div().truncate().child(ows_ui::cut::cut(item.title.clone())))
                     .child(
                         div()
                             .truncate()
                             .text_size(px(12.))
                             .opacity(0.8)
-                            .child(words.join(" \u{b7} ")),
+                            .child(ows_ui::cut::cut(words.join(" \u{b7} "))),
                     ),
             )
             .child(

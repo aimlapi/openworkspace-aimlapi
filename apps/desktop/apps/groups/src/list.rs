@@ -6,9 +6,15 @@ use ows_api::organization::{
     GroupTopicList, GroupTopicListInput,
 };
 
+use gpui::Subscription;
+use std::collections::BTreeSet;
+
 pub struct List {
     view: String,
     list: Entity<Records<Group>>,
+    /// The groups whose members' faces were asked for since the list was read.
+    faced: BTreeSet<String>,
+    _heard: Subscription,
 }
 
 fn groups(api: &Api, view: &str) -> Answer<Vec<Group>> {
@@ -161,23 +167,32 @@ impl List {
                 let (star, starred) = (star.clone(), group.clone());
                 let icon = if favorite { "star-fill" } else { "star" };
                 let id = SharedString::from(format!("star-{}", group.id));
+                let paint = cx.paint();
+                let ink = if favorite {
+                    paint.primary
+                } else {
+                    paint.on_surface_variant
+                };
                 row()
+                    .w_full()
                     .min_w_0()
-                    .gap(px(10.))
+                    .gap(px(12.))
+                    .child(portrait(group, 32., cx))
+                    .child(two(group.name.clone(), under, cx))
+                    .children(group.membership_locked.then(|| {
+                        symbol("lock")
+                            .size(px(14.))
+                            .text_color(paint.on_surface_variant)
+                    }))
+                    .child(div().flex_1())
                     .child(
                         icon_button(id, icon, cx.text("groups.favorite"))
+                            .text_color(ink)
                             .on_click(move |_, window, cx| {
                                 cx.stop_propagation();
                                 star(vec![starred.clone()], window, cx);
                             })
                             .named(format!("star {}", group.name)),
-                    )
-                    .child(portrait(group, 28.))
-                    .child(two(group.name.clone(), under, cx))
-                    .children(
-                        group
-                            .membership_locked
-                            .then(|| symbol("lock").size(px(14.))),
                     )
                     .into_any_element()
             })
@@ -256,7 +271,21 @@ impl List {
                     || matches!(group.my_role.as_deref(), Some("owner" | "manager"))
             })
         });
-        Self { view, list }
+        // The lines are there at once, and the faces come to them.
+        let heard = cx.observe(&list, |board, list, cx| {
+            let rows = list.read(cx).rows().iter();
+            let new = rows.filter(|group| group.picture.is_none());
+            let new = new.map(|group| group.id.clone());
+            let new: Vec<_> = new.filter(|id| !board.sheet.faced.contains(id)).collect();
+            board.sheet.faced.extend(new.iter().cloned());
+            crate::faces::read(new, cx, move |_, cx| list.update(cx, |_, cx| cx.notify()));
+        });
+        Self {
+            view,
+            list,
+            faced: BTreeSet::new(),
+            _heard: heard,
+        }
     }
 }
 
@@ -280,6 +309,7 @@ impl Sheet for List {
         filling(vec![], board.sheet.list.clone())
     }
     fn again(&mut self, cx: &mut Context<Board<Self>>) {
+        self.faced.clear();
         self.list.update(cx, |list, cx| list.again(cx));
     }
 }
@@ -344,7 +374,14 @@ impl Stars {
             })
             .drawn(|star, cx| {
                 let topic = &star.topic;
-                who(&topic.author_id, &topic.author_name, None, None, cx)
+                let picture = picture(&topic.author_id, cx);
+                who(
+                    &topic.author_id,
+                    &topic.author_name,
+                    picture.as_ref(),
+                    None,
+                    cx,
+                )
             })
             .wide(180.)
             .column("groups.posts", |star, _| {

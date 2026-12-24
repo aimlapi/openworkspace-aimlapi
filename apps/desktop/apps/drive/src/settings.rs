@@ -46,7 +46,13 @@ impl Render for Settings {
                 row()
                     .gap(px(10.))
                     .child(symbol("folder").size(px(18.)))
-                    .child(div().flex_1().min_w_0().truncate().child(folder))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(ows_ui::cut::cut(folder)),
+                    )
                     .child(choose),
                 cx,
             ))

@@ -54,7 +54,7 @@ pub fn due(at: i64, short: bool, cx: &App) -> Div {
             paint.on_surface_variant
         })
         .child(symbol("schedule").size(px(16.)))
-        .child(div().min_w_0().truncate().child(words))
+        .child(div().min_w_0().truncate().child(ows_ui::cut::cut(words)))
 }
 
 /// A page of cards that scrolls on its ground, with its content in the middle.

@@ -521,7 +521,7 @@ impl Render for Recipients {
                         .child(
                             column()
                                 .min_w_0()
-                                .child(div().truncate().child(hit.name.clone()))
+                                .child(div().truncate().child(ows_ui::cut::cut(hit.name.clone())))
                                 .children(
                                     hit.detail.clone().map(|lead| quiet(lead, cx).truncate()),
                                 ),

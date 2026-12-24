@@ -92,8 +92,8 @@ impl Detail {
                 .default_value(item.notes.clone().unwrap_or_default())
         });
         let step = cx.new(|cx| InputState::new(window, cx).placeholder(say_step));
-        let due = cx.new(|cx| DatePickerState::new(window, cx));
-        let planned = cx.new(|cx| DatePickerState::new(window, cx));
+        let due = ows_ui::pick::date_field(None, window, cx);
+        let planned = ows_ui::pick::date_field(None, window, cx);
         let mine = Workspace::of(cx).me.user.id.clone();
         let related: Vec<_> = item
             .related

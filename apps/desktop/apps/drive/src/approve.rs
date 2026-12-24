@@ -14,9 +14,9 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
+    Disableable, WindowExt,
     button::ButtonVariants,
-    date_picker::{DatePicker, DatePickerState},
+    date_picker::DatePickerState,
     input::{InputEvent, InputState, Textarea, TextareaState},
 };
 use jiff::ToSpan;
@@ -148,7 +148,7 @@ impl Approving {
             }),
             cx.subscribe(&looked_for, |_, _, _: &InputEvent, cx| cx.notify()),
         ];
-        let due = cx.new(|cx| DatePickerState::new(window, cx));
+        let due = ows_ui::pick::date_field(None, window, cx);
         cx.read::<GroupList>("", GroupListInput::default(), |this, answer, _| {
             if let Ok(groups) = answer {
                 this.groups = groups;
@@ -574,8 +574,7 @@ impl Render for Approving {
                         field(
                             cx.text("drive.approvals.dueDate"),
                             div().relative().named("due").child(
-                                DatePicker::new(&self.due)
-                                    .small()
+                                ows_ui::pick::Day::new(&self.due)
                                     .cleanable(true)
                                     .disabled(self.busy),
                             ),

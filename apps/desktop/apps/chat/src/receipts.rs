@@ -287,7 +287,7 @@ impl Render for Readers {
                             26.,
                             cx,
                         ))
-                        .child(div().truncate().child(one.name.clone()))
+                        .child(div().truncate().child(ows_ui::cut::cut(one.name.clone())))
                         .on_click(cx.listener(move |_, _, window, cx| {
                             cx.emit(gpui::DismissEvent);
                             let own = reader.id == Workspace::of(cx).me.user.id;

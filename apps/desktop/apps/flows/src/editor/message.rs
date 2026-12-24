@@ -428,7 +428,7 @@ impl Editor {
                 .child(
                     column()
                         .min_w_0()
-                        .child(div().truncate().child(name))
+                        .child(div().truncate().child(ows_ui::cut::cut(name)))
                         .child(hint(detail, cx)),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {

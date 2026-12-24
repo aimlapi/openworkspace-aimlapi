@@ -153,7 +153,12 @@ impl Render for Search {
                         .cursor_pointer()
                         .hover(|line| line.bg(paint.surface_hover))
                         .child(symbol(icon).size(px(20.)))
-                        .child(div().min_w_0().truncate().child(hit.name.clone()))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .child(ows_ui::cut::cut(hit.name.clone())),
+                        )
                         .on_click(cx.listener(move |_, _, _, cx| cx.emit(file.clone())))
                         .named(format!("drive {}", hit.name))
                 });
