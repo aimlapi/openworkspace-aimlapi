@@ -352,17 +352,18 @@ fn former(window: &mut Window, cx: &mut Context<Board<People>>) -> Entity<Record
 pub fn role(role: &str, cx: &App) -> SharedString {
     cx.text(&format!("admin.organization.role.{role}"))
 }
+/// What everybody is, active, is said quietly: only another state stands out in a list.
 pub fn standing(state: &str, cx: &App) -> AnyElement {
+    let text = cx.text(&format!("admin.organization.state.{state}"));
     let tone = match state {
-        "active" => Tone::Good,
+        "active" => {
+            let dot = div().size(px(6.)).rounded_full().bg(cx.paint().success);
+            return row().gap(px(6.)).child(dot).child(text).into_any_element();
+        }
         "suspended" => Tone::Look,
         _ => Tone::Plain,
     };
-    chip_in(
-        cx.text(&format!("admin.organization.state.{state}")),
-        tone,
-        cx,
-    )
+    chip_in(text, tone, cx)
 }
 
 fn open_person(

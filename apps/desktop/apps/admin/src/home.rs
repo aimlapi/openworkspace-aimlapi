@@ -6,7 +6,9 @@ use crate::{
     console::places,
     known::Known,
 };
-use gpui::{AnyElement, App, Context, IntoElement, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px,
+};
 use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::{
     admin::{
@@ -20,7 +22,7 @@ use ows_ui::{
     board::{Board, Body, Reading, Sheet, reading},
     cards::{Tone, block, figure, figures, front, line, lines, listed, state},
     open,
-    parts::{Parts, card, glyph, heading, quiet, row, small_button, switch},
+    parts::{Parts, card, glyph, heading, quiet, row, small_button, switch, symbol},
     pieces,
     workspace::open_in_browser,
 };
@@ -64,6 +66,9 @@ impl Sheet for Home {
     }
     fn title(&self, _: Option<&Front>, cx: &App) -> SharedString {
         cx.text("admin.welcome")
+    }
+    fn width(&self) -> f32 {
+        1400.
     }
     fn lead(&self, cx: &App) -> Option<SharedString> {
         Some(cx.text("admin.lead"))
@@ -137,7 +142,22 @@ impl Sheet for Home {
                                 small_button(id.clone())
                                     .ghost()
                                     .ml(px(-10.))
-                                    .label(label)
+                                    .mt(px(6.))
+                                    .child(
+                                        row()
+                                            .gap(px(2.))
+                                            .text_color(cx.paint().primary)
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(label)
+                                            .child(
+                                                symbol(if all {
+                                                    "arrow_upward"
+                                                } else {
+                                                    "chevron_right"
+                                                })
+                                                .size(px(16.)),
+                                            ),
+                                    )
                                     .on_click(cx.listener(move |board, _, _, cx| {
                                         let all = &mut board.sheet.all;
                                         match all.iter().position(|one| *one == section) {
@@ -279,6 +299,13 @@ fn draw_summary(read: &Front, cx: &mut Context<Board<Home>>) -> AnyElement {
                 cx,
             )
             .id("incidents")
+            // The only one of the figures that asks for something.
+            .when(open_ones > 0, |figure| {
+                figure
+                    .bg(cx.paint().error_container)
+                    .border_color(cx.paint().error)
+                    .text_color(cx.paint().on_error_container)
+            })
             .cursor_pointer()
             .on_click(|_, window, cx| {
                 open(Route::of(["admin", "p", "console.alerts"]), window, cx);

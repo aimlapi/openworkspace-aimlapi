@@ -850,7 +850,7 @@ impl Shell {
     fn all(&self, room: Pixels, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         // As many columns as fit, and all of them as wide as the room gives.
-        let columns = (f32::from(room - px(32.)) / 224.).floor().clamp(1., 6.) as u16;
+        let columns = (f32::from(room - px(32.)) / 216.).floor().clamp(1., 6.) as u16;
         let group = |id: &str| {
             let place = GROUPS.iter().position(|(_, apps)| apps.contains(&id));
             place.unwrap_or(GROUPS.len() - 1)

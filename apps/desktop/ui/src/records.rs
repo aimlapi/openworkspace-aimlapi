@@ -18,6 +18,7 @@ use gpui::{
     UniformListScrollHandle, Window, canvas, div, prelude::*, px, uniform_list,
 };
 use gpui_component::{
+    Disableable,
     checkbox::Checkbox,
     input::{InputEvent, InputState},
     menu::DropdownMenu,
@@ -806,7 +807,11 @@ impl<R: Send + Clone + 'static> Records<R> {
                 .when(!self.acts.is_empty(), |row| {
                     row.child(match menu {
                         Some(menu) => menu,
-                        None => div().w(px(28.)).flex_none(),
+                        // Nothing can be done with this one.
+                        None => div().w(px(28.)).flex_none().child(
+                            icon_button(("menu", at), "more_vert", cx.text("ui.more"))
+                                .disabled(true),
+                        ),
                     })
                 })
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -865,12 +870,16 @@ fn sort(shown: &mut [usize], order: &dyn Fn(usize, usize) -> Ordering) {
     shown.sort_by(|a, b| order(*a, *b));
 }
 
-/// The place of a column in a row.
+/// The place of a column in a row. What is left over goes to all of them, and to the first a little more: otherwise a
+/// wide window would put a gap between a name and what is said about it.
 fn cell(width: Option<f32>) -> Div {
     let cell = row().min_w_0().overflow_hidden();
     match width {
-        Some(width) => cell.w(px(width)).flex_none(),
-        None => cell.flex_1(),
+        Some(width) => cell.flex_basis(px(width)).flex_grow(width).flex_shrink_0(),
+        None => cell
+            .flex_basis(px(LEAST))
+            .flex_grow(LEAST * 1.5)
+            .flex_shrink_1(),
     }
 }
 
@@ -904,8 +913,10 @@ impl<R: Send + Clone + 'static> Render for Records<R> {
             };
             row()
                 .flex_none()
-                .h(px(28.))
+                .h(px(32.))
                 .px(px(16.))
+                .border_t_1()
+                .border_color(cx.paint().outline_variant)
                 .child(quiet(cx.text_with(id, &[("count", count.into())]), cx))
         });
         column()
