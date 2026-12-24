@@ -3,5 +3,9 @@
   "flows.webhook.deleteLead": "该地址会立即停用，其密钥也会被清除。",
   "flows.export.saved": "已保存",
   "flows.choose.search": "搜索",
-  "flows.more.copyStep": "复制步骤"
+  "flows.more.copyStep": "复制步骤",
+  "flows.took.hours": "{count}小时",
+  "flows.took.minutes": "{count}分钟",
+  "flows.took.seconds": "{count}秒",
+  "flows.took.milliseconds": "{count, number}毫秒"
 }

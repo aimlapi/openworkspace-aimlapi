@@ -31,6 +31,7 @@ mod lists;
 mod nodes;
 mod outside;
 mod own;
+mod record;
 mod runs;
 mod sources;
 mod start;
@@ -52,10 +53,8 @@ use std::{
 const SIZE: (f32, f32) = (1360., 860.);
 
 /// Says that a tour is left out, and why, past the harness: that would keep it to itself and count the tour as passed.
-fn left_out(name: &str, look: &str, variable: &str, what: &str) {
-    let said = format!(
-        "SKIPPED {name} in {look}, nothing was tested: {variable} is not set, which {what}.\n"
-    );
+fn left_out(name: &str, look: &str, why: &str) {
+    let said = format!("SKIPPED {name} in {look}, nothing was tested: {why}.\n");
     // In one piece, as the harness writes in between.
     let _ = stderr().write_all(said.as_bytes());
 }
@@ -76,7 +75,7 @@ fn needs(name: &str, look: &str, variable: &str) -> Option<String> {
             }
             _ => "names what the tour needs",
         };
-        left_out(name, look, variable, what);
+        left_out(name, look, &format!("{variable} is not set, which {what}"));
     }
     found
 }
@@ -85,8 +84,9 @@ fn needs(name: &str, look: &str, variable: &str) -> Option<String> {
 fn place(name: &str, look: &str) -> Option<(String, String)> {
     let place = Tour::at();
     if place.is_none() {
-        let what = "name the workspace to tour and the session of whoever tours it";
-        left_out(name, look, "OWS_TOUR or OWS_TOUR_COOKIE", what);
+        let what =
+            "OWS_TOUR or OWS_TOUR_COOKIE is not set, which name the workspace and who tours it";
+        left_out(name, look, what);
     }
     place
 }

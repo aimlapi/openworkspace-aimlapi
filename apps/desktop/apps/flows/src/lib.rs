@@ -16,6 +16,7 @@ mod library;
 mod mine;
 mod model;
 mod picker;
+mod record;
 mod run;
 mod start;
 mod traces;
@@ -182,8 +183,13 @@ impl Page for Flows {
                 cx.new(|cx| connections::Connections::new(tab, cx)).into()
             }
             ("approvals", _) => return open(Route::of(["approvals"]), window, cx),
-            // A report's delivery, a record's anchor and the assistant's skills are shown by the page.
-            ("report" | "external-ref" | "skills", _) => return open_in_browser(route, cx),
+            ("external-ref", _) => {
+                let route = route.clone();
+                cx.new(|cx| record::RecordPage::new(&route, window, cx))
+                    .into()
+            }
+            // A report's delivery and the assistant's skills are shown by the page.
+            ("report" | "skills", _) => return open_in_browser(route, cx),
             _ => {
                 place.clear();
                 cx.new(|cx| home::Discover::new(window, cx)).into()
@@ -211,8 +217,8 @@ impl Page for Flows {
 impl Render for Flows {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
-        // The chart takes the whole width.
-        let wide = matches!(self.place.as_str(), "f" | "r");
+        // The chart takes the whole width, and a record is a place of its own.
+        let wide = matches!(self.place.as_str(), "f" | "r" | "external-ref");
         row()
             .items_stretch()
             .size_full()

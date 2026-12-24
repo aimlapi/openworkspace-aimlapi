@@ -3,5 +3,9 @@
   "flows.webhook.deleteLead": "The address stops working at once, and its secret is forgotten.",
   "flows.export.saved": "Saved",
   "flows.choose.search": "Search",
-  "flows.more.copyStep": "Copy step"
+  "flows.more.copyStep": "Copy step",
+  "flows.took.hours": "{count} hr",
+  "flows.took.minutes": "{count} min",
+  "flows.took.seconds": "{count} sec",
+  "flows.took.milliseconds": "{count, number} ms"
 }

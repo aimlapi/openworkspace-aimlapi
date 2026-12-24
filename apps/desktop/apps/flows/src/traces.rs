@@ -2,11 +2,11 @@
 
 use crate::{
     draw::{code, page, typed},
-    words,
+    record, words,
 };
 use gpui::{
-    AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, Role, SharedString,
+    Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     button::{Button, ButtonVariants},
@@ -19,6 +19,7 @@ use ows_api::automation::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open,
     parts::{chip, column, failed, quiet, row, symbol, waiting_rows},
+    texts::grouped,
 };
 
 /// Which trace is meant: by its own id, by a correlation, or by the run it began with.
@@ -37,17 +38,19 @@ pub struct Traces {
     _subscriptions: Vec<Subscription>,
 }
 
-/// A time in the unit it is read best in.
-fn long(ms: i64) -> String {
-    let ms = ms as f64;
-    if ms >= 3_600_000. {
-        format!("{:.1} h", ms / 3_600_000.)
-    } else if ms >= 60_000. {
-        format!("{:.1} min", ms / 60_000.)
-    } else if ms >= 1000. {
-        format!("{:.1} s", ms / 1000.)
-    } else {
-        format!("{ms} ms")
+/// A time in the unit it is read best in, rounded to a tenth of it as the page writes it. Nothing below a second.
+fn measured(ms: i64) -> Option<(&'static str, String)> {
+    let units = [("hours", 3_600_000), ("minutes", 60_000), ("seconds", 1000)];
+    let (unit, whole) = units.into_iter().find(|(_, whole)| ms >= *whole)?;
+    let tenths = (ms * 10 + whole / 2) / whole;
+    Some((unit, format!("{}.{}", grouped(tenths / 10), tenths % 10)))
+}
+fn long(ms: i64, cx: &App) -> SharedString {
+    match measured(ms) {
+        Some((unit, count)) => {
+            cx.text_with(&format!("flows.took.{unit}"), &[("count", count.into())])
+        }
+        None => cx.text_with("flows.took.milliseconds", &[("count", ms.into())]),
     }
 }
 
@@ -165,7 +168,7 @@ impl Traces {
                     ))
                     .child(div().font_weight(FontWeight::MEDIUM).child(name))
                     .child(chip(status, ground, ink))
-                    .children(span.duration_ms.map(|ms| quiet(long(ms), cx))),
+                    .children(span.duration_ms.map(|ms| quiet(long(ms, cx), cx))),
             )
             .child(
                 row()
@@ -175,10 +178,22 @@ impl Traces {
                     .children(class)
                     .children(failed)
                     .children(span.external_record.as_ref().map(|record| {
-                        row()
+                        let place = record.connection_id.as_ref().zip(record.record_id.as_ref());
+                        let place =
+                            place.map(|(connection, id)| record::place(connection, id, None));
+                        let line = row()
+                            .id(SharedString::from(format!("hop {} record", span.id)))
                             .gap(px(4.))
                             .child(symbol("language").size(px(16.)))
-                            .child(record.label.clone())
+                            .child(record.label.clone());
+                        match place {
+                            Some(place) => line
+                                .role(Role::Link)
+                                .cursor_pointer()
+                                .text_color(paint.primary)
+                                .on_click(move |_, window, cx| open(place.clone(), window, cx)),
+                            None => line,
+                        }
                     })),
             )
     }
@@ -195,7 +210,7 @@ impl Traces {
             .filter(|stage| stage.count > 0 || stage.total_duration_ms > 0)
             .map(|stage| {
                 let class = cx.text(&format!("flows.stages.class.{}", stage.stage_time_class));
-                plain(format!("{class} \u{b7} {}", long(stage.total_duration_ms)).into())
+                plain(format!("{class} \u{b7} {}", long(stage.total_duration_ms, cx)).into())
             })
             .collect();
         let drivers = whole.drivers.iter().map(|driver| {
@@ -251,11 +266,30 @@ impl Traces {
             .external_references
             .iter()
             .map(|record| {
+                let field = record.field.as_deref();
+                let place = record::place(&record.connection_id, &record.record_id, field);
                 row()
+                    .id(SharedString::from(format!("record {}", record.id)))
+                    .role(Role::Link)
+                    .relative()
+                    .flex_wrap()
                     .gap(px(8.))
+                    .px(px(12.))
+                    .py(px(8.))
+                    .rounded(px(12.))
+                    .border_1()
+                    .border_color(paint.outline_variant)
+                    .cursor_pointer()
+                    .hover(|line| line.bg(paint.surface_hover).border_color(paint.primary))
+                    .on_click(move |_, window, cx| open(place.clone(), window, cx))
                     .child(symbol("language").size(px(18.)))
-                    .child(record.display_label.clone())
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(record.display_label.clone()),
+                    )
                     .child(quiet(record.status_as_of_text.clone(), cx))
+                    .named(format!("record {}", record.record_id))
             })
             .collect();
         column()
@@ -273,7 +307,7 @@ impl Traces {
                     .flex_wrap()
                     .gap(px(6.))
                     .child(plain(cx.text_with("flows.trace.hopCount", &hops)))
-                    .child(plain(long(whole.summary.total_duration_ms).into()))
+                    .child(plain(long(whole.summary.total_duration_ms, cx)))
                     .children(whole.correlation_ids.iter().map(|id| {
                         plain(cx.text_with("flows.trace.correlationChip", &[("id", id.into())]))
                     }))
@@ -322,7 +356,7 @@ impl Render for Traces {
                 let said = format!(
                     "{} \u{b7} {}",
                     cx.text_with("flows.trace.hopCount", &hops),
-                    long(trace.total_duration_ms)
+                    long(trace.total_duration_ms, cx)
                 );
                 row()
                     .id(SharedString::from(format!("trace {}", trace.trace_id)))
@@ -406,5 +440,24 @@ impl Render for Traces {
                         .child(div().flex_1().min_w_0().child(body)),
                 ),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_time_is_written_as_the_page_writes_it() {
+        assert_eq!(measured(999), None);
+        for (ms, unit, count) in [
+            (1000, "seconds", "1.0"),
+            (1249, "seconds", "1.2"),
+            (1250, "seconds", "1.3"),
+            (90_000, "minutes", "1.5"),
+            (4_444_200_000, "hours", "1,234.5"),
+        ] {
+            assert_eq!(measured(ms), Some((unit, count.to_owned())), "{ms} ms");
+        }
     }
 }
