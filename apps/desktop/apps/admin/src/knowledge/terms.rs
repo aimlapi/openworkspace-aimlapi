@@ -26,6 +26,14 @@ pub struct Term {
     resources: Vec<String>,
     events: Vec<String>,
 }
+impl Term {
+    /// What it stands for: the workspace's own terms in the reader's language, an organization's as it wrote them.
+    fn about(&self, cx: &App) -> SharedString {
+        let known = format!("admin.admin.ontology.{}", self.id);
+        let words = cx.language().text_if(&known);
+        words.unwrap_or_else(|| self.description.clone().into())
+    }
+}
 
 fn of_type(one: Type, tag: &str) -> Term {
     let display = one.module_display.as_ref().map(|display| {
@@ -86,14 +94,14 @@ pub fn list(window: &mut Window, cx: &mut Context<Page>) -> Entity<Records<Term>
             cx,
         )
         .column("admin.ontology.term", |term, _| term.id.clone().into())
-        .drawn(|term, cx| two(term.id.clone(), term.description.clone(), cx))
+        .drawn(|term, cx| two(term.id.clone(), term.about(cx), cx))
         .column("admin.knowledge.kind", kind)
         .wide(120.)
         .column("admin.knowledge.declaredBy", |term, _| {
             term.module_name.clone().into()
         })
         .wide(150.)
-        .found_by(|term, _| format!("{} {}", term.description, term.module).into())
+        .found_by(|term, cx| format!("{} {}", term.about(cx), term.module).into())
         .searched("admin.mappings.filter", window, cx)
         .filtered("kind", kinds)
         .fits(|term, query, _| match query.get("kind").as_deref() {
@@ -213,7 +221,7 @@ impl Sheet for One {
         let term = &board.sheet.term;
         let by = term.module_name.clone();
         let mut said = vec![
-            term.description.clone().into(),
+            term.about(cx),
             with("admin.ontology.declared", "module", by, cx),
         ];
         let names = [

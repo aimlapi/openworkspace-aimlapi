@@ -225,7 +225,7 @@ fn draw_stages(stages: &Stages, cx: &App) -> AnyElement {
     let given = [
         (
             "percent",
-            format!("{:.0}", quality.ai_error_rate * 100.).into(),
+            format!("{:.0}%", quality.ai_error_rate * 100.).into(),
         ),
         ("count", quality.ai_attributable_failures.to_string().into()),
     ];
@@ -264,7 +264,7 @@ fn draw_outcomes(outcomes: &Outcomes, cx: &App) -> AnyElement {
         ("count", outcomes.unknown_count.to_string().into()),
         (
             "percent",
-            format!("{:.0}", outcomes.unknown_rate * 100.).into(),
+            format!("{:.0}%", outcomes.unknown_rate * 100.).into(),
         ),
     ];
     let count = |id: &str, count: i64| words(with(id, "count", count.to_string(), cx));

@@ -26,6 +26,22 @@ fn app_names(apps: &[String], cx: &App) -> SharedString {
     });
     names.collect::<Vec<_>>().join(", ").into()
 }
+/// What went wrong is written for whoever runs the server, so it is a step away.
+fn draw_failure(id: String, words: String, cx: &App) -> impl IntoElement + use<> {
+    let name = SharedString::from(format!("failure {id}"));
+    Button::new(name.clone())
+        .link()
+        .xsmall()
+        .label(cx.text("admin.diagnostics.details"))
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            let (title, words) = (cx.text("admin.diagnostics.details"), words.clone());
+            let body =
+                move |_: &mut Window, _: &mut App| div().child(words.clone()).into_any_element();
+            tell(title, 520., body, window, cx);
+        })
+        .named(name)
+}
 fn archive(export: &Export, cx: &App) -> SharedString {
     let (Some(files), Some(bytes)) = (export.file_count, export.archive_size) else {
         return SharedString::default();
@@ -105,7 +121,7 @@ impl Made for Exports {
                 column()
                     .gap(px(2.))
                     .child(chip_in(state_text(export, cx), tone, cx))
-                    .children(words.map(|words| quiet(words, cx).truncate()))
+                    .children(words.map(|words| draw_failure(export.id.clone(), words, cx)))
                     .into_any_element()
             })
             .wide(150.)

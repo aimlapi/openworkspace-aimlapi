@@ -377,7 +377,7 @@ impl Sheet for Storage {
 fn draw_pool(now: &StorageOverviewOutput, cx: &App) -> AnyElement {
     let of = [
         ("total", size(now.pool_total_bytes as i64).into()),
-        ("percent", now.percent_used.to_string().into()),
+        ("percent", format!("{}%", now.percent_used).into()),
     ];
     let formula = [
         ("seats", now.licensed_seats.into()),

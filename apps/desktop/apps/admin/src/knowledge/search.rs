@@ -167,7 +167,7 @@ fn draw_models(cx: &App) -> AnyElement {
         ]
     });
     let title = cx.text("admin.ocr.reference");
-    let lead = cx.text("admin.ocr.benchmark");
+    let lead = with("admin.ocr.benchmark", "scenarios", "15", cx);
     block(title, Some(lead), vec![], cx)
         .child(table(heads(&columns, cx), rows.collect(), cx))
         .into_any_element()

@@ -1,9 +1,12 @@
 //! Security, Access: whether a person may do something with a file, and every reason why.
 
+use super::reasons::{Reason, at_place, role};
 use crate::common::*;
-use ows_api::admin::{
-    AccessExplain, AccessExplainInput, AccessExplainOutput as Answered,
-    access_explain::{Open, Reason},
+use ows_api::{
+    Capability,
+    admin::{
+        AccessExplain, AccessExplainInput, AccessExplainOutput as Answered, access_explain::Open,
+    },
 };
 use ows_ui::parts::empty;
 
@@ -11,7 +14,17 @@ pub struct Why {
     /// What was asked last: the person, by id and by name, and the file.
     person: Option<ows_ui::pick::Someone>,
     file: String,
-    answer: Option<Answered>,
+    answer: Option<Answer>,
+}
+struct Answer {
+    said: Answered,
+    /// As it came: the reasons hold more than the capability's description says.
+    whole: Value,
+}
+impl Answer {
+    fn reasons(&self, place: &str) -> Vec<Reason> {
+        at_place(&self.whole, place)
+    }
 }
 impl Made for Why {
     fn new(_: &mut Window, _: &mut Context<Board<Self>>) -> Self {
@@ -46,7 +59,11 @@ fn ask(board: &mut Board<Why>, window: &mut Window, cx: &mut Context<Board<Why>>
             user,
             file: file.clone(),
         };
-        Ok((person, file, api.call::<AccessExplain>(&input)?))
+        let input = serde_json::to_value(&input).unwrap_or_default();
+        let whole = api.call_value(AccessExplain::ID, &input)?;
+        let wrong = |error: serde_json::Error| CallError::Unreadable(error.to_string());
+        let said = serde_json::from_value(whole.clone()).map_err(wrong)?;
+        Ok((person, file, Answer { said, whole }))
     };
     board.ask_then(words, form, window, cx, work, |board, found, _, cx| {
         let (person, file, answer) = found;
@@ -85,34 +102,28 @@ impl Sheet for Why {
             draw_reasons(
                 "admin.access.protection",
                 "admin.access.noProtection",
-                &answer.more,
+                "/more",
+                answer,
                 cx,
             ),
             draw_reasons(
                 "admin.access.revocations",
                 "admin.access.noRevocations",
-                &answer.revocations,
+                "/revocations",
+                answer,
                 cx,
             ),
         ])
     }
 }
-fn said(reason: &Reason, cx: &App) -> String {
-    let kind = cx.text(&format!("admin.access.kind.{}", reason.kind));
-    let at = when(reason.at, cx);
-    format!("{kind} {} {at}", reason.message).trim().to_owned()
-}
-fn draw_actions(answer: &Answered, cx: &App) -> AnyElement {
+fn draw_actions(whole: &Answer, cx: &App) -> AnyElement {
+    let answer = &whole.said;
     let person = &answer.person;
     let name = person.name.clone().unwrap_or_else(|| person.id.clone());
     let title = with("admin.access.answer", "person", name, cx);
-    let role = match &answer.role {
+    let held = match &answer.role {
         Some(_) if answer.owner => cx.text("admin.access.owner"),
-        Some(role) => {
-            let named = cx.language().text_if(&format!("admin.why.role.{role}"));
-            let role = named.map_or_else(|| role.clone(), |named| named.to_string());
-            with("admin.access.role", "role", role, cx)
-        }
+        Some(held) => with("admin.access.role", "role", role(held, cx), cx),
         None => cx.text("admin.access.noRole"),
     };
     let file = answer
@@ -133,7 +144,9 @@ fn draw_actions(answer: &Answered, cx: &App) -> AnyElement {
         } else {
             ("admin.access.no", Tone::Bad)
         };
-        let reasons = found.reasons.iter().map(|reason| words(said(reason, cx)));
+        let reasons = whole.reasons(&format!("/actions/{action}/reasons"));
+        let reasons = reasons.iter().map(|reason| words(reason.said(answer, cx)));
+        let reasons: Parts = reasons.collect();
         vec![
             words(cx.text(&format!("admin.access.action.{action}"))),
             state(cx.text(words_of), tone, cx).into_any_element(),
@@ -147,21 +160,28 @@ fn draw_actions(answer: &Answered, cx: &App) -> AnyElement {
     ];
     block(
         title,
-        Some(format!("{file} \u{b7} {role}").into()),
+        Some(format!("{file} \u{b7} {held}").into()),
         vec![],
         cx,
     )
     .child(table(heads(&columns, cx), rows.into(), cx))
     .into_any_element()
 }
-fn draw_settings(answer: &Answered, cx: &App) -> AnyElement {
-    let rows = answer.settings.iter().map(|setting| {
+fn draw_settings(answer: &Answer, cx: &App) -> AnyElement {
+    let rows = answer.said.settings.iter().map(|setting| {
         let of = |field: &str| match setting.get(field) {
             Some(Value::String(words)) => words.clone(),
             Some(Value::Null) | None => String::new(),
             Some(value) => value.to_string(),
         };
-        let mut from = of("from");
+        let mut from = match of("from").as_str() {
+            "default" => cx.text("admin.source.default").to_string(),
+            "document" => cx.text("admin.access.file").to_string(),
+            "folder" => cx.text("admin.workspace.kind.folder.label").to_string(),
+            "drive" => cx.text("admin.access.kind.drive").to_string(),
+            "policy" => cx.text("admin.access.kind.policy").to_string(),
+            other => other.to_owned(),
+        };
         let place = of("where");
         if !place.is_empty() {
             from = format!("{from} ({place})");
@@ -174,7 +194,7 @@ fn draw_settings(answer: &Answered, cx: &App) -> AnyElement {
         let named = named.map(|setting| crate::settings::value::label(&setting, cx));
         vec![
             words(named.unwrap_or_else(|| key.into())),
-            words(of("value")),
+            words(role(&of("value"), cx)),
             words(from),
         ]
     });
@@ -187,11 +207,13 @@ fn draw_settings(answer: &Answered, cx: &App) -> AnyElement {
         .child(table(heads(&columns, cx), rows.collect(), cx))
         .into_any_element()
 }
-fn draw_reasons(title: &str, none: &str, reasons: &[Reason], cx: &App) -> AnyElement {
+fn draw_reasons(title: &str, none: &str, place: &str, answer: &Answer, cx: &App) -> AnyElement {
+    let reasons = answer.reasons(place);
     let part = block(cx.text(title), None, vec![], cx);
     if reasons.is_empty() {
         return part.child(quiet(cx.text(none), cx)).into_any_element();
     }
-    part.children(reasons.iter().map(|reason| words(said(reason, cx))))
+    let reasons = reasons.iter();
+    part.children(reasons.map(|reason| words(reason.said(&answer.said, cx))))
         .into_any_element()
 }

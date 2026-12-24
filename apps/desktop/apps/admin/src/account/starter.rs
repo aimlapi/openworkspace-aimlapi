@@ -10,7 +10,7 @@ use ows_api::organization::{
     starterpack_preview::Items,
 };
 
-const LOCALES: [&str; 2] = ["en-US", "zh-CN"];
+const ENGLISH: &str = "en-US";
 const CATEGORIES: [&str; 5] = ["general", "finance-legal", "operations", "industry", "demo"];
 
 pub struct Starter;
@@ -143,12 +143,11 @@ fn apply(
         Choice::from((component.clone(), name)).with(format!("{count} \u{b7} {lead}"))
     });
     let components: Vec<_> = components.collect();
-    let locales = LANGUAGES.iter().filter(|(tag, _)| LOCALES.contains(tag));
-    let locales = locales.copied().map(Choice::from).collect();
+    let locales = LANGUAGES.map(Choice::from).into();
     let locale = packs
         .default_locale
         .clone()
-        .unwrap_or_else(|| LOCALES[0].into());
+        .unwrap_or_else(|| ENGLISH.into());
     let (here, tagline) = (Known::organization_name(cx), said(&pack.tagline, cx));
     let form = Form::new(window, cx, |form| {
         form.note_of(tagline)
@@ -330,7 +329,7 @@ fn draw_pack(
     let locale = packs
         .default_locale
         .clone()
-        .unwrap_or_else(|| LOCALES[0].into());
+        .unwrap_or_else(|| ENGLISH.into());
     let one = pack.clone();
     let name = SharedString::from(format!("see {}", pack.id));
     let see = Button::new(name.clone())

@@ -78,7 +78,7 @@ impl Made for Reports {
         let [all, administrators, members] = roles.map(|role| (role.value, role.name));
         let roles = vec![(String::new(), all.1), administrators, members];
         let days = [7, 14, 30, 90].map(|days| {
-            let name = cx.text(&format!("admin.reports.days{days}"));
+            let name = counted("admin.reports.days", days, cx);
             (days.to_string(), name)
         });
         let activity = cx.new(|cx| {
@@ -199,7 +199,7 @@ impl Sheet for Reports {
         }
         let view = cx.weak_entity();
         let days =
-            [7, 14, 30, 90].map(|days| (days, cx.text(&format!("admin.reports.days{days}"))));
+            [7, 14, 30, 90].map(|days| (days as i64, counted("admin.reports.days", days, cx)));
         let period = choice_button(
             "days",
             &board.sheet.days,

@@ -10,6 +10,7 @@ use ows_api::region::{
     MigrationPlanInput, RegionList, RegionListInput, RegionRegister, RegionRegisterInput,
     RegionRemove, RegionRemoveInput, ResidencyCheck, ResidencyCheckInput,
     assignment_get::{Region, Store},
+    compliance_report::Service,
     department_list::Department,
     migration_get::Migration as Move,
 };
@@ -317,6 +318,11 @@ fn draw_where(
     .into_any_element();
     vec![place, limits]
 }
+fn service_name(service: &Service, cx: &App) -> SharedString {
+    let id = format!("admin.admin.region.{}", service.service);
+    let own = cx.language().text_if(&id);
+    own.unwrap_or_else(|| service.label.clone().into())
+}
 fn draw_services(compliance: &Compliance, cx: &App) -> AnyElement {
     let summary = &compliance.summary;
     let given = [
@@ -336,6 +342,9 @@ fn draw_services(compliance: &Compliance, cx: &App) -> AnyElement {
         ("admin.regions.compliance.region", Some(170.)),
         ("admin.regions.result", Some(150.)),
     ];
+    let names = compliance.services.iter();
+    let names = names.map(|service| service_name(service, cx).to_string());
+    let names: Vec<_> = names.collect();
     let rows = compliance.services.iter().map(|service| {
         let said = |provider: &Value, part: &str| provider[part].as_str().map(str::to_owned);
         let names = service.providers.iter().filter_map(|one| said(one, "name"));
@@ -355,7 +364,7 @@ fn draw_services(compliance: &Compliance, cx: &App) -> AnyElement {
         };
         let result = format!("admin.regions.compliance.serviceStatus.{}", service.status);
         vec![
-            words(service.label.clone()),
+            words(service_name(service, cx)),
             words(names),
             words(places.join(", ")),
             chip_in(cx.text(&result), tone(&service.status), cx),
@@ -364,7 +373,12 @@ fn draw_services(compliance: &Compliance, cx: &App) -> AnyElement {
     let rows = rows.collect();
     block(
         cx.text("admin.regions.compliance.title"),
-        Some(cx.text("admin.regions.compliance.lead")),
+        Some(with(
+            "admin.regions.compliance.lead",
+            "services",
+            names.join(", "),
+            cx,
+        )),
         vec![],
         cx,
     )

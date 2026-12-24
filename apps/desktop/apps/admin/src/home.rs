@@ -238,10 +238,14 @@ fn draw_setup(setup: &SetupGetOutput, cx: &mut Context<Board<Home>>) -> Option<A
                     .into_any_element(),
             );
             let lead = step_text(step, "description", &step.description, cx);
+            // What holds until a step that was put off is taken.
+            let meanwhile = step.meanwhile.as_ref();
+            let meanwhile = meanwhile.filter(|_| step.state == "later");
+            let meanwhile = meanwhile.map(|words| step_text(step, "meanwhile", words, cx));
             line(
                 Some(front("checklist", cx)),
                 step_text(step, "title", &step.title, cx),
-                [lead, stands],
+                [lead, stands].into_iter().chain(meanwhile),
                 back,
                 cx,
             )

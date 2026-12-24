@@ -6,7 +6,7 @@ use ows_api::localization::{
     CatalogGet, CatalogGetInput, CatalogGetOutput as View, CatalogList, CatalogListInput,
     CatalogListOutput as Overview, CatalogPublish, CatalogPublishInput, CatalogRollback,
     CatalogRollbackInput, CatalogValidate, CatalogValidateInput, CatalogValidateOutput as Checked,
-    catalog_list::Pack, catalog_publish::Entry as Text,
+    catalog_list::Pack, catalog_publish::Entry as Text, catalog_validate::Problem as Finding,
 };
 use ows_client::CallError;
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,51 @@ struct Bundle {
     #[serde(default)]
     locale: String,
     entries: Texts,
+}
+
+/// Why the workspace did not take a pack, in the reader's language: its own words are for whoever reads its log.
+#[derive(Clone)]
+struct Refusals {
+    conflict: SharedString,
+    forbidden: SharedString,
+    file: SharedString,
+    failed: SharedString,
+}
+impl Refusals {
+    fn new(locale: &str, cx: &App) -> Self {
+        let words = |id: &str| cx.text(&format!("admin.localization.packs.{id}"));
+        Self {
+            conflict: words("conflict"),
+            forbidden: words("forbidden"),
+            file: with("admin.localization.packs.badFile", "language", locale, cx),
+            failed: words("failed"),
+        }
+    }
+    fn say<T>(&self, answer: Answer<T>) -> Answer<T> {
+        let Err(CallError::Refused(refused)) = &answer else {
+            return answer;
+        };
+        let words = match refused.code.as_str() {
+            "conflict" => &self.conflict,
+            "forbidden" => &self.forbidden,
+            "invalid_input" => &self.file,
+            _ => &self.failed,
+        };
+        Err(gone(words.clone()))
+    }
+}
+/// What the check found in a text, or in the pack as a whole.
+fn finding(found: &Finding, cx: &App) -> SharedString {
+    let what = match (found.code.as_str(), &found.id, found.field.as_deref()) {
+        ("glossary", Some(_), _) => "term",
+        ("syntax", _, Some("source")) => "sourceSyntax",
+        (code, ..) => code,
+    };
+    let words = cx.text(&format!("admin.localization.packs.finding.{what}"));
+    let head = found.id.as_ref().map(|id| format!("{id}: "));
+    let detail = found.detail.as_ref().map(|detail| format!(" ({detail})"));
+    let (head, detail) = (head.unwrap_or_default(), detail.unwrap_or_default());
+    format!("{head}{words}{detail}").into()
 }
 
 /// The texts of the open language as they are changed here, until they are published.
@@ -101,7 +146,13 @@ fn take_file(locale: String, window: &mut Window, cx: &mut Context<Board<Packs>>
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            let wrong = cx.text("admin.packs.noPack");
+            let wrong = with(
+                "admin.localization.packs.badFile",
+                "language",
+                locale.clone(),
+                cx,
+            );
+            let other = wrong.clone();
             let work = move |_: &Api| {
                 let content = fs::read_to_string(&path).map_err(|_| gone(wrong.clone()))?;
                 serde_json::from_str::<Bundle>(&content).map_err(|_| gone(wrong.clone()))
@@ -112,9 +163,7 @@ fn take_file(locale: String, window: &mut Window, cx: &mut Context<Board<Packs>>
                 work,
                 move |board, bundle: Bundle, window, cx| {
                     if !bundle.locale.is_empty() && bundle.locale != locale {
-                        let words =
-                            with("admin.packs.otherLanguage", "language", bundle.locale, cx);
-                        return toast(words, window, cx);
+                        return toast(other, window, cx);
                     }
                     let draft = board.draft_of(&locale);
                     draft.texts = bundle.entries;
@@ -203,16 +252,45 @@ fn check(
     window: &mut Window,
     cx: &mut Context<Board<Packs>>,
 ) {
+    let refusals = Refusals::new(&locale, cx);
     let draft = board.draft_of(&locale);
     let input = CatalogValidateInput {
         locale,
         entries: draft.texts.clone(),
         glossary: Some(draft.glossary.clone()).filter(|glossary| !glossary.is_empty()),
     };
-    let work = move |api: &Api| api.call::<CatalogValidate>(&input);
+    let work = move |api: &Api| refusals.say(api.call::<CatalogValidate>(&input));
     board.act_then(window, cx, work, |board, checked, _, cx| {
         if let Some(draft) = &mut board.sheet.draft {
             draft.checked = Some(checked);
+        }
+        cx.notify();
+    });
+}
+/// What was not checked is checked first, so that all that is wrong is said at once, and nothing is asked in vain.
+fn check_and_publish(
+    board: &mut Board<Packs>,
+    locale: String,
+    version: i64,
+    window: &mut Window,
+    cx: &mut Context<Board<Packs>>,
+) {
+    let refusals = Refusals::new(&locale, cx);
+    let draft = board.draft_of(&locale);
+    if draft.checked.as_ref().is_some_and(|checked| checked.valid) {
+        return publish(board, locale, version, window, cx);
+    }
+    let input = CatalogValidateInput {
+        locale: locale.clone(),
+        entries: draft.texts.clone(),
+        glossary: Some(draft.glossary.clone()).filter(|glossary| !glossary.is_empty()),
+    };
+    let work = move |api: &Api| refusals.say(api.call::<CatalogValidate>(&input));
+    board.act_then(window, cx, work, move |board, checked, window, cx| {
+        let valid = checked.valid;
+        board.draft_of(&locale).checked = Some(checked);
+        if valid {
+            publish(board, locale, version, window, cx);
         }
         cx.notify();
     });
@@ -225,6 +303,7 @@ fn publish(
     window: &mut Window,
     cx: &mut Context<Board<Packs>>,
 ) {
+    let refusals = Refusals::new(&locale, cx);
     let draft = board.draft_of(&locale);
     let input = CatalogPublishInput {
         locale: locale.clone(),
@@ -242,7 +321,7 @@ fn publish(
         cx.text("admin.localization.packs.publish"),
     );
     board.sure(words, false, "ui.saved", window, cx, move |api| {
-        api.call::<CatalogPublish>(&input)
+        refusals.say(api.call::<CatalogPublish>(&input))
     });
 }
 
@@ -357,6 +436,8 @@ fn draw_all(all: &Overview, cx: &mut Context<Board<Packs>>) -> Body {
         table(heads(&columns, cx), rows, cx).into_any_element(),
     ])
 }
+/// So many findings are drawn at once: the page shows as many.
+const FINDINGS: usize = 100;
 fn draw_state(
     board: &Board<Packs>,
     locale: &str,
@@ -409,7 +490,7 @@ fn draw_state(
     let publish = press_first("publish", "admin.localization.packs.publish", cx)
         .disabled(board.busy || !changed || texts.is_empty())
         .on_click(cx.listener(move |board, _, window, cx| {
-            publish(board, place.clone(), version, window, cx);
+            check_and_publish(board, place.clone(), version, window, cx);
         }))
         .into_any_element();
     let checked = draft
@@ -419,20 +500,21 @@ fn draw_state(
                 ("entries", checked.entries.into()),
                 ("reviewed", checked.reviewed.into()),
             ];
-            let head = checked.valid.then(|| {
+            let head = if checked.valid {
                 let words = cx.text_with("admin.localization.packs.valid", &given);
                 note("check_circle", words, Tone::Good, cx)
-            });
-            let problems = checked.problems.iter().map(|one| (Tone::Bad, &one.message));
-            let warnings = checked
-                .warnings
-                .iter()
-                .map(|one| (Tone::Look, &one.message));
-            let all = problems.chain(warnings);
+            } else {
+                let count = checked.problems.len();
+                let words = counted("admin.localization.packs.invalid", count, cx);
+                note("warning", words, Tone::Bad, cx)
+            };
+            let problems = checked.problems.iter().map(|one| (Tone::Bad, one));
+            let warnings = checked.warnings.iter().map(|one| (Tone::Look, one));
+            let all = problems.chain(warnings).take(FINDINGS);
             column()
                 .gap(px(8.))
-                .children(head)
-                .children(all.map(|(tone, message)| note("warning", message.clone(), tone, cx)))
+                .child(head)
+                .children(all.map(|(tone, one)| note("warning", finding(one, cx), tone, cx)))
         });
     let mut rows = vec![(cx.text("admin.localization.packs.texts"), counts)];
     if !shown.is_empty() {

@@ -453,7 +453,8 @@ fn draw_devices(
 ) -> AnyElement {
     let lead = Some(cx.text("admin.https.deviceHint"));
     let Some(lan) = &now.lan else {
-        let words = cx.text("admin.https.lanNotEnrolled");
+        let command = "ows https init --ip 192.168.x.x";
+        let words = with("admin.https.lanNotEnrolled", "command", command, cx);
         return block(cx.text("admin.https.devices"), lead, vec![], cx)
             .child(note("info", words, Tone::Plain, cx))
             .into_any_element();

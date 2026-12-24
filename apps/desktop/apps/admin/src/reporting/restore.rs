@@ -57,10 +57,60 @@ impl Sheet for Restore {
         Body::Parts(parts)
     }
 }
+fn problem_words(problem: &Problem, cx: &App) -> SharedString {
+    let entry = |id: &str, seq: i64| with(id, "seq", seq.to_string(), cx);
+    match (problem.kind.as_str(), problem.seq, problem.from, problem.to) {
+        ("unreadable", ..) => cx.text("admin.restore.problem.unreadable"),
+        ("gap", _, Some(from), Some(to)) if from == to => {
+            entry("admin.restore.problem.missing", from)
+        }
+        ("gap", _, Some(from), Some(to)) => {
+            let given = [("from", from.into()), ("to", to.into())];
+            cx.text_with("admin.restore.problem.gap", &given)
+        }
+        ("signature", Some(seq), ..) => entry("admin.restore.problem.signature", seq),
+        ("chain", Some(seq), ..) => {
+            let given = [("seq", seq.into()), ("previous", (seq - 1).into())];
+            cx.text_with("admin.restore.problem.chain", &given)
+        }
+        _ => problem.message.clone().into(),
+    }
+}
+/// What an entry of the journal asked for. A report from before the parts were kept says it in the server's words.
+fn step_words(step: &Step, cx: &App) -> SharedString {
+    let Some(action) = &step.action else {
+        return step.summary.clone().into();
+    };
+    let given = step.parameters.clone().unwrap_or_default();
+    // Every name an action may lack has words that stand for it.
+    let everyone = cx.text("admin.notices.kind.organization").to_string();
+    let unknown = cx.text("admin.operations.unknown").to_string();
+    let missing = match action.as_str() {
+        "access" => Some(("subject", everyone)),
+        "event" => Some(("subject", unknown)),
+        "delegation" => Some(("place", unknown)),
+        _ => None,
+    };
+    let mut given: Vec<(&str, _)> = given
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str().into()))
+        .collect();
+    if let Some((name, words)) = &missing
+        && !given.iter().any(|(known, _)| known == name)
+    {
+        given.push((name, words.as_str().into()));
+    }
+    let id = format!("admin.restore.action.{action}");
+    if cx.language().text_if(&id).is_none() {
+        return step.summary.clone().into();
+    }
+    cx.text_with(&id, &given)
+}
 fn problems(problems: &[Problem], cx: &App) -> Parts {
     let problems = problems.iter();
-    let problems = problems
-        .map(|problem| note("warning", problem.message.clone(), Tone::Bad, cx).into_any_element());
+    let problems = problems.map(|problem| {
+        note("warning", problem_words(problem, cx), Tone::Bad, cx).into_any_element()
+    });
     problems.collect()
 }
 fn draw_report(board: &Board<Restore>, report: &Report, cx: &mut Context<Board<Restore>>) -> Parts {
@@ -116,10 +166,9 @@ fn draw_report(board: &Board<Restore>, report: &Report, cx: &mut Context<Board<R
         cx.text("admin.restore.noJournal")
     };
     let invalidated = report.invalidated.iter().map(|(what, count)| {
-        format!(
-            "{} {count}",
-            cx.text(&format!("admin.restore.invalidated.{what}"))
-        )
+        let what = cx.text(&format!("admin.restore.invalidated.{what}"));
+        let given = [("label", what.into()), ("count", (*count).into())];
+        cx.text_with("admin.restore.itemCount", &given).to_string()
     });
     let invalidated: Vec<_> = invalidated.collect();
     let mut rows = vec![
@@ -184,10 +233,14 @@ fn draw_steps(title: &str, none: &str, steps: &[Step], reasons: bool, cx: &App) 
         let mut row = vec![
             words(step.seq.to_string()),
             words(when(Some(step.at), cx)),
-            two(step.summary.clone(), step.r#type.clone(), cx),
+            two(step_words(step, cx), step.r#type.clone(), cx),
         ];
         if reasons {
-            row.push(words(step.reason.clone().unwrap_or_default()));
+            let known = step.skipped.as_ref();
+            let known =
+                known.and_then(|why| cx.language().text_if(&format!("admin.restore.skip.{why}")));
+            let why = known.unwrap_or_else(|| step.reason.clone().unwrap_or_default().into());
+            row.push(words(why));
         }
         row
     });

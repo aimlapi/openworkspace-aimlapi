@@ -70,7 +70,7 @@ const APPS: [&str; 11] = [
     "all", "drive", "mail", "chat", "calendar", "contacts", "todos", "sites", "meet", "notebook",
     "entity",
 ];
-const GROUP_CHANGES: [&str; 13] = [
+const GROUP_CHANGES: [&str; 19] = [
     "create",
     "update",
     "delete",
@@ -79,13 +79,20 @@ const GROUP_CHANGES: [&str; 13] = [
     "role_change",
     "nesting_add",
     "nesting_remove",
+    "join",
+    "leave",
+    "topic_create",
+    "post_create",
+    "topic_manage",
+    "audience_change",
     "join_request",
     "join_decision",
     "moderation",
     "settings_change",
     "department_sync",
 ];
-const PROFILE_CHANGES: [&str; 9] = [
+const PROFILE_CHANGES: [&str; 10] = [
+    "admin_scope",
     "profile_fields",
     "departments",
     "manager",

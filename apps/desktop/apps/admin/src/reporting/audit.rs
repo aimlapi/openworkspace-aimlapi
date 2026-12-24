@@ -50,7 +50,7 @@ impl Made for Audit {
             .column("admin.audit.capability", |record, _| {
                 record.capability.clone().into()
             })
-            .drawn(|record, cx| two(record.capability.clone(), event::about(record), cx))
+            .drawn(|record, cx| two(record.capability.clone(), event::about(record, cx), cx))
             .column("admin.audit.outcome", |record, cx| {
                 cx.text(&format!("admin.outcome.{}", record.outcome))
             })

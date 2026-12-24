@@ -130,6 +130,12 @@ fn draw_pending(pending: &[Pending], cx: &App) -> AnyElement {
         .child(lines(rows, cx))
         .into_any_element()
 }
+/// The product's own places by their names in the reader's language, all others as they were named.
+fn provider_name(provider: &Provider, cx: &App) -> SharedString {
+    let id = format!("admin.admin.provider.{}", provider.id);
+    let own = cx.language().text_if(&id);
+    own.unwrap_or_else(|| provider.name.clone().into())
+}
 fn draw_providers(providers: &[Provider], cx: &App) -> AnyElement {
     let card = block(cx.text("admin.operations.providers"), None, vec![], cx);
     if providers.is_empty() {
@@ -144,6 +150,9 @@ fn draw_providers(providers: &[Provider], cx: &App) -> AnyElement {
         ("admin.operations.policy", Some(110.)),
     ];
     let rows = providers.iter().map(|provider| {
+        // A provider from elsewhere may have a kind of its own.
+        let kind = format!("admin.operations.kind.{}", provider.kind);
+        let kind = cx.language().text_if(&kind);
         let mut region = match &provider.region {
             Some(region) => region.clone(),
             None => cx.text("admin.operations.notDeclared").to_string(),
@@ -166,8 +175,8 @@ fn draw_providers(providers: &[Provider], cx: &App) -> AnyElement {
             ("admin.operations.notAllowed", Tone::Bad)
         };
         vec![
-            two(provider.name.clone(), provider.id.clone(), cx),
-            words(provider.kind.clone()),
+            two(provider_name(provider, cx), provider.id.clone(), cx),
+            words(kind.unwrap_or_else(|| provider.kind.clone().into())),
             words(region),
             words(does.join(", ")),
             chip_in(cx.text(allowed), tone, cx),
@@ -185,10 +194,10 @@ fn draw_languages(report: &Report, cx: &App) -> AnyElement {
         ("admin.operations.formats", Some(140.)),
     ];
     let rows = report.languages.iter().map(|language| {
-        let texts = if language.texts == "fallback" {
-            "admin.operations.fallback"
-        } else {
-            "admin.operations.ownTexts"
+        let texts = match language.texts.as_str() {
+            "fallback" => "admin.operations.fallback",
+            "partial" => "admin.operations.partial",
+            _ => "admin.operations.ownTexts",
         };
         let formats = if language.formats {
             "admin.operations.yes"
