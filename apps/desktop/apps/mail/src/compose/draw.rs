@@ -7,21 +7,29 @@ use crate::{
     told,
 };
 use gpui::{
-    AnyElement, Context, Div, Entity, ExternalPaths, Focusable, FontWeight, IntoElement, Render,
-    Window, div, prelude::*, px,
+    AnyElement, BoxShadow, Context, Div, Entity, ExternalPaths, Focusable, FontWeight, IntoElement,
+    Render, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    ActiveTheme, Disableable, Selectable, WindowExt, button::ButtonVariants, input::Input,
+    ActiveTheme, Disableable, Selectable, StyledExt, WindowExt,
+    button::{Button, ButtonVariants},
+    input::Input,
     scroll::ScrollableElement,
 };
 use ows_ui::{
     Named, Paints, Words, main_key,
     parts::{button, column, icon_button, quiet, row, small_button, waiting},
-    pick::{People, choice_button},
+    pick::{People, small_choice_button},
 };
 
 gpui::actions!(mail_compose, [Send, Leave]);
 const CONTEXT: &str = "MailComposer";
+/// Where the names of the lines, the subject and the letter itself begin.
+const EDGE: f32 = 16.;
+/// How high a line over the letter is, with the hairline under it.
+const LINE: f32 = 44.;
+/// How far the mail stands from the corner of the window.
+const APART: f32 = 16.;
 
 pub fn keys(cx: &mut gpui::App) {
     cx.bind_keys([
@@ -83,8 +91,8 @@ impl Composer {
             .named("save-close");
         row()
             .flex_none()
-            .h(px(44.))
-            .pl(px(16.))
+            .h(px(LINE))
+            .pl(px(EDGE))
             .pr(px(11.))
             .gap(px(4.))
             .bg(paint.surface_container)
@@ -111,21 +119,39 @@ impl Composer {
             .child(close)
     }
 
+    /// A line over the letter: its name, and what is in it on the same line of writing. It grows with what is in it.
     fn line(&self, label: &str, cx: &Context<Self>, inside: impl IntoElement) -> Div {
+        let paint = cx.paint();
         row()
             .items_start()
             .gap(px(8.))
-            .py(px(6.))
             .border_b_1()
-            .border_color(cx.paint().divider_soft)
+            .border_color(paint.divider_soft)
             .child(
-                div()
+                row()
                     .flex_none()
                     .w(px(56.))
-                    .pt(px(5.))
-                    .child(quiet(cx.text(label), cx)),
+                    .h(px(LINE - 1.))
+                    .text_color(paint.on_surface_variant)
+                    .child(cx.text(label)),
             )
-            .child(div().flex_1().min_w_0().child(inside))
+            .child(
+                row()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h(px(LINE - 1.))
+                    .py(px(5.))
+                    .child(div().flex_1().min_w_0().child(inside)),
+            )
+    }
+    /// What can be added to a line, at its end: no value of its own, and so it stands back.
+    fn aside(&self, name: &'static str, text: &str, cx: &Context<Self>) -> Button {
+        small_button(name)
+            .ghost()
+            .px(px(8.))
+            .font_normal()
+            .text_color(cx.paint().on_surface_variant)
+            .label(cx.text(text))
     }
     fn draw_people(
         &self,
@@ -134,11 +160,10 @@ impl Composer {
         people: &Entity<People>,
         cx: &mut Context<Self>,
     ) -> Div {
-        self.line(
-            label,
-            cx,
-            div().relative().child(people.clone()).named(name),
-        )
+        let none = people.read(cx).chosen().is_empty();
+        let field = div().relative().child(people.clone()).named(name);
+        // What is typed begins where the values of the other lines do, and not where a field's frame would.
+        self.line(label, cx, field.when(none, |field| field.ml(px(-10.))))
     }
 
     /// From which address, or in the name of which group, and whether each gets a mail of their own.
@@ -150,7 +175,6 @@ impl Composer {
         let own = own.unwrap_or_else(|| self.mailbox.clone());
         let from = if self.identities.is_empty() || self.merge.is_some() {
             div()
-                .pt(px(4.))
                 .truncate()
                 .child(ows_ui::cut::cut(own))
                 .into_any_element()
@@ -167,7 +191,7 @@ impl Composer {
             });
             let choices = std::iter::once((None, own.into())).chain(groups).collect();
             let view = cx.entity();
-            choice_button("from", &self.group, choices, move |group, _, cx| {
+            small_choice_button("from", &self.group, choices, move |group, _, cx| {
                 view.update(cx, |this, cx| {
                     this.group = group;
                     this.touch(cx);
@@ -183,13 +207,10 @@ impl Composer {
             } else {
                 "mail.merge.toggle"
             };
-            small_button("merge-mode")
-                .ghost()
+            self.aside("merge-mode", words, cx)
                 // Its words end where the lines do.
                 .mr(px(-8.))
-                .px(px(8.))
                 .selected(merges)
-                .label(cx.text(words))
                 .on_click(cx.listener(|this, _, window, cx| this.turn_merge(window, cx)))
                 .named("merge-mode")
         });
@@ -201,13 +222,11 @@ impl Composer {
     }
     fn draw_recipients(&self, cx: &mut Context<Self>) -> Vec<Div> {
         if self.merge.is_some() {
-            return self.draw_merge(cx).into_iter().collect();
+            let merge = self.draw_merge(cx);
+            return merge.map(|merge| merge.my(px(12.))).into_iter().collect();
         }
         let copy = |name: &'static str, text: &str, turn: fn(&mut Self) -> Entity<People>| {
-            small_button(name)
-                .ghost()
-                .px(px(8.))
-                .label(cx.text(text))
+            self.aside(name, text, cx)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     turn(this).focus_handle(cx).focus(window, cx);
                     cx.notify();
@@ -227,7 +246,8 @@ impl Composer {
             })
         });
         let to = self.draw_people("to", "mail.compose.to", &self.to, cx);
-        let copies = row().flex_none().mr(px(-8.)).children(cc).children(bcc);
+        let copies = row().flex_none().h(px(LINE - 1.)).mr(px(-8.));
+        let copies = copies.children(cc).children(bcc);
         let mut lines = vec![to.child(copies)];
         if self.shows_cc {
             lines.push(self.draw_people("cc", "mail.compose.cc", &self.cc, cx));
@@ -391,7 +411,7 @@ impl Composer {
         row()
             .flex_none()
             .gap(px(4.))
-            .pl(px(16.))
+            .pl(px(EDGE))
             .pr(px(11.))
             .py(px(8.))
             .border_t_1()
@@ -412,19 +432,15 @@ impl Composer {
         }
         let from = self.draw_from(cx);
         let recipients = self.draw_recipients(cx);
-        // Its words begin where the names of the lines over it do.
         let subject = Input::new(&self.subject)
             .appearance(false)
-            .h(px(40.))
+            .aria_label(cx.text("mail.compose.subject"))
+            .h(px(32.))
             .p_0()
             .text_size(px(14.))
             .font_weight(FontWeight::MEDIUM);
-        let subject = div()
-            .relative()
-            .border_b_1()
-            .border_color(cx.paint().divider_soft)
-            .child(subject)
-            .named("subject");
+        let subject = div().relative().child(subject).named("subject");
+        let subject = self.line("mail.compose.subject", cx, subject);
         let notes = self.draw_notes(cx);
         let writing = self.draw_writing(window, cx);
         let (files, cards) = (self.draw_files(cx), self.draw_cards(cx));
@@ -449,7 +465,7 @@ impl Composer {
             .child(
                 column()
                     .flex_none()
-                    .px(px(16.))
+                    .px(px(EDGE))
                     .child(from)
                     .children(recipients)
                     .child(subject),
@@ -458,15 +474,16 @@ impl Composer {
                 div()
                     .flex_1()
                     .min_h(px(150.))
-                    .px(px(4.))
-                    .pt(px(6.))
+                    // The field of the letter has ten points of its own around its words.
+                    .px(px(EDGE - 10.))
+                    .pt(px(4.))
                     .child(self.editor.clone()),
             )
             .child(
                 column()
                     .flex_none()
                     .gap(px(8.))
-                    .px(px(16.))
+                    .px(px(EDGE))
                     .pb(px(12.))
                     .children(notes)
                     .children(files)
@@ -482,6 +499,14 @@ impl Composer {
             .child(self.draw_foot(cx))
             .into_any_element()
     }
+}
+
+/// The shadow all around the mail, which lies over the page and not in it: a page of the same white is right beside it.
+fn floating() -> Vec<BoxShadow> {
+    vec![
+        BoxShadow::new(px(0.), px(8.), gpui::black().opacity(0.2)).blur_radius(px(32.)),
+        BoxShadow::new(px(0.), px(0.), gpui::black().opacity(0.14)).blur_radius(px(6.)),
+    ]
 }
 
 /// Whether an address belongs to the domain of a mail server on trial.
@@ -505,7 +530,7 @@ impl Render for Composer {
             .bg(paint.surface)
             .border_1()
             .border_color(paint.outline_variant)
-            .shadow_lg()
+            .shadow(floating())
             .on_action(cx.listener(|this, _: &Send, window, cx| this.send(window, cx)))
             .on_action(cx.listener(|this, _: &Leave, window, cx| this.ask_close(window, cx)))
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
@@ -526,12 +551,12 @@ impl Render for Composer {
                 .bg(cx.theme().overlay)
                 .child(sheet);
         }
-        let sheet = sheet.rounded_t(px(12.)).mr(px(16.)).max_w_full();
+        let sheet = sheet.rounded(px(12.)).max_w_full();
         let sheet = if small {
             sheet.w(px(300.))
         } else {
             sheet.w(px(600.)).h(px(640.)).max_h_full()
         };
-        place.items_end().justify_end().child(sheet)
+        place.items_end().justify_end().p(px(APART)).child(sheet)
     }
 }

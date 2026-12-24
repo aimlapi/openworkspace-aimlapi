@@ -166,8 +166,7 @@ impl Composer {
             })
         };
         let (to, cc, bcc) = (people(cx), people(cx), people(cx));
-        let hint = cx.text("mail.compose.subject");
-        let subject = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
+        let subject = cx.new(|cx| InputState::new(window, cx));
         let editor = cx.new(|cx| Editor::new(Rich::plain(""), window, cx));
         let mut subscriptions = vec![
             cx.subscribe(&subject, |this, _, event, cx| {
