@@ -28,6 +28,8 @@ pub struct List {
     cards: Loaded<Vec<Card>>,
     /// Whether the organization lets the person begin a project.
     pub begins: bool,
+    /// Whether the workspace said if they may.
+    asked: bool,
     find: Entity<InputState>,
     /// The project the arrows are on.
     at: Option<usize>,
@@ -55,20 +57,11 @@ impl List {
                 },
             ),
         ];
-        cx.read::<api::IdentityMe>(
-            "whether a project may be begun",
-            api::IdentityMeInput {
-                binding_targets: Some(vec![]),
-            },
-            |this, answer, cx| {
-                this.begins = answer.is_ok_and(|me| me.can_initiate_goal);
-                cx.notify();
-            },
-        );
         let mut list = Self {
             scope: "all",
             cards: Loaded::Waiting,
             begins: false,
+            asked: false,
             find,
             at: None,
             scroll: UniformListScrollHandle::new(),
@@ -76,7 +69,23 @@ impl List {
             _heard: heard,
         };
         list.read(cx);
+        list.ask_rights(cx);
         list
+    }
+    fn ask_rights(&mut self, cx: &mut Context<Self>) {
+        let input = api::IdentityMeInput {
+            binding_targets: Some(vec![]),
+        };
+        cx.read::<api::IdentityMe>(
+            "whether a project may be begun",
+            input,
+            |this, answer, cx| {
+                if let Ok(me) = answer {
+                    (this.begins, this.asked) = (me.can_initiate_goal, true);
+                    cx.notify();
+                }
+            },
+        );
     }
 
     pub fn show(&mut self, scope: &'static str, cx: &mut Context<Self>) {
@@ -87,6 +96,10 @@ impl List {
         cx.notify();
     }
     pub fn read(&mut self, cx: &mut Context<Self>) {
+        // Asked once, unless the workspace could not be reached then.
+        if self.turn > 0 && !self.asked {
+            self.ask_rights(cx);
+        }
         self.turn += 1;
         let (turn, scope) = (self.turn, self.scope);
         let archived = scope == "archived";

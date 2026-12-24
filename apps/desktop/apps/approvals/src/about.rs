@@ -7,7 +7,7 @@ use crate::model::{
 };
 use gpui::{App, Context, Subscription};
 use ows_api::approvals as api;
-use ows_ui::{Calls, Loaded, Workspace};
+use ows_ui::{Calls, Loaded, News, Workspace};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,19 +19,27 @@ pub struct About {
     pub waiting: usize,
     people: BTreeMap<String, String>,
     asked: BTreeSet<String>,
-    _follow: Subscription,
+    _heard: [Subscription; 2],
 }
 impl About {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let follow = cx.follow(
-            &[
-                "approvals.",
-                "drive.approval",
-                "automation.decision",
-                "workspace.request",
-            ],
-            Self::read,
-        );
+        let heard = [
+            cx.follow(
+                &[
+                    "approvals.",
+                    "drive.approval",
+                    "automation.decision",
+                    "workspace.request",
+                ],
+                Self::read,
+            ),
+            // Who opened the app without a connection has none of it yet.
+            cx.subscribe(&Workspace::hub(cx), |this, _, news, cx| {
+                if matches!(news, News::Online(true)) && this.starters.ready().is_none() {
+                    this.begin(cx);
+                }
+            }),
+        ];
         let mut this = Self {
             catalog: Loaded::Waiting,
             templates: Loaded::Waiting,
@@ -40,9 +48,13 @@ impl About {
             waiting: 0,
             people: BTreeMap::new(),
             asked: BTreeSet::new(),
-            _follow: follow,
+            _heard: heard,
         };
-        this.read(cx);
+        this.begin(cx);
+        this
+    }
+    fn begin(&mut self, cx: &mut Context<Self>) {
+        self.read(cx);
         cx.read::<TemplateStarters>("", api::TemplateStartersInput {}, |this, answer, _| {
             this.starters.take(answer.map(|answer| answer.starters));
         });
@@ -51,7 +63,6 @@ impl About {
                 this.departments = answer.departments;
             }
         });
-        this
     }
 
     pub fn read(&mut self, cx: &mut Context<Self>) {

@@ -51,7 +51,7 @@ use gpui_component::scroll::ScrollableElement;
 use list::List;
 use ows_api::Value;
 use ows_ui::{
-    Calls, Entry, Named, Page, Paints, Route, Words, open, page,
+    Calls, Entry, Named, News, Page, Paints, Route, Words, Workspace, open, page,
     parts::{column, side, side_button, side_head, side_row, symbol},
 };
 use policies::Policies;
@@ -93,9 +93,9 @@ enum Shown {
 pub struct Projects {
     list: Entity<List>,
     shown: Shown,
-    /// Whether the organization keeps its policies here.
-    policies: bool,
-    _heard: [Subscription; 2],
+    /// Whether the organization keeps its policies here, once the workspace said so.
+    policies: Option<bool>,
+    _heard: [Subscription; 3],
 }
 
 impl Page for Projects {
@@ -162,22 +162,34 @@ impl Projects {
                 list::Said::Open(id) => open(Route::of(["projects", "p", id]), window, cx),
                 list::Said::New => this.begin(window, cx),
             }),
+            // Who opened the app without a connection has not been told yet.
+            cx.subscribe(&Workspace::hub(cx), |this, _, news, cx| {
+                if matches!(news, News::Online(true)) && this.policies.is_none() {
+                    this.ask_policies(cx);
+                    this.list.update(cx, |list, cx| list.read(cx));
+                }
+            }),
         ];
+        let mut this = Self {
+            list,
+            shown: Shown::List,
+            policies: None,
+            _heard: heard,
+        };
+        this.ask_policies(cx);
+        this
+    }
+    fn ask_policies(&mut self, cx: &mut Context<Self>) {
         cx.work(
             |api| api.get::<Value>("/workspace-api/session"),
             |this: &mut Self, answer, cx| {
-                let session = answer.unwrap_or_default();
-                let on = session["enabledSuites"].as_array().into_iter().flatten();
-                this.policies = on.into_iter().any(|suite| suite == "policies");
-                cx.notify();
+                if let Ok(session) = answer {
+                    let on = session["enabledSuites"].as_array().into_iter().flatten();
+                    this.policies = Some(on.into_iter().any(|suite| suite == "policies"));
+                    cx.notify();
+                }
             },
         );
-        Self {
-            list,
-            shown: Shown::List,
-            policies: false,
-            _heard: heard,
-        }
     }
     fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let list = self.list.clone();
@@ -211,7 +223,7 @@ impl Projects {
                 .on_click(cx.listener(|this, _, window, cx| this.begin(window, cx)))
                 .named("new-project")
         });
-        let policies = self.policies.then(|| {
+        let policies = self.policies.unwrap_or(false).then(|| {
             side_row("policies", matches!(self.shown, Shown::Policies(_)), cx)
                 .child(symbol("policy").size(px(18.)))
                 .child(
