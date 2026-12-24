@@ -13,7 +13,7 @@ fn notice(tour: &Tour, title: &str) -> Option<String> {
     let mut names = tour.names().into_iter();
     names.find(|name| name.starts_with("notice ") && name.contains(title))
 }
-fn told(tour: &mut Tour, title: &str) -> String {
+pub fn told(tour: &mut Tour, title: &str) -> String {
     for _ in 0..100 {
         if let Some(notice) = notice(tour, title) {
             return notice;
@@ -51,7 +51,7 @@ fn feeds(look: &str, language: Language, mark: &str) {
     tour.wait("feed tasks");
     tour.shot("list");
     tour.click("feed tasks");
-    told(&mut tour, &chairs);
+    let first = told(&mut tour, &chairs);
     // What is in sight for a moment is read.
     tour.until("everything to be read", |_| (unread() == 0).then_some(()));
     tour.shot("stream");
@@ -63,9 +63,12 @@ fn feeds(look: &str, language: Language, mark: &str) {
     let title = line.trim_start_matches("notice ").to_owned();
     tour.click(&format!("mark {title}"));
     tour.until("one to be unread again", |_| (unread() == 1).then_some(()));
+    // The client's own word of what is new stands over this corner for a while.
+    tour.pass(Duration::from_secs(6));
     tour.click("feed-unread");
+    // What is read is left out.
+    tour.wait_gone(&first);
     tour.wait(&line);
-    assert_eq!(notice(&tour, &chairs), None, "what is read is left out");
     tour.pass(Duration::from_millis(900));
     tour.shot("unread");
     assert_eq!(unread(), 1, "only what is opened is read here");

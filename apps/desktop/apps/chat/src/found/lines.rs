@@ -1,6 +1,7 @@
 //! What stands in a list of what was found: messages, conversations, and spaces to join.
 
 use super::{Found, Line, Of};
+use crate::answers;
 use crate::faces::{cover, room_face};
 use crate::feeds;
 use crate::message::sender_face;
@@ -46,7 +47,8 @@ impl Found {
                 let marks: feeds::Marks = std::rc::Rc::new(move |id, read, window, cx| {
                     let _ = view.update(cx, |_, cx| feeds::mark(vec![id], read, window, cx));
                 });
-                feeds::card(notice, marks, cx)
+                let answers = answers::of(&mut self.answers, notice, &marks, cx);
+                feeds::card(notice, answers, marks, cx)
             }
             Line::Room(room) => self.room_line(room, cx),
             Line::Space(space) => self.space_line(space, cx),

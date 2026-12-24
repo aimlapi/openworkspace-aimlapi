@@ -1,10 +1,17 @@
 //! What the other apps told the person: each app that does so is a line in the list of conversations, and what it told
 //! is a stream of its own. The notices are the workspace's, so what is read here is read behind the bell as well.
 
-use crate::{Chat, found::sieve_button, place::Place, side::Shown};
+use crate::{
+    Chat,
+    answers::{self, Answers},
+    found::sieve_button,
+    place::Place,
+    side::Shown,
+};
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, ListAlignment, ListState, ParentElement,
-    Render, SharedString, Styled, Subscription, Task, Window, div, list, prelude::*, px,
+    AnyElement, App, Context, Entity, FontWeight, IntoElement, ListAlignment, ListState,
+    ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, list, prelude::*,
+    px,
 };
 use gpui_component::{
     Sizable,
@@ -16,13 +23,17 @@ use ows_api::notifications::{
     notification_list::{Notification, Source},
 };
 use ows_ui::{
-    Calls, Loaded, Named, Paints, When, Words, Workspace, open_link,
+    Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
         Parts, column, count, empty, failed, heading, icon_button, main_head, quiet, row, side_row,
         symbol, toast_problem, waiting,
     },
 };
-use std::{collections::HashSet, rc::Rc, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+    time::Duration,
+};
 
 const PAGE: i64 = 30;
 /// How long something is in sight until it counts as read.
@@ -179,7 +190,7 @@ impl Chat {
                         .child(cx.text(teller.name)),
                 )
                 .children(count(waiting, cx))
-                .on_click(move |_, window, cx| ows_ui::open(route.clone(), window, cx))
+                .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named(format!("feed {}", teller.id));
             out.push(line.into_any_element());
         }
@@ -204,8 +215,13 @@ pub fn mark<V: 'static>(ids: Vec<String>, read: bool, window: &Window, cx: &mut 
     });
 }
 
-/// Something an app told, which leads to what it is about.
-pub fn card(notice: &Notification, marks: Marks, cx: &App) -> AnyElement {
+/// Something an app told, which leads to what it is about, with what can be done about it here.
+pub fn card(
+    notice: &Notification,
+    answers: Option<Entity<Answers>>,
+    marks: Marks,
+    cx: &App,
+) -> AnyElement {
     let paint = cx.paint();
     let new = notice.read_at.is_none();
     let teller = tellers(cx).find(|teller| teller.told(&notice.app, &notice.category));
@@ -238,7 +254,10 @@ pub fn card(notice: &Notification, marks: Marks, cx: &App) -> AnyElement {
         .child(quiet(cx.short(notice.at), cx))
         .child(div().flex_1())
         .child(mark);
-    let (id, link) = (notice.id.clone(), notice.link.clone());
+    let id = notice.id.clone();
+    // What waits for a decision is decided behind the bell, where all of it can be read.
+    let decides = notice.decision == Some(true) && Workspace::of(cx).has("notifications");
+    let link = notice.link.clone().filter(|_| !decides);
     let card = column()
         .id(SharedString::from(format!("notice {id}")))
         .relative()
@@ -262,10 +281,13 @@ pub fn card(notice: &Notification, marks: Marks, cx: &App) -> AnyElement {
             if new {
                 marks(id.clone(), true, window, cx);
             }
-            if let Some(link) = &link {
+            if decides {
+                open(Route::of(["notifications"]), window, cx);
+            } else if let Some(link) = &link {
                 open_link(link, window, cx);
             }
         })
+        .children(answers)
         .named(format!("notice {}", notice.title));
     div()
         .w_full()
@@ -282,6 +304,7 @@ pub struct Feed {
     notices: Loaded<Vec<Notification>>,
     next: Option<String>,
     list: ListState,
+    answers: answers::Kept,
     /// What was marked here already, by a glance or by hand, and stays as it is.
     marked: HashSet<String>,
     glance: Option<Task<()>>,
@@ -297,6 +320,7 @@ impl Feed {
             notices: Loaded::Waiting,
             next: None,
             list: ListState::new(0, ListAlignment::Top, px(400.)),
+            answers: HashMap::new(),
             marked: HashSet::new(),
             glance: None,
             turn: 0,
@@ -421,10 +445,11 @@ impl Feed {
         let marks: Marks = Rc::new(move |id, read, window, cx| {
             let _ = view.update(cx, |this, cx| this.mark(vec![id], read, window, cx));
         });
+        let answers = answers::of(&mut self.answers, notice, &marks, cx);
         column()
             .w_full()
             .children(begins)
-            .child(card(notice, marks, cx))
+            .child(card(notice, answers, marks, cx))
             .into_any_element()
     }
 }

@@ -6,6 +6,7 @@ mod narrow;
 
 pub use narrow::sieve_button;
 
+use crate::answers;
 use crate::book::Book;
 use crate::feeds;
 use crate::place::{Place, Terms};
@@ -84,6 +85,7 @@ pub struct Found {
     sieve: Sieve,
     /// Mentions in other apps that are older than the messages that are read so far.
     told: Vec<Notification>,
+    pub(super) answers: answers::Kept,
     /// The spaces that were asked for and wait for a manager.
     requested: HashSet<String>,
     turn: usize,
@@ -128,6 +130,7 @@ impl Found {
             days,
             sieve: Sieve::default(),
             told: vec![],
+            answers: answers::Kept::new(),
             requested: HashSet::new(),
             turn: 0,
             _follows: vec![typed, picked],
@@ -357,11 +360,10 @@ impl Found {
     ) -> (Option<Next>, Vec<Line>) {
         let next = found.cursor.map(Next::Cursor);
         let line = |one: chat::starred_list::Message| {
-            let post = Post {
-                message: one.message,
-                ..Default::default()
-            };
-            Line::Post(Box::new(post), Some(one.conversation_name))
+            Line::Post(
+                Box::new(Post::from(one.message)),
+                Some(one.conversation_name),
+            )
         };
         let mut lines: Vec<Line> = found.messages.into_iter().map(line).collect();
         if later {
