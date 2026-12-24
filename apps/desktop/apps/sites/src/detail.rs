@@ -7,6 +7,7 @@ use crate::{
     by, copy_link, cover,
     home::{cover_of, preview_of},
     published_at,
+    start::high,
 };
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, ObjectFit, ParentElement, Render,
@@ -189,18 +190,20 @@ impl Detail {
     fn draw_top(&self, whole: &Whole, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
         let project = &whole.project;
-        let high = (PICTURE * 0.56).round();
         let version = project.updated_at as i64;
         let sheet = match picture(&cover_of(&project.id, version), window, cx) {
-            Some(picture) => {
-                let picture = picture.size_full().rounded(px(7.));
-                let picture = picture.object_fit(ObjectFit::Cover);
-                div().size_full().child(picture)
-            }
-            None => cover::drawn(&project.id, &project.name, PICTURE),
+            Some(picture) => div().size_full().child(
+                picture
+                    .w(px(PICTURE - 2.))
+                    .h(px(high(PICTURE) - 2.))
+                    .rounded(px(7.))
+                    .object_fit(ObjectFit::Fill),
+            ),
+            None => cover::drawn(&project.id, &project.name, PICTURE - 2.),
         };
         let sheet = div()
-            .h(px(high))
+            .flex_none()
+            .h(px(high(PICTURE)))
             .overflow_hidden()
             .rounded(px(8.))
             .border_1()
