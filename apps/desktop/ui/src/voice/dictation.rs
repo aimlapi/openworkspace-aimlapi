@@ -249,11 +249,15 @@ impl Dictation {
                 return;
             }
             while let Some(what) = came.next().await {
-                let there = this.update_in(cx, |this, window, cx| match what {
-                    Came::Heard(heard) => this.hear(heard, window, cx),
-                    Came::Told(told) => this.told(told, window, cx),
+                let goes_on = this.update_in(cx, |this, window, cx| {
+                    match what {
+                        Came::Heard(heard) => this.hear(heard, window, cx),
+                        Came::Told(told) => this.told(told, window, cx),
+                    }
+                    this.is_busy()
                 });
-                if there.is_err() {
+                // What came right after the end belongs to nothing any more, and least of all to the next time.
+                if !goes_on.unwrap_or_default() {
                     return;
                 }
             }
