@@ -90,7 +90,7 @@ fn holds(look: &str, language: Language) {
     call("models.voice.set", sends);
     let state = || talk()["invitation"]["state"].as_str().map(str::to_owned);
     let hums = Arc::new(AtomicBool::new(false));
-    let person = Pretended::that_hums_while(hums.clone());
+    let person = Pretended::that_hums_while(hums.clone()).slowly(6);
     tour.update(|_, cx| use_sound(Arc::new(person), cx));
     // They say something, and wait.
     let says = |tour: &mut Tour| {
@@ -136,6 +136,7 @@ fn holds(look: &str, language: Language) {
     says(&mut tour);
     // Who wants to be private closes the microphone. That ends the speaking too.
     tour.wait("call-speaks");
+    tour.shot("answers");
     tour.click("call-mute");
     tour.wait("call-muted");
     assert!(!tour.update(|_, cx| speaks(cx)));
@@ -180,7 +181,7 @@ fn goes_wrong(look: &str, language: Language) {
     tour.wait("call-muted");
     tour.shot("no-microphone");
     // Once the system allows it, the person goes on from there. The microphone goes away while they speak.
-    let goes = Pretended::that_goes(Duration::from_millis(1500));
+    let goes = Pretended::that_goes(Duration::from_secs(4));
     tour.update(|_, cx| use_sound(Arc::new(goes), cx));
     tour.click("call-mute");
     tour.wait_gone("call-problem");

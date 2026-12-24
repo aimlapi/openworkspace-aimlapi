@@ -85,6 +85,8 @@ fn speaks(look: &str, language: Language) {
     tour.wait("voice-pause");
     tour.pass(SOON);
     tour.shot("heard-again");
+    // How long it is depends on how busy the computer was: nobody waits for its end.
+    tour.click("voice-pause");
     tour.wait_gone("voice-pause");
 
     // Read aloud by the button.

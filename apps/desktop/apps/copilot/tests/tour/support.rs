@@ -3,8 +3,13 @@
 #![allow(dead_code)]
 
 use ows_shell::testing::tour;
-use ows_ui::{Language, tour::Tour};
+use ows_ui::{
+    Language,
+    tour::Tour,
+    voice::{pretended::Pretended, use_sound},
+};
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 pub fn start(name: &str, look: &str, language: Language) -> Option<Tour> {
     start_with(name, look, language, vec![])
@@ -18,7 +23,10 @@ pub fn start_with(
 ) -> Option<Tour> {
     let mut entries = vec![ows_copilot::copilot(), ows_copilot::agent()];
     entries.extend(others);
-    let tour = tour(name, look, language, (1280., 800.), entries)?;
+    let mut tour = tour(name, look, language, (1280., 800.), entries)?;
+    // What the stand-in speaks lasts one second, which a busy computer misses.
+    let slow = Pretended::default().slowly(6);
+    tour.update(|_, cx| use_sound(Arc::new(slow), cx));
     rest();
     Some(tour)
 }

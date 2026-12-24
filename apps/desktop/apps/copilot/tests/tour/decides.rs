@@ -160,15 +160,19 @@ fn edits(look: &str, language: Language) {
     offer_drafts();
     let review = json!({ "id": sheet, "expectedVersion": 0, "enabled": true });
     call("office.review.update", review);
-    run(
-        "Add a lamp",
-        vec![
-            write("A3", json!([["Lamp", 40]])),
-            said("Added, for you to look at."),
-        ],
-    );
-    let trees = call("office.worktree.list", json!({ "id": sheet }));
-    let tree = json!({ "id": sheet, "worktree": trees[0]["id"] });
+    let tree = || call("office.worktree.list", json!({ "id": sheet }))[0]["id"].clone();
+    // Nothing is written while what was taken back is still being saved: then it is asked for again.
+    until("the draft is there", || {
+        run(
+            "Add a lamp",
+            vec![
+                write("A3", json!([["Lamp", 40]])),
+                said("Added, for you to look at."),
+            ],
+        );
+        tree().is_string()
+    });
+    let tree = json!({ "id": sheet, "worktree": tree() });
     run(
         "Submit it",
         vec![tool("office_worktree_submit", tree), said("Submitted.")],

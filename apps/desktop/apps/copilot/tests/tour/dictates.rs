@@ -118,8 +118,8 @@ fn tidies(look: &str, language: Language) {
     go(&mut tour, "copilot");
     tour.wait("new");
     let mark = stamp();
-    answers(&mark, [json!({ "text": "Half an hour." })]);
-    begins(&mut tour, &format!("How long, {mark}:"));
+    answers(&mark, [json!({ "text": "It is short." })]);
+    begins(&mut tour, &format!("Summarize this, {mark}:"));
     // Even who sends at once sees first what was made of their words.
     tidied();
     speaks(&mut tour);
@@ -132,7 +132,7 @@ fn tidies(look: &str, language: Language) {
     tour.wait_gone("tidied");
     tour.shot("as-said");
     tour.keys("cmd-a");
-    tour.write(&format!("How long, {mark}:"));
+    tour.write(&format!("Summarize this, {mark}:"));
     tidied();
     speaks(&mut tour);
     tour.click("dictate-send");
@@ -141,7 +141,7 @@ fn tidies(look: &str, language: Language) {
     tour.wait_gone("tidied");
     tour.wait("copy-answer");
     until("the question was asked", || asked(&mark).is_some());
-    let whole = format!("How long, {mark}: Short meeting.");
+    let whole = format!("Summarize this, {mark}: Short meeting.");
     assert_eq!(asked(&mark).unwrap()["prompt"], whole.as_str());
     tidy(&[]);
 }

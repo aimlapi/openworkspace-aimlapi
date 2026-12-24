@@ -86,7 +86,10 @@ fn reads(look: &str, language: Language) {
     });
     script(json!([{ "text": short.to_string() }]));
     tour.click("summarize-pdf");
-    tour.pass(Duration::from_secs(2));
+    // The answer before goes, and what is below moves until the new one is there.
+    tour.wait_gone("pages");
+    tour.wait("pages");
+    tour.pass(SOON);
     tour.shot("summary");
     let spoken = json!({
         "summary": "The pilot is accepted when scrap stays below two percent for four weeks.",
