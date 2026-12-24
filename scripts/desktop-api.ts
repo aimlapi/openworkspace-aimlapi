@@ -40,7 +40,12 @@ function shape(schema: Schema | undefined): Schema {
   const out: Schema = {};
   for (const key of KEPT) if (schema[key] !== undefined) out[key] = schema[key];
   // What an enumeration holds is the server's to extend; its type is all the client keeps.
-  if (Array.isArray(out.enum)) { out.type ??= typeof out.enum[0]; delete out.enum; }
+  if (Array.isArray(out.enum)) {
+    // One that may also be nothing often says so only by holding null.
+    const held = typeof out.enum.find((value) => value !== null);
+    out.type ??= out.enum.includes(null) ? [held, "null"] : held;
+    delete out.enum;
+  }
   if (out.const !== undefined) { out.type ??= typeof out.const; delete out.const; }
   if (schema.properties) out.properties = Object.fromEntries(Object.entries(schema.properties).map(([name, value]) => [name, shape(value as Schema)]));
   if (schema.items) out.items = shape(schema.items as Schema);

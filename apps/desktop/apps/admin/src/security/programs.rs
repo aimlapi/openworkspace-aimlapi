@@ -4,7 +4,6 @@
 use super::activity::{Activity, Doer};
 use crate::common::*;
 use ows_api::{
-    Capability,
     authorization::{GrantList, GrantListInput},
     drive::{AdminFileGet, AdminFileGetInput},
     identity::{
@@ -165,9 +164,12 @@ fn set_policy(
 ) {
     let name = client.name.clone();
     let work = move |api: &Api| {
-        // Nothing takes the organization's word back, which the typed call would leave out.
-        let input = serde_json::json!({ "id": client.id, "policy": policy });
-        api.call_value(ClientPolicy::ID, &input)
+        api.call::<ClientPolicy>(&ClientPolicyInput {
+            id: client.id.clone(),
+            // Nothing takes the organization's word back.
+            policy: Some(policy.map(str::to_owned)),
+            ..Default::default()
+        })
     };
     if policy != Some("blocked") {
         return board.act("ui.saved", window, cx, work);

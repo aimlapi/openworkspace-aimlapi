@@ -164,7 +164,7 @@ fn change(
             api.call::<VoiceSet>(&VoiceSetInput {
                 r#use: USE.into(),
                 language: Some(given.some("language")),
-                ending: given.some("ending"),
+                ending: given.some("ending").map(Some),
                 silence_seconds: given.whole("silence").map(Some),
                 engine: None,
             })

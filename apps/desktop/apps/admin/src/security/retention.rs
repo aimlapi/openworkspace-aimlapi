@@ -495,9 +495,9 @@ fn draw_check(sheet: &Retention, cx: &mut Context<Board<Retention>>) -> Parts {
     .child(row().child(run))
     .into_any_element();
     let found = sheet.found.as_ref().map(|found| {
-        let (words, tone, icon) = match (found.allowed, found.blocked_by.as_str()) {
+        let (words, tone, icon) = match (found.allowed, found.blocked_by.as_deref()) {
             (true, _) => ("admin.retention.verdictAllowed", Tone::Good, "check"),
-            (_, "hold") => ("admin.retention.verdictBlockedByHold", Tone::Look, "lock"),
+            (_, Some("hold")) => ("admin.retention.verdictBlockedByHold", Tone::Look, "lock"),
             _ => ("admin.retention.verdictBlockedByRule", Tone::Look, "lock"),
         };
         let ids = [
