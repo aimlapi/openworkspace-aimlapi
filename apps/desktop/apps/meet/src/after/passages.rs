@@ -195,7 +195,7 @@ impl Speech {
                     .cursor_pointer()
                     .map(|row| {
                         if focused {
-                            row.bg(paint.primary_container)
+                            row.bg(paint.surface_container_high)
                         } else {
                             row.hover(|row| row.bg(paint.state_hover))
                         }

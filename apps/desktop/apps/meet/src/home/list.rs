@@ -31,6 +31,8 @@ use ows_ui::{
 
 /// How many of the people of a meeting are seen in its row.
 const FACES: usize = 4;
+/// How wide they are with the number of the others, so that all rows begin them at one place.
+const CROWD: f32 = 116.;
 
 /// The meetings of a day, by their time. One without a time comes last.
 pub fn of_day(all: &[Meeting], day: Date, clock: &Clock) -> Vec<Meeting> {
@@ -55,6 +57,20 @@ pub fn found(all: &[Meeting], words: &str) -> Vec<Meeting> {
         .collect();
     found.sort_by_key(|meeting| std::cmp::Reverse(start_of(meeting).unwrap_or(meeting.created_at)));
     found
+}
+
+/// The meeting that comes next, while none is under way.
+fn next_of(all: &[Meeting], clock: &Clock) -> Option<String> {
+    if all.iter().any(|meeting| meeting.call.is_some()) {
+        return None;
+    }
+    let now = clock.now().timestamp().as_millisecond();
+    let ends = |meeting: &&Meeting| end_of(meeting).or(start_of(meeting));
+    let to_come = all
+        .iter()
+        .filter(|one| ends(one).is_some_and(|end| end >= now));
+    let next = to_come.min_by_key(|meeting| start_of(meeting))?;
+    Some(next.id.clone())
 }
 
 /// A meeting's place in the calendar: its day there, with the event open.
@@ -88,7 +104,8 @@ fn people_of(meeting: &Meeting) -> Vec<String> {
 }
 
 impl Home {
-    fn draw_row(&self, meeting: &Meeting, cx: &mut Context<Self>) -> AnyElement {
+    /// `first` is the one to join now, or next: its button is filled, unless its details with theirs stand beside it.
+    fn draw_row(&self, meeting: &Meeting, first: bool, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let clock = cx.clock().clone();
         let now = clock.now().timestamp().as_millisecond();
@@ -117,7 +134,7 @@ impl Home {
                 cx.stop_propagation();
                 join(&at, window, cx);
             });
-        let joins = if runs { joins.primary() } else { joins };
+        let joins = joins.when(first && !chosen, |button| button.primary());
         let over = end.or(start).is_some_and(|end| end < now);
         // What runs now stands out, and what is over steps back.
         let bar = match (runs, over) {
@@ -126,6 +143,13 @@ impl Home {
             _ => app_color("meet"),
         };
         let people = people_of(meeting);
+        // On the ground of the chosen row the quiet color is too weak to read.
+        let soft = if chosen {
+            paint.on_surface
+        } else {
+            paint.on_surface_variant
+        };
+        let small = |words: SharedString| quiet(words, cx).text_color(soft);
         row()
             .id(SharedString::from(id.clone()))
             .role(Role::Button)
@@ -149,16 +173,13 @@ impl Home {
                 column()
                     .w(px(64.))
                     .flex_none()
-                    .items_end()
                     .child(
                         div()
                             .font_weight(FontWeight::MEDIUM)
-                            .when(over && !runs, |time| {
-                                time.text_color(paint.on_surface_variant)
-                            })
+                            .when(over && !runs, |time| time.text_color(soft))
                             .child(time),
                     )
-                    .children(until.map(|until| quiet(until, cx))),
+                    .children(until.map(small)),
             )
             .child(
                 div()
@@ -183,11 +204,12 @@ impl Home {
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(ows_ui::cut::cut(title.clone())),
                             )
-                            .children(meeting.recurrence.is_some().then(|| {
-                                symbol("repeat")
-                                    .size(px(16.))
-                                    .text_color(paint.on_surface_variant)
-                            }))
+                            .children(
+                                meeting
+                                    .recurrence
+                                    .is_some()
+                                    .then(|| symbol("repeat").size(px(16.)).text_color(soft)),
+                            )
                             .children(runs.then(|| {
                                 chip(
                                     cx.text("meet.home.inProgress"),
@@ -199,15 +221,15 @@ impl Home {
                     .child(
                         row()
                             .gap(px(8.))
-                            .child(quiet(host, cx).truncate())
-                            .child(quiet(meeting.code.clone(), cx).flex_none())
+                            .child(small(host.into()).truncate())
+                            .child(small(meeting.code.clone().into()).flex_none())
                             .children(
-                                own_time(meeting, &clock).map(|own| quiet(own, cx).flex_none()),
+                                own_time(meeting, &clock).map(|own| small(own.into()).flex_none()),
                             ),
                     ),
             )
             .when(self.open.is_none(), |row| {
-                row.child(faces(&self.names, &people, FACES, cx))
+                row.child(faces(&self.names, &people, FACES, cx).w(px(CROWD)))
             })
             .child(self.draw_menu(meeting, title.clone(), cx))
             .child(joins.named(format!("join {title}")))
@@ -301,10 +323,14 @@ impl Home {
                 .named("empty")
                 .into_any_element();
         }
+        let next = next_of(self.meetings.read(cx).list(), cx.clock());
         let whole = self.all && self.meetings.read(cx).list().len() >= MOST;
         let rows: Vec<_> = meetings
             .iter()
-            .map(|meeting| self.draw_row(meeting, cx))
+            .map(|meeting| {
+                let first = meeting.call.is_some() || next.as_ref() == Some(&meeting.id);
+                self.draw_row(meeting, first, cx)
+            })
             .collect();
         let rows = column()
             .id("meetings")
@@ -351,6 +377,31 @@ mod tests {
         assert_eq!(names("bud"), ["Budget"]);
         assert_eq!(names("defg"), ["Design", "Budget"]);
         assert!(names("nothing").is_empty());
+    }
+
+    #[test]
+    fn the_next_meeting_is_the_first_that_is_not_over() {
+        let clock = Clock::new(Language::English);
+        let now = clock.now().timestamp().as_millisecond();
+        let hour = 3_600_000;
+        let one = |id: &str, start: i64| Meeting {
+            id: id.into(),
+            end: Some(start + hour),
+            ..meeting(id, start)
+        };
+        let mut all = [
+            one("later", now + 2 * hour),
+            one("past", now - 2 * hour),
+            one("begun", now - hour / 2),
+            Meeting {
+                start: None,
+                ..meeting("anytime", 0)
+            },
+        ];
+        assert_eq!(next_of(&all, &clock).as_deref(), Some("begun"));
+        assert_eq!(next_of(&all[1..2], &clock), None);
+        all[0].call = Some(Default::default());
+        assert_eq!(next_of(&all, &clock), None, "one is under way");
     }
 
     #[test]

@@ -8,6 +8,9 @@ use ows_ui::{
     parts::{icon_button, row, small_button},
 };
 
+/// How wide the days are together with the ways to the weeks beside them.
+const DAYS: f32 = 640.;
+
 /// The first day of the week a day is in.
 fn week_of(day: Date, first: Weekday) -> Date {
     let since = first.until(day.weekday());
@@ -89,13 +92,10 @@ impl Home {
             .on_click(|_, window, cx| open(Route::of(["calendar"]), window, cx))
             .named("calendar")
         });
-        row()
-            .flex_none()
+        let days = row()
+            .flex_1()
+            .max_w(px(DAYS))
             .gap(px(4.))
-            .px(px(12.))
-            .py(px(8.))
-            .border_b_1()
-            .border_color(paint.divider_soft)
             .child(
                 icon_button(
                     "week-before",
@@ -114,7 +114,15 @@ impl Home {
                         this.look_at_day(later(this.day, 7), cx);
                     }))
                     .named("week-after"),
-            )
+            );
+        row()
+            .flex_none()
+            .gap(px(8.))
+            .px(px(12.))
+            .py(px(8.))
+            .border_b_1()
+            .border_color(paint.divider_soft)
+            .child(days)
             .child(
                 small_button("today")
                     .label(cx.text("ui.today"))

@@ -101,7 +101,7 @@ pub fn faces(names: &Entity<Names>, ids: &[String], most: usize, cx: &App) -> Di
             .flex_none()
             .p(px(2.))
             .when(at > 0, |face| face.ml(px(-8.)))
-            .rounded(px(6.))
+            .rounded_full()
             .bg(cx.paint().surface)
             .child(person(id, names.name(id, cx), picture, 24., cx))
     });
