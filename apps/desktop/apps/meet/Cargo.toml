@@ -36,6 +36,11 @@ ows-shell = { workspace = true, features = ["testing"] }
 ows-todos = { path = "../todos" }
 ows-web = { workspace = true, features = ["testing"] }
 
+# Pictures of a made-up call, for whoever works on how it looks.
+[[test]]
+name = "looks"
+required-features = ["testing"]
+
 [[test]]
 name = "call"
 required-features = ["library"]

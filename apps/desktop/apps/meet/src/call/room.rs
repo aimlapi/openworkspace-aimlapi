@@ -6,6 +6,8 @@ mod breakout;
 mod does;
 mod interpreted;
 mod live;
+#[cfg(feature = "testing")]
+mod pretend;
 mod seat;
 pub mod translated;
 
@@ -335,8 +337,9 @@ impl Room {
     }
     /// Whether somebody's microphone is on, or nothing where the call's tracks are not known.
     pub fn talks(&self, participant: &str) -> Option<bool> {
+        // Without a call it is as if it were still being connected.
         let known = !matches!(self.media.phase, Phase::Connecting | Phase::Ended);
-        (known && self.call.is_some()).then(|| {
+        known.then(|| {
             self.media.producers.iter().any(|it| {
                 it.participant == participant && it.source == Source::Microphone && !it.paused
             })
