@@ -10,10 +10,9 @@ use gpui_component::{
     scroll::ScrollableElement,
 };
 use ows_api::notifications::{
-    AttentionPreferencesGet, AttentionPreferencesGetInput, NotificationCount,
-    NotificationCountInput, NotificationList, NotificationListInput, NotificationRead,
-    NotificationReadInput, NotificationRemove, NotificationRemoveInput,
-    notification_list::Notification,
+    AttentionDismiss, AttentionDismissInput, AttentionPreferencesGet, AttentionPreferencesGetInput,
+    NotificationCount, NotificationCountInput, NotificationList, NotificationListInput,
+    NotificationRead, NotificationReadInput, notification_list::Notification,
 };
 use ows_ui::{
     Calls, Loaded, Named, News, Paints, Route, When, Words, Workspace, open, open_link,
@@ -195,12 +194,13 @@ impl Notices {
         cx.notify();
     }
 
-    fn remove(&mut self, id: String, window: &Window, cx: &mut Context<Self>) {
+    /// Puts one aside. It is under "Dismissed" on the page of the notices, and comes back from there.
+    fn dismiss(&mut self, id: String, window: &Window, cx: &mut Context<Self>) {
         if let Some(list) = self.list.ready_mut() {
             list.retain(|notice| notice.id != id);
         }
-        let input = NotificationRemoveInput { ids: vec![id] };
-        cx.call_in::<NotificationRemove>(window, input, |this, answer, window, cx| {
+        let input = AttentionDismissInput { id };
+        cx.call_in::<AttentionDismiss>(window, input, |this, answer, window, cx| {
             if let Err(error) = answer {
                 toast_problem(&error, window, cx);
             }
@@ -217,7 +217,12 @@ impl Notices {
         let group = format!("notice {id}");
         // What it told of may be gone, and then it leads nowhere.
         let leads = link.is_some();
-        let (read_id, remove_id) = (id.clone(), id.clone());
+        // Only what is not settled yet can be put aside.
+        let waits = matches!(
+            notice.state.as_deref(),
+            Some("new" | "presented" | "seen" | "snoozed")
+        );
+        let (read_id, own_id) = (id.clone(), id.clone());
         row()
             .id(gpui::ElementId::Name(group.clone().into()))
             .group(group.clone())
@@ -289,14 +294,14 @@ impl Notices {
                                 this.mark(Some(vec![read_id.clone()]), new, window, cx);
                             }))
                     })
-                    .child(
-                        icon_button("remove", "close", cx.text("shell.notices.remove")).on_click(
+                    .children(waits.then(|| {
+                        icon_button("dismiss", "close", cx.text("shell.notices.dismiss")).on_click(
                             cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
-                                this.remove(remove_id.clone(), window, cx);
+                                this.dismiss(own_id.clone(), window, cx);
                             }),
-                        ),
-                    ),
+                        )
+                    })),
             )
             .named(format!(
                 "{} {}",

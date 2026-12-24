@@ -265,7 +265,7 @@ fn draw_status(cx: &mut Context<Page>) -> AnyElement {
             open(Route::of(["agent", "profile"]), window, cx);
         });
         let talk = first("assistant", "admin.assistant.open", cx, |_, window, cx| {
-            open(Route::of(["copilot"]), window, cx);
+            ows_ui::beside::ask(Route::of(["copilot"]), window, cx);
         });
         ("admin.assistant.ready", vec![mine, talk])
     } else if models && may_set_up(cx) {

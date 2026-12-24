@@ -351,7 +351,7 @@ pub fn draw_done(count: usize, cx: &mut Context<Page>) -> AnyElement {
     let answers = Workspace::of(cx).has("copilot");
     let attempt = answers.then(|| {
         first("assistant", label, cx, |_, window, cx| {
-            open(Route::of(["copilot"]), window, cx);
+            ows_ui::beside::ask(Route::of(["copilot"]), window, cx);
         })
     });
     let usage = also(

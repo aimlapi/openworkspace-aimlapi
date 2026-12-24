@@ -120,7 +120,9 @@ impl Settings {
     }
     /// How everyone's assistant behaves. It begins with what each person may still choose for themselves.
     pub fn of_assistant(window: &mut Window, cx: &mut App) -> Entity<Self> {
-        let settings = Self::of_module("copilot", &[], window, cx);
+        // Since agents wake by a schedule, this one is only its fallback and is changed where the schedule is.
+        let without = &["copilot.agentWakeMinutes"];
+        let settings = Self::of_module("copilot", without, window, cx);
         settings.update(cx, |settings, _| {
             settings.speaks = true;
             settings.category = "defaults".to_owned();
