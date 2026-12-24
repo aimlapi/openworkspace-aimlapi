@@ -69,8 +69,11 @@ use home::Home;
 use menus::Popped;
 use ows_api::chat;
 use ows_ui::{
-    Calls, Entry, Loaded, Named, Page, Paints, Route, Words, Workspace, open, page,
+    Calls, Entry, Loaded, Named, Page, Paints, Route, Words, Workspace,
+    apart::open_apart,
+    open, page,
     parts::{column, empty, failed, heading, icon_button, main_head, quiet, row, waiting},
+    workspace::Opened,
 };
 use panel::{Panel, Tool};
 use place::{Place, RoomPlace};
@@ -97,6 +100,7 @@ pub fn entry() -> Entry {
 }
 
 pub struct Chat {
+    apart: bool,
     book: Entity<Book>,
     place: Place,
     home: Entity<Home>,
@@ -111,6 +115,8 @@ pub struct Chat {
     /// What else is open beside the conversation.
     tool: Option<Tool>,
     panel: Option<Entity<Panel>>,
+    /// The panel takes the conversation's place, too.
+    wide: bool,
     menu: Option<Popped>,
     /// What is dragged is a section, and no conversation.
     moves_section: bool,
@@ -134,11 +140,15 @@ pub struct Chat {
 
 impl Chat {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::make(false, window, cx)
+    }
+    /// `apart` is one conversation in a window of its own, without the lists around it.
+    fn make(apart: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         format::keys(cx);
         let book = Book::shared(cx);
         let split = Workspace::of(cx).store.choice(settings::SPLIT);
-        let split = split.unwrap_or(false);
-        let home = cx.new(|cx| Home::new(book.clone(), cx));
+        let split = !apart && split.unwrap_or(false);
+        let home = cx.new(|cx| Home::new(book.clone(), !apart, cx));
         let follows = cx.observe(&book, |_, _, cx| cx.notify());
         let counts = cx.new(Counts::new);
         let branches = cx.new(Branches::new);
@@ -148,6 +158,7 @@ impl Chat {
             this.room_menu(&asked.room, asked.at, window, cx);
         });
         let mut this = Self {
+            apart,
             book,
             place: Place::Home,
             home,
@@ -158,6 +169,7 @@ impl Chat {
             thread: None,
             tool: None,
             panel: None,
+            wide: false,
             menu: None,
             moves_section: false,
             calling: false,
@@ -172,6 +184,17 @@ impl Chat {
         };
         this.set_split(split, cx);
         this
+    }
+
+    /// Opens a conversation in a window of its own. The client goes on with the others.
+    fn pop_out(&mut self, room: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let page = |window: &mut Window, cx: &mut App| -> Box<dyn Opened> {
+            Box::new(cx.new(|cx| Self::make(true, window, cx)))
+        };
+        open_apart(RoomPlace::of(room).route(), page, window, cx);
+        if matches!(&self.place, Place::Room(now) if now.room == room) {
+            open(Place::Home.route(), window, cx);
+        }
     }
 
     fn set_split(&mut self, split: bool, cx: &mut Context<Self>) {
@@ -288,6 +311,7 @@ impl Chat {
     fn use_tool(&mut self, tool: Option<Tool>, window: &mut Window, cx: &mut Context<Self>) {
         self.tool = tool;
         self.panel = None;
+        self.wide &= tool.is_some();
         if let (Some(tool), Some(room)) = (tool, self.shown_room(cx)) {
             let book = self.book.clone();
             let panel = cx.new(|cx| Panel::new(book, room, tool, window, cx));
@@ -327,12 +351,13 @@ impl Chat {
 
     /// How the width of the window is shared now.
     fn shares(&self, window: &Window, cx: &App) -> Shares {
-        let free = window.viewport_size().width - APPS - LISTS;
+        let lists = if self.apart { px(0.) } else { APPS + LISTS };
+        let free = window.viewport_size().width - lists;
         let beside =
             matches!(self.place, Place::Room(_)) && (self.thread.is_some() || self.panel.is_some());
         let pane = (free * 0.43).clamp(px(320.), px(400.));
         let left = if beside { free - pane } else { free };
-        let home = left >= HOME + LEAST;
+        let home = !self.apart && left >= HOME + LEAST;
         let room = if self.split && home {
             left - HOME
         } else {
@@ -343,7 +368,8 @@ impl Chat {
         let agent = open.is_some_and(|open| open.read(cx).room.agent.is_some());
         Shares {
             pane,
-            covers: beside && left < LEAST,
+            covers: beside && (left < LEAST || (self.wide && self.thread.is_none())),
+            little: left < LEAST,
             home,
             narrow: room < px(if agent { 620. } else { 480. }),
         }
@@ -398,7 +424,22 @@ impl Chat {
             .on_click(cx.listener(|this, _, window, cx| this.use_tool(None, window, cx)))
             .named("close-panel");
         let title = heading(cx.text(panel.read(cx).tool.label())).flex_1();
-        let head = main_head(cx).h(px(60.)).child(title).child(close);
+        let wide = self.wide;
+        let grow = (!shares.little).then(|| {
+            let (icon, label) = if wide {
+                ("close_fullscreen", "chat.panel.restore")
+            } else {
+                ("open_in_full", "chat.panel.expand")
+            };
+            icon_button("grow-panel", icon, cx.text(label))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.wide = !this.wide;
+                    cx.notify();
+                }))
+                .named("grow-panel")
+        });
+        let head = main_head(cx).h(px(60.));
+        let head = head.child(title).children(grow).child(close);
         let body = body(panel.clone().into_any_element());
         Some(
             pane.child(head)
@@ -495,6 +536,7 @@ struct Shares {
     pane: Pixels,
     /// or the conversation's place, where there is no room for both.
     covers: bool,
+    little: bool,
     /// The list of Home has room beside a conversation.
     home: bool,
     /// The conversation has too little room for all of its buttons.
@@ -563,6 +605,9 @@ impl Page for Chat {
     fn waiting(&self, cx: &App) -> usize {
         self.book.read(cx).waiting()
     }
+    fn title(&self, cx: &App) -> Option<SharedString> {
+        self.shown_room(cx).map(|room| room.name(cx))
+    }
 }
 
 impl Render for Chat {
@@ -575,7 +620,7 @@ impl Render for Chat {
         row()
             .items_start()
             .size_full()
-            .child(self.side(cx))
+            .children((!self.apart).then(|| self.side(cx)))
             .children(main)
             .children(self.beside(&shares, cx))
             .children(self.menu.as_ref().map(Popped::draw))

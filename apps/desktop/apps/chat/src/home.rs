@@ -14,7 +14,7 @@ use gpui::{
 use gpui_component::{Selectable, Sizable, button::Button, switch::Switch};
 use ows_api::chat;
 use ows_ui::{
-    Calls, Loaded, Named, Paints, When, Words, Workspace, open,
+    Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
     parts::{
         chip, column, count, empty, failed, heading, icon_button, main_head, quiet, row, symbol,
         waiting,
@@ -53,7 +53,7 @@ pub struct Home {
     pub open: Option<(String, Option<String>)>,
     lines: Vec<Line>,
     list: ListState,
-    _follows: Subscription,
+    _follows: Option<Subscription>,
 }
 /// What tells whether threads have to be read again.
 type Moment = (i64, i64, i64);
@@ -66,8 +66,9 @@ fn moment(room: &Room) -> Moment {
 }
 
 impl Home {
-    pub fn new(book: Entity<Book>, cx: &mut Context<Self>) -> Self {
-        let follows = cx.observe(&book, |this, _, cx| this.follow(cx));
+    /// `shows` is whether the list is ever seen: a conversation in a window of its own has none beside it.
+    pub fn new(book: Entity<Book>, shows: bool, cx: &mut Context<Self>) -> Self {
+        let follows = shows.then(|| cx.observe(&book, |this, _, cx| this.follow(cx)));
         let mut this = Self {
             book,
             threads: HashMap::new(),
@@ -79,7 +80,9 @@ impl Home {
             list: ListState::new(0, ListAlignment::Top, px(400.)),
             _follows: follows,
         };
-        this.follow(cx);
+        if shows {
+            this.follow(cx);
+        }
         this
     }
 
@@ -261,6 +264,10 @@ impl Home {
             Some(root) => root.id.clone(),
             None => room.id.clone(),
         });
+        let ask = thread
+            .is_none()
+            .then(|| ask_unread(room, entry.at, cx))
+            .flatten();
         let (route, asked) = (place.route(), room.id.clone());
         let mark = |words: &str| {
             chip(
@@ -357,9 +364,10 @@ impl Home {
                     .children(words),
             )
             .child(
-                div()
+                row()
                     .invisible()
                     .group_hover("line", |more| more.visible())
+                    .children(ask)
                     .children(toggle),
             )
             .child(end)
@@ -377,6 +385,30 @@ impl Home {
 }
 
 /// Who said something, in front of what it was.
+/// Brings a question about what is new in a conversation to the assistant. The person sends it there.
+fn ask_unread(room: &Room, at: i64, cx: &App) -> Option<AnyElement> {
+    let closed = room.muted() || room.encrypted == Some(true) || room.kind() == "ephemeral";
+    if closed || !room.is_unread() || !Workspace::of(cx).has("copilot") {
+        return None;
+    }
+    let name = room.name(cx);
+    let given = [("name", (&*name).into())];
+    let question = cx.text_with("chat.askUnread.prompt", &given);
+    let route = Route::of(["copilot"])
+        .with("new", "1")
+        .with("prompt", question.to_string());
+    let ask = icon_button(
+        SharedString::from(format!("ask {at}")),
+        "wand_stars",
+        cx.text_with("chat.askUnread", &given),
+    );
+    let ask = ask.small().on_click(move |_, window, cx| {
+        cx.stop_propagation();
+        open(route.clone(), window, cx);
+    });
+    Some(ask.named(format!("ask {name}")).into_any_element())
+}
+
 fn said_by(sender: &chat::message_get::Sender, words: SharedString, cx: &App) -> SharedString {
     let me = &Workspace::of(cx).me.user.id;
     let name = if sender.kind == "person" && sender.id == *me {

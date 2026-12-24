@@ -148,15 +148,6 @@ impl Chat {
         let Some(room) = book.room(id).cloned() else {
             return;
         };
-        let to = |change: chat::PreferenceUpdateInput| {
-            let id = room.id.clone();
-            move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-                let mut change = change.clone();
-                change.conversation = Some(id.clone());
-                this.book
-                    .update(cx, |book, cx| book.prefer(change, window, cx));
-            }
-        };
         let own = room.id.clone();
         let mut first = vec![];
         if room.is_unread() || room.mentions > 0 {
@@ -184,19 +175,14 @@ impl Chat {
                 },
             ));
         }
-        if room.kind() != "self" {
-            let pinned = room.pinned_at.is_some();
-            let (icon, label) = if pinned {
-                ("keep_off", "chat.unpinConversation")
-            } else {
-                ("keep", "chat.pin")
-            };
-            let change = chat::PreferenceUpdateInput {
-                pinned: Some(!pinned),
-                ..Default::default()
-            };
-            first.push(item("pin", icon, cx.text(label), to(change)));
-        }
+        first.extend(Self::pin_item(&room, cx));
+        let own = room.id.clone();
+        first.push(item(
+            "pop-out",
+            "pip",
+            cx.text("chat.popup.open"),
+            move |this, window, cx| this.pop_out(&own, window, cx),
+        ));
         let news = self.news_items(&room, at, cx);
         let (id, label) = (room.id.clone(), cx.text("chat.sections.moveTo"));
         let place = vec![item(
@@ -211,6 +197,28 @@ impl Chat {
             vec![]
         };
         self.pop(at, vec![first, news, place, direct], window, cx);
+    }
+
+    /// Pins a conversation to the top of its list, or lets it go again.
+    pub fn pin_item(room: &Room, cx: &App) -> Option<Item> {
+        let pinned = room.pinned_at.is_some();
+        let (icon, label) = if pinned {
+            ("keep_off", "chat.unpinConversation")
+        } else {
+            ("keep", "chat.pin")
+        };
+        let change = chat::PreferenceUpdateInput {
+            conversation: Some(room.id.clone()),
+            pinned: Some(!pinned),
+            ..Default::default()
+        };
+        (room.kind() != "self").then(|| {
+            item("pin", icon, cx.text(label), move |this, window, cx| {
+                let change = change.clone();
+                this.book
+                    .update(cx, |book, cx| book.prefer(change, window, cx));
+            })
+        })
     }
 
     /// What there is to say about the notifications of a conversation.

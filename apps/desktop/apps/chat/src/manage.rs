@@ -298,6 +298,43 @@ impl Chat {
         );
     }
 
+    /// What a group has to settle: whether its members bring their secretaries.
+    pub fn group_settings(&mut self, room: &Room, window: &mut Window, cx: &mut Context<Self>) {
+        let own = room.settings.as_ref();
+        let allowed = own.is_some_and(|own| own.personal_secretaries == Some(true));
+        let (view, id) = (cx.entity(), room.id.clone());
+        Form::new()
+            .switch(
+                "secretaries",
+                cx.text("chat.secretary.allow"),
+                allowed,
+                Some(cx.text("chat.secretary.policy")),
+                None,
+            )
+            .open(
+                cx.text("chat.secretary.groupSettings"),
+                cx.text("chat.save"),
+                move |form, window, cx| {
+                    let settings = chat::conversation_update::Settings {
+                        personal_secretaries: Some(form.is("secretaries")),
+                        ..Default::default()
+                    };
+                    let input = chat::ConversationUpdateInput {
+                        conversation: id.clone(),
+                        settings: Some(settings),
+                        ..Default::default()
+                    };
+                    let (view, room) = (view.clone(), id.clone());
+                    let then = move |_, _: &mut Window, cx: &mut App| {
+                        view.update(cx, |this, cx| this.changed(&room, cx));
+                    };
+                    form.send::<ChangeRoom>(input, window, cx, then);
+                },
+                window,
+                cx,
+            );
+    }
+
     pub fn turn_history(&mut self, room: &Room, window: &mut Window, cx: &mut Context<Self>) {
         type Turn = As<chat::ConversationHistorySet, Room>;
         let input = chat::ConversationHistorySetInput {

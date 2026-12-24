@@ -5,6 +5,7 @@
 mod act;
 mod agents;
 mod answered;
+mod apart;
 mod asked;
 mod bare;
 mod cards;
@@ -13,6 +14,7 @@ mod emoji;
 mod feeds;
 mod forwarding;
 mod given;
+mod groups;
 mod guests;
 mod invited;
 mod kept;
@@ -107,6 +109,11 @@ impl Sample {
     fn message(&self, id: &str) -> Value {
         let input = json!({ "conversation": self.room, "message": id });
         ask(&self.me, "chat.message.get", input)
+    }
+    /// The conversation, as the server has it now.
+    fn now(&self) -> Value {
+        let input = json!({ "conversation": self.room });
+        ask(&self.me, "chat.conversation.get", input)
     }
     fn replies(&self, thread: &str) -> Vec<Value> {
         let input = json!({ "conversation": self.room, "thread": thread });

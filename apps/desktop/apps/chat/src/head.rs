@@ -210,6 +210,7 @@ impl Chat {
         let tools = tools.into_iter().filter(|(_, there)| *there);
         let tools: Vec<_> = tools.map(|(tool, _)| tool).collect();
         let label = cx.text("chat.searchConversation");
+        let popup = (!self.apart).then(|| (room.id.clone(), cx.text("chat.popup.open")));
         if narrow {
             let all = icon_button("room-tools", "more_vert", cx.text("chat.menu.tools"))
                 .selected(self.tool.is_some())
@@ -226,7 +227,13 @@ impl Chat {
                         })
                     });
                     let tools = tools.collect();
-                    this.pop(event.position(), vec![vec![search], tools], window, cx);
+                    let popup = popup.clone().map(|(id, label)| {
+                        item("pop-out", "pip", label, move |this, window, cx| {
+                            this.pop_out(&id, window, cx);
+                        })
+                    });
+                    let more = [search].into_iter().chain(popup).collect();
+                    this.pop(event.position(), vec![more, tools], window, cx);
                 }));
             return vec![all.named("room-tools").into_any_element()];
         }
@@ -244,7 +251,14 @@ impl Chat {
                 .named(tool.name())
                 .into_any_element()
         });
-        [search].into_iter().chain(tools).collect()
+        let popup = popup.map(|(id, label)| {
+            icon_button("pop-out", "pip", label)
+                .on_click(cx.listener(move |this, _, window, cx| this.pop_out(&id, window, cx)))
+                .named("pop-out")
+                .into_any_element()
+        });
+        let tools: Vec<_> = tools.collect();
+        [search].into_iter().chain(tools).chain(popup).collect()
     }
 
     /// What can be done with the conversation that is open.
@@ -269,7 +283,7 @@ impl Chat {
             .api
             .address()
             .at(&format!("/{}", RoomPlace::of(id).route()));
-        let keep = vec![
+        let mut keep = vec![
             item("star", "star", label, move |this, window, cx| {
                 let change = change.clone();
                 this.book
@@ -285,6 +299,7 @@ impl Chat {
                 },
             ),
         ];
+        keep.splice(1..1, Self::pin_item(&room, cx));
         let mut manage = vec![];
         let to = |does: fn(&mut Self, &Room, &mut Window, &mut Context<Self>)| {
             let room = room.clone();
@@ -347,6 +362,11 @@ impl Chat {
             }
         }
         if room.kind() == "group" && room.allows("manageRoles") {
+            if room.encrypted != Some(true) {
+                let label = cx.text("chat.secretary.groupSettings");
+                let settings = to(Self::group_settings);
+                manage.push(item("group-settings", "settings", label, settings));
+            }
             let label = cx.text("chat.makeSpace");
             manage.push(item(
                 "make-space",

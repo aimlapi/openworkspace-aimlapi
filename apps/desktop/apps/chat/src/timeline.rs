@@ -573,6 +573,8 @@ impl Render for Timeline {
                 .right(px(24.))
                 .bottom(px(12.))
                 .rounded(px(8.))
+                .border_1()
+                .border_color(paint.outline_variant)
                 .bg(paint.surface)
                 .shadow_sm()
                 .child(latest.named("latest"))
