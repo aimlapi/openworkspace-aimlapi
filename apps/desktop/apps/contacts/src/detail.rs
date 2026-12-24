@@ -24,8 +24,8 @@ use ows_api::contacts::{
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, enter, open,
     parts::{
-        avatar, card, chip, column, confirm, empty, failed, glyph, icon_button, main_head, quiet,
-        row, small_button, toast, toast_problem, waiting,
+        HEAD, avatar, card, chip, column, confirm, empty, failed, glyph, icon_button, main_head,
+        quiet, row, small_button, toast, toast_problem, waiting,
     },
     people::person,
 };
@@ -229,6 +229,8 @@ impl Contacts {
             }
             _ => (None, waiting(cx).into_any_element()),
         };
+        // In the lists of people it ends at the line under the names of the columns beside it.
+        let height = if self.place.is_book() { 36. } else { HEAD };
         column()
             .relative()
             .w(px(380.))
@@ -239,6 +241,7 @@ impl Contacts {
             .border_color(paint.outline_variant)
             .child(
                 main_head(cx)
+                    .h(px(height))
                     .justify_end()
                     .gap(px(2.))
                     .children(tools)
@@ -273,6 +276,8 @@ impl Contacts {
             .gap(px(2.))
             .child(
                 icon_button("star", icon, cx.text(label))
+                    // The same color says the same in the list.
+                    .when(starred, |star| star.text_color(cx.paint().primary))
                     .on_click(cx.listener(move |this, _, window, cx| this.star(&stars, window, cx)))
                     .named(name),
             )
@@ -349,6 +354,7 @@ impl Contacts {
         let (chat, meet) = (has("chat"), has("meet"));
         let paint = cx.paint();
         let (ground, ink) = (paint.secondary_container, paint.on_secondary_container);
+        let quiet = paint.on_surface_variant;
         let way = |name: &'static str, icon: &str, text: &str, on: bool, cx: &App| {
             let label = cx.text(text);
             let hint = if on { text } else { "contacts.unavailable" };
@@ -372,10 +378,11 @@ impl Contacts {
                 .items_center()
                 .gap(px(4.))
                 .w(px(64.))
-                .when(!on, |way| way.opacity(0.45))
-                .child(button)
+                // The word can still be read where the way is closed.
+                .child(div().when(!on, |way| way.opacity(0.45)).child(button))
                 .child(
                     div()
+                        .when(!on, |word| word.text_color(quiet))
                         .text_size(px(12.))
                         .line_height(px(18.))
                         .whitespace_nowrap()

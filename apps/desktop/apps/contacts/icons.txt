@@ -1,7 +1,6 @@
 # Material Symbols this app draws and the shared list has not.
 merge
 print
-public
 upload_file
 visibility_off
 work

@@ -4,7 +4,7 @@
 use crate::known::Contact;
 use crate::{
     Contacts, facts,
-    lines::{FACE, cell, face_or_box, inset, line, names, share},
+    lines::{FACE, cell, face_or_box, line, names, ringed, share},
 };
 use gpui::{
     AnyElement, App, ClipboardItem, Context, Div, FontWeight, IntoElement, Window, div, prelude::*,
@@ -335,6 +335,7 @@ impl Contacts {
         };
         let size = if self.looks.compact { 24. } else { FACE };
         let face = avatar(name.clone(), contact.photo.clone(), size);
+        let face = ringed(face, open_now, cx);
         let wide = columns == 4;
         let line = line(&contact.id, name, chosen || open_now, height, cx)
             .child(
@@ -373,7 +374,7 @@ impl Contacts {
         ows_ui::parts::column()
             .w_full()
             .children(letter)
-            .child(inset(line))
+            .child(line)
             .into_any_element()
     }
 

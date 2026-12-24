@@ -4,7 +4,7 @@
 use crate::known::{Contact, Pair};
 use crate::{
     Contacts, Place, facts,
-    lines::{FACE, cell, face_or_box, inset, lead, line, names, share},
+    lines::{FACE, cell, face_or_box, lead, line, names, ringed, share},
 };
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, SharedString, Stateful, Window, div,
@@ -62,7 +62,12 @@ fn person_line(
 ) -> Stateful<Div> {
     let quiet = cx.paint().on_surface_variant;
     line(id, name, open, 44., cx)
-        .child(div().flex_none().size(px(FACE)).child(face))
+        .child(
+            div()
+                .flex_none()
+                .size(px(FACE))
+                .child(ringed(face, open, cx)),
+        )
         .child(cell(share::NAME, name.to_owned()))
         .children(
             cells
@@ -407,7 +412,7 @@ impl Contacts {
         let line = person_line(&one.id, &one.name, face, cells, self.shows(&id), cx)
             .on_click(cx.listener(move |this, _, _, cx| this.open_card(&id, cx)))
             .named(format!("member {}", one.name));
-        Some(inset(line).into_any_element())
+        Some(line.into_any_element())
     }
 
     pub(crate) fn draw_external(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -455,7 +460,7 @@ impl Contacts {
                 .ready()
                 .is_some_and(|(_, next)| next.is_some());
             let list = if rows.is_empty() {
-                empty("public", cx.text("contacts.noExternal"), None, cx)
+                empty("language", cx.text("contacts.noExternal"), None, cx)
                     .named("empty")
                     .into_any_element()
             } else {
@@ -790,7 +795,7 @@ fn under(head: Div, rows: Vec<impl IntoElement>) -> AnyElement {
         .into_any_element()
 }
 fn scrolled(rows: Vec<impl IntoElement>) -> AnyElement {
-    let rows = rows.into_iter().map(inset);
+    let rows = rows.into_iter();
     let rows = column()
         .size_full()
         .overflow_y_scrollbar()

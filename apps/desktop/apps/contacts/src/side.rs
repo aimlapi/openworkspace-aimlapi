@@ -50,7 +50,13 @@ impl Contacts {
                 Place::Directory,
                 cx,
             ),
-            entry("external", "public", "contacts.shared", Place::External, cx),
+            entry(
+                "external",
+                "language",
+                "contacts.shared",
+                Place::External,
+                cx,
+            ),
             entry("fix", "merge", "contacts.fix", Place::Fix, cx).children(count(pairs, cx)),
             entry("trash", "delete", "contacts.trash", Place::Trash, cx),
         ];
@@ -110,9 +116,11 @@ impl Contacts {
                         .child(
                             row()
                                 .justify_between()
-                                .pr(px(8.))
+                                .items_end()
+                                // In one column with the button over the list, and on the line of these words.
+                                .pr(px(10.))
                                 .child(side_section(cx.text("contacts.labels")))
-                                .child(new_label),
+                                .child(div().mb(px(-1.)).child(new_label)),
                         )
                         .children(labels)
                         .child(side_section(cx.text("contacts.tools")))

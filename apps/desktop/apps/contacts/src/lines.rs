@@ -11,11 +11,12 @@ use ows_ui::{
 
 /// How much of a line's width each kind of column takes.
 pub mod share {
-    pub const NAME: f32 = 1.1;
-    pub const EMAIL: f32 = 1.4;
+    pub const NAME: f32 = 1.;
+    // An address is the longest of them, and says little when it is cut.
+    pub const EMAIL: f32 = 2.1;
     pub const PHONE: f32 = 0.9;
     pub const WORK: f32 = 1.4;
-    pub const LABELS: f32 = 0.8;
+    pub const LABELS: f32 = 0.7;
 }
 /// How wide a line's face is, and the place over it.
 pub const FACE: f32 = 32.;
@@ -50,8 +51,7 @@ pub fn cell(share: f32, text: impl Into<SharedString>) -> Div {
         .child(cut(text))
 }
 
-/// A line that opens somebody. It stands in from the edges: its ground is a rounded field, and what is in it begins
-/// where the title over the list does.
+/// A line that opens somebody, with a hairline to the next: what belongs together stands far apart in it.
 pub fn line(id: &str, name: &str, on: bool, height: f32, cx: &App) -> Stateful<Div> {
     let paint = cx.paint();
     row()
@@ -62,9 +62,10 @@ pub fn line(id: &str, name: &str, on: bool, height: f32, cx: &App) -> Stateful<D
         .relative()
         .w_full()
         .h(px(height))
-        .px(px(8.))
+        .px(px(16.))
         .gap(px(12.))
-        .rounded(px(6.))
+        .border_b_1()
+        .border_color(paint.divider_soft)
         .cursor_pointer()
         .map(|line| {
             if on {
@@ -74,9 +75,14 @@ pub fn line(id: &str, name: &str, on: bool, height: f32, cx: &App) -> Stateful<D
             }
         })
 }
-/// Puts a line in from the edges of its list.
-pub fn inset(line: impl IntoElement) -> Div {
-    div().flex_none().w_full().px(px(8.)).child(line)
+/// A face in a line. The ground of one that is chosen or open is as pale as some faces are: a ring keeps them apart.
+pub fn ringed(face: impl IntoElement, on: bool, cx: &App) -> Div {
+    let ring = div()
+        .absolute()
+        .inset(px(-2.))
+        .rounded_full()
+        .bg(cx.paint().surface);
+    div().relative().children(on.then_some(ring)).child(face)
 }
 
 /// A face that gives its place to a box under the pointer, and as long as the box is ticked.
