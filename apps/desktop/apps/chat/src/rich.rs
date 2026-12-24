@@ -26,17 +26,23 @@ use ows_ui::{
 };
 use std::{cell::Cell, ops::Range, rc::Rc};
 
-/// The author chose these: they are the same in every look, as the packs' `rich-text` colors are. Black is the
-/// look's own text color, which can be read in the dark too.
+/// The author chose one of these: what is sent names the packs' `rich-text` colors. They are drawn in a tone of the same
+/// hue that can be read on the look's own ground, and black is its text color.
 pub fn shade(color: Color, cx: &App) -> Hsla {
-    match color {
-        Color::Black => cx.paint().on_surface,
-        Color::Red => hsla(0xf443_36ff),
-        Color::Blue => hsla(0x2196_f3ff),
-        Color::Green => hsla(0x4caf_50ff),
-        Color::Yellow => hsla(0xffc1_07ff),
-        Color::Grey => hsla(0x9e9e_9eff),
-    }
+    let paint = cx.paint();
+    let tone = tone(color, paint.surface.l < 0.5);
+    tone.map_or(paint.on_surface, hsla)
+}
+fn tone(color: Color, dark: bool) -> Option<u32> {
+    let (light, on_dark) = match color {
+        Color::Black => return None,
+        Color::Red => (0xc628_28ff, 0xff6b_60ff),
+        Color::Blue => (0x1565_c0ff, 0x4dab_f5ff),
+        Color::Green => (0x2e75_32ff, 0x66bb_6aff),
+        Color::Yellow => (0x8a5a_00ff, 0xffc1_07ff),
+        Color::Grey => (0x6161_61ff, 0xa8a8_a8ff),
+    };
+    Some(if dark { on_dark } else { light })
 }
 
 /// Where a part of a text leads.
@@ -219,8 +225,13 @@ pub fn blocks(id: &str, blocks: &[Block], people: &[Person], window: &Window, cx
     };
     let mut before = None;
     whole.children(blocks.iter().enumerate().map(|(at, block)| {
-        let follows = matches!(before.replace(block), Some(Block::Paragraph(_)));
-        match block {
+        let last = before.replace(block);
+        let follows = matches!(last, Some(Block::Paragraph(_)));
+        // What stands on a ground or behind a bar of its own keeps the same distance above and below.
+        let set_off = |block: &Block| matches!(block, Block::Quote(_) | Block::Code(_));
+        let both = matches!((last, block), (Some(Block::Quote(_)), Block::Quote(_)));
+        let apart = last.is_some_and(|last| !both && (set_off(last) || set_off(block)));
+        let drawn = match block {
             Block::Paragraph(nodes) => div()
                 .min_w_0()
                 .when(follows, |words| words.mt(px(4.)))
@@ -250,7 +261,7 @@ pub fn blocks(id: &str, blocks: &[Block], people: &[Person], window: &Window, cx
                     .whitespace_nowrap()
                     .text_size(px(13.))
                     .child(div().flex().child(div().flex_none().child(words)));
-                div().flex().mt(px(4.)).min_w_0().child(scrolled)
+                div().flex().min_w_0().child(scrolled)
             }
             Block::List { ordered, items } => {
                 let items = items.iter().enumerate().map(|(number, nodes)| {
@@ -275,7 +286,8 @@ pub fn blocks(id: &str, blocks: &[Block], people: &[Person], window: &Window, cx
                 });
                 column().mt(px(4.)).children(items.collect::<Vec<_>>())
             }
-        }
+        };
+        drawn.when(apart, |block| block.mt(px(8.)))
     }))
 }
 
@@ -573,4 +585,50 @@ fn lines(
         corner(end.x, end.y + line),
     ));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Color, tone};
+    use ows_ui::look::hsla;
+
+    /// What WCAG calls the contrast of two colors.
+    fn contrast(one: u32, other: u32) -> f32 {
+        let light = |color: u32| {
+            let color = hsla(color).to_rgb();
+            let part = |part: f32| {
+                if part <= 0.04045 {
+                    part / 12.92
+                } else {
+                    ((part + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * part(color.r) + 0.7152 * part(color.g) + 0.0722 * part(color.b)
+        };
+        let (one, other) = (light(one), light(other));
+        (one.max(other) + 0.05) / (one.min(other) + 0.05)
+    }
+
+    #[test]
+    fn colored_words_can_be_read_on_every_ground() {
+        // The content's ground, and the darkest or lightest band under the mouse.
+        let grounds = [
+            (false, [0xffff_ffff, 0xf0f0_f0ff]),
+            (true, [0x1a1d_21ff, 0x2b2d_31ff]),
+        ];
+        for color in [
+            Color::Red,
+            Color::Blue,
+            Color::Green,
+            Color::Yellow,
+            Color::Grey,
+        ] {
+            for (dark, grounds) in grounds {
+                for ground in grounds {
+                    let seen = contrast(tone(color, dark).unwrap(), ground);
+                    assert!(seen >= 4.5, "{color:?} on {ground:08x} has {seen:.2}");
+                }
+            }
+        }
+    }
 }
