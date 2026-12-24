@@ -5,6 +5,7 @@ mod asks;
 mod beside;
 mod calls;
 mod decides;
+mod dictates;
 mod own;
 mod own_model;
 mod parts;

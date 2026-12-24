@@ -31,7 +31,6 @@
   "copilot.own.deleteGem": "删除“{name}”？",
   "copilot.own.deleteGem.lead": "之后无法再向它提问，它所引用的文件不受影响。",
   "copilot.own.deleteNotebook.lead": "其中的笔记和回答会一并删除，所引用的文件不受影响。",
-  "copilot.own.dictationLead": "向 Copilot 口述时使用的语言和结束行为。口述在浏览器中进行。",
   "copilot.own.draftReply": "起草回复",
   "copilot.own.earlier": "{count} 条更早的消息",
   "copilot.own.editNote": "编辑笔记",

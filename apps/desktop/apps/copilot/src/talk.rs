@@ -363,6 +363,7 @@ impl Talk {
             source_selection: (!sources.is_empty()).then_some(sources),
             attachments: (!files.is_empty()).then_some(files),
             context,
+            input: message.input.clone(),
             ..Default::default()
         };
         match message.action {
@@ -466,7 +467,7 @@ impl Talk {
         let input = RunSteerInput {
             id: run,
             text: text.clone(),
-            input: None,
+            input: message.input,
         };
         cx.work_in(
             window,

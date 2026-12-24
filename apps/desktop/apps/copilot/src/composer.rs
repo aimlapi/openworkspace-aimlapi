@@ -3,6 +3,7 @@
 
 use crate::{
     attach::{Attached, File},
+    dictate::Dictates,
     mode::Mode,
     on_screen::OnScreen,
     sources::{self, Kept, Source},
@@ -25,9 +26,8 @@ use ows_api::{
 use ows_client::CallError;
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, Words, Workspace,
-    parts::{column, icon_button, menu_item, quiet, row, symbol, toast},
+    parts::{column, icon_button, menu_item, quiet, row, symbol},
     voice::{Clip, Recorded, Recorder},
-    workspace::open_in_browser,
 };
 use std::{
     sync::{Arc, Mutex},
@@ -57,6 +57,8 @@ pub struct Message {
     /// What it is about, of what the person had open.
     pub about: Option<OnScreen>,
     pub action: Option<Action>,
+    /// How it was put, where it was not written.
+    pub input: Option<String>,
     /// The conversation it goes to, once there is one.
     pub session: Option<String>,
 }
@@ -96,6 +98,8 @@ pub struct Composer {
     recorder: Option<Entity<Recorder>>,
     /// Who turns it into words, and in which language.
     voice: Option<VoiceGetOutput>,
+    /// Puts what the person says into the field, everywhere else.
+    pub dictates: Option<Dictates>,
     /// Whether questions are words alone.
     pub plain: bool,
     /// What the questions are about, of what the person had open. It stays for the conversation.
@@ -141,6 +145,10 @@ impl Composer {
         });
         let typed = cx.subscribe(&field, |this, _, event, cx| {
             if matches!(event, InputEvent::Change) {
+                let text = this.text(cx);
+                if let Some(dictates) = &mut this.dictates {
+                    dictates.edited(&text);
+                }
                 this.offer(cx);
             }
         });
@@ -154,6 +162,7 @@ impl Composer {
             closed: None,
             recorder: None,
             voice: None,
+            dictates: None,
             plain: mode.is_plain(),
             about: None,
             kept: None,
@@ -168,6 +177,8 @@ impl Composer {
         };
         if *mode == Mode::Private {
             this.take_voice(cx);
+        } else if !this.plain {
+            this.dictates = Some(Dictates::new(&this.field, window, cx));
         }
         let kinds = &[
             "copilot.skill.",
@@ -308,6 +319,7 @@ impl Composer {
         self.about = None;
         self.kept = None;
         self.left = None;
+        self.settle();
         self.write("", window, cx);
     }
 
@@ -362,21 +374,31 @@ impl Composer {
         let about = self.about.clone().filter(|_| sources.is_empty());
         let place = self.place.lock().unwrap();
         let begun = place.as_ref().map(|place| place.conversation.clone());
+        let spoken = self.dictates.as_ref().is_some_and(|it| it.spoken);
         Some(Message {
             sources,
             about,
             session: self.session.clone().or(begun),
             prompt,
             files,
+            input: spoken.then(|| "voice".to_owned()),
             ..Default::default()
         })
     }
 
-    fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Nothing that was said waits any more.
+    fn settle(&mut self) {
+        if let Some(dictates) = &mut self.dictates {
+            dictates.settle();
+        }
+    }
+
+    pub fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.closed.is_some() {
             return;
         }
         if let Some(message) = self.message(cx) {
+            self.settle();
             self.files.clear();
             self.sources.clear();
             self.write("", window, cx);
@@ -630,16 +652,17 @@ impl Composer {
         if let Some(recorder) = recorder.as_ref().filter(|it| it.read(cx).is_busy()) {
             return recorder.clone().into_any_element();
         }
-        let ready = self.message(cx).is_some() && self.closed.is_none();
-        let voice = icon_button("voice", "mic", cx.text("copilot.voiceInBrowser"));
-        let dictate = voice.on_click(cx.listener(|_, _, window, cx| {
-            toast(cx.text("copilot.voiceOpened"), window, cx);
-            open_in_browser(&Route::of(["copilot"]), cx);
-        }));
-        let voice = match recorder {
-            Some(recorder) => recorder.into_any_element(),
-            None => dictate.named("voice").into_any_element(),
+        let voice = match (recorder, &self.dictates) {
+            (Some(recorder), _) => Some(recorder.into_any_element()),
+            (None, Some(dictates)) => Some(self.microphone(dictates, cx)),
+            (None, None) => None,
         };
+        if let Some(dictates) = &self.dictates
+            && dictates.is_busy(cx)
+        {
+            return row().children(voice).into_any_element();
+        }
+        let ready = self.message(cx).is_some() && self.closed.is_none();
         let send = if self.busy && !ready {
             Button::new("stop")
                 .primary()
@@ -662,7 +685,7 @@ impl Composer {
                 row()
                     .gap(px(2.))
                     .children((!self.plain).then(|| self.plus(cx)))
-                    .children((!self.plain).then_some(voice)),
+                    .children(voice),
             )
             .child(div().relative().child(send))
             .into_any_element()
@@ -711,6 +734,7 @@ impl Render for Composer {
             .children(self.scope(cx))
             .children(self.screen(cx))
             .child(div().relative().w_full().child(field).named("field"))
+            .children(self.tidied(cx))
             .child(self.buttons(cx))
             .children(self.offered(cx))
             .named("composer");

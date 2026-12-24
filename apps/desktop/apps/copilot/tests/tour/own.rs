@@ -162,12 +162,6 @@ fn works(look: &str, language: Language) {
     tour.pass(SOON);
     tour.click("read-aloud");
     until("the setting is back", || aloud() == before);
-    tour.click("speak");
-    assert!(
-        tour.opened()
-            .iter()
-            .any(|address| address.contains("copilot"))
-    );
 
     tour.click("part apps");
     tour.pass(SOON);

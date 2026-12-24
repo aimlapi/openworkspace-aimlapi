@@ -100,12 +100,18 @@ fn dictation(
         .on_click(cx.listener(move |board, _, window, cx| {
             change(board, &before, (may.ending, may.silence), window, cx);
         }));
-    let speak = press("speak", "copilot.own.speak", cx)
-        .on_click(|_, _, cx| open_in_browser(&Route::of(["copilot"]), cx));
+    // Without a speech model of the workspace there is the one of the browser.
+    let native = voice.state == "ready" && voice.engine.as_deref() == Some("server");
+    let speak = (!native).then(|| {
+        press("speak", "copilot.own.speak", cx)
+            .on_click(|_, _, cx| open_in_browser(&Route::of(["copilot"]), cx))
+            .into_any_element()
+    });
+    let presses = speak.into_iter().chain([change.into_any_element()]);
     block(
         cx.text("copilot.settings.voice.dictationTitle"),
-        Some(cx.text("copilot.own.dictationLead")),
-        vec![speak.into_any_element(), change.into_any_element()],
+        Some(cx.text("copilot.settings.voice.dictationIntro")),
+        presses.collect(),
         cx,
     )
     .children(missing)

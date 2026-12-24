@@ -15,6 +15,7 @@ mod change_details;
 mod composer;
 mod connected;
 mod decks;
+mod dictate;
 mod drawn;
 mod drive;
 mod frame;

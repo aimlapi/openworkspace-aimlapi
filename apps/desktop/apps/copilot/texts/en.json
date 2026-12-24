@@ -31,7 +31,6 @@
   "copilot.own.deleteGem": "Delete “{name}”?",
   "copilot.own.deleteGem.lead": "Nobody can ask it anymore. The files it reads stay where they are.",
   "copilot.own.deleteNotebook.lead": "Its notes and answers are deleted with it. The files it reads stay where they are.",
-  "copilot.own.dictationLead": "The language and behavior used when you dictate into Copilot. Dictation itself opens in your browser.",
   "copilot.own.draftReply": "Draft a reply",
   "copilot.own.earlier": "{count, plural, one {# earlier message} other {# earlier messages}}",
   "copilot.own.editNote": "Edit note",
