@@ -5,8 +5,8 @@ use crate::{
     files,
     look::Paints,
     parts::{
-        Named, Parts, column, empty, failed, icon_button, menu_item, quiet, row, symbol,
-        waiting_rows,
+        Named, Parts, column, empty, failed, glyph, icon_button, input, menu_item, quiet, row,
+        small_button, symbol, waiting_rows,
     },
     pick::choice_button,
     workspace::{Calls, Loaded, Words},
@@ -17,10 +17,8 @@ use gpui::{
     UniformListScrollHandle, Window, canvas, div, prelude::*, px, uniform_list,
 };
 use gpui_component::{
-    Sizable,
-    button::Button,
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     menu::DropdownMenu,
 };
 use ows_client::{Api, api::Answer};
@@ -536,7 +534,7 @@ impl<R: Send + Clone + 'static> Records<R> {
                     .relative()
                     .w(px(280.))
                     .child(
-                        Input::new(search)
+                        input(search)
                             .cleanable(true)
                             .prefix(symbol("search").size(px(16.))),
                     )
@@ -599,9 +597,8 @@ impl<R: Send + Clone + 'static> Records<R> {
                 let run = act.run.clone();
                 let none = able.is_empty();
                 gpui_component::Disableable::disabled(
-                    Button::new(act.id)
-                        .small()
-                        .icon(symbol(act.icon))
+                    small_button(act.id)
+                        .icon(glyph(act.icon))
                         .label(cx.text(act.label)),
                     none,
                 )
@@ -769,16 +766,16 @@ impl<R: Send + Clone + 'static> Records<R> {
                 .w(px(28.))
                 .named(format!("menu {}", label.clone().unwrap_or_default()))
                 .child(
-                    icon_button(("menu", at), "more_vert", cx.text("ui.more"))
-                        .small()
-                        .dropdown_menu(move |menu, _, cx| {
+                    icon_button(("menu", at), "more_vert", cx.text("ui.more")).dropdown_menu(
+                        move |menu, _, cx| {
                             acts.iter().fold(menu, |menu, (id, icon, label, run)| {
                                 let (run, record) = (run.clone(), record.clone());
                                 menu.item(menu_item(*id, icon, cx.text(label)).on_click(
                                     move |_, window, cx| run(vec![record.clone()], window, cx),
                                 ))
                             })
-                        }),
+                        },
+                    ),
                 )
         });
         Some(

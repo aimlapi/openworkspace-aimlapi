@@ -12,13 +12,13 @@ use gpui::{
 };
 use gpui_component::{
     WindowExt,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open,
-    parts::{chip, column, empty, failed, quiet, row, toast_problem, waiting},
+    parts::{chip, column, empty, failed, input, quiet, row, toast_problem, waiting},
     people::person,
     pick::{People, Someone},
 };
@@ -539,7 +539,7 @@ impl Render for Recipients {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.input))
+                    .child(input(&self.input))
                     .named("find-chat"),
             )
             .child(div().h(px(320.)).overflow_y_scrollbar().child(body))

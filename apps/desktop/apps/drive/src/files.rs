@@ -14,7 +14,6 @@ use gpui::{
     Role, SharedString, Size, Stateful, Window, canvas, div, prelude::*, px, size,
 };
 use gpui_component::{
-    Sizable,
     menu::{ContextMenuExt, DropdownMenu},
     scroll::ScrollableElement,
     v_virtual_list,
@@ -385,7 +384,6 @@ impl Drive {
                     "more_vert",
                     cx.text("drive.moreActions"),
                 )
-                .small()
                 .dropdown_menu(move |menu, window, cx| {
                     view.update(cx, |this, cx| this.point_at(&id, cx));
                     menus::on_chosen(menu, &view, window, cx)

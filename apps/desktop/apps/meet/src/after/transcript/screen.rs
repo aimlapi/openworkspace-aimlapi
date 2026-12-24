@@ -9,16 +9,14 @@ use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Render, SharedString, Styled, Window,
     div, list, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-    input::Input,
-    menu::DropdownMenu,
-};
+use gpui_component::{Disableable, button::ButtonVariants, menu::DropdownMenu};
 use ows_api::transcription::transcript_get::Transcript;
 use ows_ui::{
     Loaded, Named, Route, When, Words, Workspace, open,
-    parts::{column, empty, failed, icon_button, menu_item, quiet, row, symbol, waiting_rows},
+    parts::{
+        button, column, empty, failed, icon_button, input, menu_item, quiet, row, symbol,
+        waiting_rows,
+    },
 };
 
 impl Speech {
@@ -197,7 +195,7 @@ impl Speech {
                             .relative()
                             .flex_1()
                             .min_w_0()
-                            .child(Input::new(&self.search).prefix(symbol("search").size(px(18.))))
+                            .child(input(&self.search).prefix(symbol("search").size(px(18.))))
                             .named("find"),
                     )
                     .children(clears),
@@ -260,7 +258,7 @@ impl Speech {
             cx,
         )
         .child(
-            Button::new("generate-transcript")
+            button("generate-transcript")
                 .primary()
                 .label(cx.text("meet.transcript.generate"))
                 .loading(self.busy)

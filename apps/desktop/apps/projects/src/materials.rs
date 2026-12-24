@@ -6,16 +6,16 @@ use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FontWeight, Image, ImageFormat, IntoElement,
     Render, SharedString, Subscription, Window, div, img, prelude::*, px,
 };
-use gpui_component::{
-    Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{WindowExt, button::ButtonVariants};
 use ows_api::{Value, projects::project_get::Binding};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     drive::{ask_files, kind_symbol},
     open,
-    parts::{Ask, card, column, confirm, empty, field, quiet, row, symbol, waiting},
+    parts::{
+        Ask, button, card, column, confirm, empty, field, glyph, quiet, row, small_button, symbol,
+        tiny_button, waiting,
+    },
     pick::choice_button,
     workspace::open_in_browser,
 };
@@ -105,9 +105,8 @@ impl Materials {
         let how = source.as_ref().map(|source| standing(binding, source));
         let now = Route::of(["file", id.as_str()]);
         let act = |label: &str, what: String, cx: &App| {
-            Button::new(SharedString::from(format!("{what} {}", binding.id)))
+            tiny_button(SharedString::from(format!("{what} {}", binding.id)))
                 .ghost()
-                .xsmall()
                 .label(cx.text(label))
         };
         let mut acts: Vec<AnyElement> = vec![];
@@ -127,7 +126,7 @@ impl Materials {
                 let at = Route::of(["projects", "p", &project]).with("material", &binding.id);
                 acts.push(
                     act("projects.compare", "compare".into(), cx)
-                        .icon(symbol("open_in_new").size(px(12.)))
+                        .icon(glyph("open_in_new").size(px(12.)))
                         .on_click(move |_, _, cx| open_in_browser(&at, cx))
                         .named(format!("compare {name}"))
                         .into_any_element(),
@@ -190,9 +189,8 @@ impl Materials {
     }
     /// Opens the version that was linked: in its editor, or from what the project kept.
     fn draw_linked(&self, binding: &Binding, name: &str, how: Standing, cx: &App) -> AnyElement {
-        let button = Button::new(SharedString::from(format!("linked {}", binding.id)))
+        let button = tiny_button(SharedString::from(format!("linked {}", binding.id)))
             .ghost()
-            .xsmall()
             .label(cx.text("projects.pinned"));
         let button = match how {
             Standing::Behind(number) => {
@@ -217,9 +215,8 @@ impl Render for Materials {
         let files = goal.files().into_iter().cloned().collect::<Vec<_>>();
         let held = goal.keeps() == Some(true);
         let add = goal.editable().then(|| {
-            Button::new("add-file")
-                .small()
-                .icon(symbol("add").size(px(16.)))
+            small_button("add-file")
+                .icon(glyph("add").size(px(16.)))
                 .label(cx.text("projects.add"))
                 .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))
                 .named("add-file")
@@ -445,8 +442,8 @@ impl Render for Kept {
                     )
                     .child(
                         row().justify_center().child(
-                            Button::new("kept-in-browser")
-                                .icon(symbol("open_in_new").size(px(16.)))
+                            button("kept-in-browser")
+                                .icon(glyph("open_in_new").size(px(16.)))
                                 .label(cx.text("projects.openInBrowser"))
                                 .on_click(move |_, _, cx| open_in_browser(&at, cx))
                                 .named("kept-in-browser"),

@@ -2,17 +2,13 @@
 //! words. The page's `AiReportProblemItem.tsx`. Ask with `usable(report::SUBMIT, …)` whether it can be told at all.
 
 use crate::{
-    parts::{Ask, Named, column, icon_button, row, toast, toast_problem},
+    parts::{Ask, Named, column, icon_button, input, row, small_button, toast, toast_problem},
     workspace::{Calls, Words},
 };
 use gpui::{
     AppContext, Context, Entity, IntoElement, Render, SharedString, Window, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
-};
+use gpui_component::{button::ButtonVariants, input::InputState};
 use serde_json::json;
 
 pub const SUBMIT: &str = "copilot.feedback.submit";
@@ -62,7 +58,7 @@ impl Render for Report {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let reasons = REASONS.map(|(reason, text)| {
             let chosen = self.reasons.contains(&reason);
-            let button = Button::new(reason).small().label(cx.text(text));
+            let button = small_button(reason).label(cx.text(text));
             (if chosen { button.primary() } else { button })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if chosen {
@@ -78,7 +74,7 @@ impl Render for Report {
             .gap(px(12.))
             .child(cx.text("ui.report.what"))
             .child(row().flex_wrap().gap(px(6.)).children(reasons))
-            .child(row().relative().child(Input::new(&self.note)).named("note"))
+            .child(row().relative().child(input(&self.note)).named("note"))
     }
 }
 
@@ -92,7 +88,6 @@ pub fn report_button(
     // Several answers may stand on one screen: buttons of one id would take each other's clicks.
     let id = SharedString::from(format!("report {output}"));
     icon_button(id, "flag", title.clone())
-        .small()
         .on_click(move |_, window, cx| {
             let says = cx.text("ui.report.note");
             let report = cx.new(|cx| Report {

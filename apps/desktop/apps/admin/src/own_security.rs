@@ -9,6 +9,7 @@ use ows_api::identity::{
     PasswordRemoveInput, SecondstepDisable, SecondstepDisableInput, account_get::Passkey,
     browser_list::Browser,
 };
+use ows_ui::parts::button;
 
 pub struct Security;
 pub struct Read {
@@ -103,11 +104,11 @@ fn draw_passkeys(passkeys: &[Passkey], cx: &mut Context<Page>) -> AnyElement {
             None => created,
         };
         let (one, other) = (passkey.clone(), passkey.clone());
-        let rename = Button::new(SharedString::from(format!("rename-{id}")))
+        let rename = button(SharedString::from(format!("rename-{id}")))
             .label(text("rename", cx))
             .on_click(cx.listener(move |board, _, window, cx| rename(board, &one, window, cx)))
             .named(format!("rename {}", passkey.name));
-        let remove = Button::new(SharedString::from(format!("remove-{id}")))
+        let remove = button(SharedString::from(format!("remove-{id}")))
             .label(text("remove", cx))
             .on_click(cx.listener(move |board, _, window, cx| {
                 let name = other.name.clone();

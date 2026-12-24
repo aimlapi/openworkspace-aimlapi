@@ -10,7 +10,8 @@ use ows_calls::{
     engine::Failure,
     local::{Control, Problem, Why},
 };
-use ows_ui::{Look, Words, palette::Paint, parts::symbol};
+use ows_ui::parts::{button, glyph};
+use ows_ui::{Look, Words, palette::Paint};
 
 pub fn dark(cx: &App) -> Paint {
     cx.global::<Look>().palette.colors(true).into()
@@ -69,9 +70,9 @@ pub fn round(
     let paint = dark(cx);
     let (ground, ink) = colours(tone, &paint, cx);
     let corner = if tone == Tone::On { 12. } else { height / 2. };
-    filled(Button::new(id), ground, ink, cx)
+    filled(button(id), ground, ink, cx)
         .with_size(icon_of(if height < 44. { 20. } else { 24. }))
-        .icon(symbol(icon))
+        .icon(glyph(icon))
         .w(px(width))
         .h(px(height))
         .rounded(px(corner))

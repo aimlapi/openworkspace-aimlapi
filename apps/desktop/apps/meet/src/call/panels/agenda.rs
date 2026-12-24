@@ -14,9 +14,9 @@ use gpui::{
     Window, div, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Disableable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_api::{
     meet::{AgendaGetInput, AgentInstruct, AgentInstructInput, HandNext, HandNextInput},
@@ -24,7 +24,7 @@ use ows_api::{
 };
 use ows_ui::{
     Named, Words,
-    parts::{column, quiet, row},
+    parts::{button, column, input, quiet, row, small_button},
     people,
 };
 
@@ -131,8 +131,7 @@ impl Agenda {
         let count = [("count", raised.len().into())];
         let next = (room.hosts() && !raised.is_empty()).then(|| {
             div().relative().flex_none().child(
-                Button::new("call-next")
-                    .small()
+                small_button("call-next")
                     .label(cx.text("meet.agenda.callNext"))
                     .disabled(self.doing.busy)
                     .on_click(cx.listener(|this, _, window, cx| this.call_next(window, cx)))
@@ -179,7 +178,7 @@ impl Agenda {
             return None;
         }
         let empty = self.instruction.read(cx).value().trim().is_empty();
-        let sends = Button::new("instruct")
+        let sends = button("instruct")
             .primary()
             .label(cx.text("meet.agenda.send"))
             .disabled(empty || self.doing.busy)
@@ -197,7 +196,7 @@ impl Agenda {
                                 .relative()
                                 .flex_1()
                                 .min_w_0()
-                                .child(Input::new(&self.instruction))
+                                .child(input(&self.instruction))
                                 .named("instruction"),
                         )
                         .child(div().relative().flex_none().child(sends)),

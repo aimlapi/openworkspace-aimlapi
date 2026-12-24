@@ -2,13 +2,10 @@
 
 use crate::{Drive, place::Place};
 use gpui::{AppContext, Context, Div, Entity, Subscription, Window, div, prelude::*, px};
-use gpui_component::{
-    Sizable,
-    input::{Input, InputEvent, InputState},
-};
+use gpui_component::input::{InputEvent, InputState};
 use ows_ui::{
     Named, Words,
-    parts::{row, symbol},
+    parts::{row, small_input, symbol},
 };
 
 pub struct Naming {
@@ -17,8 +14,7 @@ pub struct Naming {
 }
 impl Naming {
     pub fn draw(&self) -> Div {
-        let field = Input::new(&self.field)
-            .small()
+        let field = small_input(&self.field)
             .prefix(symbol("search").size(px(16.)))
             .cleanable(true);
         row()

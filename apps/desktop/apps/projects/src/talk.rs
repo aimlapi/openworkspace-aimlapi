@@ -5,15 +5,16 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Disableable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_api::chat::{self, message_list::Message};
 use ows_ui::{
     Calls, Loaded, Named, Off, Paints, Route, When, Words, Workspace, open,
     parts::{
-        Pressed, card, column, failed, icon_button, quiet, row, symbol, toast_problem, waiting_rows,
+        Pressed, button, card, column, failed, glyph, icon_button, quiet, row, small_input,
+        toast_problem, waiting_rows,
     },
     people::person,
 };
@@ -184,9 +185,9 @@ impl Render for Talk {
             .justify_between()
             .gap(px(8.))
             .child(
-                Button::new("open-chat")
+                button("open-chat")
                     .ghost()
-                    .icon(symbol("forum").size(px(18.)))
+                    .icon(glyph("forum").size(px(18.)))
                     .child(
                         div()
                             .max_w(px(180.))
@@ -271,7 +272,7 @@ impl Render for Talk {
                     div()
                         .relative()
                         .flex_1()
-                        .child(Input::new(&self.draft).small().off(self.busy, cx))
+                        .child(small_input(&self.draft).off(self.busy, cx))
                         .named("chat-words"),
                 )
                 .child(

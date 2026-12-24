@@ -3,12 +3,12 @@
 
 use crate::model::HubItem;
 use gpui::{AnyElement, App, AppContext, Context, Entity, Window, div, prelude::*, px};
-use gpui_component::input::{Input, InputState};
+use gpui_component::input::InputState;
 use ows_api::{Capability, Value, approvals::RequestDecide};
 use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{Ask, column, field, quiet, row, symbol},
+    parts::{Ask, column, field, input, quiet, row, symbol},
 };
 use serde_json::json;
 
@@ -132,10 +132,7 @@ fn draw_question(title: &str, lead: &str, note: &Entity<InputState>, cx: &App) -
         .child(quiet(lead.to_owned(), cx))
         .child(field(
             cx.text("approvals.detail.decisionComment"),
-            div()
-                .relative()
-                .child(Input::new(note))
-                .named("decision-note"),
+            div().relative().child(input(note)).named("decision-note"),
             cx,
         ))
         .into_any_element()

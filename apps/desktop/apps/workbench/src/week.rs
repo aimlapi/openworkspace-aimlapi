@@ -6,14 +6,12 @@ use crate::{
     rows::{aside, card, copy, head, line, note},
 };
 use gpui::{App, Context, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-};
+use gpui_component::{button::ButtonVariants, menu::DropdownMenu};
 use ows_ui::{
     Loaded, Named, Paints, When, Words, open_link,
-    parts::{column, icon_button, menu_item, quiet, row, symbol, waiting_rows},
+    parts::{
+        column, glyph, icon_button, menu_item, quiet, row, small_button, symbol, waiting_rows,
+    },
     people::person,
 };
 
@@ -125,12 +123,7 @@ impl Overview {
                 head(cx.text("workbench.title.calendar"), None, cx)
                     .child(
                         div().relative().named("new-event").child(
-                            Button::new("new-event")
-                                .ghost()
-                                .small()
-                                .icon(symbol("add"))
-                                .accessibility_label(cx.text("workbench.schedule"))
-                                .tooltip(cx.text("workbench.schedule"))
+                            icon_button("new-event", "add", cx.text("workbench.schedule"))
                                 .dropdown_menu(|menu, _, cx| {
                                     let item = |name, icon, label: &str, to: &'static str| {
                                         menu_item(name, icon, cx.text(label)).on_click(
@@ -183,9 +176,8 @@ impl Overview {
                     .children(first)
                     .children(rest)
                     .children(left.then(|| {
-                        Button::new("agenda-more")
+                        small_button("agenda-more")
                             .ghost()
-                            .small()
                             .label(cx.text("workbench.loadMore"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.agenda_limit += 12;
@@ -194,9 +186,8 @@ impl Overview {
                             .named("agenda-more")
                     }))
                     .children(chosen.map(|_| {
-                        Button::new("show-week")
+                        small_button("show-week")
                             .ghost()
-                            .small()
                             .label(cx.text("workbench.showWeek"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.day = None;
@@ -273,10 +264,9 @@ impl Overview {
                             .truncate(),
                     )
                     .child(match next.meeting.clone() {
-                        Some(meeting) => Button::new("join")
+                        Some(meeting) => small_button("join")
                             .primary()
-                            .small()
-                            .icon(symbol("videocam"))
+                            .icon(glyph("videocam"))
                             .label(cx.text("workbench.join"))
                             .on_click(move |_, window, cx| open_link(&meeting, window, cx))
                             .named("join")

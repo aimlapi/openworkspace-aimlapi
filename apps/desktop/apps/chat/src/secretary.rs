@@ -13,16 +13,12 @@ use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    tooltip::Tooltip,
-};
+use gpui_component::{Disableable, button::ButtonVariants, tooltip::Tooltip};
 use ows_api::chat;
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Named, Paints, Words, Workspace, open,
-    parts::{Parts, column, quiet, row, symbol},
+    parts::{Parts, column, glyph, quiet, row, small_button, symbol},
     people,
 };
 use serde::Deserialize;
@@ -256,15 +252,13 @@ impl Timeline {
         } else {
             "chat.secretary.send"
         };
-        let discard = Button::new(SharedString::from(format!("discard {}", draft.request)))
+        let discard = small_button(SharedString::from(format!("discard {}", draft.request)))
             .ghost()
-            .small()
             .label(cx.text("chat.secretary.discard"))
             .disabled(busy)
             .on_click(decide("decline"));
-        let send = Button::new(SharedString::from(format!("send {}", draft.request)))
+        let send = small_button(SharedString::from(format!("send {}", draft.request)))
             .primary()
-            .small()
             .label(cx.text(send))
             .loading(busy)
             .disabled(busy)
@@ -362,10 +356,9 @@ impl Timeline {
         });
         let away: Vec<_> = away.cloned().collect();
         let (words, place) = waiting_in(&self.room.id, &away, cx)?;
-        let button = Button::new("draft-waits")
-            .small()
+        let button = small_button("draft-waits")
             .label(words)
-            .icon(symbol("checklist"))
+            .icon(glyph("checklist"))
             .on_click(cx.listener(move |this, _, window, cx| {
                 match place
                     .message

@@ -6,9 +6,9 @@ use gpui::{
     px,
 };
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::ButtonVariants,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use ows_api::{
     drive::{FileSearch, FileSearchInput, file_search::File},
@@ -16,7 +16,9 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open,
-    parts::{Ask, column, empty, failed, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{
+        Ask, column, empty, failed, input, quiet, row, symbol, tiny_icon_button, waiting_rows,
+    },
 };
 use std::time::Duration;
 
@@ -140,7 +142,7 @@ impl Render for Files {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.input))
+                    .child(input(&self.input))
                     .named("find-file"),
             )
             .child(
@@ -236,8 +238,7 @@ impl Form {
                             .on_click(move |_, window, cx| open(route.clone(), window, cx)),
                     )
                     .child(
-                        icon_button(("detach", at), "close", cx.text("ui.remove"))
-                            .xsmall()
+                        tiny_icon_button(("detach", at), "close", cx.text("ui.remove"))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.files.remove(at);
                                 cx.notify();

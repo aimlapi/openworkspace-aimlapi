@@ -8,6 +8,7 @@ use ows_api::workspace::{
     cluster_get::{Cluster as State, Node},
     cluster_token_create::View as Token,
 };
+use ows_ui::parts::small_button;
 
 const ROLES: [&str; 13] = [
     "api", "collab", "worker", "search", "live", "exchange", "media", "recorder", "speech", "chat",
@@ -249,8 +250,7 @@ fn draw_tokens(
         if token.state == "usable" {
             let id = token.id.clone();
             back.push(
-                Button::new(SharedString::from(format!("revoke {}", token.id)))
-                    .small()
+                small_button(SharedString::from(format!("revoke {}", token.id)))
                     .disabled(board.busy)
                     .label(cx.text("admin.cluster.revoke"))
                     .on_click(cx.listener(move |board, _, window, cx| {

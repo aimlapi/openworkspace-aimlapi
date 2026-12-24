@@ -11,14 +11,12 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    ActiveTheme, Disableable, Selectable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    input::Input,
+    ActiveTheme, Disableable, Selectable, WindowExt, button::ButtonVariants, input::Input,
     scroll::ScrollableElement,
 };
 use ows_ui::{
     Named, Paints, Words, main_key,
-    parts::{column, icon_button, quiet, row, waiting},
+    parts::{button, column, icon_button, quiet, row, small_button, waiting},
     pick::{People, choice_button},
 };
 
@@ -179,8 +177,7 @@ impl Composer {
             } else {
                 "mail.merge.toggle"
             };
-            Button::new("merge-mode")
-                .small()
+            small_button("merge-mode")
                 .ghost()
                 .selected(merges)
                 .label(cx.text(words))
@@ -198,8 +195,7 @@ impl Composer {
             return self.draw_merge(cx).into_iter().collect();
         }
         let copy = |name: &'static str, text: &str, turn: fn(&mut Self) -> Entity<People>| {
-            Button::new(name)
-                .small()
+            small_button(name)
                 .ghost()
                 .label(cx.text(text))
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -319,7 +315,7 @@ impl Composer {
             (_, _, true) => "mail.merge.sendAll",
             _ => "mail.compose.send",
         };
-        let send = Button::new("send")
+        let send = button("send")
             .primary()
             .loading(self.sending)
             .disabled(self.sending || self.opening)

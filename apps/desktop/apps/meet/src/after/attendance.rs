@@ -8,14 +8,13 @@ use crate::page::{
 use gpui::{
     Context, Div, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px,
 };
-use gpui_component::{Sizable, button::Button};
 use ows_api::meet::{
     AttendanceExport, AttendanceExportInput, AttendanceGet, AttendanceGetInput,
     AttendanceGetOutput, AttendanceSet, AttendanceSetInput, attendance_get::Attendee,
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{chip, column, quiet, row, symbol, toast_problem, waiting_rows},
+    parts::{chip, column, glyph, quiet, row, small_button, toast_problem, waiting_rows},
     people::person,
     when::length,
 };
@@ -155,9 +154,8 @@ impl Attendance {
             .children(agents)
             .child(
                 div().pt(px(6.)).flex().child(
-                    Button::new("attendance-csv")
-                        .small()
-                        .icon(symbol("download").size(px(16.)))
+                    small_button("attendance-csv")
+                        .icon(glyph("download").size(px(16.)))
                         .label(cx.text("meet.attendance.export"))
                         .on_click(cx.listener(|this, _, window, cx| this.export(window, cx)))
                         .named("attendance-csv"),

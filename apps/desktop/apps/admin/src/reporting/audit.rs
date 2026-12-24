@@ -4,6 +4,7 @@
 use super::{event, filter};
 use crate::common::*;
 use ows_api::admin::{AuditExport, AuditList, AuditListInput, audit_list::Audit as Record};
+use ows_ui::parts::small_button;
 use std::sync::{Arc, Mutex};
 
 pub struct Audit {
@@ -172,8 +173,7 @@ impl Sheet for Audit {
                     Self::set(board, AuditListInput::default(), cx);
                 }));
             let chips = chips.into_iter().enumerate().map(|(at, (words, off))| {
-                Button::new(("filter", at))
-                    .small()
+                small_button(("filter", at))
                     .label(words)
                     .child(symbol("close"))
                     .on_click(cx.listener(move |board, _, _, cx| {

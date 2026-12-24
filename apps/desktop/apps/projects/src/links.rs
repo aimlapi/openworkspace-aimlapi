@@ -7,17 +7,13 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    input::InputState,
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants, input::InputState};
 use ows_api::projects::project_get::Project;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
     parts::{
-        Ask, Pressed, card, column, confirm, empty, field, quiet, row, symbol, toast,
-        toast_problem, waiting_rows,
+        Ask, Pressed, card, column, confirm, empty, field, glyph, quiet, row, small_button, symbol,
+        toast, toast_problem, waiting_rows,
     },
     people::person,
 };
@@ -284,9 +280,8 @@ impl Links {
     fn draw_unlink(&self, one: &Row, name: String, cx: &mut Context<Self>) -> AnyElement {
         let gone = one.clone();
         let named = format!("unlink {name}");
-        Button::new(SharedString::from(format!("unlink {}", one.binding.id)))
+        small_button(SharedString::from(format!("unlink {}", one.binding.id)))
             .ghost()
-            .small()
             .label(cx.text("projects.panel.unlink"))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.ask_unlink(gone.clone(), name.clone(), window, cx);
@@ -302,8 +297,7 @@ impl Links {
             "projects.links.openProject"
         };
         let see = item.route.clone().map(|to| {
-            Button::new("open-linked")
-                .small()
+            small_button("open-linked")
                 .label(cx.text(label))
                 .on_click(move |_, window, cx| open(to.clone(), window, cx))
                 .named("open-linked")
@@ -326,9 +320,8 @@ impl Links {
                 .filter(|run| !run.id.is_empty())
                 .map(|run| {
                     let to = Route::of(["flows", "r", run.id.as_str()]);
-                    Button::new("open-run")
+                    small_button("open-run")
                         .ghost()
-                        .small()
                         .label(cx.text("projects.links.openRun"))
                         .on_click(move |_, window, cx| open(to.clone(), window, cx))
                 });
@@ -381,9 +374,8 @@ impl Links {
                         cx.text_with("projects.panel.precedent", &[("count", count.into())]);
                     let make = edits.then(|| {
                         let (goal, title) = (self.goal.clone(), title.to_string());
-                        Button::new(SharedString::from(format!("prepare {id}")))
+                        small_button(SharedString::from(format!("prepare {id}")))
                             .ghost()
-                            .small()
                             .label(cx.text("projects.panel.createTask"))
                             .on_click(move |_, window, cx| {
                                 let draft = task::Draft {
@@ -413,9 +405,8 @@ impl Links {
             let lines = flows.iter().map(|flow| {
                 let taken = flow.clone();
                 let copy = edits.then(|| {
-                    Button::new(SharedString::from(format!("copy {}", flow.id)))
+                    small_button(SharedString::from(format!("copy {}", flow.id)))
                         .ghost()
-                        .small()
                         .label(cx.text("projects.panel.copyFlow"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.ask_copy(taken.clone(), window, cx);
@@ -511,9 +502,8 @@ impl Render for Links {
         }
         let add = edits.then(|| {
             let goal = self.goal.clone();
-            Button::new("link-more")
-                .small()
-                .icon(symbol("link").size(px(16.)))
+            small_button("link-more")
+                .icon(glyph("link").size(px(16.)))
                 .label(cx.text(&format!("projects.panel.add.{}", kind.id())))
                 .disabled(self.busy)
                 .on_click(move |_, window, cx| link::open(&goal, kind, window, cx))
@@ -521,10 +511,9 @@ impl Render for Links {
         });
         let flows = (self.which == Which::Automation).then(|| {
             let ask = Workspace::of(cx).has("copilot").then(|| {
-                Button::new("ask-secretary")
+                small_button("ask-secretary")
                     .ghost()
-                    .small()
-                    .icon(symbol("wand_stars").size(px(16.)))
+                    .icon(glyph("wand_stars").size(px(16.)))
                     .label(cx.text("projects.secretary.workflow"))
                     .on_click(|_, window, cx| {
                         let words = cx.text("projects.secretary.flowPrompt").to_string();
@@ -533,9 +522,8 @@ impl Render for Links {
                     .named("ask-secretary")
             });
             row().gap(px(6.)).children(ask.filter(|_| edits)).child(
-                Button::new("open-studio")
+                small_button("open-studio")
                     .ghost()
-                    .small()
                     .label(cx.text("projects.panel.studio"))
                     .on_click(|_, window, cx| open(Route::of(["flows", "mine"]), window, cx))
                     .named("open-studio"),

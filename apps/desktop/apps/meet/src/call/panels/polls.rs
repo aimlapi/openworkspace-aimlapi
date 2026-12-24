@@ -8,9 +8,9 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     radio::Radio,
 };
 use ows_api::meet::{
@@ -20,7 +20,7 @@ use ows_api::meet::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
-    parts::{card, chip, column, failed, quiet, row, symbol, waiting_rows},
+    parts::{button, card, chip, column, failed, glyph, input, quiet, row, symbol, waiting_rows},
 };
 use std::collections::HashMap;
 
@@ -176,7 +176,7 @@ impl Polls {
                 .relative()
                 .flex_1()
                 .min_w_0()
-                .child(Input::new(field))
+                .child(input(field))
                 .named(name)
         };
         let choices = new.choices.iter().enumerate().map(|(at, field)| {
@@ -218,9 +218,9 @@ impl Polls {
         });
         let choices: Vec<_> = choices.collect();
         let more = (new.choices.len() < CHOICES).then(|| {
-            Button::new("add-choice")
+            button("add-choice")
                 .ghost()
-                .icon(symbol("add").size(px(18.)))
+                .icon(glyph("add").size(px(18.)))
                 .label(cx.text("meet.interaction.addOption"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     let Some(at) = this.writes.as_ref().map(|new| new.choices.len()) else {
@@ -265,7 +265,7 @@ impl Polls {
         } else {
             "meet.interaction.pollLaunch"
         };
-        let cancel = Button::new("leave-poll")
+        let cancel = button("leave-poll")
             .ghost()
             .label(cx.text("meet.hosting.cancel"))
             .on_click(cx.listener(|this, _, _, cx| {
@@ -274,7 +274,7 @@ impl Polls {
                 cx.notify();
             }))
             .named("leave-poll");
-        let starts = Button::new("start-poll")
+        let starts = button("start-poll")
             .primary()
             .label(cx.text(starts))
             .loading(self.doing.busy)
@@ -418,7 +418,7 @@ impl Polls {
                 "meet.interaction.pollVote"
             };
             let id = poll.id.clone();
-            Button::new("vote")
+            button("vote")
                 .primary()
                 .label(cx.text(text))
                 .disabled(marked.is_empty() || self.doing.busy)
@@ -439,7 +439,7 @@ impl Polls {
                 "meet.interaction.pollClose"
             };
             let id = poll.id.clone();
-            Button::new("close-poll")
+            button("close-poll")
                 .label(cx.text(text))
                 .disabled(self.doing.busy)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -514,8 +514,8 @@ impl Render for Polls {
             } else {
                 "meet.interaction.pollStart"
             };
-            let button = Button::new("new-poll")
-                .icon(symbol("add").size(px(18.)))
+            let button = button("new-poll")
+                .icon(glyph("add").size(px(18.)))
                 .label(cx.text(text))
                 .on_click(cx.listener(|this, _, window, cx| this.write(window, cx)))
                 .named("new-poll");

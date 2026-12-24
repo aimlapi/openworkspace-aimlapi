@@ -5,6 +5,7 @@ use ows_api::organization::{
     GroupModerationDecide, GroupModerationDecideInput, GroupTopicGet, GroupTopicGetInput,
     GroupTopicList, GroupTopicListInput,
 };
+use ows_ui::parts::small_button;
 
 /// A message that waits: a conversation that is not begun yet, or a reply in one.
 pub struct Waiting {
@@ -48,8 +49,7 @@ pub fn draw_decision(message: Waiting, board: WeakEntity<Board<Detail>>, cx: &Ap
     let message = std::rc::Rc::new(message);
     let button = |name: &str, label: &str, approves: bool| {
         let (message, board) = (message.clone(), board.clone());
-        Button::new(SharedString::from(format!("{name}-{}", message.id)))
-            .small()
+        small_button(SharedString::from(format!("{name}-{}", message.id)))
             .label(cx.text(label))
             .on_click(move |_, window, cx| decide(&message, approves, &board, window, cx))
     };

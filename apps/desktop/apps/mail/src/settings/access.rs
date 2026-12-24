@@ -7,9 +7,9 @@ use gpui::{
     div, prelude::*, px,
 };
 use gpui_component::{
-    ActiveTheme, Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    ActiveTheme, Disableable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_api::mail::{
@@ -19,7 +19,7 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
-    parts::{chip, column, failed, field, quiet, row, waiting},
+    parts::{button, chip, column, failed, field, input, quiet, row, small_button, waiting},
 };
 
 pub struct Access {
@@ -188,7 +188,7 @@ impl Access {
             .child(quiet(cx.text("mail.access.appPasswords.help"), cx));
         let part = if open {
             let empty = self.name.read(cx).value().trim().is_empty();
-            let create = Button::new("create-password")
+            let create = button("create-password")
                 .disabled(self.busy || empty)
                 .label(cx.text("mail.access.appPasswords.createButton"))
                 .on_click(cx.listener(|this, _, window, cx| this.create(window, cx)))
@@ -196,7 +196,7 @@ impl Access {
             let name = div()
                 .relative()
                 .flex_1()
-                .child(Input::new(&self.name))
+                .child(input(&self.name))
                 .named("password-name");
             let label = cx.text("mail.access.appPasswords.nameLabel");
             part.child(field(
@@ -214,8 +214,7 @@ impl Access {
                 "mail.access.appPasswords.copy"
             };
             let shown = secret.clone();
-            let copy = Button::new("copy-password")
-                .small()
+            let copy = small_button("copy-password")
                 .label(cx.text(words))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(secret.clone()));
@@ -247,8 +246,7 @@ impl Access {
         let all = self.passwords.iter().map(|(id, name, prefix)| {
             let id = id.clone();
             let prefix = [("prefix", prefix.into())];
-            let revoke = Button::new(SharedString::from(format!("revoke {id}")))
-                .small()
+            let revoke = small_button(SharedString::from(format!("revoke {id}")))
                 .ghost()
                 .disabled(self.busy)
                 .label(cx.text("mail.access.appPasswords.revoke"))

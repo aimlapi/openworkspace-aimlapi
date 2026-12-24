@@ -11,11 +11,7 @@ use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight, Render,
     SharedString, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
-};
+use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
 use jiff::civil::Date;
 use ows_api::calendar::{
     AppointmentGet, AppointmentGetInput, AppointmentList, AppointmentListInput, AppointmentPublish,
@@ -26,8 +22,8 @@ use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open_link,
     parts::{
-        chip, column, confirm, empty, failed, icon_button, main_head, quiet, row, toast,
-        waiting_rows,
+        chip, column, confirm, empty, failed, icon_button, main_head, quiet, row, small_button,
+        toast, waiting_rows,
     },
 };
 
@@ -224,8 +220,7 @@ impl Schedules {
         };
         let edited = one.clone();
         let button = |name: &str, id: &str| {
-            Button::new(SharedString::from(format!("{name} {}", one.id)))
-                .small()
+            small_button(SharedString::from(format!("{name} {}", one.id)))
                 .disabled(self.busy)
                 .label(cx.text(id))
         };
@@ -367,9 +362,8 @@ impl Schedules {
                             .child(cx.text("calendar.schedule.pages")),
                     )
                     .child(
-                        Button::new("new-schedule")
+                        small_button("new-schedule")
                             .primary()
-                            .small()
                             .label(cx.text("calendar.schedule.create"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.edit(None, window, cx)),

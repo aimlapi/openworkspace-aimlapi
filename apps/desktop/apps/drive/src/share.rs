@@ -17,11 +17,7 @@ use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, WindowExt,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants, menu::DropdownMenu};
 use ows_api::{
     Capability,
     drive::{AccessGrant, AccessRevoke, AccessSettingsUpdate},
@@ -34,7 +30,7 @@ use ows_client::{Api, CallError};
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words, Workspace,
     fields::{Offer, hint, panel, problem, select, tick},
-    parts::{column, heading, icon_button, menu_item, quiet, row, symbol, waiting},
+    parts::{button, column, glyph, heading, icon_button, menu_item, quiet, row, symbol, waiting},
     pick::{Chosen, People, Someone, group_name},
 };
 use serde_json::json;
@@ -473,8 +469,8 @@ impl Share {
             .mt(px(12.))
             .justify_between()
             .child(
-                Button::new("copy-link")
-                    .icon(symbol("link"))
+                button("copy-link")
+                    .icon(glyph("link"))
                     .label(cx.text("drive.copyLink"))
                     .on_click(move |_, window, cx| {
                         cx.write_to_clipboard(gpui::ClipboardItem::new_string(link.clone()));
@@ -484,7 +480,7 @@ impl Share {
                     .named("copy-link"),
             )
             .child(
-                Button::new("done")
+                button("done")
                     .primary()
                     .label(cx.text("drive.share.done"))
                     .on_click(|_, window, cx| window.close_dialog(cx))

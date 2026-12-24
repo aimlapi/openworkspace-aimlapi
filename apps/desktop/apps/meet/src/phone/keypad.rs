@@ -7,7 +7,7 @@ use gpui_component::button::Button;
 use ows_ui::{
     Named, Words,
     palette::Paint,
-    parts::{column, row},
+    parts::{button, column, row},
 };
 
 const KEYS: [(char, &str); 12] = [
@@ -73,7 +73,7 @@ pub fn keys(
             sign.to_string()
         };
         let letters = letters.replace('+', if plus { "+" } else { "" });
-        let button = Button::new(SharedString::from(format!("key {sign}")));
+        let button = button(SharedString::from(format!("key {sign}")));
         let button = filled(button, paint.surface_container_high, paint.on_surface, cx)
             .size(px(measure.key))
             .rounded_full()

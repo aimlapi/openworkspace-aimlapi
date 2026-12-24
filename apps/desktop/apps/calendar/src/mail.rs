@@ -4,7 +4,7 @@ use crate::dialogs::{CalendarsChanged, problem_text, show};
 use gpui::{
     AppContext, Context, Entity, EventEmitter, Render, SharedString, Window, div, prelude::*, px,
 };
-use gpui_component::{Disableable, button::Button, checkbox::Checkbox, scroll::ScrollableElement};
+use gpui_component::{Disableable, checkbox::Checkbox, scroll::ScrollableElement};
 use jiff::Timestamp;
 use ows_api::calendar::{
     MailPreferenceGet, MailPreferenceGetInput, MailPreferenceGetOutput, MailPreferenceSet,
@@ -12,7 +12,7 @@ use ows_api::calendar::{
 };
 use ows_ui::{
     Calls, Loaded, Named, When, Words,
-    parts::{column, failed, quiet, row, toast, waiting_rows},
+    parts::{button, column, failed, quiet, row, toast, waiting_rows},
 };
 
 pub struct FromMail {
@@ -131,7 +131,7 @@ impl Render for FromMail {
                     ))
                     .child(
                         row().child(
-                            Button::new("look-mail")
+                            button("look-mail")
                                 .loading(self.looking)
                                 .disabled(!chosen.enabled)
                                 .label(label)

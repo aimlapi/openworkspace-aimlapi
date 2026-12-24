@@ -10,15 +10,12 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
-    menu::DropdownMenu,
+    Disableable, Selectable, button::ButtonVariants, input::InputState, menu::DropdownMenu,
     popover::Popover,
 };
 use ows_ui::{
     Named, Paints, Words, Workspace,
-    parts::{Ask, column, field, icon_button, menu_item, row},
+    parts::{Ask, column, field, icon_button, input, menu_item, row, small_button},
 };
 
 /// The colors the page offers for words, and for what is behind them.
@@ -119,7 +116,7 @@ impl Editor {
         )
         .open(
             move |_, cx| {
-                let (text, link) = (Input::new(&shown.0), Input::new(&shown.1));
+                let (text, link) = (input(&shown.0), input(&shown.1));
                 let bad = *wrong.read(cx);
                 column()
                     .gap(px(12.))
@@ -235,9 +232,8 @@ impl Editor {
         self.popover("insert-emoji", "mood", text, Menu::Emoji, cx, |this, _| {
             let glyphs = EMOJI.iter().enumerate().map(|(at, glyph)| {
                 let this = this.clone();
-                Button::new(("emoji", at))
+                small_button(("emoji", at))
                     .ghost()
-                    .small()
                     .w(px(34.))
                     .child(div().text_size(px(18.)).child(*glyph))
                     .on_click(move |_, window, cx| {
@@ -306,8 +302,7 @@ impl Editor {
                         .children(swatches.collect::<Vec<_>>()),
                 )
                 .child(
-                    Button::new("no-color")
-                        .small()
+                    small_button("no-color")
                         .label(cx.text("mail.compose.colorDefault"))
                         .on_click(move |_, window, cx| none(window, cx))
                         .named(format!("{name} none")),

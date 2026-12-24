@@ -9,15 +9,14 @@ use crate::{
 };
 use gpui::{Context, Div, Role, SharedString, Stateful, div, prelude::*, px};
 use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-    scroll::ScrollableElement,
+    Sizable, button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
 };
 use ows_api::calendar::calendar_list::Calendar as Shared;
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
-    parts::{column, menu_item, row, side, side_button, side_head, side_row, symbol},
+    parts::{
+        column, glyph, menu_item, row, side, side_button, side_head, side_row, small_button, symbol,
+    },
 };
 use std::rc::Rc;
 
@@ -43,10 +42,9 @@ impl Calendar {
         let (places, schedules) = (self.locations_on, self.may_schedule(cx));
         let todos = Workspace::of(cx).has("todos");
         div().relative().named("create").child(
-            Button::new("create")
+            small_button("create")
                 .primary()
-                .small()
-                .icon(symbol("add").size(px(18.)))
+                .icon(glyph("add").size(px(18.)))
                 .label(cx.text("calendar.create"))
                 .dropdown_menu(move |menu, _, cx| {
                     let item = |name, icon, text: &str, kind: Kind| {
@@ -154,7 +152,7 @@ impl Calendar {
                                     cx.text("calendar.previous.month"),
                                     cx,
                                 )
-                                .xsmall()
+                                .size(px(24.))
                                 .on_click(before)
                                 .named("small-before"),
                             )
@@ -165,7 +163,7 @@ impl Calendar {
                                     cx.text("calendar.next.month"),
                                     cx,
                                 )
-                                .xsmall()
+                                .size(px(24.))
                                 .on_click(after)
                                 .named("small-after"),
                             ),
@@ -285,7 +283,7 @@ impl Calendar {
                         cx.text("calendar.team.browseTitle"),
                         cx,
                     )
-                    .xsmall()
+                    .size(px(24.))
                     .on_click(cx.listener(|this, _, window, cx| this.ask_discover(window, cx)))
                     .named("discover"),
                 )
@@ -296,7 +294,7 @@ impl Calendar {
                         cx.text("calendar.createCalendar"),
                         cx,
                     )
-                    .xsmall()
+                    .size(px(24.))
                     .on_click(cx.listener(|this, _, window, cx| this.ask_calendar(window, cx)))
                     .named("new-calendar"),
                 )
@@ -367,7 +365,7 @@ impl Calendar {
                 label,
                 cx,
             )
-            .xsmall()
+            .size(px(24.))
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
                 this.ask_settings(&of, window, cx);

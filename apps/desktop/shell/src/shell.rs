@@ -10,11 +10,12 @@ use crate::{
     updates::{State, Updates},
 };
 use gpui::{
-    AnyView, App, Context, Entity, EventEmitter, FocusHandle, FontWeight, Role, SharedString,
-    Stateful, Subscription, Window, actions, div, prelude::*, px,
+    AnyElement, AnyView, App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, FontWeight,
+    Hsla, Role, SharedString, Stateful, Subscription, Window, actions, div, prelude::*, px,
 };
 use gpui_component::{
-    ActiveTheme, Disableable, Sizable, TitleBar, popover::Popover, scroll::ScrollableElement,
+    ActiveTheme, Disableable, TitleBar, popover::Popover, scroll::ScrollableElement,
+    tooltip::Tooltip,
 };
 use ows_api::{
     Capability,
@@ -26,9 +27,13 @@ use ows_api::{
 use ows_client::{Api, CallError, Store};
 use ows_ui::{
     Entry, Look, Named, News, Paints, Route, Words, Workspace,
+    look::hsla,
     offer::{Offer, asking},
-    palette::PALETTES,
-    parts::{bar_button, column, count, quiet, row, symbol},
+    palette::{AVATARS, PALETTES},
+    parts::{
+        Pressed, bar_button, brand, card, column, count, heading, lifted, main_head, quiet, row,
+        symbol,
+    },
     quiet::Quiet,
     texts::Language,
     when::Clock,
@@ -397,105 +402,81 @@ impl Shell {
         let paint = cx.paint();
         let online = Workspace::hub(cx).read(cx).online;
         let unread = self.notices.read(cx).unread;
-        let state = if online {
-            ("cloud_done", cx.text("shell.connected"))
-        } else {
-            ("cloud_off", cx.text("shell.offline"))
-        };
         let shell = cx.entity();
         let notices = self.notices.clone();
         let on = paint.on_chrome;
+        let step = |id: &'static str, icon: &str, label: SharedString, by: isize, ends: bool| {
+            let go = cx.listener(move |this, _: &ClickEvent, window, cx| this.walk(by, window, cx));
+            let button = bar_button(id, icon, label, cx).disabled(ends).on_click(go);
+            div().relative().child(button).named(id)
+        };
+        let back = step(
+            "back",
+            "arrow_back",
+            cx.text("shell.back"),
+            -1,
+            self.step == 0,
+        );
+        let ends = self.step + 1 >= self.trail.len();
+        let forward = step(
+            "forward",
+            "arrow_forward",
+            cx.text("shell.forward"),
+            1,
+            ends,
+        );
         TitleBar::new()
-            .h(px(44.))
+            .h(px(BAR))
             .bg(paint.chrome)
             .border_color(paint.chrome)
             .text_color(on)
             .child(
                 row()
-                    .w(px(96.))
-                    .gap(px(2.))
-                    .child(
-                        div()
-                            .relative()
-                            .child(
-                                bar_button("back", "arrow_back", cx.text("shell.back"), cx)
-                                    .small()
-                                    .disabled(self.step == 0)
-                                    .on_click(
-                                        cx.listener(|this, _, window, cx| {
-                                            this.walk(-1, window, cx)
-                                        }),
-                                    ),
-                            )
-                            .named("back"),
-                    )
-                    .child(
-                        div()
-                            .relative()
-                            .child(
-                                bar_button(
-                                    "forward",
-                                    "arrow_forward",
-                                    cx.text("shell.forward"),
-                                    cx,
-                                )
-                                .small()
-                                .disabled(self.step + 1 >= self.trail.len())
-                                .on_click(
-                                    cx.listener(|this, _, window, cx| this.walk(1, window, cx)),
-                                ),
-                            )
-                            .named("forward"),
-                    ),
-            )
-            .child(
-                row().flex_1().justify_center().child(
-                    row()
-                        .id("find")
-                        .role(Role::Search)
-                        .aria_label(cx.text("shell.find"))
-                        .relative()
-                        .w(px(520.))
-                        .h(px(28.))
-                        .px(px(10.))
-                        .gap(px(8.))
-                        .rounded(px(6.))
-                        .cursor_pointer()
-                        .bg(on.opacity(0.14))
-                        .hover(|field| field.bg(on.opacity(0.2)))
-                        .text_size(px(13.))
-                        .child(symbol("search").size(px(18.)))
-                        .child(div().flex_1().child(cx.text("shell.find")))
-                        .child(div().opacity(0.8).child(FIND))
-                        .named("find")
-                        .on_click(cx.listener(|this, _, window, cx| this.find(window, cx))),
-                ),
+                    .flex_1()
+                    .justify_end()
+                    .gap(px(4.))
+                    .pr(px(8.))
+                    .child(back)
+                    .child(forward),
             )
             .child(
                 row()
+                    .id("find")
+                    .role(Role::Search)
+                    .aria_label(cx.text("shell.find"))
+                    .relative()
+                    .flex_shrink(1.)
+                    .min_w(px(220.))
+                    .w(px(643.))
+                    .h(px(28.))
+                    .px(px(8.))
                     .gap(px(6.))
-                    .pr(px(10.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(on.opacity(0.16))
+                    .cursor_pointer()
+                    .bg(on.opacity(0.18))
+                    .hover(|field| field.bg(on.opacity(0.24)))
+                    .text_size(px(13.))
+                    .child(symbol("search").size(px(16.)))
+                    .child(div().flex_1().child(cx.text("shell.find")))
+                    .child(div().opacity(0.72).text_size(px(12.)).child(FIND))
+                    .named("find")
+                    .on_click(cx.listener(|this, _, window, cx| this.find(window, cx))),
+            )
+            .child(
+                row()
+                    .flex_1()
+                    .justify_end()
+                    .gap(px(8.))
+                    .pl(px(8.))
+                    .pr(px(8.))
                     // A newer client is there: one click, whenever it suits the person.
                     .children(
-                        matches!(self.updates.read(cx).state, State::Ready { .. }).then(|| {
-                            div()
-                                .relative()
-                                .child(restart_button(&self.updates, cx).xsmall())
-                        }),
+                        matches!(self.updates.read(cx).state, State::Ready { .. })
+                            .then(|| div().relative().child(restart_button(&self.updates, cx))),
                     )
-                    .child(
-                        row()
-                            .id("state")
-                            .role(Role::Status)
-                            .aria_label(state.1.clone())
-                            .relative()
-                            .gap(px(4.))
-                            .px(px(6.))
-                            .text_size(px(12.))
-                            .child(symbol(state.0).size(px(18.)))
-                            .child(state.1)
-                            .named(if online { "online" } else { "offline" }),
-                    )
+                    .child(self.connection(online, cx))
                     .child(
                         div()
                             .relative()
@@ -526,13 +507,52 @@ impl Shell {
                                     )
                                     .content(move |_, _, _| notices.clone()),
                             )
+                            // Beside the bell's shoulder, and never over the bell itself.
                             .children(
-                                count(unread, cx)
-                                    .map(|count| count.absolute().top(px(-3.)).right(px(-5.))),
+                                self.badge(unread, cx)
+                                    .map(|count| count.absolute().top(px(-4.)).left(px(15.))),
                             ),
-                    )
-                    .child(account_button(cx)),
+                    ),
             )
+    }
+
+    /// Whether the workspace can be reached. It is worth a word only while it cannot.
+    fn connection(&self, online: bool, cx: &App) -> impl IntoElement + use<> {
+        let paint = cx.paint();
+        let say = cx.text(if online {
+            "shell.connected"
+        } else {
+            "shell.offline"
+        });
+        row()
+            .id("state")
+            .role(Role::Status)
+            .aria_label(say.clone())
+            .relative()
+            .map(|state| {
+                if online {
+                    return state.size(px(2.)).named("online");
+                }
+                state
+                    .h(px(24.))
+                    .gap(px(6.))
+                    .px(px(8.))
+                    .rounded(px(6.))
+                    .bg(paint.warning_container)
+                    .text_color(paint.on_warning_container)
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(symbol("cloud_off").size(px(16.)))
+                    .child(say)
+                    .named("offline")
+            })
+    }
+
+    /// How many wait, on the frame: a rim of the frame's color sets it off from the icon under it.
+    fn badge(&self, waiting: usize, cx: &App) -> Option<gpui::Div> {
+        let rim = cx.paint().chrome;
+        let badge = count(waiting, cx)?;
+        Some(div().p(px(2.)).rounded_full().bg(rim).child(badge))
     }
 
     fn mark(
@@ -556,29 +576,22 @@ impl Shell {
             .role(Role::Button)
             .aria_label(label.clone())
             .relative()
-            .w(px(70.))
-            .py(px(4.))
+            .flex_none()
+            .w(px(62.))
+            .py(px(1.))
             .gap(px(2.))
             .items_center()
-            .cursor_pointer()
+            .rounded(px(8.))
+            .pressed(paint.on_chrome)
             .group(id)
+            .text_color(paint.on_chrome.opacity(if open { 1. } else { 0.86 }))
+            .hover(|mark| mark.text_color(paint.on_chrome))
             .child(
-                row()
-                    .relative()
-                    .justify_center()
-                    .size(px(36.))
-                    .rounded(px(8.))
-                    .map(|frame| {
-                        if open {
-                            frame.bg(paint.on_chrome.opacity(0.24))
-                        } else {
-                            frame.group_hover(id, |frame| frame.bg(paint.on_chrome.opacity(0.14)))
-                        }
-                    })
-                    .child(symbol(&icon).size(px(22.)))
+                self.tile(id, open, cx)
+                    .child(symbol(&icon).size(px(20.)))
                     .children(
-                        count(waiting, cx)
-                            .map(|count| count.absolute().top(px(-4.)).right(px(-6.))),
+                        self.badge(waiting, cx)
+                            .map(|count| count.absolute().top(px(-6.)).left(px(20.))),
                     ),
             )
             .child(
@@ -587,13 +600,62 @@ impl Shell {
                     .text_center()
                     .truncate()
                     .text_size(px(11.))
-                    .line_height(px(14.))
-                    .font_weight(FontWeight::MEDIUM)
+                    .line_height(px(16.))
+                    .font_weight(if open {
+                        FontWeight::BOLD
+                    } else {
+                        FontWeight::MEDIUM
+                    })
                     .child(label),
             )
             .named(format!("app {id}"))
             .on_click(
                 cx.listener(move |this, _, window, cx| this.open(at.clone(), None, window, cx)),
+            )
+    }
+
+    /// The ground of an icon on the rail. `group` is what lights it up when the pointer is over any of it.
+    fn tile(&self, group: &'static str, open: bool, cx: &App) -> gpui::Div {
+        let paint = cx.paint();
+        row()
+            .relative()
+            .justify_center()
+            .size(px(36.))
+            .rounded(px(8.))
+            .map(|tile| {
+                if open {
+                    tile.bg(paint.chrome_selected)
+                        .text_color(paint.on_chrome_selected)
+                } else {
+                    tile.group_hover(group, |tile| tile.bg(paint.on_chrome.opacity(0.14)))
+                }
+            })
+    }
+
+    /// The workspace itself, at the head of the rail. It leads to where the client begins.
+    fn badge_of_workspace(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let on = cx.paint().on_chrome;
+        let name = Workspace::of(cx).me.workspace.as_ref();
+        let name = SharedString::from(name.map(|here| here.name.clone()).unwrap_or_default());
+        let first = self.entries.iter().position(|entry| entry.pinned);
+        let first = first.map_or(At::All, At::App);
+        row()
+            .id("home")
+            .role(Role::Button)
+            .aria_label(name.clone())
+            .relative()
+            .flex_none()
+            .justify_center()
+            .size(px(36.))
+            .rounded(px(8.))
+            .bg(on.opacity(0.08))
+            .pressed(on)
+            .hover(|badge| badge.bg(on.opacity(0.14)))
+            .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
+            .child(brand(22.))
+            .named("home")
+            .on_click(
+                cx.listener(move |this, _, window, cx| this.open(first.clone(), None, window, cx)),
             )
     }
 
@@ -616,32 +678,60 @@ impl Shell {
                 )
             })
             .collect();
+        let settles = self.at == At::Settings;
+        let settings = cx.text("shell.settings");
         column()
-            .w(px(72.))
+            .w(px(RAIL))
             .flex_none()
             .h_full()
             .items_center()
+            .gap(px(8.))
+            .pt(px(4.))
+            .pb(px(10.))
             .bg(paint.chrome)
             .text_color(paint.on_chrome)
+            .child(self.badge_of_workspace(cx))
             .child(
                 column()
                     .flex_1()
                     .min_h_0()
+                    .w_full()
                     .items_center()
-                    .gap(px(4.))
-                    .py(px(6.))
+                    .gap(px(6.))
+                    .py(px(4.))
                     .overflow_y_scrollbar()
                     .children(marks)
                     .child(self.mark(At::All, "all", "apps", cx.text("shell.all"), 0, cx)),
             )
-            .child(div().pb(px(10.)).child(self.mark(
-                At::Settings,
-                "settings",
-                "settings",
-                cx.text("shell.settings"),
-                0,
-                cx,
-            )))
+            .child(
+                column()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(8.))
+                    .pt(px(10.))
+                    .border_t_1()
+                    .border_color(paint.on_chrome.opacity(0.14))
+                    .child(
+                        self.tile("settings", settles, cx)
+                            .id("settings")
+                            .group("settings")
+                            .role(Role::Button)
+                            .aria_label(settings.clone())
+                            .pressed(paint.on_chrome)
+                            .tooltip(move |window, cx| {
+                                Tooltip::new(settings.clone()).build(window, cx)
+                            })
+                            .child(
+                                symbol(if settles { "settings-fill" } else { "settings" })
+                                    .size(px(20.)),
+                            )
+                            .named("app settings")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open(At::Settings, None, window, cx)
+                            })),
+                    )
+                    .child(account_button(cx)),
+            )
     }
 
     fn all(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -652,37 +742,39 @@ impl Shell {
             .enumerate()
             .map(|(at, entry)| {
                 let name = cx.text(entry.name);
-                row()
+                let ink = tint(entry.id);
+                card(cx)
                     .id(entry.id)
+                    .flex_row()
+                    .items_center()
                     .role(Role::Button)
                     .aria_label(name.clone())
                     .relative()
-                    .w(px(232.))
+                    .w(px(268.))
+                    .min_h(px(72.))
                     .gap(px(12.))
                     .p(px(14.))
-                    .rounded(px(10.))
-                    .border_1()
-                    .border_color(paint.outline_variant)
-                    .cursor_pointer()
-                    .hover(|card| card.bg(paint.surface_hover))
+                    .pressed(paint.focus_ring)
+                    .hover(|card| card.bg(paint.card_hover).shadow(lifted()))
                     .child(
                         row()
                             .justify_center()
                             .flex_none()
                             .size(px(40.))
                             .rounded(px(10.))
-                            .bg(paint.primary_container)
-                            .text_color(paint.on_primary_container)
+                            .bg(ink)
+                            .text_color(gpui::white())
                             .child(symbol(&format!("{}-fill", entry.icon)).size(px(22.))),
                     )
                     .child(
                         column()
+                            .flex_1()
                             .min_w_0()
                             .child(div().font_weight(FontWeight::MEDIUM).truncate().child(name))
                             .children(
                                 cx.language()
                                     .text_if(&format!("{}.lead", entry.name))
-                                    .map(|lead| quiet(lead, cx)),
+                                    .map(|lead| quiet(lead, cx).line_clamp(2)),
                             ),
                     )
                     .named(format!("card {}", entry.id))
@@ -691,20 +783,74 @@ impl Shell {
                     }))
             })
             .collect();
-        column().size_full().overflow_y_scrollbar().child(
-            column()
-                .p(px(28.))
-                .gap(px(18.))
-                .child(
-                    div()
-                        .text_size(px(22.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(cx.text("shell.all")),
-                )
-                .child(div().flex().flex_wrap().gap(px(12.)).children(cards)),
-        )
+        column()
+            .size_full()
+            .bg(paint.content)
+            .child(
+                main_head(cx)
+                    .bg(paint.surface)
+                    .child(heading(cx.text("shell.all"))),
+            )
+            .child(
+                div().flex_1().min_h_0().child(
+                    div().size_full().overflow_y_scrollbar().child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(12.))
+                            .p(px(24.))
+                            .children(cards),
+                    ),
+                ),
+            )
     }
 }
+
+/// An app's own color, out of the pack's set for faces: the apps are told apart at a glance where all of them stand
+/// beside each other.
+fn tint(app: &str) -> Hsla {
+    let at = match app {
+        "chat" | "company" | "groups" => 2,
+        "mail" | "security" | "my-learning" => 1,
+        "calendar" | "drive" | "workbench" | "contacts" => 0,
+        "meet" | "sync" | "files" | "connect" => 5,
+        "flows" | "forms" | "copilot" | "agent" => 4,
+        "approvals" | "projects" | "knowledge" => 3,
+        "sites" | "notifications" | "tasks" => 6,
+        _ => 7,
+    };
+    hsla(AVATARS[at])
+}
+
+/// The page of an app: one sheet with round corners, in a rim of the frame's color. The renderer clips to rectangles
+/// alone, so the rim lies over the page and its inner corners round it off.
+fn sheet(page: AnyElement, cx: &App) -> impl IntoElement {
+    let paint = cx.paint();
+    div()
+        .relative()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .pr(px(RIM))
+        .pb(px(RIM))
+        .child(div().size_full().bg(paint.surface).child(page))
+        .child(
+            div()
+                .absolute()
+                .top(px(-RIM))
+                .left(px(-RIM))
+                .right_0()
+                .bottom_0()
+                .border(px(RIM))
+                .border_color(paint.chrome)
+                .rounded(px(RIM + 6.)),
+        )
+}
+
+/// How high the bar is, how wide the rail, and the rim around the page of an app (`docs/ui/slack/shell.md`).
+const BAR: f32 = 40.;
+const RAIL: f32 = 70.;
+const RIM: f32 = 4.;
 
 const FIND: &str = if cfg!(target_os = "macos") {
     "\u{2318}K"
@@ -729,7 +875,7 @@ impl Render for Shell {
             .on_action(cx.listener(|this, _: &Back, window, cx| this.walk(-1, window, cx)))
             .on_action(cx.listener(|this, _: &Forward, window, cx| this.walk(1, window, cx)))
             .size_full()
-            .bg(paint.surface)
+            .bg(paint.chrome)
             .text_color(paint.on_surface)
             .font_family(cx.theme().font_family.clone())
             .text_size(px(14.))
@@ -743,10 +889,13 @@ impl Render for Shell {
                     .flex_1()
                     .min_h_0()
                     .child(self.rail(cx))
-                    .child(match page {
-                        Some(page) => div().flex_1().min_w_0().h_full().child(page),
-                        None => div().flex_1().min_w_0().h_full().child(self.all(cx)),
-                    }),
+                    .child(sheet(
+                        match page {
+                            Some(page) => page.into_any_element(),
+                            None => self.all(cx).into_any_element(),
+                        },
+                        cx,
+                    )),
             )
             .children(self.over.clone())
     }

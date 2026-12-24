@@ -8,6 +8,7 @@ use ows_api::chat::{
     SpacegroupPreviewInput as Plan, SpacegroupPreviewOutput as Preview,
     spacegroup_list::Spacegroup as Space,
 };
+use ows_ui::parts::small_button;
 
 pub struct Spaces {
     group: String,
@@ -265,8 +266,7 @@ impl Render for Spaces {
                     Route::of(["chat", "c", &space.id]),
                 );
                 let button = |name: &str, label: &str| {
-                    Button::new(SharedString::from(format!("{name}-{}", space.id)))
-                        .small()
+                    small_button(SharedString::from(format!("{name}-{}", space.id)))
                         .label(cx.text(label))
                 };
                 let back = vec![

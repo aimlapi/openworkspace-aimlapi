@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, ClickEvent, Div, IntoElement, ObjectFit, ParentElement, SharedString,
     Stateful, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{Sizable, button::ButtonVariants, tooltip::Tooltip};
+use gpui_component::{button::ButtonVariants, tooltip::Tooltip};
 use ows_api::chat;
 use ows_client::transfer;
 use ows_ui::{
@@ -147,7 +147,6 @@ fn save_button(file: &chat::message_get::File, cx: &App) -> AnyElement {
         "download",
         cx.text("chat.media.download"),
     )
-    .small()
     .ghost()
     .on_click(move |_, window, cx| {
         cx.stop_propagation();

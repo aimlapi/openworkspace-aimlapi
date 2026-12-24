@@ -7,9 +7,9 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     date_picker::{DatePicker, DatePickerState},
-    input::{Input, InputState},
+    input::InputState,
 };
 use jiff::civil::Date;
 use ows_api::drive::{
@@ -21,7 +21,7 @@ use ows_api::drive::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
     fields::{Offer, hint, problem, select, tick},
-    parts::{chip, column, field as line, quiet, row},
+    parts::{chip, column, field as line, quiet, row, small_button, small_input, tiny_button},
 };
 use serde_json::{Map, Value};
 
@@ -268,9 +268,8 @@ impl Labels {
                     .when(may && label.state == "active", |row| {
                         let text = cx.text("drive.labels.editValues");
                         row.child(
-                            Button::new(SharedString::from(format!("edit {id}")))
+                            tiny_button(SharedString::from(format!("edit {id}")))
                                 .ghost()
-                                .xsmall()
                                 .label(text)
                                 .disabled(self.busy)
                                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -282,9 +281,8 @@ impl Labels {
                     .when(may, |row| {
                         let text = cx.text("drive.labels.remove");
                         row.child(
-                            Button::new(SharedString::from(format!("remove {removed}")))
+                            tiny_button(SharedString::from(format!("remove {removed}")))
                                 .ghost()
-                                .xsmall()
                                 .label(text)
                                 .disabled(self.busy)
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -326,10 +324,7 @@ impl Labels {
         Some(match entry {
             Entry::Text(input) => line(
                 label,
-                div()
-                    .relative()
-                    .child(Input::new(input).small())
-                    .named(name),
+                div().relative().child(small_input(input)).named(name),
                 cx,
             )
             .into_any_element(),
@@ -405,9 +400,8 @@ impl Labels {
         };
         let about = draft.definition.description.clone();
         let count = draft.entries.len();
-        let save = Button::new("save-label")
+        let save = small_button("save-label")
             .primary()
-            .small()
             .label(cx.text("drive.labels.apply"))
             .disabled(self.busy)
             .on_click(cx.listener(|this, _, _, cx| this.save(cx)))

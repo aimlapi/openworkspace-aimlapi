@@ -5,17 +5,12 @@
 use crate::Mail;
 use crate::known::Condition;
 use gpui::{Context, Entity, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    input::{Input, InputState},
-};
+use gpui_component::{Disableable, button::ButtonVariants, checkbox::Checkbox, input::InputState};
 use jiff::{ToSpan, civil::Date, tz::TimeZone};
 use ows_api::mail::MessageSearchInput;
 use ows_ui::{
     Named, Off, Paints, When, Words,
-    parts::{column, field, icon_button, row},
+    parts::{button, column, field, icon_button, input, row},
     pick::choice_button,
 };
 
@@ -315,7 +310,7 @@ impl Mail {
         let form = options.read(cx);
         let input = |name: &'static str, text: &str, condition: &str, of: &Entity<InputState>| {
             let reason = form.reason(condition);
-            let input = Input::new(of).off(reason.is_some(), cx);
+            let input = input(of).off(reason.is_some(), cx);
             let input = div()
                 .relative()
                 .child(input)
@@ -399,7 +394,7 @@ impl Mail {
                     .justify_end()
                     .gap(px(8.))
                     .child(
-                        Button::new("options-cancel")
+                        button("options-cancel")
                             .label(cx.text("mail.web.cancel"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.options = None;
@@ -408,7 +403,7 @@ impl Mail {
                             .named("options-cancel"),
                     )
                     .child(
-                        Button::new("options-search")
+                        button("options-search")
                             .primary()
                             .label(cx.text("mail.web.search"))
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -458,7 +453,7 @@ impl Mail {
             .max_w(px(560.))
             .child(
                 div().relative().flex_1().named("search").child(
-                    Input::new(&self.search)
+                    input(&self.search)
                         .prefix(ows_ui::parts::symbol("search").size(px(18.)))
                         .cleanable(true),
                 ),

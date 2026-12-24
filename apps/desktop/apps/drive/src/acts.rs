@@ -11,16 +11,15 @@ use crate::{
 };
 use gpui::{App, ClipboardItem, Context, SharedString, Window, div, prelude::*};
 use gpui_component::{
-    Sizable, WindowExt,
-    button::Button,
-    input::{Input, InputState, SelectAll},
+    WindowExt,
+    input::{InputState, SelectAll},
     notification::Notification,
 };
 use ows_api::drive::{DriveCreate, DriveCreateInput, FolderCreate, FolderCreateInput};
 use ows_api::forms::{FormCreate, FormCreateInput};
 use ows_ui::{
     Answer, Calls, Named, Route, When, Words, Workspace, open,
-    parts::{Ask, confirm, field, toast, toast_problem},
+    parts::{Ask, confirm, field, small_button, toast, toast_problem},
     texts::Given,
     workspace::open_in_browser,
 };
@@ -56,8 +55,7 @@ impl Drive {
         let note = Notification::success(text)
             .action(move |_, _, cx| {
                 let (view, undo) = (view.clone(), undo.clone());
-                Button::new("undo")
-                    .small()
+                small_button("undo")
                     .label(cx.text("drive.undo"))
                     .on_click(cx.listener(move |note, _, window, cx| {
                         note.dismiss(window, cx);
@@ -487,7 +485,10 @@ pub fn ask_name(
         move |_, cx| {
             field(
                 label.clone(),
-                div().relative().named("name").child(Input::new(&drawn)),
+                div()
+                    .relative()
+                    .named("name")
+                    .child(ows_ui::parts::input(&drawn)),
                 cx,
             )
             .into_any_element()

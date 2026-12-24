@@ -8,9 +8,9 @@ use gpui::{
     px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState, Textarea, TextareaState},
+    Disableable,
+    button::ButtonVariants,
+    input::{InputState, Textarea, TextareaState},
     scroll::ScrollableElement,
 };
 use ows_api::mail::{
@@ -20,7 +20,10 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Off, Paints, Route, Words, files,
-    parts::{banner, chip, column, failed, field, quiet, row, symbol, waiting},
+    parts::{
+        banner, button, chip, column, failed, field, glyph, input, quiet, row, small_button,
+        waiting,
+    },
     pick::choice_button,
     workspace::open_in_browser,
 };
@@ -162,8 +165,7 @@ impl Imports {
         let goes = matches!(job.state.as_str(), "queued" | "running");
         let cancel = goes.then(|| {
             let id = job.id.clone();
-            Button::new(SharedString::from(format!("cancel {id}")))
-                .small()
+            small_button(SharedString::from(format!("cancel {id}")))
                 .ghost()
                 .label(cx.text("mail.import.cancel"))
                 .on_click(cx.listener(move |this, _, _, cx| this.cancel(id.clone(), cx)))
@@ -223,9 +225,9 @@ impl Render for Imports {
                 });
             },
         );
-        let choose = Button::new("import-file")
+        let choose = button("import-file")
             .disabled(off)
-            .icon(symbol("upload_file").size(px(18.)))
+            .icon(glyph("upload_file").size(px(18.)))
             .label(cx.text("mail.import.personal.uploadFile"))
             .on_click(
                 cx.listener(|_, _, window, cx| files::choose(false, window, cx, Self::choose)),
@@ -235,22 +237,22 @@ impl Render for Imports {
             .file
             .as_ref()
             .map(|(name, _)| quiet(name.clone(), cx).min_w_0().truncate());
-        let start = Button::new("import-start")
+        let start = button("import-start")
             .primary()
             .loading(self.busy)
             .disabled(off)
             .label(cx.text("mail.import.start"))
             .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)))
             .named("import-start");
-        let server = Button::new("import-server")
+        let server = button("import-server")
             .ghost()
-            .icon(symbol("open_in_new").size(px(18.)))
+            .icon(glyph("open_in_new").size(px(18.)))
             .label(cx.text("mail.import.fromServer"))
             .on_click(|_, _, cx| open_in_browser(&Route::of(["mail"]), cx))
             .named("import-server");
         let folder = div()
             .relative()
-            .child(Input::new(&self.folder).off(off, cx))
+            .child(input(&self.folder).off(off, cx))
             .named("import-folder");
         let pasted = self.file.is_none().then(|| {
             let area = Textarea::new(&self.pasted).h(px(90.)).off(off, cx);

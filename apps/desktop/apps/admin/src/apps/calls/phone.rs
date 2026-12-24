@@ -4,7 +4,6 @@
 
 use super::{Calls, connect, trial::Trial};
 use crate::common::*;
-use gpui_component::switch::Switch;
 use ows_api::{
     Capability,
     rtc::{
@@ -12,6 +11,7 @@ use ows_api::{
         phone_configure::{Extension, Line as Set},
     },
 };
+use ows_ui::parts::{button, glyph, switch};
 use ows_ui::workspace::open_link;
 use serde::Deserialize;
 use serde_json::json;
@@ -332,7 +332,7 @@ pub fn draw(board: &Board<Calls>, profile: &Profile, cx: &mut Context<Board<Call
     } else {
         "admin.phone.off"
     };
-    let switch = Switch::new("phone")
+    let switch = switch("phone", cx)
         .checked(profile.enabled)
         .disabled(board.busy || !profile.ready && !profile.enabled)
         .on_click(cx.listener(|board, on: &bool, window, cx| turn(*on, board, window, cx)));
@@ -396,7 +396,7 @@ fn draw_providers(
     let ready = profile.ready && !profile.extensions.is_empty() && !board.busy;
     let add = |provider: &'static str| {
         press(provider, &format!("admin.phone.{provider}"), cx)
-            .icon(symbol("add"))
+            .icon(glyph("add"))
             .disabled(!ready)
             .on_click(cx.listener(move |board, _, window, cx| {
                 connect::add(board, provider, window, cx);
@@ -412,9 +412,9 @@ fn draw_providers(
         let label = cx.text("admin.phone.guide");
         let id = format!("guide {provider}");
         Some(
-            Button::new(SharedString::from(id.clone()))
+            button(SharedString::from(id.clone()))
                 .ghost()
-                .icon(symbol("open_in_new"))
+                .icon(glyph("open_in_new"))
                 .label(format!("{name} \u{b7} {label}"))
                 .on_click(move |_, window, cx| open_link(guide, window, cx))
                 .named(id),
@@ -460,8 +460,8 @@ fn draw_connection(
     let where_ = format!("{} \u{b7} {transport}{encrypted}", first.set.server);
     let from = first.set.clone();
     let name = SharedString::from(format!("add-number {id}"));
-    let more = Button::new(name.clone())
-        .icon(symbol("add"))
+    let more = button(name.clone())
+        .icon(glyph("add"))
         .label(cx.text("admin.phone.addNumber"))
         .disabled(board.busy || !profile.ready)
         .on_click(cx.listener(move |board, _, window, cx| {

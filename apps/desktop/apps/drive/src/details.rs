@@ -7,7 +7,7 @@ use gpui::{
     App, AppContext, Context, Div, Entity, IntoElement, Render, Role, SharedString, Subscription,
     WeakEntity, Window, div, prelude::*, px,
 };
-use gpui_component::{Disableable, Sizable, button::Button};
+use gpui_component::Disableable;
 use ows_api::drive::{
     FileSentList, FileSentListInput, FileSpaceFree, FileSpaceFreeInput, FileSpaceGet,
     FileSpaceGetInput, file_sent_list::Sent, file_space_get::Space,
@@ -15,7 +15,7 @@ use ows_api::drive::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace,
     fields::problem,
-    parts::{column, confirm, field, icon_button, quiet, row, symbol},
+    parts::{column, confirm, field, icon_button, quiet, row, small_button, symbol},
     when,
 };
 
@@ -271,8 +271,7 @@ impl Details {
                     } else {
                         "drive.space.free"
                     });
-                    let button = Button::new("free")
-                        .small()
+                    let button = small_button("free")
                         .label(text)
                         .disabled(self.freeing)
                         .on_click(cx.listener(move |this, _, window, cx| {

@@ -6,13 +6,13 @@ use gpui::{
     AnyElement, App, Context, Div, FontWeight, SharedString, div, prelude::*, px, relative,
 };
 use gpui_component::{
-    Selectable, Sizable,
+    Selectable,
     button::{Button, ButtonVariants},
 };
 use ows_ui::{
     Named, Paints, When, Words,
     money::number,
-    parts::{banner, column, icon_button, quiet, row, symbol},
+    parts::{banner, button, column, glyph, icon_button, quiet, row, small_button},
     pick::choice_button,
 };
 
@@ -73,8 +73,8 @@ impl Analytics {
             .flex_wrap()
             .gap(px(12.))
             .child(
-                Button::new("report-filters")
-                    .icon(symbol("filter_list"))
+                button("report-filters")
+                    .icon(glyph("filter_list"))
                     .label(word)
                     .selected(self.open)
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -253,9 +253,8 @@ impl Analytics {
 
     pub(super) fn draw_report(&self, report: &Report, cx: &mut Context<Self>) -> Div {
         let groups = GROUPS.map(|(group, word)| {
-            Button::new(word)
+            small_button(word)
                 .ghost()
-                .small()
                 .label(cx.text(word))
                 .selected(self.group == group)
                 .on_click(cx.listener(move |this, _, _, cx| {

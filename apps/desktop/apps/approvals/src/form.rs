@@ -14,7 +14,6 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    button::Button,
     calendar::Date as Picked,
     date_picker::{DatePickerEvent, DatePickerState},
     input::{InputEvent, InputState, TextareaState},
@@ -25,7 +24,7 @@ use ows_ui::{
     drive::ask_files,
     formatted::Writing,
     money::number,
-    parts::{chip, column, quiet, row, symbol},
+    parts::{button, chip, column, glyph, quiet, row},
     pick::{Chosen, People, Someone},
 };
 use serde_json::json;
@@ -603,8 +602,8 @@ impl Render for Form {
                 .iter()
                 .any(|error| !fields.iter().any(|field| field.id == error.field_id));
         let back = (self.way.len() > 1).then(|| {
-            Button::new("section-before")
-                .icon(symbol("chevron_left"))
+            button("section-before")
+                .icon(glyph("chevron_left"))
                 .label(cx.text("approvals.form.previousSection"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.way.pop();
@@ -614,7 +613,7 @@ impl Render for Form {
         });
         let more = way::after(at, &self.sections, &self.fields, &self.answers).is_some();
         let next = more.then(|| {
-            Button::new("section-after")
+            button("section-after")
                 .label(cx.text("approvals.form.nextSection"))
                 .on_click(cx.listener(|this, _, _, cx| this.go_on(cx)))
                 .named("section-after")

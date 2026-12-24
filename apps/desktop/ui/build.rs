@@ -13,7 +13,7 @@ const PALETTES: [(&str, Option<&str>); 5] = [
     ("google", None),
 ];
 /// The roles the client draws with, as the packs name them.
-const ROLES: [&str; 34] = [
+const ROLES: [&str; 61] = [
     "page",
     "surface",
     "surface-hover",
@@ -48,7 +48,36 @@ const ROLES: [&str; 34] = [
     "warning-container",
     "on-warning-container",
     "tertiary-container",
+    "on-tertiary-container",
+    "tertiary",
+    "secondary",
+    "content",
+    "card",
+    "card-outline",
+    "card-hover",
+    "divider",
+    "divider-soft",
+    "surface-container-low",
+    "surface-container-highest",
+    "on-surface-muted",
+    "on-surface-disabled",
+    "state-hover",
+    "state-active",
+    "item-highlight",
+    "on-success",
+    "inverse-surface",
+    "on-inverse-surface",
+    "scrim",
+    "file-icon-document",
+    "file-icon-sheet",
+    "file-icon-slide",
+    "file-icon-media",
+    "file-icon-pdf",
+    "file-icon-archive",
+    "call-stage",
 ];
+/// How many colors a pack has for the names of people without a picture.
+const AVATARS: usize = 8;
 
 fn main() {
     let packs = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../../interfaces");
@@ -110,6 +139,17 @@ fn main() {
             writeln!(out, "        }},").unwrap();
         }
         writeln!(out, "    }},").unwrap();
+    }
+    out.push_str("];\n");
+    // The same in every palette of a pack, and the client has one arrangement: the first pack's.
+    let shared = packs.join(PALETTES[0].0).join("tokens/shared.tokens.json");
+    let mut tokens = BTreeMap::new();
+    let text = fs::read_to_string(&shared).unwrap();
+    collect(&serde_json::from_str(&text).unwrap(), "", &mut tokens);
+    writeln!(out, "pub const AVATARS: [u32; {AVATARS}] = [").unwrap();
+    for at in 0..AVATARS {
+        let ground = color(&tokens, &format!("palette.avatar.{at}"));
+        writeln!(out, "    {ground:#010x},").unwrap();
     }
     out.push_str("];\n");
     fs::write(

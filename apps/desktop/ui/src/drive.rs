@@ -3,7 +3,7 @@
 
 use crate::{
     look::Paints,
-    parts::{Ask, Named, column, empty, failed, quiet, row, symbol, waiting_rows},
+    parts::{Ask, Named, column, empty, failed, input, quiet, row, symbol, waiting_rows},
     when::When,
     workspace::{Calls, Loaded, Words},
 };
@@ -11,7 +11,7 @@ use gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role, SharedString,
     Styled, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::input::{InputEvent, InputState};
 use ows_api::drive::{FileSearch, FileSearchInput, file_search::File};
 use std::time::Duration;
 
@@ -234,7 +234,7 @@ impl Render for Shelf {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.input))
+                    .child(input(&self.input))
                     .named("find-file"),
             )
             .child(

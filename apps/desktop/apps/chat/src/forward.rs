@@ -20,7 +20,7 @@ use gpui_component::{
 use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{column, field, icon_button, quiet, row},
+    parts::{button, column, field, quiet, row, tiny_icon_button},
 };
 use std::collections::HashSet;
 
@@ -213,12 +213,11 @@ impl Forward {
                 .bg(paint.surface_container_high)
                 .child(one.name.clone())
                 .child(
-                    icon_button(
+                    tiny_icon_button(
                         SharedString::from(format!("drop {at}")),
                         "close",
                         cx.text("chat.close"),
                     )
-                    .xsmall()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let gone = key(&this.chosen.remove(at));
                         this.copies.retain(|(to, _)| *to != gone);
@@ -379,7 +378,7 @@ impl Render for Forward {
         });
         let done = self.sent.is_some();
         let edit = (self.review.is_some() && !done).then(|| {
-            Button::new("forward-edit")
+            button("forward-edit")
                 .label(cx.text("chat.forward.edit"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     (this.review, this.problem) = (None, None);
@@ -387,7 +386,7 @@ impl Render for Forward {
                 }))
                 .named("forward-edit")
         });
-        let close = Button::new("forward-close")
+        let close = button("forward-close")
             .label(cx.text(if done { "chat.done" } else { "chat.cancel" }))
             .on_click(|_, window, cx| window.close_dialog(cx))
             .named("forward-close");
@@ -398,7 +397,7 @@ impl Render for Forward {
             } else {
                 "chat.forward.preview"
             };
-            Button::new("forward-next")
+            button("forward-next")
                 .primary()
                 .label(cx.text(label))
                 .loading(self.busy)

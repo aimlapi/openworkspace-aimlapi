@@ -33,11 +33,11 @@ use gpui::{
     AnyElement, AnyView, App, AppContext, Context, Div, Entity, InteractiveElement, IntoElement,
     ParentElement, SharedString, Styled, Subscription, Task, Window, div, px,
 };
-use gpui_component::{Disableable, Selectable, Sizable, button::Button, scroll::ScrollableElement};
+use gpui_component::{Disableable, Selectable, scroll::ScrollableElement};
 use ows_api::Capability;
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{chip, column, quiet, row, symbol},
+    parts::{chip, column, glyph, quiet, row, small_button},
 };
 use std::time::Duration;
 
@@ -247,9 +247,8 @@ fn who_reads(
     ];
     let choices = choices.map(|(to, icon, text, id)| {
         let chosen = chosen.clone();
-        let button = Button::new(id)
-            .small()
-            .icon(symbol(icon).size(px(16.)))
+        let button = small_button(id)
+            .icon(glyph(icon).size(px(16.)))
             .label(cx.text(text))
             .selected(everyone == to)
             .disabled(to && why.is_some())

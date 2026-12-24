@@ -2,11 +2,11 @@
 //! their own.
 
 use crate::{common::*, settings::value::start_pages};
-use gpui_component::switch::Switch;
 use ows_api::workspace::{
     StartpageGet, StartpageGetInput, StartpageGetOutput as View, StartpageSet, StartpageSetInput,
     startpage_get::GroupOverride,
 };
+use ows_ui::parts::switch;
 
 const SAVED: &str = "admin.startPage.saved";
 
@@ -143,7 +143,7 @@ impl Sheet for StartPage {
             cx,
         ))
         .into_any_element();
-        let allow = Switch::new("personal")
+        let allow = switch("personal", cx)
             .checked(view.personal_allowed)
             .disabled(board.busy)
             .accessibility_label(cx.text("admin.startPage.allowPersonal"))

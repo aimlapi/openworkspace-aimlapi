@@ -6,16 +6,13 @@ use gpui::{
     px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    input::InputState,
+    Disableable, WindowExt, button::ButtonVariants, checkbox::Checkbox, input::InputState,
 };
 use ows_api::projects::project_get::{Discussion, Project};
 use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{Ask, column, field, pointed, quiet, row, toast, toast_problem},
+    parts::{Ask, column, field, pointed, quiet, row, small_button, toast, toast_problem},
     people::person,
 };
 use serde_json::{Value, json};
@@ -79,9 +76,8 @@ fn draw_people<V: 'static>(
         return None;
     }
     let every = people.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
-    let all = Button::new("invite-all")
+    let all = small_button("invite-all")
         .ghost()
-        .small()
         .label(cx.text_with("projects.plan.inviteAll", &[("count", people.len().into())]))
         .disabled(busy || chosen.len() == people.len())
         .on_click(cx.listener(move |this, _, _, cx| {

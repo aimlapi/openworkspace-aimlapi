@@ -4,17 +4,13 @@
 use gpui::{
     AppContext, Context, Entity, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
-};
+use gpui_component::{Disableable, button::ButtonVariants, input::InputState};
 use ows_api::drive::{AccessRequest, AccessRequestInput, access_request::Access as Request};
 use ows_ui::{
     Calls, Named, Route, Words,
     fields::{Offer, problem, select},
     open,
-    parts::{column, field, heading, quiet, row, symbol},
+    parts::{button, column, field, heading, input, quiet, row, symbol},
     people::person,
 };
 
@@ -116,7 +112,7 @@ impl Render for Asking {
                 })
                 .child(
                     row().child(
-                        Button::new("see-request")
+                        button("see-request")
                             .label(cx.text("drive.askAccess.follow"))
                             .on_click(move |_, window, cx| {
                                 open(Route::of(["requests", &id]), window, cx);
@@ -153,14 +149,14 @@ impl Render for Asking {
                     cx.text("drive.askAccess.message"),
                     div()
                         .relative()
-                        .child(Input::new(&self.message))
+                        .child(input(&self.message))
                         .named("ask-message"),
                     cx,
                 ))
                 .children(self.problem.clone().map(|text| problem(text, cx)))
                 .child(
                     row().child(
-                        Button::new("ask")
+                        button("ask")
                             .primary()
                             .label(cx.text("drive.askAccess.ask"))
                             .disabled(self.busy)

@@ -4,8 +4,7 @@
 use crate::Drive;
 use gpui::{Context, Entity, IntoElement, Render, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
-    Disableable, Sizable,
-    button::Button,
+    Disableable,
     menu::{DropdownMenu, PopupMenuItem},
 };
 use ows_api::{
@@ -16,7 +15,7 @@ use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace,
     cited::Answered,
-    parts::{column, icon_button, menu_item, quiet, row, symbol},
+    parts::{column, glyph, icon_button, menu_item, quiet, row, small_button},
     passage::{Passage, source_icon, source_line, source_name},
     report::{SUBMIT, report_button},
 };
@@ -161,9 +160,8 @@ impl Render for Overview {
         let head = row()
             .gap(px(4.))
             .child(
-                Button::new("overview")
-                    .small()
-                    .icon(symbol("wand_stars"))
+                small_button("overview")
+                    .icon(glyph("wand_stars"))
                     .label(text)
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, _, cx| this.ask(cx)))
@@ -178,7 +176,6 @@ impl Render for Overview {
                             "tune",
                             cx.text("drive.find.sourcesHint"),
                         )
-                        .small()
                         .dropdown_menu(move |menu, _, cx| {
                             let hint = PopupMenuItem::label(cx.text("drive.find.sourcesHint"));
                             available.iter().fold(menu.item(hint), |menu, app| {

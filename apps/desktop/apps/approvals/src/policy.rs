@@ -7,16 +7,13 @@ use crate::{
     model::{FileList, ReportingSync, TemplateGet},
 };
 use gpui::{Context, Div, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::{Value, approvals::TemplateGetInput};
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Named, Paints, Words,
     drive::ask_files,
-    parts::{column, field, part, quiet, row, symbol, toast, toast_problem},
+    parts::{button, column, field, glyph, part, quiet, row, toast, toast_problem},
 };
 use serde_json::json;
 
@@ -230,8 +227,8 @@ impl Designer {
             (_, true) => cx.text("approvals.designer.none"),
             _ => id.clone().into(),
         };
-        let choose = Button::new("report-file")
-            .icon(symbol("table"))
+        let choose = button("report-file")
+            .icon(glyph("table"))
             .label(cx.text("approvals.report.choose"))
             .on_click(cx.listener(move |_, _, window, cx| {
                 ask_files(
@@ -251,7 +248,7 @@ impl Designer {
             }))
             .named("report-file");
         let clear = (!id.is_empty()).then(|| {
-            Button::new("no-report-file")
+            button("no-report-file")
                 .ghost()
                 .label(cx.text("approvals.action.remove"))
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -266,8 +263,8 @@ impl Designer {
         });
         let table = self.line("/reportingBaseTableId", Kind::Text, "", window, cx);
         let sync = self.id.as_ref().filter(|_| !id.is_empty()).map(|_| {
-            Button::new("sync-report")
-                .icon(symbol("sync"))
+            button("sync-report")
+                .icon(glyph("sync"))
                 .label(cx.text("approvals.designer.syncNow"))
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, window, cx| this.sync_report(window, cx)))

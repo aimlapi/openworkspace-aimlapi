@@ -2,7 +2,7 @@
 
 use crate::{chart::state_colors, words};
 use gpui::{App, Div, Entity, IntoElement, SharedString, div, prelude::*, px};
-use gpui_component::input::{Input, InputState};
+use gpui_component::input::InputState;
 use ows_ui::{
     Named, Paints, Words,
     parts::{row, symbol},
@@ -14,14 +14,14 @@ pub fn typed(name: &str, input: &Entity<InputState>) -> Div {
     div()
         .relative()
         .w_full()
-        .child(Input::new(input))
+        .child(ows_ui::parts::input(input))
         .named(name)
 }
 pub fn searched(name: &str, input: &Entity<InputState>) -> Div {
     let icon = symbol("search").size(px(18.));
     div()
         .relative()
-        .child(Input::new(input).prefix(icon).cleanable(true))
+        .child(ows_ui::parts::input(input).prefix(icon).cleanable(true))
         .named(name)
 }
 

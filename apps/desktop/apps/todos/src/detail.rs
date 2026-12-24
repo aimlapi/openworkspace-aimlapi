@@ -9,14 +9,12 @@ use gpui::{
     ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::Button,
+    Disableable,
     calendar::Date as Picked,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, Textarea, TextareaState},
     menu::{DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
-    switch::Switch,
 };
 use jiff::{
     SignedDuration,
@@ -31,8 +29,8 @@ use ows_api::todos::{
 use ows_ui::{
     Answer, Calls, Named, Off, Paints, Route, When, Words, Workspace, open,
     parts::{
-        column, confirm, field, icon_button, main_head, menu_item, quiet, row, symbol, toast,
-        toast_problem,
+        button, column, confirm, field, glyph, icon_button, input, main_head, menu_item, quiet,
+        row, switch, symbol, toast, toast_problem,
     },
     pick::{Chosen, People, Someone, time_button},
 };
@@ -455,8 +453,8 @@ impl Detail {
         };
         let this = cx.entity();
         div().relative().named("repeat").child(
-            Button::new("repeat")
-                .icon(symbol("repeat"))
+            button("repeat")
+                .icon(glyph("repeat"))
                 .label(label)
                 .disabled(!self.may_edit())
                 .dropdown_menu(move |menu, _, cx| {
@@ -606,7 +604,6 @@ impl Detail {
                     .gap(px(4.))
                     .child(
                         icon_button("step-tick", icon, label)
-                            .small()
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.emit(Changed::Done(tick.clone()));
                             }))
@@ -633,7 +630,7 @@ impl Detail {
         column().gap(px(4.)).children(steps).children(edit.then(|| {
             div()
                 .relative()
-                .child(Input::new(&self.step).prefix(symbol("add").size(px(16.))))
+                .child(input(&self.step).prefix(symbol("add").size(px(16.))))
                 .named("add-step")
         }))
     }
@@ -703,8 +700,8 @@ impl Detail {
         let (this, here) = (cx.entity(), self.item.list.clone());
         row().child(
             div().relative().named("move").child(
-                Button::new("move")
-                    .icon(symbol("list_alt"))
+                button("move")
+                    .icon(glyph("list_alt"))
                     .label(label)
                     .disabled(!self.may_edit() || choices.len() < 2 || self.item.parent.is_some())
                     .dropdown_menu(move |menu, _, _| {
@@ -779,8 +776,8 @@ impl Render for Detail {
         let id = self.item.id.clone();
         let finish = (self.item.access != "read" && self.item.state != "pending").then(|| {
             let label = cx.text(if done { "todos.undone" } else { "todos.done" });
-            Button::new("finish")
-                .icon(symbol(if done { "undo" } else { "check" }))
+            button("finish")
+                .icon(glyph(if done { "undo" } else { "check" }))
                 .label(label)
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(Changed::Done(id.clone()))))
                 .named("finish")
@@ -795,8 +792,8 @@ impl Render for Detail {
                 "todos.source.gone"
             });
             row().child(
-                Button::new("source")
-                    .icon(symbol(icon))
+                button("source")
+                    .icon(glyph(icon))
                     .label(label)
                     .disabled(route.is_none())
                     .on_click(move |_, window, cx| {
@@ -813,7 +810,7 @@ impl Render for Detail {
                 .gap(px(8.))
                 .child(div().relative().child(self.related.clone()).named("people"))
                 .children((!self.item.related.is_empty()).then(|| {
-                    Switch::new("members-edit")
+                    switch("members-edit", cx)
                         .checked(may)
                         .label(cx.text("todos.membersCanEdit"))
                         .on_click(cx.listener(|this, on: &bool, window, cx| {
@@ -887,7 +884,7 @@ impl Render for Detail {
                                 div()
                                     .relative()
                                     .child(
-                                        Input::new(&self.title)
+                                        input(&self.title)
                                             .off(!edit, cx)
                                             .when(!edit, |field| field.bg(still)),
                                     )

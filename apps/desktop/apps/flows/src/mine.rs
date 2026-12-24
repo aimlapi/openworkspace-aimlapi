@@ -13,14 +13,16 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     input::{InputEvent, InputState},
-    switch::Switch,
 };
 use ows_api::automation::{FlowList, FlowTurnoff, FlowTurnon};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{column, empty, failed, icon_button, quiet, row, symbol, toast_problem, waiting_rows},
+    parts::{
+        button, column, empty, failed, glyph, icon_button, quiet, row, switch, symbol,
+        toast_problem, waiting_rows,
+    },
     pick::choice_button,
 };
 use serde_json::{Value, json};
@@ -263,7 +265,7 @@ impl Mine {
         let switch = div()
             .relative()
             .child(
-                Switch::new(SharedString::from(format!("on {id}")))
+                switch(SharedString::from(format!("on {id}")), cx)
                     .checked(flow.enabled)
                     .accessibility_label(on)
                     .disabled(
@@ -377,7 +379,7 @@ impl Mine {
                         .child(symbol("error").size(px(18.)))
                         .child(div().flex_1().min_w_0().child(said))
                         .child(
-                            Button::new(SharedString::from(format!("attend {}", flow.id)))
+                            button(SharedString::from(format!("attend {}", flow.id)))
                                 .label(cx.text("flows.mine.open"))
                                 .on_click(move |_, window, cx| open(route.clone(), window, cx)),
                         ),
@@ -447,7 +449,7 @@ impl Mine {
                 },
             ))
             .child(
-                Button::new("filter-app")
+                button("filter-app")
                     .dropdown_caret(true)
                     .label(shown)
                     .on_click(move |_, window, cx| {
@@ -496,7 +498,7 @@ impl Mine {
             }))
             .when(self.is_filtered(), |filters| {
                 filters.child(
-                    Button::new("clear-filters")
+                    button("clear-filters")
                         .ghost()
                         .label(cx.text("flows.activity.clearFilters"))
                         .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)))
@@ -513,15 +515,15 @@ impl Render for Mine {
             row()
                 .gap(px(8.))
                 .child(
-                    Button::new("import")
-                        .icon(symbol("upload"))
+                    button("import")
+                        .icon(glyph("upload"))
                         .label(cx.text("flows.import.button"))
                         .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))
                         .named("import"),
                 )
                 .child(
-                    Button::new("scratch")
-                        .icon(symbol("add"))
+                    button("scratch")
+                        .icon(glyph("add"))
                         .label(cx.text("flows.discover.scratch"))
                         .on_click(cx.listener(|_, _, window, cx| home::from_nothing(window, cx)))
                         .named("scratch"),

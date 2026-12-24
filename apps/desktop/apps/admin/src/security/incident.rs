@@ -11,6 +11,7 @@ use ows_api::admin::{
     incident_diagnose::ProposedPlanItem as Step,
     incident_get::{Incident, RunbookStats},
 };
+use ows_ui::parts::small_button;
 
 const STATES: [&str; 4] = ["open", "investigating", "mitigated", "resolved"];
 
@@ -306,8 +307,7 @@ fn draw_diagnosis(diagnosis: &IncidentDiagnoseOutput, cx: &App) -> AnyElement {
 fn draw_plan(plan: &[Step], stopped: bool, cx: &mut Context<Board<Detail>>) -> AnyElement {
     let steps = plan.iter().map(|step| {
         let (one, name) = (step.clone(), format!("take {}", step.step_id));
-        let take = Button::new(SharedString::from(name.clone()))
-            .small()
+        let take = small_button(SharedString::from(name.clone()))
             .disabled(stopped)
             .label(cx.text("admin.aiops.remediate.confirmStep"))
             .on_click(cx.listener(move |board, _, window, cx| {

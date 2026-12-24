@@ -10,11 +10,10 @@ use gpui::{
     KeyBinding, ParentElement, Render, ScrollHandle, SharedString, Styled, Window, actions, div,
     prelude::FluentBuilder,
 };
-use gpui_component::button::Button;
 use ows_api::drive::{FileVersions, FileVersionsInput};
 use ows_ui::{
     Calls, Entry, Named, Page, Paints, Route, Words, Workspace, page,
-    parts::{column, empty, toast, waiting},
+    parts::{button, column, empty, toast, waiting},
 };
 use ows_web::origins_of_site;
 use tab::Tab;
@@ -299,7 +298,7 @@ impl Render for Files {
                     cx,
                 )
                 .child(
-                    Button::new("drive")
+                    button("drive")
                         .label(cx.text("files.drive"))
                         .on_click(|_, window, cx| ows_ui::open(Route::of(["drive"]), window, cx))
                         .named("drive"),

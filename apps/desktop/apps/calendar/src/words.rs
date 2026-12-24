@@ -6,15 +6,14 @@ use gpui::{
     Render, SharedString, StyledText, UnderlineStyle, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable,
     button::Button,
-    input::{Input, InputState, Textarea, TextareaState},
+    input::{InputState, Textarea, TextareaState},
     menu::{DropdownMenu, PopupMenuItem},
 };
 use ows_api::calendar::event_create::DescriptionLine as Line;
 use ows_ui::{
     Named, Paints, Words as _, open_link,
-    parts::{Ask, column, icon_button, row, symbol},
+    parts::{Ask, column, glyph, input, row, small_button, tiny_icon_button},
 };
 
 pub struct Words {
@@ -141,11 +140,11 @@ impl Words {
             move |_, _| {
                 column()
                     .gap(px(10.))
-                    .child(Input::new(&shown_label))
+                    .child(input(&shown_label))
                     .child(
                         div()
                             .relative()
-                            .child(Input::new(&shown_address))
+                            .child(input(&shown_address))
                             .named("link-address"),
                     )
                     .into_any_element()
@@ -178,20 +177,18 @@ impl Render for Words {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let sign = |name: &'static str, icon: &str, id: &str, sign: &'static str| {
-            icon_button(name, icon, cx.text(id))
-                .xsmall()
+            tiny_icon_button(name, icon, cx.text(id))
                 .on_click(cx.listener(move |this, _, window, cx| this.mark(sign, sign, window, cx)))
                 .named(name)
         };
         let people = (!self.people.is_empty()).then(|| {
             let (this, people) = (cx.entity(), self.people.clone());
             div().relative().named("mention").child(
-                icon_button(
+                tiny_icon_button(
                     "mention",
                     "alternate_email",
                     cx.text("calendar.mentionGuest"),
                 )
-                .xsmall()
                 .dropdown_menu(move |menu, _, _| {
                     people.iter().fold(menu, |menu, (name, _)| {
                         let (this, name) = (this.clone(), name.clone());
@@ -226,28 +223,25 @@ impl Render for Words {
                         "__",
                     ))
                     .child(
-                        icon_button(
+                        tiny_icon_button(
                             "numbers",
                             "format_list_numbered",
                             cx.text("calendar.schedule.numbered"),
                         )
-                        .xsmall()
                         .on_click(cx.listener(|this, _, window, cx| this.list(true, window, cx)))
                         .named("numbers"),
                     )
                     .child(
-                        icon_button(
+                        tiny_icon_button(
                             "bullets",
                             "format_list_bulleted",
                             cx.text("calendar.schedule.bullets"),
                         )
-                        .xsmall()
                         .on_click(cx.listener(|this, _, window, cx| this.list(false, window, cx)))
                         .named("bullets"),
                     )
                     .child(
-                        icon_button("link", "link", cx.text("calendar.schedule.link"))
-                            .xsmall()
+                        tiny_icon_button("link", "link", cx.text("calendar.schedule.link"))
                             .on_click(cx.listener(|this, _, window, cx| this.ask_link(window, cx)))
                             .named("link"),
                     )
@@ -336,8 +330,7 @@ pub fn draw(name: &'static str, lines: &[Line], cx: &gpui::App) -> Div {
 
 /// A small button with an icon and words, for what a form offers.
 pub fn offer(name: &'static str, icon: &str, label: impl Into<SharedString>) -> Button {
-    Button::new(name)
-        .small()
-        .icon(symbol(icon).size(px(16.)))
+    small_button(name)
+        .icon(glyph(icon).size(px(16.)))
         .label(label)
 }

@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
     prelude::*, px,
 };
-use gpui_component::{Disableable, WindowExt, switch::Switch};
+use gpui_component::{Disableable, WindowExt};
 use ows_api::{
     copilot::{
         FeedbackDelete, FeedbackDeleteInput, FeedbackList, FeedbackListInput, FeedbackListOutput,
@@ -164,7 +164,7 @@ fn switch(
 ) -> AnyElement {
     let label = cx.text(label);
     let lead = [cx.text(lead)];
-    let switch = Switch::new(name)
+    let switch = ows_ui::parts::switch(name, cx)
         .checked(on)
         .disabled(busy)
         .accessibility_label(label.clone())

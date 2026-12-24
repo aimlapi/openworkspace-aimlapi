@@ -14,10 +14,7 @@ use gpui::{
     Role, SharedString, Styled, Subscription, Task, Window, anchored, deferred, div, prelude::*,
     px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use jiff::{ToSpan, ZonedDateTime, civil::Date};
 use ows_api::{
     calendar::{EventList, EventListInput},
@@ -34,7 +31,7 @@ use ows_ui::{
     Answer, Calls, Named, Paints, Route, When, Words, Workspace,
     form::{Choice, Form, Given, ask},
     open,
-    parts::{Ask, column, quiet, row, symbol, toast, toast_problem},
+    parts::{Ask, button, column, glyph, quiet, row, toast, toast_problem},
     voice::{RATE, Samples, sound},
     when::Clock,
     workspace::open_in_browser,
@@ -394,25 +391,25 @@ impl Render for Ringing {
             true => ("copilot.call.decline", "decline"),
             false => ("copilot.call.end", "end"),
         };
-        let away = Button::new("decline")
-            .icon(symbol("call_end"))
+        let away = button("decline")
+            .icon(glyph("call_end"))
             .label(cx.text(no))
             .disabled(self.busy)
             .on_click(cx.listener(move |this, _, window, cx| this.respond(decision, window, cx)))
             .named("decline-agent");
-        let take = Button::new("answer").primary().disabled(self.busy);
+        let take = button("answer").primary().disabled(self.busy);
         let take = match (rings, here) {
             (true, true) => take
-                .icon(symbol("call"))
+                .icon(glyph("call"))
                 .label(cx.text("copilot.call.accept"))
                 .on_click(cx.listener(|this, _, window, cx| this.respond("accept", window, cx))),
             (false, true) => take
-                .icon(symbol("call"))
+                .icon(glyph("call"))
                 .label(cx.text("copilot.call.resume"))
                 .on_click(cx.listener(|this, _, _, cx| this.take_up(cx))),
             // In the browser the person accepts, and lets it hear them.
             (_, false) => take
-                .icon(symbol("open_in_new"))
+                .icon(glyph("open_in_new"))
                 .label(cx.text(if rings {
                     "copilot.call.accept"
                 } else {
@@ -422,7 +419,7 @@ impl Render for Ringing {
         };
         let take = self.live.is_none().then(|| take.named("answer-agent"));
         let chat = (!rings).then(|| {
-            Button::new("call-chat")
+            button("call-chat")
                 .ghost()
                 .label(cx.text("copilot.call.chat"))
                 .on_click(|_, window, cx| open(Route::of(["agent", "talk"]), window, cx))

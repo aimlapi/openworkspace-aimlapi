@@ -7,13 +7,13 @@ use gpui::{
 };
 use gpui_component::{
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use ows_api::drive::{FileSearch, FileSearchInput};
 use ows_client::CallError;
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{Ask, column, empty, failed, quiet, row, symbol, waiting_rows},
+    parts::{Ask, column, empty, failed, input, quiet, row, symbol, waiting_rows},
 };
 use std::{ops::Range, time::Duration};
 
@@ -183,7 +183,7 @@ impl Render for Choice {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.query))
+                    .child(input(&self.query))
                     .named("find-file"),
             )
             .child(div().h(px(320.)).child(list))

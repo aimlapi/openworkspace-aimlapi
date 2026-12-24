@@ -10,7 +10,7 @@ use gpui::{
     FontWeight, Render, Role, SharedString, Subscription, Task, Window, anchored, deferred, div,
     point, prelude::*, px,
 };
-use gpui_component::{Disableable, button::Button};
+use gpui_component::Disableable;
 use ows_api::{
     meet::{
         AttendeeAgentAvailability, AttendeeAgentAvailabilityInput, CallAnswerAgent,
@@ -21,7 +21,7 @@ use ows_api::{
 use ows_calls::local::{Control, Held};
 use ows_ui::{
     Calls as _, Named, Paints, Words, enter, open,
-    parts::{column, row, symbol, toast_problem},
+    parts::{button, column, glyph, row, toast_problem},
     people::person,
 };
 use std::time::{Duration, SystemTime};
@@ -204,11 +204,11 @@ impl Over {
         let picture = ring.invited_by_picture.clone();
         let (accepts, declines, sends) = (ring.call.clone(), ring.call.clone(), ring.call.clone());
         let answers = |id, icon: &str, text: SharedString, ground: gpui::Hsla, ink: gpui::Hsla| {
-            filled(Button::new(id), ground, ink, cx)
+            filled(button(id), ground, ink, cx)
                 .h(px(40.))
                 .flex_1()
                 .rounded_full()
-                .icon(symbol(icon))
+                .icon(glyph(icon))
                 .label(text)
         };
         let agent = self.agent.as_ref().map(|agent| {
@@ -381,7 +381,7 @@ impl Over {
             .child(
                 div().relative().child(
                     filled(
-                        Button::new("back-to-call"),
+                        button("back-to-call"),
                         paint.primary_container,
                         paint.on_primary_container,
                         cx,

@@ -6,6 +6,7 @@ use ows_api::admin::{
     SecurityPostureGet, SecurityPostureGetInput, SecurityPostureGetOutput,
     security_posture_get::Check,
 };
+use ows_ui::parts::small_button;
 use ows_ui::{pick::choice_button, workspace::open_link};
 
 #[derive(Default)]
@@ -139,8 +140,7 @@ fn draw_check(check: &Check, cx: &App) -> AnyElement {
     });
     let name = format!("fix {}", check.id);
     let link = check.remediation_href.clone();
-    let fix = Button::new(SharedString::from(name.clone()))
-        .small()
+    let fix = small_button(SharedString::from(name.clone()))
         .label(label)
         .on_click(move |_, window, cx| open_link(&link, window, cx))
         .named(name);

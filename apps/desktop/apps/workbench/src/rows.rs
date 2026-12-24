@@ -4,13 +4,10 @@ use crate::activity::Kind;
 use gpui::{
     App, Div, ElementId, FontWeight, Hsla, Role, SharedString, Stateful, div, prelude::*, px, rgb,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::{Button, ButtonVariants};
 use ows_ui::{
     Named, Paints, open_link,
-    parts::{column, row, symbol},
+    parts::{column, row, small_button, symbol},
 };
 
 /// The color an app's things have here, wherever they stand.
@@ -150,9 +147,8 @@ pub fn arrow(cx: &App) -> impl IntoElement {
 /// A button that leads somewhere, with words.
 pub fn link(name: &'static str, label: impl Into<SharedString>, to: &str) -> Button {
     let to = to.to_owned();
-    Button::new(name)
+    small_button(name)
         .ghost()
-        .small()
         .label(label)
         .on_click(move |_, window, cx| open_link(&to, window, cx))
 }

@@ -6,9 +6,9 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Disableable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_api::mail::{
@@ -16,7 +16,7 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Words,
-    parts::{column, failed, field, quiet, row, waiting},
+    parts::{button, column, failed, field, input, quiet, row, small_button, waiting},
     pick::choice_button,
 };
 
@@ -122,7 +122,7 @@ impl Render for Blocks {
             },
         );
         let empty = self.entry.read(cx).value().trim().is_empty();
-        let block = Button::new("block-sender")
+        let block = button("block-sender")
             .primary()
             .disabled(self.busy || empty)
             .label(cx.text("mail.blocked.blockButton"))
@@ -143,8 +143,7 @@ impl Render for Blocks {
                         "trash" => "mail.blocked.action.trash",
                         _ => "mail.blocked.action.spam",
                     });
-                    let away = Button::new(SharedString::from(format!("unblock {sender}")))
-                        .small()
+                    let away = small_button(SharedString::from(format!("unblock {sender}")))
                         .ghost()
                         .disabled(self.busy)
                         .label(cx.text("mail.blocked.unblock"))
@@ -170,7 +169,7 @@ impl Render for Blocks {
         };
         let entry = div()
             .relative()
-            .child(Input::new(&self.entry))
+            .child(input(&self.entry))
             .named("blocked-entry");
         column()
             .gap(px(12.))

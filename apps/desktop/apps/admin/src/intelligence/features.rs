@@ -8,7 +8,6 @@ use super::{
     sends, turning, usable, use_name,
 };
 use crate::{common::*, pages::SPECS};
-use gpui_component::switch::Switch;
 use ows_api::models::{
     ConnectionList, ConnectionListInput, FeatureAcknowledge, FeatureAcknowledgeInput,
     FeatureDisable, FeatureDisableInput, FeatureList, FeatureListInput, ModelList, ModelListInput,
@@ -18,6 +17,7 @@ use ows_api::models::{
     model_list::Model,
     use_update::Model as Asked,
 };
+use ows_ui::parts::{small_button, switch};
 use std::collections::BTreeMap;
 
 type Page = Board<Intelligence>;
@@ -201,7 +201,7 @@ fn draw_feature(
         },
     ));
     let one = feature.clone();
-    let switch = Switch::new(SharedString::from(format!("turn {}", feature.id)))
+    let switch = switch(SharedString::from(format!("turn {}", feature.id)), cx)
         .checked(feature.enabled)
         .disabled(feature.withheld || board.busy || !may_turn(cx))
         .on_click(cx.listener(move |board, on: &bool, window, cx| {
@@ -338,7 +338,7 @@ fn draw_use(
     let may = may_turn(cx);
     let id = one.id.clone();
     let now = one.clone();
-    let switch = Switch::new(SharedString::from(format!("use {id}")))
+    let switch = switch(SharedString::from(format!("use {id}")), cx)
         .checked(one.enabled)
         .disabled(board.busy || !may)
         .on_click(cx.listener(move |board, on: &bool, window, cx| {
@@ -433,8 +433,7 @@ fn draw_choices(one: &Use, read: &OneRead, cx: &mut Context<Board<One>>) -> Div 
     let mut actions = Vec::new();
     if !one.follows_role {
         let now = one.clone();
-        let button = Button::new(SharedString::from(format!("follow {}", one.id)))
-            .small()
+        let button = small_button(SharedString::from(format!("follow {}", one.id)))
             .label(cx.text("admin.models.features.followRole"))
             .on_click(cx.listener(move |board, _, window, cx| {
                 let input = UseUpdateInput {
@@ -455,8 +454,7 @@ fn draw_choices(one: &Use, read: &OneRead, cx: &mut Context<Board<One>>) -> Div 
         return row().gap(px(8.)).children(actions);
     }
     let (now, all) = (one.clone(), models.clone());
-    let own = Button::new(SharedString::from(format!("own {}", one.id)))
-        .small()
+    let own = small_button(SharedString::from(format!("own {}", one.id)))
         .label(cx.text("admin.models.features.override"))
         .on_click(cx.listener(move |board, _, window, cx| {
             choose_own(board, &now, all.clone(), window, cx);
@@ -469,8 +467,7 @@ fn draw_choices(one: &Use, read: &OneRead, cx: &mut Context<Board<One>>) -> Div 
     let left: Vec<_> = models.into_iter().filter(|choice| !taken(choice)).collect();
     if !left.is_empty() {
         let now = one.clone();
-        let add = Button::new(SharedString::from(format!("fallback {}", one.id)))
-            .small()
+        let add = small_button(SharedString::from(format!("fallback {}", one.id)))
             .label(cx.text("admin.models.uses.add"))
             .on_click(cx.listener(move |board, _, window, cx| {
                 add_fallback(board, &now, left.clone(), window, cx);

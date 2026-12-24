@@ -4,17 +4,14 @@
 use crate::known::Answered;
 use crate::{Mail, compose::Start};
 use gpui::{AnyElement, App, Context, IntoElement, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::mail::{
     BulkSendOutput, OutboxGet, OutboxGetInput, OutboxRetry, OutboxRetryInput, OutboxUndo,
     OutboxUndoInput,
 };
 use ows_ui::{
     CallError, Calls, Named, Paints, Words, Workspace,
-    parts::{icon_button, row},
+    parts::{icon_button, row, small_button},
 };
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
@@ -303,8 +300,7 @@ impl Mail {
             "mail.web.sent"
         };
         let act = if sending.uncertain {
-            let again = Button::new("send-again")
-                .small()
+            let again = small_button("send-again")
                 .ghost()
                 .text_color(paint.on_chrome)
                 .disabled(sending.busy)
@@ -313,8 +309,7 @@ impl Mail {
             Some(again.named("send-again"))
         } else {
             (sending.until > Instant::now()).then(|| {
-                Button::new("undo-send")
-                    .small()
+                small_button("undo-send")
                     .ghost()
                     .text_color(paint.on_chrome)
                     .loading(sending.busy)

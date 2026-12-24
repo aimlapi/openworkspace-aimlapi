@@ -6,11 +6,10 @@ use gpui::{
     AppContext, ClipboardItem, Context, Div, Entity, IntoElement, ParentElement, Render,
     SharedString, Styled, Subscription, Window, div, px,
 };
-use gpui_component::button::Button;
 use ows_api::meet::{FileList, FileListInput};
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{column, field, quiet, row, symbol, toast},
+    parts::{button, column, field, glyph, quiet, row, toast},
 };
 
 pub struct Info {
@@ -66,8 +65,8 @@ impl Info {
             field(cx.text("meet.info.length"), div().child(text), cx)
         });
         let copied = link.clone();
-        let copies = Button::new("copy-link")
-            .icon(symbol("content_copy").size(px(18.)))
+        let copies = button("copy-link")
+            .icon(glyph("content_copy").size(px(18.)))
             .label(cx.text("meet.info.copy"))
             .on_click(move |_, window, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));

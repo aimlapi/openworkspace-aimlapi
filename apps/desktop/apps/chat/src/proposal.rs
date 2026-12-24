@@ -7,15 +7,11 @@ use crate::{
     wire::Post,
 };
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div, px};
-use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-};
+use gpui_component::{Disableable, Selectable, button::ButtonVariants, checkbox::Checkbox};
 use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{chip, column, quiet, row},
+    parts::{chip, column, quiet, row, small_button},
     pick::choice_button,
 };
 
@@ -123,9 +119,8 @@ impl Timeline {
                     "chat.meeting.vote"
                 };
                 let (id, meeting) = (id.clone(), meeting_now.clone());
-                Button::new(SharedString::from(format!("vote {id} {slot_now}")))
+                small_button(SharedString::from(format!("vote {id} {slot_now}")))
                     .ghost()
-                    .small()
                     .label(cx.text(label))
                     .selected(voted)
                     .disabled(busy)
@@ -148,9 +143,8 @@ impl Timeline {
                     .named(format!("vote-slot {slot_now}"))
             });
             let confirm = (runs && asker).then(|| {
-                Button::new(SharedString::from(format!("confirm {id} {slot_now}")))
+                small_button(SharedString::from(format!("confirm {id} {slot_now}")))
                     .primary()
-                    .small()
                     .label(cx.text("chat.meeting.confirm"))
                     .disabled(busy)
                     .on_click(cx.listener(move |this, _, window, cx| {

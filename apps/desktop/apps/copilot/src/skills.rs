@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
     prelude::*, px,
 };
-use gpui_component::{Disableable, switch::Switch};
+use gpui_component::Disableable;
 use ows_api::copilot::{
     SkillCopy, SkillCopyInput, SkillCreate, SkillCreateInput, SkillDraft, SkillDraftInput,
     SkillGet, SkillGetInput, SkillList, SkillListInput, SkillPublish, SkillPublishInput,
@@ -59,7 +59,7 @@ fn switch<S: Sheet>(skill: &Skill, busy: bool, cx: &mut Context<Board<S>>) -> An
     let named = [("name", (&skill.name).into())];
     let label = cx.text_with("copilot.skills.turnOnNamed", &named);
     let name = SharedString::from(format!("turn {}", skill.name));
-    let switch = Switch::new(name.clone())
+    let switch = ows_ui::parts::switch(name.clone(), cx)
         .checked(skill.state == "on")
         .disabled(busy)
         .accessibility_label(label)

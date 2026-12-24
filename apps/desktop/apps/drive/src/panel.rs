@@ -2,15 +2,10 @@
 
 use crate::transfers::{State, Transfer, Transfers, Way};
 use gpui::{AnyElement, Context, IntoElement, Render, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    progress::Progress,
-    scroll::ScrollableElement,
-};
+use gpui_component::{button::ButtonVariants, progress::Progress, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, icon_button, quiet, row, symbol},
+    parts::{column, icon_button, quiet, row, small_button, symbol},
     when,
 };
 
@@ -61,7 +56,6 @@ impl Transfers {
                 icon,
                 cx.text(text),
             )
-            .small()
         };
         let name = &transfer.job.name;
         let mut actions: Vec<AnyElement> = vec![];
@@ -188,16 +182,14 @@ impl Render for Transfers {
                             .child(self.title(cx)),
                     )
                     .children((going > 1).then(|| {
-                        Button::new("stop-all")
+                        small_button("stop-all")
                             .ghost()
-                            .small()
                             .label(cx.text("drive.transfers.stopAll"))
                             .on_click(cx.listener(|this, _, _, cx| this.stop_all(cx)))
                             .named("stop-all")
                     }))
                     .child(
                         icon_button("fold", fold, cx.text(fold_text))
-                            .small()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.folded = !this.folded;
                                 cx.notify();
@@ -206,7 +198,6 @@ impl Render for Transfers {
                     )
                     .children((going == 0).then(|| {
                         icon_button("close-transfers", "close", cx.text("drive.close"))
-                            .small()
                             .on_click(cx.listener(|this, _, _, cx| this.close(cx)))
                             .named("close-transfers")
                     })),

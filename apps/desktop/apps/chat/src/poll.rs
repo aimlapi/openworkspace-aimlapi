@@ -14,7 +14,7 @@ use gpui_component::{
 use ows_api::chat;
 use ows_ui::{
     Answer, Calls, Named, Paints, When, Words, Workspace,
-    parts::{chip, column, quiet, row, symbol, toast, toast_problem},
+    parts::{chip, column, quiet, row, small_button, symbol, toast, toast_problem},
 };
 
 /// What a poll or a question may be answered with: at most ten, each a line of its own.
@@ -332,9 +332,8 @@ impl Timeline {
 
         let cast = (open && gathers && !sealed).then(|| {
             let (poll, options) = (poll.clone(), picked.clone());
-            Button::new(SharedString::from(format!("cast {}", poll.id)))
+            small_button(SharedString::from(format!("cast {}", poll.id)))
                 .primary()
-                .small()
                 .label(cx.text("chat.poll.castVote"))
                 .disabled(busy || options.is_empty())
                 .on_click(cx.listener(move |this, _, window, cx| {

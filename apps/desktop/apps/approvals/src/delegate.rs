@@ -13,12 +13,12 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::{Button, ButtonVariants},
     calendar::Date as Picked,
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use jiff::{ToSpan, civil::Date};
@@ -28,8 +28,8 @@ use ows_ui::{
     money::money,
     open,
     parts::{
-        column, confirm, failed, field, heading, main_head, pointed, quiet, row, toast,
-        toast_problem, waiting_rows,
+        button, column, confirm, failed, field, heading, input, main_head, pointed, quiet, row,
+        small_button, toast, toast_problem, waiting_rows,
     },
     pick::{Chosen, People, Someone, choice_button},
 };
@@ -369,7 +369,7 @@ impl Delegations {
                 .named(name)
         };
         let clear = away.map(|_| {
-            Button::new("clear-delegate")
+            button("clear-delegate")
                 .label(cx.text("approvals.delegation.clear"))
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)))
@@ -381,7 +381,7 @@ impl Delegations {
             .named("delegate");
         let reason = div()
             .relative()
-            .child(Input::new(&self.reason).off(self.busy, cx))
+            .child(input(&self.reason).off(self.busy, cx))
             .named("delegate-reason");
         column()
             .gap(px(16.))
@@ -411,7 +411,7 @@ impl Delegations {
                 row()
                     .gap(px(8.))
                     .child(
-                        Button::new("save-delegate")
+                        button("save-delegate")
                             .primary()
                             .label(cx.text("approvals.action.save"))
                             .disabled(self.busy || !self.is_whole(cx))
@@ -461,12 +461,12 @@ impl Delegations {
         let amount = div()
             .relative()
             .w(px(160.))
-            .child(Input::new(&self.most))
+            .child(input(&self.most))
             .named("agent-most");
         let currency = div()
             .relative()
             .w(px(90.))
-            .child(Input::new(&self.currency))
+            .child(input(&self.currency))
             .named("agent-currency");
         Some(
             column()
@@ -506,7 +506,7 @@ impl Delegations {
                 )
                 .child(
                     row().child(
-                        Button::new("grant")
+                        button("grant")
                             .label(cx.text("approvals.delegation.grant"))
                             .disabled(self.busy || !fits || !(self.approve || self.decline))
                             .on_click(cx.listener(|this, _, window, cx| this.grant(window, cx)))
@@ -563,8 +563,7 @@ impl Delegations {
                     .child(quiet(words, cx)),
             )
             .child(
-                Button::new(SharedString::from(format!("revoke {id}")))
-                    .small()
+                small_button(SharedString::from(format!("revoke {id}")))
                     .label(cx.text("approvals.delegation.revoke"))
                     .disabled(self.busy)
                     .on_click(cx.listener(move |this, _, window, cx| {

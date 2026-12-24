@@ -4,13 +4,10 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     IntoElement, Render, SharedString, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    input::{Input, InputEvent, InputState},
-};
+use gpui_component::input::{InputEvent, InputState};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{Pressed, column, icon_button, quiet, row, symbol},
+    parts::{Pressed, column, input, quiet, row, symbol, tiny_icon_button},
 };
 
 use crate::sources::Item;
@@ -103,8 +100,7 @@ impl PickTask {
                     .child(task.title.clone()),
             )
             .child(
-                icon_button("another task", "close", cx.text("projects.plan.remove"))
-                    .xsmall()
+                tiny_icon_button("another task", "close", cx.text("projects.plan.remove"))
                     .on_click(cx.listener(|this, _, _, cx| this.clear(cx))),
             )
             .into_any_element()
@@ -149,7 +145,7 @@ impl Render for PickTask {
                 .child(
                     div()
                         .relative()
-                        .child(Input::new(&self.find))
+                        .child(input(&self.find))
                         .named(format!("find {}", self.label)),
                 )
                 .child(self.draw_found(cx))

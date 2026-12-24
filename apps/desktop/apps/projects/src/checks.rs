@@ -4,15 +4,15 @@ use gpui::{
     AnyElement, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::projects::{self as api, project_advisor_list::Finding};
 use ows_client::Api;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, open,
-    parts::{card, chip, column, failed, quiet, row, symbol, toast, toast_problem, waiting_rows},
+    parts::{
+        card, chip, column, failed, glyph, quiet, row, small_button, tiny_button, toast,
+        toast_problem, waiting_rows,
+    },
 };
 
 use crate::{
@@ -189,9 +189,8 @@ impl Checks {
         let act =
             |name: &'static str, label: &str, status: &'static str, cx: &mut Context<Self>| {
                 let ids = shown.ids.clone();
-                Button::new(SharedString::from(format!("{name} {}", of.id)))
+                small_button(SharedString::from(format!("{name} {}", of.id)))
                     .ghost()
-                    .small()
                     .label(cx.text(label))
                     .disabled(self.busy)
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -217,9 +216,8 @@ impl Checks {
                 cx.text("projects.workspace.openSourceLink"),
                 at + 1
             );
-            let button = Button::new(SharedString::from(format!("source {} {at}", of.id)))
-                .xsmall()
-                .icon(symbol("link").size(px(12.)))
+            let button = tiny_button(SharedString::from(format!("source {} {at}", of.id)))
+                .icon(glyph("link").size(px(12.)))
                 .label(label)
                 .on_click(move |_, window, cx| open(to.clone(), window, cx));
             Some(button)
@@ -277,9 +275,8 @@ impl Render for Checks {
             chip(words, paint.error_container, paint.on_error_container)
         });
         let run = edits.then(|| {
-            Button::new("check-now")
-                .small()
-                .icon(symbol("refresh").size(px(16.)))
+            small_button("check-now")
+                .icon(glyph("refresh").size(px(16.)))
                 .label(cx.text("projects.workspace.runAdvisorShort"))
                 .loading(self.busy)
                 .disabled(self.busy)
@@ -308,10 +305,9 @@ impl Render for Checks {
                         "chevron_right"
                     };
                     row().child(
-                        Button::new("other-findings")
+                        small_button("other-findings")
                             .ghost()
-                            .small()
-                            .icon(symbol(icon).size(px(16.)))
+                            .icon(glyph(icon).size(px(16.)))
                             .label(words)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.others = !this.others;

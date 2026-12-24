@@ -22,7 +22,7 @@ use ows_calls::engine::DeviceKind;
 use ows_ui::{
     Named, Paints, When, Words,
     fields::{Offer, panel, problem, select},
-    parts::{column, field, quiet, row, symbol},
+    parts::{button, column, field, glyph, quiet, row, symbol},
     people::person,
     when::length,
 };
@@ -230,19 +230,14 @@ impl Active {
             .on_click(cx.listener(|this, _, _, cx| {
                 this.phone.update(cx, |phone, cx| phone.hang_up(cx));
             }));
-        let answers = filled(
-            Button::new("phone-answer"),
-            light.success,
-            light.surface,
-            cx,
-        )
-        .with_size(icon_of(24.))
-        .icon(symbol("call-fill"))
-        .accessibility_label(cx.text("meet.phone.answer"))
-        .loading(busy)
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.phone.update(cx, |phone, cx| phone.answer(cx));
-        }));
+        let answers = filled(button("phone-answer"), light.success, light.surface, cx)
+            .with_size(icon_of(24.))
+            .icon(glyph("call-fill"))
+            .accessibility_label(cx.text("meet.phone.answer"))
+            .loading(busy)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.phone.update(cx, |phone, cx| phone.answer(cx));
+            }));
         self.ground(paint.surface, fit.pad, fit.gap)
             .child(self.draw_party(call, Some(fit), cx.text("meet.phone.incoming"), cx))
             .child(
@@ -405,12 +400,12 @@ impl Active {
             Change::Hold
         };
         let second = |id, icon, name: &str, ground, ink, cx: &App| {
-            filled(Button::new(id), ground, ink, cx)
+            filled(button(id), ground, ink, cx)
                 .h(px(42.))
                 .px(px(18.))
                 .rounded_full()
                 .disabled(busy)
-                .icon(symbol(icon).size(px(18.)))
+                .icon(glyph(icon).size(px(18.)))
                 .label(cx.text(name))
         };
         let hold = second("phone-hold", icon, name, ground, ink, cx).on_click(cx.listener(
@@ -479,7 +474,7 @@ impl Active {
         };
         let keys = keypad::keys(measure, &paint, false, dress, cx);
         let end = self.draw_end(measure.key, cx).named("phone-end");
-        let hide = Button::new("hide-keys")
+        let hide = button("hide-keys")
             .ghost()
             .label(cx.text("meet.phone.hideKeys"))
             .text_color(paint.on_surface)
@@ -578,12 +573,13 @@ impl Sound {
                 _ => phone.use_microphone(device, cx),
             });
         };
-        let button = Button::new(id)
-            .label(name)
-            .dropdown_caret(true)
-            .dropdown_menu(move |menu, _, cx| {
-                crate::call::devices::list(menu, kind, now.as_deref(), chosen.clone(), cx)
-            });
+        let button =
+            button(id)
+                .label(name)
+                .dropdown_caret(true)
+                .dropdown_menu(move |menu, _, cx| {
+                    crate::call::devices::list(menu, kind, now.as_deref(), chosen.clone(), cx)
+                });
         let button = div().relative().child(button).named(id);
         field(cx.text(label), div().flex().child(button), cx)
     }
@@ -708,9 +704,9 @@ impl Render for Transfer {
             .child(
                 row().justify_end().child(
                     div().relative().child(
-                        Button::new("transfer")
+                        button("transfer")
                             .primary()
-                            .icon(symbol("arrow_outward").size(px(18.)))
+                            .icon(glyph("arrow_outward").size(px(18.)))
                             .label(cx.text("meet.phone.transfer"))
                             .disabled(!ready)
                             .on_click(cx.listener(|this, _, window, cx| {

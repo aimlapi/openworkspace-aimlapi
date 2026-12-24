@@ -13,7 +13,7 @@ use gpui_component::{
 use ows_api::copilot::run_read::Ask;
 use ows_ui::{
     Named, Paints, Words, open_link,
-    parts::{column, quiet, row, symbol},
+    parts::{button, column, quiet, row, symbol},
 };
 use serde_json::Value;
 
@@ -162,7 +162,7 @@ impl Talk {
                         this.composer.update(cx, |one, cx| one.focus(window, cx));
                     }
                 });
-                let button = Button::new(id).label(cx.text(words)).disabled(going);
+                let button = button(id).label(cx.text(words)).disabled(going);
                 let danger = allow == Some(true) && ask_destroys;
                 let button = if danger { button.danger() } else { button };
                 button.on_click(press).named(id)

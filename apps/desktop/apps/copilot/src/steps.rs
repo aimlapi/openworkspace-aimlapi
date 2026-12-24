@@ -8,7 +8,7 @@ use crate::{
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
-use gpui_component::{Sizable, button::Button, menu::DropdownMenu};
+use gpui_component::menu::DropdownMenu;
 use ows_api::copilot::{
     ScheduleCreate, ScheduleCreateInput,
     agent_conversation_get::{MeetingRecap, Minutes, Project, Todo},
@@ -18,7 +18,7 @@ use ows_ui::{
     Calls, Named, Route, When, Words,
     form::{Choice, Form, Given, ask, choices},
     open,
-    parts::{Ask, icon_button, menu_item, quiet, row, toast_note, toast_problem},
+    parts::{Ask, icon_button, menu_item, quiet, row, small_button, toast_note, toast_problem},
 };
 use serde_json::{Value, json};
 
@@ -219,8 +219,7 @@ pub fn steps(source: Source, cx: &mut Context<Notices>) -> AnyElement {
     let first = source.first.map(|step| {
         let source = source.clone();
         let action = cx.text(&format!("copilot.next.draft.{step}")).to_string();
-        Button::new("next-step")
-            .small()
+        small_button("next-step")
             .label(cx.text_with("copilot.next.review", &[("action", action.into())]))
             .on_click(cx.listener(move |_, _, window, cx| begin(step, &source, window, cx)))
             .named(format!("next {step} {topic}"))

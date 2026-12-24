@@ -7,7 +7,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use ows_api::{
     copilot::{MailAnswer, MailAnswerInput, MailAnswerOutput},
@@ -19,7 +19,7 @@ use ows_ui::{
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
     cards::block,
     open,
-    parts::{card, column, empty, field, quiet, row},
+    parts::{card, column, empty, field, input, quiet, row},
     pick::choice_button,
 };
 
@@ -124,7 +124,7 @@ impl Sheet for Mailbox {
         });
         let given = [("mailbox", (&mailbox).into())];
         let label = cx.text_with("copilot.mail.historyQuestion", &given);
-        let input = Input::new(&sheet.question)
+        let input = input(&sheet.question)
             .aria_label(label.clone())
             .off(board.busy, cx);
         let send = press_first("ask-mailbox", "copilot.mail.historyAsk", cx)

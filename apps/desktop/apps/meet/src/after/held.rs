@@ -25,11 +25,7 @@ use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, IntoElement,
     ParentElement, Render, Role, SharedString, Styled, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
-};
+use gpui_component::{button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::{
     meet::{
         AgendaGetInput, FileList, FileListInput, MeetingGet, MeetingGetInput, MinutesPost,
@@ -42,8 +38,8 @@ use ows_api::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
     parts::{
-        card, chip, column, heading, icon_button, main_head, quiet, row, symbol, toast_problem,
-        waiting_rows,
+        button, card, chip, column, heading, icon_button, main_head, quiet, row, small_button,
+        symbol, toast_problem, waiting_rows,
     },
     when::length,
 };
@@ -288,8 +284,7 @@ impl Held {
         let preview = preview.map(|preview| draw_preview(preview, cx));
         let document = post.file.clone().filter(|_| writes).map(|file| {
             let route = Route::of(["file", &file]);
-            Button::new("post-doc")
-                .small()
+            small_button("post-doc")
                 .label(cx.text("meet.minutes.openDoc"))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named("post-doc")
@@ -300,16 +295,14 @@ impl Held {
                 Some(message) => Route::of(["chat", "c", &post.conversation, "m", message]),
                 None => Route::of(["chat", "c", &post.conversation]),
             };
-            Button::new("post-chat")
-                .small()
+            small_button("post-chat")
                 .label(cx.text("meet.afterMeeting.openConversation"))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named("post-chat")
         });
         let known = post.clone();
         let approves = (waits && me).then(|| {
-            Button::new("approve")
-                .small()
+            small_button("approve")
                 .primary()
                 .label(cx.text("meet.afterMeeting.approveAndPost"))
                 .loading(self.posting)
@@ -338,11 +331,11 @@ impl Held {
 
 /// That the person has just come out of it, and the two ways on.
 fn draw_ending(ending: Ending, at: At, cx: &mut Context<Held>) -> Div {
-    let again = Button::new("rejoin")
+    let again = button("rejoin")
         .label(cx.text("meet.ended.rejoin"))
         .on_click(move |_, window, cx| join(&at, window, cx))
         .named("rejoin");
-    let home = Button::new("home")
+    let home = button("home")
         .primary()
         .label(cx.text("meet.ended.home"))
         .on_click(cx.listener(|_, _, _, cx| cx.emit(Go::Back)))
@@ -413,7 +406,7 @@ impl Render for Held {
         let left = self.session.left;
         let left = left.map(|ending| draw_ending(ending, at.clone(), cx));
         let joins = (ended.is_none() && left.is_none()).then(|| {
-            Button::new("join-held")
+            button("join-held")
                 .primary()
                 .label(cx.text("meet.home.join"))
                 .on_click(move |_, window, cx| join(&at, window, cx))

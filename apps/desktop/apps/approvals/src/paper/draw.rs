@@ -5,16 +5,12 @@ use crate::preview;
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, Render, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-    input::Input,
-    scroll::ScrollableElement,
-};
+use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
 use ows_ui::{
     Loaded, Named, Off, Paints, Words,
     parts::{
-        chip, column, failed, field, heading, icon_button, main_head, quiet, row, waiting_rows,
+        button, chip, column, failed, field, heading, icon_button, input, main_head, quiet, row,
+        waiting_rows,
     },
 };
 
@@ -48,7 +44,7 @@ impl Paper {
                 .justify_between()
                 .child(quiet(cx.text(word), cx))
                 .child(
-                    Button::new("discard")
+                    button("discard")
                         .ghost()
                         .label(cx.text("approvals.chooser.discard"))
                         .on_click(cx.listener(|this, _, window, cx| this.discard(window, cx)))
@@ -162,7 +158,7 @@ impl Render for Paper {
         });
         let title = div()
             .relative()
-            .child(Input::new(&self.title).off(self.busy, cx))
+            .child(input(&self.title).off(self.busy, cx))
             .named("request-title");
         let copy = (!again).then(|| {
             let people = div()
@@ -174,7 +170,7 @@ impl Render for Paper {
         let note = again.then(|| {
             let note = div()
                 .relative()
-                .child(Input::new(&self.note))
+                .child(input(&self.note))
                 .named("resubmit-note");
             field(cx.text("approvals.detail.resubmitNote"), note, cx)
         });
@@ -229,7 +225,7 @@ impl Render for Paper {
                                 .border_t_1()
                                 .border_color(paint.outline_variant)
                                 .child(
-                                    Button::new("send")
+                                    button("send")
                                         .primary()
                                         .label(cx.text(send))
                                         .loading(self.busy)
@@ -242,7 +238,7 @@ impl Render for Paper {
                                         .named("send"),
                                 )
                                 .child(
-                                    Button::new("cancel-paper")
+                                    button("cancel-paper")
                                         .label(cx.text("approvals.action.cancel"))
                                         .disabled(self.busy)
                                         .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Left)))

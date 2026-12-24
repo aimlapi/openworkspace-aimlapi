@@ -4,7 +4,7 @@
 
 use crate::{
     Calls, Named, Paints, When, Words, Workspace,
-    parts::{Ask, column, quiet, row},
+    parts::{Ask, column, quiet, row, small_button},
     pick::{date_field, time_button},
     when::Clock,
 };
@@ -12,8 +12,7 @@ use gpui::{
     App, Context, Entity, EntityId, Global, Render, SharedString, Task, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::Button,
+    Disableable, WindowExt,
     date_picker::{DatePicker, DatePickerState},
     radio::{Radio, RadioGroup},
 };
@@ -239,8 +238,7 @@ impl Render for Asking {
             } else {
                 "ui.quiet.resume"
             };
-            Button::new("resume")
-                .small()
+            small_button("resume")
                 .label(cx.text(label))
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, window, cx| this.save(None, window, cx)))

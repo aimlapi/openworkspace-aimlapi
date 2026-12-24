@@ -11,17 +11,13 @@ use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, FontWeight, IntoElement, Render,
     SharedString, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
-};
+use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::approvals as api;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words,
     parts::{
-        chip, column, confirm, empty, failed, heading, main_head, quiet, row, symbol, toast,
-        toast_problem, waiting_rows,
+        button, chip, column, confirm, empty, failed, glyph, heading, main_head, quiet, row,
+        small_button, symbol, toast, toast_problem, waiting_rows,
     },
 };
 use serde_json::json;
@@ -263,8 +259,7 @@ impl Templates {
             .filter(|text| !text.is_empty())
             .collect();
         let button = |act: &'static str, word: &str| {
-            Button::new(SharedString::from(format!("{act} {}", template.id)))
-                .small()
+            small_button(SharedString::from(format!("{act} {}", template.id)))
                 .label(cx.text(word))
                 .disabled(self.busy)
         };
@@ -361,8 +356,7 @@ impl Templates {
             row()
                 .gap(px(8.))
                 .child(
-                    Button::new(SharedString::from(format!("use {}", starter.slug)))
-                        .small()
+                    small_button(SharedString::from(format!("use {}", starter.slug)))
                         .label(cx.text("approvals.templates.usePublish"))
                         .disabled(self.busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -371,9 +365,8 @@ impl Templates {
                         .named(format!("use {name}")),
                 )
                 .child(
-                    Button::new(SharedString::from(format!("customize {}", starter.slug)))
+                    small_button(SharedString::from(format!("customize {}", starter.slug)))
                         .ghost()
-                        .small()
                         .label(cx.text("approvals.templates.customize"))
                         .on_click(cx.listener(move |this, _, _, cx| this.customize(&two, cx)))
                         .named(format!("customize {name}")),
@@ -476,9 +469,9 @@ impl Render for Templates {
             return div().size_full().child(designer.clone());
         }
         let new = self.about.read(cx).manages(cx).then(|| {
-            Button::new("new-template")
+            button("new-template")
                 .primary()
-                .icon(symbol("add"))
+                .icon(glyph("add"))
                 .label(cx.text("approvals.templates.create"))
                 .on_click(cx.listener(|this, _, _, cx| {
                     let begin = Begin::blank(this.category("general", cx), cx);

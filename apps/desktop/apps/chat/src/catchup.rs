@@ -6,14 +6,11 @@ use gpui::{
     AnyElement, App, AppContext, Context, FontWeight, IntoElement, ParentElement, Render,
     SharedString, Styled, Window, div, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::{Capability, chat};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, open,
-    parts::{card, column, icon_button, quiet, row, symbol},
+    parts::{card, column, glyph, icon_button, quiet, row, small_button, symbol, tiny_button},
 };
 use serde_json::Value;
 use std::time::Duration;
@@ -112,9 +109,8 @@ impl CatchUp {
         } else {
             "chat.catchUp.offer"
         });
-        let button = Button::new("catch-up")
-            .small()
-            .icon(symbol("wand_stars"))
+        let button = small_button("catch-up")
+            .icon(glyph("wand_stars"))
             .label(label)
             .disabled(self.busy || !ready)
             .on_click(cx.listener(|this, _, _, cx| this.ask(cx)));
@@ -133,9 +129,8 @@ impl CatchUp {
                 place.thread = link.thread.clone().filter(|thread| *thread != link.message);
                 let number = number as i64 + 1;
                 let label = cx.text_with("chat.catchUp.source", &[("number", number.into())]);
-                Button::new(("catch-up-link", at * 100 + number as usize))
+                tiny_button(("catch-up-link", at * 100 + number as usize))
                     .ghost()
-                    .xsmall()
                     .label(number.to_string())
                     .tooltip(label)
                     .on_click(move |_, window, cx| open(place.route(), window, cx))

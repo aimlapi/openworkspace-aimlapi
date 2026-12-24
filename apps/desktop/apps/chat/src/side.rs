@@ -491,7 +491,6 @@ impl Chat {
                 label,
                 cx,
             )
-            .small()
             .on_click(
                 cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
                     cx.stop_propagation();

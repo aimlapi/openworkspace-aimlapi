@@ -7,7 +7,7 @@ use crate::{
     take::{Load, take},
 };
 use gpui::{AnyElement, Context, EventEmitter, IntoElement, Render, Window, div, prelude::*, px};
-use gpui_component::{Disableable, Sizable, button::Button};
+use gpui_component::Disableable;
 use ows_api::approvals as api;
 use ows_ui::{
     Calls, Named, Paints, Route, When, Words,
@@ -15,7 +15,10 @@ use ows_ui::{
     files,
     money::money,
     open,
-    parts::{Pressed, column, icon_button, quiet, row, symbol, toast, toast_problem},
+    parts::{
+        Pressed, column, glyph, quiet, row, small_button, symbol, tiny_icon_button, toast,
+        toast_problem,
+    },
     when::size,
 };
 use serde::Deserialize;
@@ -300,8 +303,7 @@ impl Materials {
     ) -> Option<impl IntoElement + use<>> {
         self.choosing.then(|| {
             let label = cx.text_with("approvals.materials.remove", &[("name", name.into())]);
-            icon_button("take-away", "close", label)
-                .xsmall()
+            tiny_icon_button("take-away", "close", label)
                 .disabled(self.disabled)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
@@ -343,9 +345,8 @@ impl Render for Materials {
             let fewer = (loads < self.files.len())
                 .then(|| quiet(cx.text("approvals.materials.skipped"), cx));
             row().gap(px(8.)).children(fewer).child(
-                Button::new("save-all")
-                    .small()
-                    .icon(symbol("download"))
+                small_button("save-all")
+                    .icon(glyph("download"))
                     .label(label)
                     .loading(self.saving)
                     .on_click(cx.listener(|this, _, window, cx| this.save_all(window, cx)))
@@ -356,18 +357,16 @@ impl Render for Materials {
             row()
                 .gap(px(8.))
                 .child(
-                    Button::new("attach-files")
-                        .small()
-                        .icon(symbol("attach_file"))
+                    small_button("attach-files")
+                        .icon(glyph("attach_file"))
                         .label(cx.text("approvals.materials.attach"))
                         .disabled(self.disabled)
                         .on_click(cx.listener(|this, _, window, cx| this.attach(window, cx)))
                         .named("attach-files"),
                 )
                 .child(
-                    Button::new("link-requests")
-                        .small()
-                        .icon(symbol("approval"))
+                    small_button("link-requests")
+                        .icon(glyph("approval"))
                         .label(cx.text("approvals.materials.link"))
                         .disabled(self.disabled)
                         .on_click(cx.listener(|this, _, window, cx| this.link(window, cx)))

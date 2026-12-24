@@ -22,7 +22,7 @@ use ows_api::{chat, todos};
 use ows_client::{Api, transfer};
 use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace, enter, open, open_link,
-    parts::{Parts, chip, column, quiet, row, symbol},
+    parts::{Parts, chip, column, glyph, quiet, row, small_button, symbol},
     voice::Player,
     when,
 };
@@ -63,10 +63,9 @@ pub fn join(id: String, link: String, cx: &App) -> AnyElement {
 /// The button of all of them.
 fn join_by(id: String, go: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> AnyElement {
     let meets = Workspace::of(cx).has("meet");
-    Button::new(SharedString::from(id))
+    small_button(SharedString::from(id))
         .primary()
-        .small()
-        .icon(symbol("videocam"))
+        .icon(glyph("videocam"))
         .label(cx.text("chat.join"))
         .disabled(!meets)
         .when(!meets, |join| join.tooltip(cx.text("chat.meetingWaits")))
@@ -341,9 +340,8 @@ impl Timeline {
         let busy = self.busy.contains(&post.id);
         let say = |verdict: &'static str, label: &str, cx: &mut Context<Self>| {
             let id = post.id.clone();
-            Button::new(SharedString::from(format!("{verdict} {id}")))
+            small_button(SharedString::from(format!("{verdict} {id}")))
                 .ghost()
-                .small()
                 .label(cx.text(label))
                 .selected(mine == Some(verdict))
                 .disabled(busy)
@@ -401,8 +399,7 @@ impl Timeline {
             .collect();
         let complete = (reminder.can_complete && !done).then(|| {
             let (id, item) = (post.id.clone(), reminder.todo.clone());
-            Button::new(SharedString::from(format!("complete {id}")))
-                .small()
+            small_button(SharedString::from(format!("complete {id}")))
                 .label(cx.text("chat.tasks.markDone"))
                 .on_click(cx.listener(move |_, _, window, cx| {
                     let (id, item) = (id.clone(), item.clone());
@@ -444,9 +441,8 @@ impl Timeline {
             } else {
                 ("declined", "chat.approvalCard.decline")
             };
-            let button = Button::new(SharedString::from(format!("{decision} {id}")))
-                .small()
-                .label(cx.text(label));
+            let button =
+                small_button(SharedString::from(format!("{decision} {id}"))).label(cx.text(label));
             let button = if yes { button.primary() } else { button };
             button
                 .disabled(busy)

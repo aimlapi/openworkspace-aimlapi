@@ -8,7 +8,7 @@ use gpui::{
 use gpui_component::{
     Disableable,
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
 };
@@ -22,7 +22,8 @@ use ows_api::{
 use ows_ui::{
     Calls, Loaded, Named, Words,
     parts::{
-        Ask, column, empty, failed, field, icon_button, quiet, row, side_row, symbol, waiting_rows,
+        Ask, column, empty, failed, field, icon_button, input, quiet, row, side_row, symbol,
+        waiting_rows,
     },
 };
 use serde_json::json;
@@ -394,7 +395,7 @@ impl Render for FromTable {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let search = place(
             "search-fields",
-            Input::new(&self.search).prefix(symbol("search").size(px(18.))),
+            input(&self.search).prefix(symbol("search").size(px(18.))),
         );
         let body = column().gap(px(12.)).named("from-table-dialog");
         if self.base.is_none() {
@@ -421,7 +422,7 @@ impl Render for FromTable {
                 .child(self.draw_table(read, cx))
                 .child(field(
                     cx.text("forms.title"),
-                    place("form-title", Input::new(&self.title)),
+                    place("form-title", input(&self.title)),
                     cx,
                 ))
                 .child(search)

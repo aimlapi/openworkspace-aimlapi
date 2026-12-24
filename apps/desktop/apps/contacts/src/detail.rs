@@ -10,9 +10,7 @@ use crate::{
     table::contact_menu,
 };
 use gpui::{AnyElement, App, Context, Div, IntoElement, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable, Sizable, button::Button, menu::DropdownMenu, scroll::ScrollableElement,
-};
+use gpui_component::{Disableable, menu::DropdownMenu, scroll::ScrollableElement};
 use ows_api::contacts::{
     AddressbookResolve, AddressbookResolveInput, ContactCreate, ContactCreateInput,
     ContactDuplicates, ContactDuplicatesInput, ContactGet, ContactGetInput, OtherPromote,
@@ -21,8 +19,8 @@ use ows_api::contacts::{
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, enter, open,
     parts::{
-        avatar, card, chip, column, confirm, empty, failed, icon_button, main_head, quiet, row,
-        symbol, toast, toast_problem, waiting,
+        avatar, button, card, chip, column, confirm, empty, failed, glyph, icon_button, main_head,
+        quiet, row, small_button, symbol, toast, toast_problem, waiting,
     },
     people::person,
 };
@@ -344,7 +342,7 @@ impl Contacts {
         let (chat, meet) = (has("chat"), has("meet"));
         let way = |name: &'static str, icon: &str, text: &str, on: bool, cx: &App| {
             let label = cx.text(text);
-            Button::new(name)
+            button(name)
                 .disabled(!on)
                 .tooltip(if on {
                     label.clone()
@@ -510,8 +508,7 @@ impl Contacts {
                     .child(quiet(reasons(&found.reasons, cx), cx))
                     .child(
                         row().child(
-                            Button::new(SharedString::from(duplicate.id.clone()))
-                                .small()
+                            small_button(SharedString::from(duplicate.id.clone()))
                                 .label(cx.text("contacts.review"))
                                 .on_click(cx.listener(move |_, _, window, cx| {
                                     let words = [
@@ -651,8 +648,8 @@ impl Contacts {
             } else {
                 ("person_add", "contacts.add")
             };
-            Button::new("add-card")
-                .icon(symbol(icon).size(px(18.)))
+            button("add-card")
+                .icon(glyph(icon).size(px(18.)))
                 .label(cx.text(text))
                 .disabled(known)
                 .on_click(cx.listener(move |this, _, window, cx| this.add_card(&added, window, cx)))

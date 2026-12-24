@@ -7,14 +7,11 @@ use crate::{
     starters, tools,
 };
 use gpui::{Context, Div, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::Value;
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, field, heading, icon_button, main_head, part, quiet, row, symbol},
+    parts::{button, column, field, glyph, heading, icon_button, main_head, part, quiet, row},
 };
 use serde_json::json;
 
@@ -232,14 +229,14 @@ impl Designer {
                 cx,
             ))
             .child(
-                Button::new("assistant")
-                    .icon(symbol("wand_stars"))
+                button("assistant")
+                    .icon(glyph("wand_stars"))
                     .label(cx.text("approvals.author.assistant"))
                     .on_click(cx.listener(|this, _, window, cx| tools::assist(this, window, cx)))
                     .named("assistant"),
             )
             .child(
-                Button::new("setup")
+                button("setup")
                     .label(cx.text(mode))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.advanced = !this.advanced;
@@ -272,7 +269,7 @@ impl Designer {
             .border_t_1()
             .border_color(paint.outline_variant)
             .child(
-                Button::new("publish")
+                button("publish")
                     .primary()
                     .label(cx.text("approvals.action.savePublish"))
                     .disabled(!ready)
@@ -291,21 +288,21 @@ impl Designer {
                     .named("publish"),
             )
             .child(
-                Button::new("save-draft")
+                button("save-draft")
                     .label(cx.text("approvals.action.saveDraft"))
                     .disabled(!ready)
                     .on_click(cx.listener(|this, _, window, cx| this.save(false, window, cx)))
                     .named("save-draft"),
             )
             .child(
-                Button::new("simulate")
-                    .icon(symbol("play_arrow"))
+                button("simulate")
+                    .icon(glyph("play_arrow"))
                     .label(cx.text("approvals.author.simulation"))
                     .on_click(cx.listener(|this, _, window, cx| tools::simulate(this, window, cx)))
                     .named("simulate"),
             )
             .children(self.is_changed().then(|| {
-                Button::new("discard-design")
+                button("discard-design")
                     .ghost()
                     .label(cx.text("approvals.chooser.discard"))
                     .disabled(self.busy)

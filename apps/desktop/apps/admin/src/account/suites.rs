@@ -1,11 +1,11 @@
 //! Account, Feature suites: the parts of the workspace that are turned on and off as a whole.
 
 use crate::common::*;
-use gpui_component::switch::Switch;
 use ows_api::admin::{
     FeatureSuitesList, FeatureSuitesListInput, FeatureSuitesListOutput as State, FeatureSuitesSet,
     FeatureSuitesSetInput, FeatureSuitesSetOutput as Turned, feature_suites_list::Suite,
 };
+use ows_ui::parts::switch;
 
 const GROUPS: [&str; 4] = ["workspace", "projects", "policies", "ai"];
 
@@ -177,7 +177,7 @@ fn draw_suite(
     });
     let holds: Vec<_> = holds.collect();
     let (one, all) = (suite.clone(), read.suites.clone());
-    let switch = Switch::new(SharedString::from(format!("suite {}", suite.id)))
+    let switch = switch(SharedString::from(format!("suite {}", suite.id)), cx)
         .checked(suite.enabled)
         .disabled(suite.locked || board.busy)
         .accessibility_label(title.clone())

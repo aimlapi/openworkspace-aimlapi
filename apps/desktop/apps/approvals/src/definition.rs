@@ -7,12 +7,12 @@ use gpui::{
 use gpui_component::{
     WindowExt,
     checkbox::Checkbox,
-    input::{Input, InputState, Textarea, TextareaState},
+    input::{InputState, Textarea, TextareaState},
 };
 use ows_api::Capability;
 use ows_ui::{
     Calls, Named, Off, Paints, Route, Words, open,
-    parts::{Ask, banner, column, field, pointed, row, toast_problem},
+    parts::{Ask, banner, column, field, input, pointed, row, toast_problem},
     pick::choice_button,
 };
 use serde::{Deserialize, Serialize};
@@ -259,7 +259,7 @@ impl Render for Definition {
             });
         });
         let line = |label: &str, state: &Entity<InputState>, name: &'static str, cx: &App| {
-            let input = Input::new(state).off(self.busy, cx);
+            let input = input(state).off(self.busy, cx);
             let input = div().relative().child(input).named(name);
             field(cx.text(label), input, cx).flex_1()
         };

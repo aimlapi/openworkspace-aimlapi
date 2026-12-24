@@ -10,11 +10,11 @@ use crate::reading::paragraphs::{Paragraph, paragraphs};
 use gpui::{
     App, Context, Div, EventEmitter, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
-use gpui_component::{Disableable, Sizable, WindowExt, button::Button};
+use gpui_component::{Disableable, WindowExt};
 use ows_api::mail::{AttachmentGet, AttachmentGetInput, RemoteGet, RemoteGetInput};
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{banner, column, quiet, toast_problem},
+    parts::{banner, column, quiet, small_button, toast_problem},
 };
 use ows_web::WebText;
 use std::rc::Rc;
@@ -206,8 +206,7 @@ impl Letter {
         } else {
             "mail.read.showImages"
         };
-        let show = Button::new("show-images")
-            .small()
+        let show = small_button("show-images")
             .label(cx.text(text))
             .disabled(asked)
             .on_click(cx.listener(|this, _, window, cx| this.get_remote(window, cx)))
@@ -222,8 +221,7 @@ impl Letter {
     /// A letter whose layout is more than text: its words, links and pictures one under the other, and the way to it as
     /// its sender laid it out.
     fn draw_complex(&self, shown: &Shown, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let open = Button::new("show-layout")
-            .small()
+        let open = small_button("show-layout")
             .label(cx.text("mail.body.showLayout"))
             .on_click(cx.listener(|this, _, window, cx| this.show_layout(window, cx)))
             .named("show-layout");

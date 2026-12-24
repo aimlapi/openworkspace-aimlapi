@@ -13,7 +13,7 @@ use gpui_component::{
 use ows_api::{chat, translation};
 use ows_ui::{
     Calls, Named, Words, Workspace,
-    parts::{quiet, symbol, toast_problem},
+    parts::{glyph, quiet, toast_problem},
 };
 
 /// What is known of a message in the reader's language.
@@ -160,7 +160,7 @@ impl Timeline {
         let toggle = Button::new(SharedString::from(format!("original {id}")))
             .link()
             .small()
-            .icon(symbol("language"))
+            .icon(glyph("language"))
             .label(label)
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(Read::Translated { original, .. }) = this.read_in.get_mut(&id) {

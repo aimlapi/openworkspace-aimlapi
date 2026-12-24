@@ -12,10 +12,7 @@ use gpui::{
     KeyDownEvent, Render, Role, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-    scroll::ScrollableElement,
+    Disableable, button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
     spinner::Spinner,
 };
 use ows_api::notifications::{
@@ -26,8 +23,8 @@ use ows_api::notifications::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
-        column, empty, failed, heading, icon_button, main_head, menu_item, row, symbol, toast,
-        toast_problem, waiting_rows,
+        button, column, empty, failed, glyph, heading, icon_button, main_head, menu_item, row,
+        small_button, toast, toast_problem, waiting_rows,
     },
     pick::choice_button,
 };
@@ -315,7 +312,7 @@ impl Inbox {
     fn actions(&self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
         let new = item.read_at.is_none();
         let button = |icon: &'static str, label: &str, cx: &Context<Self>| {
-            icon_button(icon, icon, cx.text(label)).small()
+            icon_button(icon, icon, cx.text(label))
         };
         let (read, gone, back) = (item.id.clone(), item.id.clone(), item.id.clone());
         let removed = item.id.clone();
@@ -452,8 +449,7 @@ impl Inbox {
                     .when(self.next.is_some(), |list| {
                         list.child(
                             row().justify_center().p(px(10.)).child(
-                                Button::new("more")
-                                    .small()
+                                small_button("more")
                                     .label(cx.text("notices.showMore"))
                                     .named("more")
                                     .on_click(
@@ -500,9 +496,9 @@ impl Inbox {
             ))
             .when(self.state != "dismissed", |head| {
                 head.child(
-                    Button::new("read-all")
+                    button("read-all")
                         .ghost()
-                        .icon(symbol("done_all"))
+                        .icon(glyph("done_all"))
                         .label(read)
                         .disabled(self.unread == 0)
                         .named("read-all")

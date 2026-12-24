@@ -6,14 +6,11 @@ use gpui::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, Render, Styled, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::ButtonVariants;
 use ows_client::transfer;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, Words, files, open,
-    parts::{card, column, quiet, row, symbol, toast, toast_problem},
+    parts::{card, column, glyph, quiet, row, small_button, symbol, toast, toast_problem},
     picture::picture,
 };
 use serde::Deserialize;
@@ -148,10 +145,9 @@ impl Render for Output {
             && file.capabilities.can_download)
             .then(|| {
                 let name = file.name.clone();
-                Button::new("save")
+                small_button("save")
                     .ghost()
-                    .small()
-                    .icon(symbol("download"))
+                    .icon(glyph("download"))
                     .label(cx.text("copilot.output.download"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.save(name.clone(), window, cx);

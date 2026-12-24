@@ -6,11 +6,7 @@ use crate::{
     times::line,
 };
 use gpui::{Context, Div, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    input::Textarea,
-};
+use gpui_component::{Disableable, Selectable, button::ButtonVariants, input::Textarea};
 use ows_api::{
     calendar::event_get::Event,
     contacts::{
@@ -19,7 +15,7 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{chip, column, quiet, row, symbol},
+    parts::{chip, column, quiet, row, small_button, symbol},
     people::person,
     pick::Someone,
 };
@@ -288,9 +284,8 @@ impl Details {
         };
         let answers = ["accepted", "declined", "tentative", "agent"].map(|choice| {
             let on = self.answer.as_deref() == Some(choice);
-            Button::new(choice)
+            small_button(choice)
                 .map(|button| if on { button.primary() } else { button })
-                .small()
                 .selected(on)
                 .disabled(self.sending || (choice == "agent" && denied.is_some()))
                 .label(cx.text(&format!("calendar.response.{choice}")))
@@ -319,9 +314,8 @@ impl Details {
                                 .child(quiet(cx.text("calendar.agent.saved"), cx))
                         }))
                         .child(
-                            Button::new("save-update")
+                            small_button("save-update")
                                 .primary()
-                                .small()
                                 .loading(self.sending)
                                 .label(cx.text("calendar.agent.saveUpdate"))
                                 .on_click(

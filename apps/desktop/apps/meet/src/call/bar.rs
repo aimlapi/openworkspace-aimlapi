@@ -23,7 +23,7 @@ use ows_calls::{
 };
 use ows_ui::{
     Named, Words,
-    parts::{Ask, column, menu_item, quiet, row, symbol},
+    parts::{Ask, button, column, menu_item, quiet, row, symbol},
 };
 
 /// The emojis a call knows (`platform/core/src/call.ts`, `REACTION_EMOJIS`).
@@ -266,7 +266,7 @@ impl CallView {
                         .child(cx.text("meet.hangup.lead"))
                         .child(
                             div().relative().child(
-                                Button::new("end-for-all")
+                                button("end-for-all")
                                     .label(cx.text("meet.hangup.end"))
                                     .on_click(move |_, window, cx| {
                                         window.close_dialog(cx);
@@ -297,7 +297,7 @@ impl CallView {
             .bg(paint.surface_container)
             .children(EMOJIS.into_iter().map(|emoji| {
                 div().relative().child(
-                    Button::new(SharedString::from(format!("react {emoji}")))
+                    button(SharedString::from(format!("react {emoji}")))
                         .custom(
                             ButtonCustomVariant::new(cx)
                                 .hover(paint.surface_container_high)

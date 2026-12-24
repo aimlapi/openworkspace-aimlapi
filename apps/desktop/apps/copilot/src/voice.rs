@@ -3,11 +3,12 @@
 
 use crate::scheduled::setting_row;
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement, SharedString, Window};
-use gpui_component::{Disableable, switch::Switch};
+use gpui_component::Disableable;
 use ows_api::{
     copilot::{SpeechGet, SpeechGetInput, SpeechGetOutput, SpeechSet, SpeechSetInput},
     models::{VoiceGet, VoiceGetInput, VoiceGetOutput, VoiceSet, VoiceSetInput},
 };
+use ows_ui::parts::switch;
 use ows_ui::{
     Route, Words,
     board::{Board, Body, Reading, Sheet, press, reading},
@@ -183,7 +184,7 @@ fn reading_aloud(
     speech: &SpeechGetOutput,
     cx: &mut Context<Board<Voice>>,
 ) -> AnyElement {
-    let switch = Switch::new("read-aloud")
+    let switch = switch("read-aloud", cx)
         .checked(speech.read_aloud)
         .disabled(board.busy || !speech.may.read_aloud)
         .on_click(cx.listener(|board, on: &bool, window, cx| {

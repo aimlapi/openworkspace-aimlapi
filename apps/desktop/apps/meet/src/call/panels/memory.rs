@@ -8,9 +8,9 @@ use gpui::{
     Styled, Subscription, Window, div, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Disableable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_api::copilot::{
     PlaceMemoryAdd, PlaceMemoryAddInput, PlaceMemoryClear, PlaceMemoryClearInput,
@@ -19,7 +19,7 @@ use ows_api::copilot::{
 };
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{chip, column, confirm, icon_button, quiet, row},
+    parts::{button, chip, column, confirm, icon_button, input, quiet, row},
     pick::choice_button,
 };
 
@@ -155,7 +155,6 @@ impl Memory {
                 .child(
                     div().relative().child(
                         icon_button(id("change"), "edit", cx.text("meet.seriesMemory.edit"))
-                            .small()
                             .disabled(self.doing.busy)
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.change(Some(changed.clone()), window, cx);
@@ -166,7 +165,6 @@ impl Memory {
                 .child(
                     div().relative().child(
                         icon_button(id("forget"), "delete", cx.text("meet.seriesMemory.forget"))
-                            .small()
                             .disabled(self.doing.busy)
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.forget(gone.clone(), window, cx);
@@ -238,14 +236,14 @@ impl Render for Memory {
             } else {
                 "meet.seriesMemory.add"
             };
-            let keep = Button::new("keep-memory")
+            let keep = button("keep-memory")
                 .label(cx.text(text))
                 .disabled(empty || self.doing.busy)
                 .on_click(cx.listener(|this, _, window, cx| this.keep(window, cx)))
                 .named("keep-memory");
             let cancel = changes.then(|| {
                 div().relative().child(
-                    Button::new("leave-memory")
+                    button("leave-memory")
                         .ghost()
                         .label(cx.text("meet.seriesMemory.cancel"))
                         .on_click(cx.listener(|this, _, window, cx| this.change(None, window, cx)))
@@ -254,7 +252,7 @@ impl Render for Memory {
             });
             let clear = (!none && !changes).then(|| {
                 div().relative().child(
-                    Button::new("clear-memory")
+                    button("clear-memory")
                         .ghost()
                         .label(cx.text("meet.seriesMemory.clear"))
                         .disabled(self.doing.busy)
@@ -265,12 +263,7 @@ impl Render for Memory {
             column()
                 .gap(px(8.))
                 .child(row().child(kind))
-                .child(
-                    div()
-                        .relative()
-                        .child(Input::new(&self.field))
-                        .named("memory"),
-                )
+                .child(div().relative().child(input(&self.field)).named("memory"))
                 .child(
                     row()
                         .gap(px(8.))

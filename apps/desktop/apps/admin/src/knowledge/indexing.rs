@@ -2,7 +2,6 @@
 
 use super::{Page, Whole, places, shown};
 use crate::common::*;
-use gpui_component::switch::Switch;
 use ows_api::{
     admin::{
         IndexingChange, IndexingChangeInput, IndexingGet, IndexingGetInput,
@@ -33,7 +32,7 @@ fn switch<S: Sheet>(
     };
     let id = SharedString::from(format!("index {module}"));
     let turns_off = state.enabled;
-    let switch = Switch::new(id.clone())
+    let switch = ows_ui::parts::switch(id.clone(), cx)
         .checked(state.enabled)
         .disabled(board.busy)
         .on_click(cx.listener(move |board, _, window, cx| {

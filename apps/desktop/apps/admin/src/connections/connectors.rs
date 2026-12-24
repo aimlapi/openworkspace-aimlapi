@@ -11,6 +11,7 @@ use ows_api::automation::{
     admin_connector_get::{Connector, Operation},
     admin_connector_presets::Connector as Preset,
 };
+use ows_ui::parts::small_button;
 use serde_json::json;
 
 type Page = Board<Connectors>;
@@ -310,8 +311,7 @@ fn draw_waiting(board: &Page, all: &[Connector], cx: &mut Context<Page>) -> Part
         let flagged = connector::is_flagged(operation);
         let label = "admin.flows.connectors.allow";
         let id = SharedString::from(format!("allow {} {name}", connector.id));
-        let allow = Button::new(id.clone())
-            .small()
+        let allow = small_button(id.clone())
             .label(cx.text(label))
             .disabled(board.busy)
             .on_click(cx.listener(move |board, _, window, cx| {
@@ -379,8 +379,7 @@ fn draw_presets(presets: &[Preset], cx: &mut Context<Page>) -> Parts {
         let one = preset.clone();
         let label = with("admin.flows.connectors.usePreset", "name", name.clone(), cx);
         let id = SharedString::from(format!("preset {}", preset.id));
-        let connect = Button::new(id.clone())
-            .small()
+        let connect = small_button(id.clone())
             .label(label)
             .disabled(!residency.allowed)
             .on_click(cx.listener(move |board, _, window, cx| {

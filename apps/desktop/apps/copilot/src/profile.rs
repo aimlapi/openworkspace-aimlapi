@@ -5,10 +5,7 @@ use gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled, Window,
     div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    input::{Input, InputState},
-};
+use gpui_component::{Disableable, input::InputState};
 use ows_api::copilot::{
     AgentGet, AgentGetInput, AgentUpdate, AgentUpdateInput,
     agent_get::{Agent, Face},
@@ -18,7 +15,7 @@ use ows_ui::{
     Named, Paints, Route, Words,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
     cards::{Tone, block, note},
-    parts::{column, field, heading, quiet, row},
+    parts::{column, field, heading, input, quiet, row},
     pick::choice_button,
 };
 use serde_json::json;
@@ -237,7 +234,7 @@ impl Sheet for Profile {
                 div()
                     .relative()
                     .max_w(px(360.))
-                    .child(Input::new(&board.sheet.name))
+                    .child(input(&board.sheet.name))
                     .named("name"),
                 cx,
             ))

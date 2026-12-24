@@ -6,11 +6,11 @@ use crate::{
     model::{ApproverAdd, RequestDecide, RequestReturn, RequestWithdraw},
 };
 use gpui::{Context, Entity, IntoElement, Render, Window, div, prelude::*, px};
-use gpui_component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_component::input::{InputState, Textarea, TextareaState};
 use ows_api::approvals::{self as api, RequestRemind};
 use ows_ui::{
     Calls, Named, Words,
-    parts::{Ask, column, confirm, field, quiet, row, toast, toast_problem},
+    parts::{Ask, column, confirm, field, input, quiet, row, toast, toast_problem},
     pick::{People, choice_button},
 };
 
@@ -292,7 +292,7 @@ impl Render for Approver {
             .named("approver");
         let label = div()
             .relative()
-            .child(Input::new(&self.label))
+            .child(input(&self.label))
             .named("step-label");
         column()
             .gap(px(12.))

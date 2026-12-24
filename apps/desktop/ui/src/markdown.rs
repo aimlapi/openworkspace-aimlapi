@@ -11,10 +11,7 @@ use gpui::{
     App, ClipboardItem, ElementId, ImageSource, Overflow, Resource, SharedString, StyleRefinement,
     div, prelude::*,
 };
-use gpui_component::{
-    Sizable,
-    text::{TextView, TextViewStyle},
-};
+use gpui_component::text::{TextView, TextViewStyle};
 
 /// `id` tells the text from others on the screen, and stays while the text grows.
 pub fn markdown(id: impl Into<ElementId>, text: impl Into<SharedString>, cx: &App) -> TextView {
@@ -32,11 +29,11 @@ pub fn markdown(id: impl Into<ElementId>, text: impl Into<SharedString>, cx: &Ap
             div()
                 .relative()
                 .child(
-                    icon_button("copy-code", "content_copy", cx.text("ui.copyCode"))
-                        .small()
-                        .on_click(move |_, _, cx| {
+                    icon_button("copy-code", "content_copy", cx.text("ui.copyCode")).on_click(
+                        move |_, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(code.to_string()));
-                        }),
+                        },
+                    ),
                 )
                 .named("copy-code")
         })

@@ -7,7 +7,7 @@ use crate::{
     transfers::{Job, Made, Progress, Way},
 };
 use gpui::{App, Context, IntoElement, PathPromptOptions, Window, div, prelude::*, px};
-use gpui_component::{WindowExt, button::Button};
+use gpui_component::WindowExt;
 use ows_api::drive::{FolderCreate, FolderCreateInput};
 use ows_client::{
     Api, CallError,
@@ -15,7 +15,7 @@ use ows_client::{
 };
 use ows_ui::{
     Answer, Calls, Named, Words, Workspace,
-    parts::{Ask, column, row, toast_problem},
+    parts::{Ask, button, column, row, toast_problem},
     work,
 };
 use serde_json::{Value, json};
@@ -293,7 +293,7 @@ impl Drive {
             move |_, cx| {
                 let button = |id: &'static str, text: &str, how: Taken| {
                     let act = also.clone();
-                    Button::new(id)
+                    button(id)
                         .label(cx.text(text))
                         .on_click(move |_, window, cx| {
                             window.close_dialog(cx);

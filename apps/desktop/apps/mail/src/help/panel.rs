@@ -8,9 +8,9 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    Disableable, Selectable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState, Textarea, TextareaState},
     scroll::ScrollableElement,
 };
 use ows_api::mail::{
@@ -18,7 +18,7 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words,
-    parts::{column, failed, heading, icon_button, quiet, row, waiting},
+    parts::{column, failed, heading, icon_button, quiet, row, small_button, small_input, waiting},
     workspace::{open, open_in_browser},
 };
 use serde_json::Value;
@@ -216,8 +216,7 @@ impl Panel {
         if !crm.configured {
             // The server says the same, in English only.
             let reason = cx.text("mail.ai.crm.unconfigured");
-            let connect = Button::new("crm-connect")
-                .small()
+            let connect = small_button("crm-connect")
                 .ghost()
                 .label(cx.text("mail.ai.crm.openConnectors"))
                 .on_click(|_, _, cx| open_in_browser(&Route::of(["connections"]), cx));
@@ -227,7 +226,7 @@ impl Panel {
         }
         let search = div()
             .relative()
-            .child(Input::new(&self.search).small())
+            .child(small_input(&self.search))
             .named("crm-search");
         let groups = [
             (
@@ -286,8 +285,7 @@ impl Render for Panel {
             .named("close-panel");
         let scopes = self.message.as_ref().map(|(_, subject)| {
             let scope = |name: &'static str, text: &str, whole: bool, cx: &mut Context<Self>| {
-                Button::new(name)
-                    .small()
+                small_button(name)
                     .selected(self.whole == whole)
                     .label(cx.text(text))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -312,9 +310,8 @@ impl Render for Panel {
         });
         let asked = !self.question.read(cx).value().trim().is_empty();
         let going = self.answer.is_going();
-        let submit = Button::new("ask")
+        let submit = small_button("ask")
             .primary()
-            .small()
             .loading(going)
             .disabled(!asked || going)
             .label(cx.text(if going {

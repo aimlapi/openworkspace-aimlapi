@@ -7,24 +7,26 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::{Button, ButtonVariants},
-    input::{Input, InputState, Textarea},
+    input::{InputState, Textarea},
     scroll::ScrollableElement,
     select::Select,
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{avatar, chip, column, field, heading, icon_button, main_head, row, symbol},
+    parts::{
+        avatar, button, chip, column, field, glyph, heading, icon_button, input, main_head, row,
+        small_button, symbol,
+    },
     pick::choice_button,
 };
 
 fn small(name: impl Into<String>, icon: &str, text: SharedString) -> Button {
     let name = name.into();
-    Button::new(SharedString::from(name.clone()))
+    small_button(SharedString::from(name.clone()))
         .ghost()
-        .small()
-        .icon(symbol(icon).size(px(18.)))
+        .icon(glyph(icon).size(px(18.)))
         .label(text)
         .named(name)
 }
@@ -33,7 +35,7 @@ impl Editor {
     fn line(&self, name: &str, label: &str, input: &Entity<InputState>, cx: &App) -> Div {
         div().relative().flex_1().min_w_0().named(name).child(field(
             cx.text(label),
-            Input::new(input),
+            ows_ui::parts::input(input),
             cx,
         ))
     }
@@ -49,13 +51,13 @@ impl Editor {
             .gap(px(16.))
             .child(avatar(name, picture, 72.))
             .child(
-                Button::new("choose-photo")
+                button("choose-photo")
                     .label(cx.text("contacts.choosePhoto"))
                     .on_click(cx.listener(|this, _, window, cx| this.choose_photo(window, cx)))
                     .named("choose-photo"),
             )
             .children(has.then(|| {
-                Button::new("remove-photo")
+                button("remove-photo")
                     .ghost()
                     .label(cx.text("contacts.removePhoto"))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -250,7 +252,7 @@ impl Editor {
                         .relative()
                         .w(px(150.))
                         .named("year")
-                        .child(Input::new(&self.year)),
+                        .child(input(&self.year)),
                 )
                 .child(ows_ui::parts::quiet(cx.text("contacts.year"), cx)),
             cx,
@@ -309,14 +311,14 @@ impl Editor {
                         .relative()
                         .w(px(200.))
                         .named(format!("field {at}"))
-                        .child(Input::new(label)),
+                        .child(input(label)),
                 )
                 .child(
                     div()
                         .relative()
                         .flex_1()
                         .named(format!("value {at}"))
-                        .child(Input::new(value)),
+                        .child(input(value)),
                 )
                 .child(
                     self.remove(format!("without-field {at}"), "contacts.removeField", cx)
@@ -374,7 +376,7 @@ impl Render for Editor {
                     .named("star-editor"),
             )
             .child(
-                Button::new("save")
+                button("save")
                     .primary()
                     .label(cx.text("contacts.save"))
                     .loading(self.saving)

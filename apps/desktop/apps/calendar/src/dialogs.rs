@@ -6,9 +6,9 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    WindowExt,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_api::calendar::{
@@ -18,7 +18,10 @@ use ows_api::calendar::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
-    parts::{Ask, chip, column, empty, failed, field, quiet, row, toast, waiting_rows},
+    parts::{
+        Ask, button, chip, column, empty, failed, field, input, quiet, row, small_button, toast,
+        waiting_rows,
+    },
 };
 use std::time::Duration;
 
@@ -38,7 +41,7 @@ pub fn show<V: Render>(
             .child(view.clone())
             .footer(
                 row().w_full().justify_end().child(
-                    Button::new("done")
+                    button("done")
                         .primary()
                         .label(done.clone())
                         .on_click(|_, window, cx| window.close_dialog(cx))
@@ -185,7 +188,7 @@ impl Render for NewCalendar {
                 cx.text("calendar.calendarName"),
                 div()
                     .relative()
-                    .child(Input::new(&self.name))
+                    .child(input(&self.name))
                     .named("calendar-name"),
                 cx,
             ))
@@ -199,7 +202,7 @@ impl Render for NewCalendar {
                 cx.text("calendar.addDescription"),
                 div()
                     .relative()
-                    .child(Input::new(&self.description))
+                    .child(input(&self.description))
                     .named("calendar-description"),
                 cx,
             ))
@@ -328,8 +331,7 @@ impl Render for Discover {
                     let owner = one.owner.name.as_ref().unwrap_or(&one.owner.id);
                     let team = one.kind.as_deref() == Some("team");
                     let name = one.name.clone();
-                    let button = Button::new(SharedString::from(format!("subscribe {}", one.id)))
-                        .small()
+                    let button = small_button(SharedString::from(format!("subscribe {}", one.id)))
                         .label(cx.text(if on {
                             "calendar.team.unsubscribe"
                         } else {
@@ -384,7 +386,7 @@ impl Render for Discover {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.input))
+                    .child(input(&self.input))
                     .named("discover-search"),
             )
             .children(problem_text(self.problem.as_ref(), cx))

@@ -17,6 +17,7 @@ use ows_api::office::{
     template_builtin_hidden::Builtin as Hidden, template_org_list::Org as Shared,
     template_org_publish::Slide, template_org_update::File as Label, template_type_list::Type,
 };
+use ows_ui::parts::button;
 use ows_ui::picture::picture;
 use publish::*;
 use serde_json::json;
@@ -499,7 +500,7 @@ fn choose_place(now: Choice, places: Vec<Choice>, cx: &mut Context<Page>) -> Any
         cx.text("admin.office.admin.library.manageFor"),
         now.name
     );
-    Button::new("place")
+    button("place")
         .label(label)
         .dropdown_caret(true)
         .named("place")

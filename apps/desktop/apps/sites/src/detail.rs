@@ -7,7 +7,7 @@ use gpui::{
     Subscription, WeakEntity, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::{Button, ButtonVariants},
     scroll::ScrollableElement,
 };
@@ -23,7 +23,7 @@ use ows_api::sites::{
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, Words,
     parts::{
-        chip, column, confirm, failed, heading, icon_button, quiet, row, symbol, toast,
+        button, chip, column, confirm, failed, glyph, heading, icon_button, quiet, row, toast,
         toast_problem, waiting,
     },
 };
@@ -183,21 +183,21 @@ impl Detail {
             button.on_click(move |_, window, cx| ows_ui::open(route.clone(), window, cx))
         };
         let edit = project.access.can_edit.then(|| {
-            let button = Button::new("open-editor")
+            let button = button("open-editor")
                 .primary()
-                .icon(symbol("edit").size(px(18.)))
+                .icon(glyph("edit").size(px(18.)))
                 .label(cx.text("sites.edit"));
             to(button, Route::of(["file", &project.id])).named("open-editor")
         });
         let view = project.published.is_some().then(|| {
-            let button = Button::new("view")
-                .icon(symbol("web").size(px(18.)))
+            let button = button("view")
+                .icon(glyph("web").size(px(18.)))
                 .label(cx.text("sites.view"));
             to(button, Route::of(["sites", "view", &project.id])).named("view-published")
         });
         let preview = (project.access.can_edit && project.version > 0).then(|| {
-            let button = Button::new("preview")
-                .icon(symbol("visibility").size(px(18.)))
+            let button = button("preview")
+                .icon(glyph("visibility").size(px(18.)))
                 .label(cx.text("sites.preview"));
             to(button, preview_of(&project.id, project.version)).named("preview")
         });
@@ -240,7 +240,7 @@ impl Detail {
         let can = project.access.can_publish;
         let whole_of = whole.clone();
         let publish = (can && project.version > 0).then(|| {
-            Button::new("publish")
+            button("publish")
                 .label(cx.text("sites.publishTo"))
                 .on_click(cx.listener(move |_, _, window, cx| {
                     crate::publish::ask(cx.entity(), &whole_of, window, cx);
@@ -249,7 +249,7 @@ impl Detail {
         });
         let name = project.name.clone();
         let unpublish = (can && project.published.is_some()).then(|| {
-            Button::new("unpublish")
+            button("unpublish")
                 .ghost()
                 .label(cx.text("sites.unpublish"))
                 .on_click(cx.listener(move |this, _, window, cx| this.unpublish(&name, window, cx)))
@@ -275,8 +275,8 @@ impl Detail {
         let lead = lead.map(|lead| quiet(cx.text(lead), cx).whitespace_normal());
         section(cx.text("sites.access"), cx).children(lead).child(
             row().child(
-                Button::new("share")
-                    .icon(symbol("group_add").size(px(18.)))
+                button("share")
+                    .icon(glyph("group_add").size(px(18.)))
                     .label(
                         cx.text(if project.access.can_share || project.access.can_manage {
                             "sites.share"
@@ -512,7 +512,6 @@ impl Render for Detail {
             .unwrap_or_default();
         let sites = self.sites.clone();
         let close = icon_button("close", "close", cx.text("sites.closeDetail"))
-            .small()
             .on_click(move |_, _, cx| {
                 let _ = sites.update(cx, |sites, cx| {
                     sites.detail = None;

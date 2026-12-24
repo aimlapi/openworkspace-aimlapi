@@ -11,14 +11,14 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, WindowExt,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use jiff::civil::Date;
 use ows_ui::{
     Named, When, Words,
     fields::{Days, Offer, panel, select, tick},
-    parts::{column, field, row},
+    parts::{button, column, field, input, row},
 };
 
 /// The first and the last day of a query, which keeps the day after the last.
@@ -186,7 +186,7 @@ impl Advanced {
 
 impl Render for Advanced {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let input = |state, name| div().relative().child(Input::new(state)).named(name);
+        let input = |state, name| div().relative().child(input(state)).named(name);
         let kinds = TYPES
             .map(|kind| Offer::new(kind, cx.text(&format!("drive.kind.{kind}"))))
             .to_vec();
@@ -342,13 +342,13 @@ impl Render for Advanced {
                     .justify_end()
                     .gap(px(8.))
                     .child(
-                        Button::new("reset")
+                        button("reset")
                             .label(cx.text("drive.search.reset"))
                             .on_click(cx.listener(|this, _, window, cx| this.reset(window, cx)))
                             .named("reset"),
                     )
                     .child(
-                        Button::new("search")
+                        button("search")
                             .primary()
                             .label(cx.text("drive.search"))
                             .on_click(cx.listener(|this, _, window, cx| this.search(window, cx)))
@@ -379,7 +379,7 @@ impl Render for Range {
                 .justify_end()
                 .gap(px(8.))
                 .child(
-                    Button::new("clear-days")
+                    button("clear-days")
                         .label(cx.text("drive.search.clearAll"))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.days = Days::new(None, None, window, cx);
@@ -388,7 +388,7 @@ impl Render for Range {
                         .named("clear-days"),
                 )
                 .child(
-                    Button::new("apply-days")
+                    button("apply-days")
                         .primary()
                         .label(cx.text("drive.search.apply"))
                         .disabled(!chosen)

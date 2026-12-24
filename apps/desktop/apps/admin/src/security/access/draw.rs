@@ -1,6 +1,7 @@
 //! How the access review shows who reaches what, and why.
 
 use super::*;
+use ows_ui::parts::button;
 
 pub(super) fn draw_person(
     found: &ReviewByPersonOutput,
@@ -81,7 +82,7 @@ pub(super) fn draw_person(
                 ("total", found.total_resources.into()),
             ],
         );
-        Button::new("more")
+        button("more")
             .label(words)
             .on_click(cx.listener(|board, _, _, cx| {
                 board.sheet.limit += 100;

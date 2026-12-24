@@ -16,14 +16,13 @@ use gpui::{
     SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::Button,
+    Disableable, Selectable,
     input::{InputEvent, Textarea, TextareaState},
 };
 use ows_api::Value;
 use ows_ui::{
     Answer, Calls, Named, Paints, Words,
-    parts::{Ask, chip, column, field, quiet, row, symbol, waiting},
+    parts::{Ask, button, chip, column, field, glyph, quiet, row, small_button, waiting},
     pick::{Chosen, People},
 };
 use serde_json::{Map, json};
@@ -358,8 +357,7 @@ impl Trial {
                     .map_or_else(|| value.to_string(), str::to_owned);
                 let on = self.form.read(cx).answers().get(id) == Some(value);
                 let (id, value) = (id.clone(), value.clone());
-                Button::new(("sample", at))
-                    .small()
+                small_button(("sample", at))
                     .selected(on)
                     .label(format!("{label} \u{b7} {words}"))
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -504,8 +502,8 @@ impl Assistant {
 impl Render for Assistant {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let empty = self.goal.read(cx).value().trim().is_empty();
-        let generate = Button::new("generate")
-            .icon(symbol("wand_stars"))
+        let generate = button("generate")
+            .icon(glyph("wand_stars"))
             .label(cx.text("approvals.author.generate"))
             .disabled(empty || self.busy)
             .on_click(cx.listener(|this, _, _, cx| this.ask(cx)))

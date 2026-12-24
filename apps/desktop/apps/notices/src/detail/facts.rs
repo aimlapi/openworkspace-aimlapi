@@ -6,14 +6,11 @@ use crate::{
     words::{attribution, comparison, facts_line, kind, safe, sentence, source, text, title},
 };
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, SharedString, div, prelude::*, px};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::{Button, ButtonVariants};
 use ows_api::notifications::{attention_get::HistoryItem, attention_list::Item};
 use ows_ui::{
     Named, Paints, When, Words, open_link,
-    parts::{chip, column, quiet, row, symbol},
+    parts::{chip, column, glyph, quiet, row, small_button, symbol},
 };
 
 impl Detail {
@@ -236,9 +233,8 @@ impl Detail {
                     safe(Some(&link.href)).map(str::to_owned)
                 }?;
                 Some(
-                    Button::new(("link", at))
-                        .small()
-                        .icon(symbol("open_in_new"))
+                    small_button(("link", at))
+                        .icon(glyph("open_in_new"))
                         .label(sentence(language, &link.label))
                         .on_click(cx.listener(move |_, _, window, cx| {
                             cx.emit(Closed);

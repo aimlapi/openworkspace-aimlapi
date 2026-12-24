@@ -6,12 +6,12 @@ use crate::{
     model::{Attachment, Request, RequestGet},
 };
 use gpui::{Context, Entity, IntoElement, Render, SharedString, Window, prelude::*, px};
-use gpui_component::{Disableable, Sizable, button::Button, checkbox::Checkbox};
+use gpui_component::{Disableable, checkbox::Checkbox};
 use ows_api::{Capability, Value, approvals as api};
 use ows_client::{Api, api::Answer};
 use ows_ui::{
     Calls, Loaded, Named, Words,
-    parts::{column, failed, field, pointed, quiet, row, waiting_rows},
+    parts::{column, failed, field, pointed, quiet, row, small_button, waiting_rows},
     pick::choice_button,
 };
 use serde::Deserialize;
@@ -322,8 +322,7 @@ impl OfProject {
                 },
             );
             let off = self.busy || target.is_empty();
-            let insert = Button::new("insert-request")
-                .small()
+            let insert = small_button("insert-request")
                 .label(cx.text("approvals.project.insert"))
                 .disabled(off)
                 .on_click(cx.listener(move |this, _, window, cx| {

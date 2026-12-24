@@ -12,6 +12,7 @@ use ows_api::admin::{
     brand_settings_get::Name as Part,
     brand_update::{Changes, Color, Logo as Without, ProductName as Words2, ValueItem},
 };
+use ows_ui::parts::small_button;
 use ows_ui::picture::picture;
 use std::{fs, path::Path};
 
@@ -491,8 +492,7 @@ fn draw_picture(
     } else {
         "admin.brand.upload"
     };
-    let send = Button::new(SharedString::from(format!("send {slot}")))
-        .small()
+    let send = small_button(SharedString::from(format!("send {slot}")))
         .disabled(board.busy)
         .label(cx.text(label))
         .on_click(cx.listener(move |_, _, window, cx| {

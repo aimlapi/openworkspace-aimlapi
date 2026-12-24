@@ -5,17 +5,14 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::projects::{
     project_advisor_list::Anchor,
     project_get::{Binding, Project},
 };
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, open,
-    parts::{card, column, quiet, row, symbol, waiting_rows},
+    parts::{card, column, glyph, quiet, row, small_button, symbol, waiting_rows},
     people::person,
 };
 
@@ -82,9 +79,8 @@ impl Communication {
     }
     fn unlink(&self, binding: &Binding, name: &str, cx: &App) -> AnyElement {
         let (goal, binding) = (self.goal.clone(), binding.clone());
-        Button::new(SharedString::from(format!("unlink {}", binding.id)))
+        small_button(SharedString::from(format!("unlink {}", binding.id)))
             .ghost()
-            .small()
             .label(cx.text("projects.panel.unlink"))
             .disabled(self.goal.read(cx).busy)
             .on_click(move |_, window, cx| {
@@ -127,9 +123,8 @@ impl Communication {
             &[("name", who.clone().into())],
         );
         let see = origin(source).map(|to| {
-            Button::new(SharedString::from(format!("origin {}", binding.id)))
+            small_button(SharedString::from(format!("origin {}", binding.id)))
                 .ghost()
-                .small()
                 .label(cx.text("projects.communication.open"))
                 .on_click(move |_, window, cx| open(to.clone(), window, cx))
                 .named(format!("origin {quote}"))
@@ -208,10 +203,9 @@ impl Render for Communication {
             .filter_map(|one| self.draw_quote(&goal, one, edits && !held, cx))
             .collect::<Vec<_>>();
         let subject = goal.title.clone();
-        let mail = Button::new("search-mail")
+        let mail = small_button("search-mail")
             .ghost()
-            .small()
-            .icon(symbol("mail").size(px(16.)))
+            .icon(glyph("mail").size(px(16.)))
             .label(cx.text("projects.panel.mail"))
             .on_click(move |_, window, cx| {
                 open(
@@ -246,9 +240,8 @@ impl Render for Communication {
             .collect::<Vec<_>>();
         let add = edits.then(|| {
             let act = |id: &'static str, icon: &str, label: &str, cx: &App| {
-                Button::new(id)
-                    .small()
-                    .icon(symbol(icon).size(px(16.)))
+                small_button(id)
+                    .icon(glyph(icon).size(px(16.)))
                     .label(cx.text(label))
             };
             let (chat, meeting, now) = (self.goal.clone(), self.goal.clone(), self.goal.clone());

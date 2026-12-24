@@ -25,6 +25,32 @@ impl Paints for App {
     }
 }
 
+/// What the packs do not name, and is made of what they do.
+impl Paint {
+    /// The line around a control. The page draws it in `outline`; on a native window that reads as black, so it is
+    /// taken back to what still stands out from the surface as WCAG asks of a control, 3 to 1.
+    pub fn line(&self) -> Hsla {
+        over(self.outline, 0.8, self.surface)
+    }
+    /// The surface of what lies over others: a menu, a card on a page of its own color.
+    pub fn raised(&self) -> Hsla {
+        self.card
+    }
+}
+/// `color` at `share` over an opaque `ground`, as one opaque color.
+pub fn over(color: Hsla, share: f32, ground: Hsla) -> Hsla {
+    let (color, ground) = (color.to_rgb(), ground.to_rgb());
+    let share = share * color.a;
+    let mix = |color: f32, ground: f32| color * share + ground * (1. - share);
+    gpui::Rgba {
+        r: mix(color.r, ground.r),
+        g: mix(color.g, ground.g),
+        b: mix(color.b, ground.b),
+        a: 1.,
+    }
+    .into()
+}
+
 pub fn hsla(color: u32) -> Hsla {
     rgba(color).into()
 }
@@ -80,12 +106,13 @@ impl Look {
             cx,
         );
         let colors = self.colors();
+        let paint = Paint::from(colors);
         Theme::update(cx, |theme| {
             let mut tokens = theme.semantic_tokens();
             let roles = &mut tokens.colors;
             roles.background = hsla(colors.surface);
             roles.foreground = hsla(colors.on_surface);
-            roles.surface = hsla(colors.surface);
+            roles.surface = paint.raised();
             roles.surface_foreground = hsla(colors.on_surface);
             roles.primary = hsla(colors.primary);
             roles.primary_foreground = hsla(colors.on_primary);
@@ -93,11 +120,11 @@ impl Look {
             roles.secondary_foreground = hsla(colors.on_surface);
             roles.muted = hsla(colors.surface_hover);
             roles.muted_foreground = hsla(colors.on_surface_variant);
-            roles.accent = hsla(colors.surface_hover);
+            roles.accent = hsla(colors.state_hover);
             roles.accent_foreground = hsla(colors.on_surface);
             roles.destructive = hsla(colors.error);
             roles.border = hsla(colors.outline_variant);
-            roles.input = hsla(colors.outline);
+            roles.input = paint.line();
             roles.ring = hsla(colors.focus_ring);
             theme.apply_semantic_tokens(&tokens);
             // The primary button has roles of its own beside the shared ones.
@@ -109,8 +136,6 @@ impl Look {
             // pointer. The components' own `outline()` mixes these from the line's color, which is far too dark: no
             // button of ours asks for it.
             theme.button = hsla(colors.surface);
-            theme.button_hover = hsla(colors.surface_hover);
-            theme.button_active = hsla(colors.primary_container);
             theme.button_foreground = hsla(colors.on_surface);
             // What destroys is filled, as on the page: the components' pale one looks as if it could not be pressed.
             theme.button_danger = hsla(colors.error);
@@ -121,17 +146,27 @@ impl Look {
             theme.link_hover = hsla(colors.primary);
             theme.link_active = hsla(colors.primary);
             theme.caret = hsla(colors.primary);
+            theme.button_hover = over(paint.state_hover, 1., paint.surface);
+            theme.button_active = over(paint.state_active, 1., paint.surface);
             // A field shows its focus once: by its border (docs/ui/frontend-standards.md).
             theme.focus_ring = false;
-            theme.font_size = px(14.);
+            // The components measure in this size, and the pack's controls and letters fit theirs at 16: the client's
+            // own text is 14, and the shell says so.
+            theme.font_size = px(16.);
+            theme.radius = px(6.);
+            theme.radius_lg = px(12.);
+            theme.switch = over(paint.on_surface, 0.3, paint.surface);
+            theme.switch_thumb = gpui::white();
+            theme.skeleton = paint.surface_container_highest;
+            theme.overlay = paint.scrim;
             // What was done is said at the foot of the side, as on the page: over the content's head it would cover its
             // buttons, and at the right of its foot the one that sends what is being written. It leaves the rail free.
             theme.notification.placement = Anchor::BottomLeft;
-            theme.notification.margins.left = px(72. + 16.);
+            theme.notification.margins.left = px(70. + 16.);
             theme.selection = hsla(colors.primary).opacity(0.22);
         });
         cx.set_global(self);
-        cx.set_global(Painted(colors.into()));
+        cx.set_global(Painted(paint));
         cx.refresh_windows();
     }
 }

@@ -27,8 +27,8 @@ pub fn account_button(cx: &mut App) -> impl IntoElement + use<> {
         row()
             .justify_center()
             .absolute()
-            .right(px(-2.))
-            .bottom(px(-2.))
+            .right(px(-3.))
+            .bottom(px(-3.))
             .size(px(14.))
             .rounded_full()
             .bg(paint.chrome)
@@ -37,7 +37,7 @@ pub fn account_button(cx: &mut App) -> impl IntoElement + use<> {
             .named("quiet-moon")
     });
     let on = paint.on_chrome;
-    let picture = person(&me.id, me.name, me.picture, 26., cx);
+    let picture = person(&me.id, me.name, me.picture, 30., cx).square();
     div().relative().named("me").child(
         Button::new("me")
             .custom(
@@ -46,11 +46,12 @@ pub fn account_button(cx: &mut App) -> impl IntoElement + use<> {
                     .hover(on.opacity(0.14))
                     .active(on.opacity(0.24)),
             )
-            .compact()
-            .px(px(3.))
+            .size(px(36.))
+            .p(px(3.))
+            .rounded(px(8.))
             .accessibility_label(SharedString::from(label))
             .child(div().relative().child(picture).children(moon))
-            .dropdown_menu_with_anchor(gpui::Anchor::TopRight, |menu, _, cx| {
+            .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, |menu, _, cx| {
                 // It may have been changed on another device.
                 Quiet::of(cx).update(cx, |quiet, cx| quiet.read(cx));
                 let menu = menu

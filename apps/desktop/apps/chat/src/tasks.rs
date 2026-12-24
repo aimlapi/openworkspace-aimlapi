@@ -11,7 +11,6 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
     scroll::ScrollableElement,
@@ -20,8 +19,8 @@ use ows_api::{chat, todos};
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
     parts::{
-        chip, column, confirm, empty, failed, icon_button, quiet, row, symbol, toast_problem,
-        waiting,
+        button, chip, column, confirm, empty, failed, glyph, icon_button, quiet, row, small_button,
+        toast_problem, waiting,
     },
     people::person,
 };
@@ -185,7 +184,6 @@ impl Tasks {
                 "link",
                 cx.text("chat.tasks.sourceMessage"),
             )
-            .small()
             .on_click(move |_, window, cx| open(place.route(), window, cx))
         });
         let discuss = known.filter(|_| self.room.allows("post")).map(|person| {
@@ -199,7 +197,6 @@ impl Tasks {
                 "chat",
                 cx.text("chat.tasks.discuss"),
             )
-            .small()
             .on_click(cx.listener(move |_, _, window, cx| {
                 cx.call_in::<SendPost>(window, input.clone(), |this, answer, window, cx| {
                     this.done(answer.map(|_| ()), window, cx);
@@ -215,7 +212,6 @@ impl Tasks {
                 "delete",
                 label.clone(),
             )
-            .small()
             .on_click(move |_, window, cx| {
                 let (view, id) = (view.clone(), item.id.clone());
                 let lead =
@@ -289,9 +285,8 @@ impl Tasks {
         let button = |yes: bool, label: &str, cx: &mut Context<Self>| {
             let (id, version) = (item.id.clone(), item.version);
             let word = if yes { "yes" } else { "no" };
-            let button = Button::new(SharedString::from(format!("{word} {id}")))
-                .small()
-                .label(cx.text(label));
+            let button =
+                small_button(SharedString::from(format!("{word} {id}"))).label(cx.text(label));
             let button = if yes { button.primary() } else { button };
             button
                 .on_click(cx.listener(move |_, _, window, cx| {
@@ -466,8 +461,8 @@ impl Render for Tasks {
         let (done, open_ones): (Vec<_>, Vec<_>) =
             board.items.iter().partition(|item| item.state == "done");
         let add = board.can_create.then(|| {
-            Button::new("add-task")
-                .icon(symbol("add"))
+            button("add-task")
+                .icon(glyph("add"))
                 .label(cx.text("chat.tasks.new"))
                 .on_click(cx.listener(|this, _, window, cx| this.edit(None, window, cx)))
                 .named("add-task")
@@ -503,9 +498,9 @@ impl Render for Tasks {
             } else {
                 "chevron_right"
             };
-            Button::new("show-done")
+            button("show-done")
                 .ghost()
-                .icon(symbol(icon))
+                .icon(glyph(icon))
                 .label(words)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.show_done = !this.show_done;

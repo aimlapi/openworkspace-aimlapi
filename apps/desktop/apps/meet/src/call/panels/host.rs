@@ -8,14 +8,14 @@ use crate::{
 use gpui::{
     AppContext, Context, Div, Entity, FontWeight, Render, SharedString, Window, div, prelude::*, px,
 };
-use gpui_component::{Disableable, switch::Switch};
+use gpui_component::Disableable;
 use ows_api::{
     meet::{MeetingUpdate, MeetingUpdateInput},
     rtc::{CallUpdate, CallUpdateInput, call_update::Publish},
 };
 use ows_ui::{
     Named, Words,
-    parts::{column, quiet, row},
+    parts::{column, quiet, row, switch},
     pick::choice_button,
 };
 
@@ -136,7 +136,7 @@ impl Host {
                     .relative()
                     .flex_none()
                     .child(
-                        Switch::new(id)
+                        switch(id, cx)
                             .checked(on)
                             .disabled(self.room.read(cx).roster.is_none())
                             .accessibility_label(text)

@@ -7,11 +7,11 @@ use crate::{
     model::tree::read,
 };
 use gpui::{Context, Entity, Render, SharedString, Subscription, Window, div, prelude::*, px};
-use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::button::ButtonVariants;
 use ows_api::automation::FlowGet;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, open,
-    parts::{column, failed, heading, icon_button, main_head, row, symbol, waiting},
+    parts::{button, column, failed, glyph, heading, icon_button, main_head, row, waiting},
 };
 use serde_json::{Value, json};
 
@@ -131,15 +131,15 @@ impl Render for RunPage {
                     .child(heading(name))
                     .child(div().flex_1())
                     .child(
-                        Button::new("open-trace")
+                        button("open-trace")
                             .ghost()
-                            .icon(symbol("route"))
+                            .icon(glyph("route"))
                             .label(cx.text("flows.nav.traces"))
                             .on_click(move |_, window, cx| open(trace.clone(), window, cx))
                             .named("open-trace"),
                     )
                     .children(route.map(|route| {
-                        Button::new("open-flow")
+                        button("open-flow")
                             .label(cx.text("flows.run.openFlow"))
                             .on_click(move |_, window, cx| open(route.clone(), window, cx))
                             .named("open-flow")

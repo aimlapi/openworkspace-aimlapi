@@ -9,13 +9,13 @@ use crate::{
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::ButtonVariants;
 use ows_ui::{
     Answer, Calls, Named, Paints, Words, Workspace,
-    parts::{column, icon_button, quiet, row, symbol, toast_note, toast_problem},
+    parts::{
+        column, glyph, icon_button, quiet, row, small_button, symbol, tiny_button, toast_note,
+        toast_problem,
+    },
 };
 
 impl Composer {
@@ -172,10 +172,9 @@ impl Composer {
             return None;
         }
         let words = [("name", (&*name(&seen, cx)).into())];
-        let ask = Button::new("ask-about")
-            .small()
+        let ask = small_button("ask-about")
             .ghost()
-            .icon(symbol(seen.icon))
+            .icon(glyph(seen.icon))
             .label(cx.text_with("copilot.screen.ask", &words))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.about = Some(seen.clone());
@@ -206,8 +205,7 @@ impl Composer {
             cx.text_with("copilot.project.inherit", &[("projects", (&*names).into())])
         };
         let run = kept.run.clone();
-        let leave = Button::new("leave-projects")
-            .xsmall()
+        let leave = tiny_button("leave-projects")
             .ghost()
             .label(cx.text("copilot.project.exit"))
             .on_click(cx.listener(move |this, _, _, cx| {

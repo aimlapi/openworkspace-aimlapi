@@ -166,7 +166,6 @@ impl List {
                     .gap(px(10.))
                     .child(
                         icon_button(id, icon, cx.text("groups.favorite"))
-                            .small()
                             .on_click(move |_, window, cx| {
                                 cx.stop_propagation();
                                 star(vec![starred.clone()], window, cx);

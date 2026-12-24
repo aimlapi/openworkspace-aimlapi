@@ -10,9 +10,8 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use jiff::{ToSpan, civil::Date, tz::TimeZone};
@@ -27,7 +26,7 @@ use ows_ui::{
     cited::Answered,
     fields::{Days, Offer, select},
     open,
-    parts::{column, empty, failed, row, symbol, waiting_rows},
+    parts::{button, column, empty, failed, glyph, input, row, small_button, symbol, waiting_rows},
     passage::{FILE, Passage, source_icon},
     pick::{Chosen, People},
     report::SUBMIT,
@@ -376,10 +375,9 @@ impl Search {
         let chip = |kind: &str, icon: &str, text: SharedString, cx: &mut Context<Self>| {
             let (on, chosen) = (self.filters.source == kind, kind.to_owned());
             let name = if kind.is_empty() { "all" } else { kind };
-            Button::new(SharedString::from(format!("source {name}")))
-                .small()
+            small_button(SharedString::from(format!("source {name}")))
                 .map(|chip| if on { chip.primary() } else { chip })
-                .icon(symbol(icon))
+                .icon(glyph(icon))
                 .label(text)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let chosen = chosen.clone();
@@ -458,9 +456,8 @@ impl Search {
                             .named("person"),
                     )
                     .children(self.is_filtered(cx).then(|| {
-                        Button::new("clear-filters")
+                        small_button("clear-filters")
                             .ghost()
-                            .small()
                             .label(cx.text("knowledge.search.clearFilters"))
                             .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)))
                             .named("clear-filters")
@@ -472,8 +469,7 @@ impl Search {
                     .gap(px(8.))
                     .child(div().w(px(360.)).child(self.days.draw(cx)))
                     .child(
-                        Button::new("apply-days")
-                            .small()
+                        small_button("apply-days")
                             .label(cx.text("knowledge.search.run"))
                             .on_click(cx.listener(|this, _, _, cx| this.search(cx)))
                             .named("apply-days"),
@@ -501,10 +497,9 @@ impl Render for Search {
             Some(Loaded::Ready(results)) => self.draw_results(results, cx),
         };
         let in_files = (!self.line(cx).is_empty()).then(|| {
-            Button::new("in-drive")
+            small_button("in-drive")
                 .ghost()
-                .small()
-                .icon(symbol("hard_drive"))
+                .icon(glyph("hard_drive"))
                 .label(cx.text("knowledge.inDrive"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     let line = this.line(cx);
@@ -529,15 +524,15 @@ impl Render for Search {
                                     .flex_1()
                                     .relative()
                                     .child(
-                                        Input::new(&self.field)
+                                        input(&self.field)
                                             .prefix(symbol("search").size(px(18.)))
                                             .cleanable(true),
                                     )
                                     .named("find"),
                             )
                             .child(
-                                Button::new("more-filters")
-                                    .icon(symbol("tune"))
+                                button("more-filters")
+                                    .icon(glyph("tune"))
                                     .label(cx.text("knowledge.search.filters"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.more_filters = !this.more_filters;

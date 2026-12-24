@@ -21,7 +21,7 @@ use gpui_component::{
 use ows_client::CallError;
 use ows_ui::{
     Calls, Language, Look, Named, News, Paints, Route, Words, Workspace,
-    parts::{self, empty},
+    parts::{self, button, empty},
     workspace::{open_in_browser, open_link},
 };
 use std::{
@@ -542,7 +542,7 @@ impl WebPage {
             .gap(px(8.))
             .when(again, |row| {
                 row.child(
-                    Button::new("retry")
+                    button("retry")
                         .label(cx.text("ui.retry"))
                         .on_click(cx.listener(|this, _, window, cx| this.load(window, cx)))
                         .named("retry"),
@@ -550,7 +550,7 @@ impl WebPage {
             })
             .when(browser, |row| {
                 row.child(
-                    Button::new("browser")
+                    button("browser")
                         .label(cx.text("web.browser"))
                         .on_click(cx.listener(|this, _, _, cx| open_in_browser(&this.route, cx)))
                         .named("browser"),

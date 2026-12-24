@@ -13,13 +13,13 @@ use gpui::{
     AnyElement, ClipboardItem, Context, Entity, FontWeight, IntoElement, ParentElement,
     SharedString, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{Disableable, Sizable, button::Button, spinner::Spinner};
+use gpui_component::{Disableable, Sizable, spinner::Spinner};
 use ows_api::copilot::run_read::Step;
 use ows_ui::{
     Named, Paints, Route, Words,
     markdown::markdown,
     open,
-    parts::{banner, column, icon_button, quiet, row, symbol, toast},
+    parts::{banner, button, column, glyph, icon_button, quiet, row, small_button, symbol, toast},
     workspace::open_in_browser,
 };
 
@@ -140,8 +140,8 @@ impl Talk {
             let link = Route::of(["flows", "f", &flow]);
             body = body.child(
                 row().child(
-                    Button::new("flow-draft")
-                        .icon(symbol("account_tree"))
+                    button("flow-draft")
+                        .icon(glyph("account_tree"))
                         .label(cx.text("copilot.flowDraft.open"))
                         .on_click(move |_, window, cx| open(link.clone(), window, cx))
                         .named("flow-draft"),
@@ -276,7 +276,7 @@ impl Talk {
     fn choices(&self, choices: Vec<String>, cx: &mut Context<Self>) -> AnyElement {
         let buttons = choices.into_iter().map(|choice| {
             let (label, name) = (choice.clone(), format!("reply {choice}"));
-            Button::new(SharedString::from(name.clone()))
+            button(SharedString::from(name.clone()))
                 .label(label)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.composer
@@ -295,9 +295,8 @@ impl Talk {
     /// A page the assistant wrote: its text here, and the page itself where pages are shown.
     fn page(&self, id: String, source: String, cx: &mut Context<Self>) -> AnyElement {
         let place = self.in_browser();
-        let look = Button::new("page-in-browser")
-            .small()
-            .icon(symbol("open_in_new"))
+        let look = small_button("page-in-browser")
+            .icon(glyph("open_in_new"))
             .label(cx.text("copilot.pageInBrowser"))
             .on_click(move |_, _, cx| open_in_browser(&place, cx));
         column()
@@ -436,7 +435,7 @@ impl Talk {
         } else {
             actions
         };
-        let again = icon_button(("again", at), "refresh", cx.text("copilot.askAgain")).small();
+        let again = icon_button(("again", at), "refresh", cx.text("copilot.askAgain"));
         actions.child(
             again
                 .disabled(!idle)

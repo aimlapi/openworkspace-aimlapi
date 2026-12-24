@@ -7,14 +7,11 @@ use crate::{
     view::{SyncFolder, pick, plain},
 };
 use gpui::{Context, Entity, FontWeight, SharedString, Styled, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_sync::folder::Unfit;
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, quiet, row, symbol},
+    parts::{button, column, quiet, row, symbol},
 };
 use std::path::{Path, PathBuf};
 
@@ -125,7 +122,7 @@ impl SyncFolder {
                                     .child(short(&begin.folder)),
                             )
                             .child(
-                                Button::new("place")
+                                button("place")
                                     .label(cx.text("sync.begin.change"))
                                     .named("place")
                                     .on_click(
@@ -151,7 +148,7 @@ impl SyncFolder {
             )
             .child(
                 row().child(
-                    Button::new("begin")
+                    button("begin")
                         .primary()
                         .label(cx.text(if merge {
                             "sync.begin.anyway"

@@ -7,14 +7,15 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable, WindowExt,
-    button::Button,
-    input::{Input, InputEvent, InputState},
+    WindowExt,
+    input::{InputEvent, InputState},
 };
 use ows_api::projects::project_get::Project;
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{Ask, Pressed, column, empty, failed, quiet, row, symbol, waiting_rows},
+    parts::{
+        Ask, Pressed, column, empty, failed, input, quiet, row, small_button, symbol, waiting_rows,
+    },
     people::person,
 };
 
@@ -258,8 +259,7 @@ impl Render for Offers {
                 ],
             );
             let turn = |id: &'static str, label: &str, by: i64, cx: &mut Context<Self>| {
-                Button::new(id)
-                    .small()
+                small_button(id)
                     .label(cx.text(label))
                     .on_click(cx.listener(move |this, _, _, cx| this.turn_to(by, cx)))
                     .named(id)
@@ -282,7 +282,7 @@ impl Render for Offers {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.find))
+                    .child(input(&self.find))
                     .named("find-offer"),
             )
             .child(body)

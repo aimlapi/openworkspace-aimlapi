@@ -5,11 +5,11 @@ use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, px,
 };
-use gpui_component::{Disableable, WindowExt, switch::Switch};
+use gpui_component::{Disableable, WindowExt};
 use ows_api::{chat, translation};
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{column, quiet, row, toast_problem},
+    parts::{column, quiet, row, switch, toast_problem},
 };
 
 /// Whether conversations open beside the list of Home.
@@ -58,7 +58,7 @@ impl Settings {
         turn: impl Fn(&mut Self, bool, &mut Window, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let switch = Switch::new(name)
+        let switch = switch(name, cx)
             .checked(on)
             .disabled(fixed)
             .accessibility_label(label.clone())

@@ -14,16 +14,16 @@ use gpui::{
     Subscription, Window, canvas, div, point, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     date_picker::{DatePicker, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
 };
 use ows_api::todos::{ItemCreate, ItemCreateInput};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{column, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{button, column, glyph, icon_button, input, quiet, row, small_button, waiting_rows},
     pick::date_field,
     texts::grouped,
 };
@@ -151,7 +151,7 @@ impl Overview {
                 div()
                     .relative()
                     .w_full()
-                    .child(Input::new(&task.title))
+                    .child(input(&task.title))
                     .named("task-title"),
             )
             .child(
@@ -170,7 +170,7 @@ impl Overview {
                     )
                     .child(div().flex_1())
                     .child(
-                        Button::new("task-cancel")
+                        button("task-cancel")
                             .ghost()
                             .label(cx.text("workbench.cancel"))
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -181,7 +181,7 @@ impl Overview {
                             .named("task-cancel"),
                     )
                     .child(
-                        Button::new("task-add")
+                        button("task-add")
                             .primary()
                             .label(cx.text("workbench.add"))
                             .disabled(!ready)
@@ -286,9 +286,8 @@ impl Overview {
             .child(
                 head(title, count, cx)
                     .children(of_state.map(|_| {
-                        Button::new("back-pending")
+                        small_button("back-pending")
                             .ghost()
-                            .small()
                             .label(cx.text("workbench.backPending"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.state = None;
@@ -320,9 +319,8 @@ impl Overview {
                     .child(mark("check_circle", paint.success, 36.))
                     .child(div().flex_1().child(cx.text("workbench.clear")))
                     .children(tasks.then(|| {
-                        Button::new("new-task")
-                            .small()
-                            .icon(symbol("add"))
+                        small_button("new-task")
+                            .icon(glyph("add"))
                             .label(cx.text("workbench.newTask"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.add_task(false, window, cx)),
@@ -332,9 +330,8 @@ impl Overview {
             }))
             .children(shown)
             .children(left.then(|| {
-                Button::new("pending-more")
+                small_button("pending-more")
                     .ghost()
-                    .small()
                     .label(cx.text("workbench.loadMore"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.pending_limit += 24;
@@ -354,8 +351,7 @@ impl Overview {
             None => cx.text("workbench.allWork"),
         };
         div().relative().named("only").child(
-            Button::new("only")
-                .small()
+            small_button("only")
                 .label(label(only, cx))
                 .accessibility_label(cx.text("workbench.filter"))
                 .dropdown_caret(true)
@@ -487,10 +483,9 @@ impl Overview {
                     .gap(px(6.))
                     .child(quiet(cx.text("workbench.noDue"), cx))
                     .child(
-                        Button::new("add-dated")
+                        small_button("add-dated")
                             .ghost()
-                            .small()
-                            .icon(symbol("add"))
+                            .icon(glyph("add"))
                             .label(cx.text("workbench.addDated"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.add_task(true, window, cx)),

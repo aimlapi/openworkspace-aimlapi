@@ -11,7 +11,7 @@ use gpui_component::{
 };
 use ows_ui::{
     Named, Paints, Route, Words, open,
-    parts::{column, icon_button, row, symbol},
+    parts::{button, column, icon_button, row, symbol},
     people,
 };
 
@@ -89,13 +89,13 @@ impl CallView {
         });
         // The call goes on beside it.
         let route = Route::of(["knowledge", "search"]);
-        let search = Button::new("private-search")
+        let search = button("private-search")
             .label(cx.text_with("meet.agent.search", &name))
             .on_click(cx.listener(move |view, _, window, cx| {
                 view.close_card(cx);
                 open(route.clone(), window, cx);
             }));
-        let press = Button::new("private-listen")
+        let press = button("private-listen")
             .map(|button| if on { button } else { button.primary() })
             .label(label)
             .disabled(!on && !ready)
@@ -263,7 +263,7 @@ impl CallView {
             link("private-flow", "meet.agent.previewFlow", route)
         });
         let retry = asked.failed.then(|| {
-            let press = Button::new("private-retry").label(cx.text("ui.retry"));
+            let press = button("private-retry").label(cx.text("ui.retry"));
             let press = press.on_click(cx.listener(|view, _, _, cx| {
                 if let Some(private) = &view.private {
                     private.update(cx, Private::verify);

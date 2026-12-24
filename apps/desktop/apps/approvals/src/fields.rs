@@ -5,14 +5,11 @@ use crate::{
     edit::{self, fresh, is_on, list, text},
 };
 use gpui::{Context, Div, FontWeight, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::Value;
 use ows_ui::{
     Named, Paints, Words,
-    parts::{chip, column, field, icon_button, part, row, symbol},
+    parts::{chip, column, field, glyph, icon_button, part, row, small_button, tiny_icon_button},
 };
 use serde_json::json;
 
@@ -261,7 +258,6 @@ impl Designer {
                         "delete",
                         cx.text("approvals.action.remove"),
                     )
-                    .small()
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_section(at, cx)))
                     .named(format!("remove-section {}", at + 1)),
                 )
@@ -342,12 +338,11 @@ impl Designer {
                 .child(div().w(px(260.)).child(label))
                 .children(way)
                 .child(
-                    icon_button(
+                    tiny_icon_button(
                         SharedString::from(format!("remove-option {at} {choice}")),
                         "close",
                         cx.text("approvals.action.remove"),
                     )
-                    .xsmall()
                     .disabled(options.len() < 2)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.change(cx, |design| {
@@ -360,10 +355,9 @@ impl Designer {
         let number = options.len() + 1;
         let label = Self::say_number(cx, "approvals.draft.option", "index", number);
         let to = format!("{path}/options");
-        let add = Button::new(("add-option", at))
+        let add = small_button(("add-option", at))
             .ghost()
-            .small()
-            .icon(symbol("add"))
+            .icon(glyph("add"))
             .label(cx.text("approvals.designer.addOption"))
             .on_click(cx.listener(move |this, _, _, cx| {
                 let option = json!({ "id": fresh(), "label": label });
@@ -542,7 +536,6 @@ impl Designer {
                 icon,
                 cx.text(word),
             )
-            .small()
             .disabled(to.is_none())
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(to) = to {
@@ -555,7 +548,6 @@ impl Designer {
             "delete",
             cx.text("approvals.action.remove"),
         )
-        .small()
         .on_click(cx.listener(move |this, _, _, cx| {
             this.change(cx, |design| drop(edit::list_mut(design, FIELDS).remove(at)))
         }))
@@ -597,9 +589,8 @@ impl Designer {
                       word: &str,
                       act: fn(&mut Self, &mut Context<Self>),
                       cx: &mut Context<Self>| {
-            Button::new(name)
-                .small()
-                .icon(symbol("add"))
+            small_button(name)
+                .icon(glyph("add"))
                 .label(cx.text(word))
                 .on_click(cx.listener(move |this, _, _, cx| act(this, cx)))
                 .named(name)

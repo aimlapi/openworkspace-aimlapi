@@ -10,18 +10,21 @@ use gpui::{
     SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
+    Disableable, WindowExt,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     progress::Progress,
 };
 use jiff::civil::Date;
 use ows_api::projects::project_get::{Dependency, Milestone, Plan, Project};
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{Ask, Pressed, column, field, icon_button, pointed, quiet, row, symbol, toast},
+    parts::{
+        Ask, Pressed, button, column, field, glyph, icon_button, input, pointed, quiet, row,
+        small_input, symbol, toast,
+    },
 };
 
 use crate::{
@@ -209,17 +212,17 @@ pub fn track(
     let marks = marks.collect::<Vec<_>>();
     let add = edits.then(|| {
         let goal = goal.clone();
-        Button::new("new-milestone")
+        button("new-milestone")
             .ghost()
-            .icon(symbol("add").size(px(16.)))
+            .icon(glyph("add").size(px(16.)))
             .label(cx.text("projects.plan.new"))
             .on_click(move |_, window, cx| milestone(&goal, None, window, cx))
             .named("new-milestone")
     });
     let shown = goal.clone();
-    let links = Button::new("dependencies")
+    let links = button("dependencies")
         .ghost()
-        .icon(symbol("link").size(px(16.)))
+        .icon(glyph("link").size(px(16.)))
         .label(format!(
             "{} \u{b7} {}",
             cx.text("projects.plan.links"),
@@ -365,25 +368,22 @@ impl Render for Mark {
             );
             field(
                 label,
-                column()
-                    .gap(px(8.))
-                    .child(Input::new(&self.find).small())
-                    .child(
-                        column()
-                            .id("tasks of the milestone")
-                            .max_h(px(180.))
-                            .overflow_y_scroll()
-                            .gap(px(8.))
-                            .children(lines),
-                    ),
+                column().gap(px(8.)).child(small_input(&self.find)).child(
+                    column()
+                        .id("tasks of the milestone")
+                        .max_h(px(180.))
+                        .overflow_y_scroll()
+                        .gap(px(8.))
+                        .children(lines),
+                ),
                 cx,
             )
         });
         let remove = (!self.fresh).then(|| {
             row().child(
-                Button::new("remove-milestone")
+                button("remove-milestone")
                     .ghost()
-                    .icon(symbol("delete").size(px(16.)))
+                    .icon(glyph("delete").size(px(16.)))
                     .label(cx.text("projects.plan.remove"))
                     .on_click(cx.listener(|this, _, window, cx| this.remove(window, cx)))
                     .named("remove-milestone"),
@@ -546,7 +546,6 @@ impl Links {
                 "close",
                 cx.text("projects.plan.remove"),
             )
-            .small()
             .disabled(self.goal.read(cx).busy)
             .on_click(cx.listener(move |this, _, window, cx| {
                 let gone = gone.clone();
@@ -578,12 +577,8 @@ impl Render for Links {
         let tasks = self.goal.read(cx).tasks(cx);
         let (links, edits) = (goal.plan().dependencies, goal.editable());
         let wanted = self.find.read(cx).value().trim().to_lowercase();
-        let find = (links.len() > MANY).then(|| {
-            div()
-                .relative()
-                .child(Input::new(&self.find))
-                .named("find-link")
-        });
+        let find = (links.len() > MANY)
+            .then(|| div().relative().child(input(&self.find)).named("find-link"));
         let lines = links
             .iter()
             .filter(|link| mentions(link, &tasks, &wanted))

@@ -14,8 +14,7 @@ use gpui::{
     px,
 };
 use gpui_component::{
-    Disableable, Selectable, Sizable, WindowExt,
-    button::Button,
+    Disableable, Selectable, WindowExt,
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerState},
     input::InputState,
@@ -25,7 +24,7 @@ use ows_api::projects::project_get::Project;
 use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Named, Paints, When, Words,
-    parts::{Ask, column, field, quiet, row, toast, toast_problem},
+    parts::{Ask, column, field, quiet, row, small_button, toast, toast_problem},
     pick::choice_button,
 };
 use serde_json::json;
@@ -201,8 +200,7 @@ impl Compose {
         let none = self.span.read(cx).is_empty(cx);
         let preset =
             |name: &'static str, label: &str, day: Option<Date>, cx: &mut Context<Self>| {
-                Button::new(name)
-                    .small()
+                small_button(name)
                     .selected(day.map_or(none, |day| chosen == Some(day)))
                     .label(cx.text(label))
                     .disabled(self.busy || self.made.is_some())

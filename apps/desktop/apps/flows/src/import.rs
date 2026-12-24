@@ -4,13 +4,12 @@ use crate::{draw::typed, flow::Plain};
 use gpui::{App, Context, Entity, Render, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
     WindowExt,
-    button::Button,
     input::{InputState, Textarea, TextareaState},
 };
 use ows_api::automation::FlowImport;
 use ows_ui::{
     Calls, Named, Paints, Route, Words, open,
-    parts::{Ask, column, field, quiet, row, symbol},
+    parts::{Ask, button, column, field, glyph, quiet, row},
 };
 use serde_json::json;
 
@@ -32,8 +31,8 @@ impl Render for Import {
                 row()
                     .gap(px(10.))
                     .child(
-                        Button::new("import-file")
-                            .icon(symbol("attach_file"))
+                        button("import-file")
+                            .icon(glyph("attach_file"))
                             .label(cx.text("flows.import.file"))
                             .on_click(cx.listener(|_, _, window, cx| {
                                 ows_ui::files::choose(false, window, cx, Self::read);

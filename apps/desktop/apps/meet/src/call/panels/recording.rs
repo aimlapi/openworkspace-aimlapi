@@ -7,10 +7,7 @@ use gpui::{
     App, AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, Window, div, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::{
     meet::{PreferencesGet, PreferencesGetInput, PreferencesUpdate, PreferencesUpdateInput},
     minutes::{RecordingRequest, RecordingRequestInput},
@@ -21,7 +18,7 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{Ask, chip, column, confirm, field, quiet, row},
+    parts::{Ask, button, chip, column, confirm, field, quiet, row},
     pick::choice_button,
 };
 
@@ -350,7 +347,7 @@ impl Render for Recording {
             ))
         });
         let button = |id: &'static str, text: &str, off: bool, cx: &mut Context<Self>| {
-            Button::new(id)
+            button(id)
                 .label(cx.text(text))
                 .disabled(off || self.doing.busy)
         };

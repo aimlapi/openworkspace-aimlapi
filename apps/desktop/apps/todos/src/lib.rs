@@ -12,8 +12,7 @@ use gpui::{
     SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    button::Button,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     menu::DropdownMenu,
     scroll::ScrollableElement,
 };
@@ -26,8 +25,8 @@ use ows_api::todos::{
 use ows_ui::{
     Calls, Entry, Loaded, Named, Page, Paints, Route, When, Words, Workspace, page,
     parts::{
-        Ask, column, confirm, count, empty, failed, heading, icon_button, main_head, menu_item,
-        quiet, row, side, side_button, side_head, side_row, side_section, symbol, toast,
+        Ask, button, column, confirm, count, empty, failed, heading, icon_button, input, main_head,
+        menu_item, quiet, row, side, side_button, side_head, side_row, side_section, symbol, toast,
         toast_problem, waiting_rows,
     },
 };
@@ -292,7 +291,7 @@ impl Todos {
                     .child(question.clone())
                     .child(
                         row().child(
-                            Button::new("only-this")
+                            button("only-this")
                                 .label(cx.text("todos.leaveSteps"))
                                 .on_click(move |_, window, cx| {
                                     gpui_component::WindowExt::close_dialog(window, cx);
@@ -367,7 +366,7 @@ impl Todos {
         };
         let (shown, this) = (input.clone(), cx.entity());
         Ask::new(cx.text(title), cx.text(action)).width(420.).open(
-            move |_, _| Input::new(&shown).into_any_element(),
+            move |_, _| ows_ui::parts::input(&shown).into_any_element(),
             move |window, cx| {
                 let title = input.read(cx).value().trim().to_owned();
                 if title.is_empty() {
@@ -673,7 +672,7 @@ impl Todos {
             row()
                 .gap(px(6.))
                 .child(
-                    Button::new("dismiss")
+                    button("dismiss")
                         .label(cx.text("todos.dismiss"))
                         .on_click(cx.listener(move |_, _, window, cx| {
                             cx.stop_propagation();
@@ -685,7 +684,7 @@ impl Todos {
                         .named(format!("dismiss {}", item.title)),
                 )
                 .child(
-                    gpui_component::button::ButtonVariants::primary(Button::new("confirm-item"))
+                    gpui_component::button::ButtonVariants::primary(button("confirm-item"))
                         .label(cx.text("todos.confirm"))
                         .on_click(cx.listener(move |_, _, window, cx| {
                             cx.stop_propagation();
@@ -902,7 +901,7 @@ impl Render for Todos {
                             .relative()
                             .px(px(16.))
                             .pt(px(12.))
-                            .child(Input::new(&self.composer).prefix(symbol("add").size(px(18.))))
+                            .child(input(&self.composer).prefix(symbol("add").size(px(18.))))
                             .named("add")
                     }))
                     .child(

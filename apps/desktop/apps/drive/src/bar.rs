@@ -13,13 +13,16 @@ use crate::{
 };
 use gpui::{AnyElement, Context, Div, IntoElement, SharedString, div, prelude::*, px};
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::{Button, ButtonVariants},
     menu::DropdownMenu,
 };
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
-    parts::{banner, column, heading, icon_button, main_head, menu_item, quiet, row, symbol},
+    parts::{
+        banner, column, heading, icon_button, main_head, menu_item, quiet, row, small_button,
+        symbol,
+    },
 };
 
 /// The types the filter offers: those that are made here, and those that are uploaded. Texts: `drive.kind.<type>`.
@@ -237,9 +240,8 @@ impl Drive {
                     .bg(cx.paint().surface_container)
                     .child(quiet(cx.text("drive.itemsStayInTheTrashUntil"), cx))
                     .children(deletable.then(|| {
-                        Button::new("empty-trash")
+                        small_button("empty-trash")
                             .ghost()
-                            .small()
                             .label(cx.text("drive.emptyTrash"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 let files = this.listing.files().cloned().collect();
@@ -255,7 +257,7 @@ impl Drive {
 
     /// A chip that opens a menu: filled where its filter holds.
     fn chip(&self, id: &'static str, text: SharedString, on: bool) -> Button {
-        let chip = Button::new(id).small().label(text).dropdown_caret(true);
+        let chip = small_button(id).label(text).dropdown_caret(true);
         if on { chip.primary() } else { chip }
     }
 
@@ -337,9 +339,8 @@ impl Drive {
         row()
             .child(row().flex_wrap().gap(px(6.)).children(chips))
             .children(query.has_filters().then(|| {
-                Button::new("clear-filters")
+                small_button("clear-filters")
                     .ghost()
-                    .small()
                     .label(cx.text("drive.clearFilters"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.refine(
@@ -363,8 +364,7 @@ impl Drive {
     /// Words of a name alone, or of what is in a file as well.
     fn draw_title_only(&self, query: &Query, cx: &mut Context<Self>) -> AnyElement {
         let on = query.words.is_empty() && !query.title.is_empty();
-        Button::new("title-only")
-            .small()
+        small_button("title-only")
             .map(|chip| if on { chip.primary() } else { chip })
             .label(cx.text("drive.search.titleOnly"))
             .on_click(cx.listener(|this, _, window, cx| {
@@ -549,9 +549,8 @@ impl Drive {
                 div()
                     .relative()
                     .child(
-                        Button::new("sort")
+                        small_button("sort")
                             .ghost()
-                            .small()
                             .label(cx.text(&format!("drive.column.{}", sort.by.name())))
                             .dropdown_caret(true)
                             .dropdown_menu(move |menu, _, _| {
@@ -580,7 +579,6 @@ impl Drive {
                     },
                     cx.text("drive.reverseSortDirection"),
                 )
-                .small()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let falls = !sort.falls;
                     this.sort_by(Sort { falls, ..sort }, cx);
@@ -604,7 +602,6 @@ impl Drive {
             .bg(cx.paint().surface_container)
             .child(
                 icon_button("clear-chosen", "close", cx.text("drive.clearSelection"))
-                    .small()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.choice.clear();
                         cx.notify();
@@ -622,7 +619,6 @@ impl Drive {
             let view = view.clone();
             tools = tools.child(
                 icon_button(action.name, action.icon, action.text.clone())
-                    .small()
                     .disabled(!action.allowed)
                     .on_click(move |_, window, cx| {
                         view.update(cx, |this, cx| act(this, window, cx));
@@ -636,7 +632,6 @@ impl Drive {
                 .relative()
                 .child(
                     icon_button("chosen-more", "more_vert", cx.text("drive.moreActions"))
-                        .small()
                         .dropdown_menu(move |menu, window, cx| {
                             menus::on_chosen(menu, &menu_view, window, cx)
                         }),

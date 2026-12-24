@@ -4,7 +4,10 @@
 
 use crate::{
     look::Paints,
-    parts::{Ask, Named, chip, column, failed, quiet, row, toast_problem, toast_with, waiting},
+    parts::{
+        Ask, Named, chip, column, failed, quiet, row, small_button, toast_problem, toast_with,
+        waiting,
+    },
     passage::{FILE, Passage},
     pick::choice_button,
     route::Route,
@@ -14,10 +17,7 @@ use gpui::{
     App, AppContext, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window,
     div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{WindowExt, button::ButtonVariants};
 use ows_api::{
     Capability, Value,
     projects::{
@@ -149,9 +149,8 @@ impl Render for Collect {
                 .items_start()
                 .child(quiet(cx.text("ui.collect.none"), cx))
                 .child(
-                    Button::new("to-projects")
+                    small_button("to-projects")
                         .ghost()
-                        .small()
                         .label(cx.text("ui.collect.projects"))
                         .on_click(|_, window, cx| {
                             window.close_dialog(cx);

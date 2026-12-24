@@ -14,8 +14,8 @@ use gpui::{
     SharedString, Styled, Subscription, Task, WeakEntity, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     input::{Textarea, TextareaState},
 };
 use ows_api::{
@@ -32,7 +32,7 @@ use ows_client::{
 };
 use ows_ui::{
     Answer, Calls, Named, Paints, Words, Workspace,
-    parts::{column, quiet, row, symbol},
+    parts::{column, glyph, quiet, row, small_button, symbol},
     voice::{Heard, Held, Mute, Player, RATE, level, silence, sound, speaks},
 };
 use std::{collections::HashSet, time::Duration};
@@ -564,8 +564,7 @@ impl Live {
                 .default_value(words)
         });
         let typed = field.clone();
-        let send = Button::new("send-heard")
-            .small()
+        let send = small_button("send-heard")
             .primary()
             .label(cx.text("copilot.send"))
             .disabled(self.asking || field.read(cx).value().trim().is_empty())
@@ -613,8 +612,7 @@ impl Render for Live {
         let below = (speaks || !self.muted).then(|| div().min_h(px(20.)).child(below));
         let problem = self.problem.clone().map(|problem| {
             let again = self.lost.then(|| {
-                Button::new("call-again")
-                    .small()
+                small_button("call-again")
                     .label(cx.text("copilot.call.retry"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.problem = None;
@@ -643,16 +641,14 @@ impl Render for Live {
             true => "copilot.call.unmute",
             false => "copilot.call.mute",
         };
-        let mute = Button::new("call-mute")
-            .small()
-            .icon(symbol(if self.muted { "mic" } else { "mic_off" }))
+        let mute = small_button("call-mute")
+            .icon(glyph(if self.muted { "mic" } else { "mic_off" }))
             .label(cx.text(label))
             .on_click(cx.listener(|this, _, _, cx| this.mute(cx)))
             .named("call-mute");
         let interrupt = speaks.then(|| {
-            Button::new("call-interrupt")
-                .small()
-                .icon(symbol("stop"))
+            small_button("call-interrupt")
+                .icon(glyph("stop"))
                 .label(cx.text("copilot.call.interrupt"))
                 .on_click(cx.listener(|this, _, _, cx| this.interrupt(cx)))
                 .named("call-interrupt")

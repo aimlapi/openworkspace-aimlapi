@@ -215,7 +215,6 @@ impl Talk {
         let off = none.is_some();
         let words = none.unwrap_or_else(|| cx.text("copilot.read.start"));
         icon_button(("aloud", at), "volume_up", words)
-            .small()
             .disabled(off)
             .on_click(cx.listener(move |this, _, _, cx| this.read_aloud(&run, cx)))
             .named("read-aloud")

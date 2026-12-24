@@ -14,15 +14,11 @@ use gpui::{
     App, Context, Div, Entity, FocusHandle, FontWeight, Render, Window, actions, canvas, div,
     prelude::*, px,
 };
-use gpui_component::{
-    Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    spinner::Spinner,
-};
+use gpui_component::{Sizable, WindowExt, button::ButtonVariants, spinner::Spinner};
 use ows_calls::local::{Choice, Control};
 use ows_ui::{
     Named, Paints, Route, Words, open,
-    parts::{column, icon_button, row},
+    parts::{button, column, icon_button, row},
 };
 
 actions!(call, [Microphone, Camera, Hand]);
@@ -327,7 +323,7 @@ impl CallView {
             )
             .child(
                 div().relative().child(
-                    Button::new("give-up")
+                    button("give-up")
                         .label(cx.text("meet.waiting.cancel"))
                         .on_click(cx.listener(|view, _, _, cx| {
                             view.room.update(cx, |room, cx| room.leave(false, cx));
@@ -365,7 +361,7 @@ impl CallView {
                     .gap(px(8.))
                     .children(again.then(|| {
                         div().relative().child(
-                            Button::new("rejoin")
+                            button("rejoin")
                                 .label(cx.text("meet.ended.rejoin"))
                                 .on_click(cx.listener(|view, _, _, cx| {
                                     view.room.update(cx, Room::rejoin);
@@ -375,7 +371,7 @@ impl CallView {
                     }))
                     .child(
                         div().relative().child(
-                            Button::new("home")
+                            button("home")
                                 .primary()
                                 .label(cx.text("meet.ended.home"))
                                 .on_click(cx.listener(|view, _, window, cx| view.home(window, cx)))
@@ -476,7 +472,7 @@ impl CallView {
         };
         let button =
             |id: &'static str, text: &str, way: Way, first: bool, cx: &mut Context<Self>| {
-                let button = Button::new(id).label(cx.text(text));
+                let button = button(id).label(cx.text(text));
                 let button = if first { button.primary() } else { button };
                 div().relative().child(
                     button

@@ -7,12 +7,12 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, Focusable, IntoElement, ParentElement, Role,
     SharedString, Styled, Subscription, Window, prelude::*, px,
 };
-use gpui_component::{Sizable, button::Button, input::TextareaState};
+use gpui_component::input::TextareaState;
 use ows_api::models::{VoiceTidy, VoiceTidyInput};
 use ows_client::dictation::fitted;
 use ows_ui::{
     Calls, Named, Route, Words,
-    parts::{icon_button, quiet, row, toast},
+    parts::{icon_button, quiet, row, small_button, toast},
     voice::{Dictated, Dictation},
     workspace::open_in_browser,
 };
@@ -199,8 +199,7 @@ impl Composer {
         }
         let said = dictates.proposal.as_ref()?.said.clone();
         let says = SharedString::from(format!("{} {said}", cx.text("copilot.tidy.proposal")));
-        let back = Button::new("as-said")
-            .small()
+        let back = small_button("as-said")
             .label(cx.text("copilot.tidy.undo"))
             .on_click(cx.listener(|this, _, window, cx| {
                 let proposal = this.dictates.as_mut().and_then(|it| it.proposal.take());

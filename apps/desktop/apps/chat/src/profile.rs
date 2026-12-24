@@ -5,14 +5,11 @@ use gpui::{
     App, AppContext, Context, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{WindowExt, button::ButtonVariants};
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open,
-    parts::{Parts, chip, column, failed, quiet, row, symbol, waiting},
+    parts::{Parts, button, chip, column, failed, glyph, quiet, row, symbol, waiting},
     people::person,
 };
 use serde::Deserialize;
@@ -219,7 +216,7 @@ impl Profile {
                         .into_any_element()
                 });
                 let more = self.next.is_some().then(|| {
-                    Button::new("common-more")
+                    button("common-more")
                         .ghost()
                         .label(cx.text("chat.common.more"))
                         .on_click(cx.listener(|this, _, _, cx| this.read_rooms(cx)))
@@ -251,9 +248,9 @@ impl Render for Profile {
                 name: entry.name.clone(),
                 ..Default::default()
             };
-            Button::new("write-to")
+            button("write-to")
                 .primary()
-                .icon(symbol("chat"))
+                .icon(glyph("chat"))
                 .label(cx.text("chat.personAction.message"))
                 .on_click(move |_, window, cx| {
                     window.close_dialog(cx);
@@ -262,8 +259,8 @@ impl Render for Profile {
                 .named("write-to")
         });
         let history = self.history.clone().map(|room| {
-            Button::new("history-with")
-                .icon(symbol("chat"))
+            button("history-with")
+                .icon(glyph("chat"))
                 .label(cx.text("chat.personAction.viewHistory"))
                 .on_click(move |_, window, cx| {
                     window.close_dialog(cx);

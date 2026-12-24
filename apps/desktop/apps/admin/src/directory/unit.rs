@@ -22,6 +22,7 @@ use ows_api::{
         department_members::Member as Belonging,
     },
 };
+use ows_ui::parts::small_button;
 
 pub struct Unit {
     id: String,
@@ -402,8 +403,7 @@ fn draw_groups(read: &Whole, cx: &mut Context<Board<Unit>>) -> AnyElement {
         let Some(id) = id.clone() else { continue };
         // Groups has no page for them. Only the console shows them, to whom it shows groups at all.
         let show = Known::may_everywhere("organization.groups.manage", cx).then(|| {
-            Button::new(SharedString::from(format!("group {id}")))
-                .small()
+            small_button(SharedString::from(format!("group {id}")))
                 .label(cx.text("admin.open"))
                 .on_click(move |_, window, cx| {
                     let route = Route::of(["admin", "p", "organization.groups", &id]);

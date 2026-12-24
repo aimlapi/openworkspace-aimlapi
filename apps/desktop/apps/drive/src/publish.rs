@@ -8,7 +8,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, WindowExt,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     input::{Textarea, TextareaState},
 };
 use ows_api::drive::{
@@ -20,7 +20,7 @@ use ows_ui::{
     Calls, Loaded, Named, Route, Words,
     fields::{Offer, hint, panel, problem, select},
     open,
-    parts::{column, field, quiet, row, waiting},
+    parts::{button, column, field, quiet, row, waiting},
 };
 
 struct Publishing {
@@ -154,7 +154,7 @@ impl Publishing {
                     .gap(px(8.))
                     .justify_end()
                     .child(
-                        Button::new("see-request")
+                        button("see-request")
                             .label(cx.text("drive.publish.viewRequest"))
                             .on_click(move |_, window, cx| {
                                 window.close_dialog(cx);
@@ -163,7 +163,7 @@ impl Publishing {
                             .named("see-request"),
                     )
                     .child(
-                        Button::new("done")
+                        button("done")
                             .primary()
                             .label(cx.text("drive.teamDrives.done"))
                             .on_click(|_, window, cx| window.close_dialog(cx))
@@ -184,7 +184,7 @@ impl Render for Publishing {
             Loaded::Ready(targets) => targets,
         };
         let foot = row().gap(px(8.)).justify_end().child(
-            Button::new("cancel")
+            button("cancel")
                 .label(cx.text("drive.approvals.cancel"))
                 .on_click(|_, window, cx| window.close_dialog(cx))
                 .named("cancel"),
@@ -284,7 +284,7 @@ impl Render for Publishing {
             .children(self.problem.clone().map(|text| problem(text, cx)))
             .child(
                 foot.child(
-                    Button::new("send")
+                    button("send")
                         .primary()
                         .label(text)
                         .disabled(self.busy || self.target.is_empty())

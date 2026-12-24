@@ -8,11 +8,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, IntoElement, Render, SharedString,
     Subscription, WeakEntity, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
-};
+use gpui_component::{Disableable, button::ButtonVariants, input::InputState};
 use ows_api::drive::{
     ApprovalCancel, ApprovalCancelInput, ApprovalDecide, ApprovalDecideInput, FileLock,
     FileLockInput, FileUnlock, FileUnlockInput, FileVersions, FileVersionsInput,
@@ -25,7 +21,10 @@ use ows_ui::{
     fields::{hint, problem},
     markdown::markdown,
     open,
-    parts::{card, chip, column, confirm, quiet, row, symbol},
+    parts::{
+        card, chip, column, confirm, glyph, quiet, row, small_button, small_input, symbol,
+        tiny_button,
+    },
     people::person,
 };
 use serde_json::Value;
@@ -239,9 +238,8 @@ impl Review {
                     .when(mine && !guest, |row| {
                         let text = cx.text("drive.approvals.requestAction");
                         row.child(
-                            Button::new("request-approval")
+                            small_button("request-approval")
                                 .primary()
-                                .small()
                                 .label(text)
                                 .disabled(self.busy || refused)
                                 .on_click(cx.listener(|this, _, window, cx| {
@@ -257,8 +255,7 @@ impl Review {
                     .when(mine && !locked, |row| {
                         let text = cx.text("drive.approvals.lockFile");
                         row.child(
-                            Button::new("lock")
-                                .small()
+                            small_button("lock")
                                 .label(text)
                                 .disabled(self.busy)
                                 .on_click(cx.listener(|this, _, _, cx| this.lock(cx)))
@@ -316,13 +313,12 @@ impl Review {
                 div()
                     .relative()
                     .text_color(paint.on_surface)
-                    .child(Input::new(&self.reason).small())
+                    .child(small_input(&self.reason))
                     .named("unlock-reason"),
             )
             .child(
                 row().child(
-                    Button::new("unlock")
-                        .small()
+                    small_button("unlock")
                         .label(cx.text("drive.approvals.unlockFile"))
                         .disabled(self.busy)
                         .on_click(cx.listener(|this, _, window, cx| this.unlock(window, cx)))
@@ -341,10 +337,9 @@ impl Review {
             cx.text("drive.approvals.versionHistory"),
             known.versions.len()
         );
-        let head = Button::new("versions")
+        let head = small_button("versions")
             .ghost()
-            .small()
-            .icon(symbol(if self.versions_shown {
+            .icon(glyph(if self.versions_shown {
                 "keyboard_arrow_down"
             } else {
                 "chevron_right"
@@ -394,9 +389,8 @@ impl Review {
                         .child(div().flex_1())
                         .when(!self.file.is_protected(), |row| {
                             row.child(
-                                Button::new(SharedString::from(format!("view {number}")))
+                                tiny_button(SharedString::from(format!("view {number}")))
                                     .ghost()
-                                    .xsmall()
                                     .label(cx.text("drive.approvals.viewVersion"))
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.open_version(&shown, window, cx);

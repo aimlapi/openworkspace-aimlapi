@@ -10,12 +10,7 @@ use gpui::{
     AnyElement, AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-    scroll::ScrollableElement,
-};
+use gpui_component::{button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement};
 use ows_api::{
     copilot::{FeedbackDelete, FeedbackDeleteInput, FeedbackSubmit, FeedbackSubmitInput},
     minutes::{
@@ -30,8 +25,8 @@ use ows_api::{
 use ows_ui::{
     Calls, Loaded, Named, Route, Words, Workspace, open,
     parts::{
-        Ask, column, failed, icon_button, menu_item, quiet, row, symbol, toast, toast_problem,
-        waiting_rows,
+        Ask, button, column, failed, glyph, icon_button, menu_item, quiet, row, small_button,
+        symbol, toast, toast_problem, waiting_rows,
     },
     pick::People,
 };
@@ -448,26 +443,23 @@ impl Minutes {
             .filter(|_| writes)
             .map(|file| {
                 let route = Route::of(["file", &file.id]);
-                Button::new("open-doc")
-                    .small()
-                    .icon(symbol("description").size(px(16.)))
+                small_button("open-doc")
+                    .icon(glyph("description").size(px(16.)))
                     .label(cx.text("meet.minutes.openDoc"))
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
                     .named("open-doc")
             });
         let creates = (writes && you.create_document == Some(true)).then(|| {
-            Button::new("create-doc")
-                .small()
-                .icon(symbol("note_add").size(px(16.)))
+            small_button("create-doc")
+                .icon(glyph("note_add").size(px(16.)))
                 .label(cx.text("meet.minutes.createDoc"))
                 .loading(self.busy)
                 .on_click(cx.listener(|this, _, window, cx| this.create_document(window, cx)))
                 .named("create-doc")
         });
         let proposes = (you.propose_todos == Some(true)).then(|| {
-            Button::new("propose")
-                .small()
-                .icon(symbol("task_alt").size(px(16.)))
+            small_button("propose")
+                .icon(glyph("task_alt").size(px(16.)))
                 .label(cx.text("meet.minutes.proposeTasks"))
                 .loading(self.busy)
                 .on_click(cx.listener(|this, _, window, cx| this.propose(window, cx)))
@@ -614,7 +606,7 @@ impl Render for Minutes {
                 .child(quiet(cx.text("meet.minutes.destination"), cx))
                 .child(
                     div().flex().child(
-                        Button::new("generate-minutes")
+                        button("generate-minutes")
                             .primary()
                             .label(cx.text("meet.minutes.generate"))
                             .loading(self.busy)

@@ -8,8 +8,8 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
+    button::ButtonVariants,
+    input::InputState,
     menu::{DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
 };
@@ -20,8 +20,8 @@ use ows_api::mail::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     parts::{
-        Ask, column, confirm, count, menu_item, row, side, side_button, side_head, side_row,
-        side_section, symbol, toast, toast_problem,
+        Ask, button, column, confirm, count, input, menu_item, row, side, side_button, side_head,
+        side_row, side_section, symbol, toast, toast_problem,
     },
     workspace::open_in_browser,
 };
@@ -111,7 +111,7 @@ impl Mail {
             ways.iter().any(|way| way.available)
         });
         let this = cx.entity();
-        let button = Button::new("mailboxes")
+        let button = button("mailboxes")
             .custom(self.on_side(cx))
             .w_full()
             .h(px(48.))
@@ -455,10 +455,7 @@ impl Mail {
         let this = cx.entity();
         Ask::new(cx.text(title), cx.text(action)).width(400.).open(
             move |_, cx| {
-                let input = div()
-                    .relative()
-                    .child(Input::new(&field))
-                    .named("label-name");
+                let input = div().relative().child(input(&field)).named("label-name");
                 ows_ui::parts::field(lead.clone(), input, cx).into_any_element()
             },
             move |window, cx| {

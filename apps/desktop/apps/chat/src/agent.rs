@@ -15,21 +15,18 @@ use gpui::{
     Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    input::Input,
-    radio::Radio,
-    scroll::ScrollableElement,
-    switch::Switch,
-    tooltip::Tooltip,
+    Disableable, WindowExt, button::ButtonVariants, checkbox::Checkbox, radio::Radio,
+    scroll::ScrollableElement, tooltip::Tooltip,
 };
 use notes::Notes;
 use ows_api::chat;
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, When, Words,
-    parts::{chip, column, confirm, failed, field, quiet, row, symbol, toast_problem, waiting},
+    parts::{
+        button, chip, column, confirm, failed, field, input, quiet, row, small_button, switch,
+        symbol, toast_problem, waiting,
+    },
     people::{self, Face},
 };
 use questions::Questions;
@@ -85,9 +82,8 @@ pub fn agent_member(room: &Room, cx: &App) -> Option<AnyElement> {
     let mode = cx.text(&format!("chat.spaceAgent.mode.{}", agent.mode));
     let words = format!("{} \u{b7} {mode}", whose(&agent.kind, of, cx));
     let shown = room.clone();
-    let about = Button::new("about-agent")
+    let about = small_button("about-agent")
         .ghost()
-        .small()
         .label(cx.text("chat.spaceAgent.about"))
         .on_click(move |_, window, cx| open_agent(&shown, window, cx));
     let name = row()
@@ -159,9 +155,8 @@ pub fn small<V: 'static>(
     cx: &mut Context<V>,
     does: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
 ) -> AnyElement {
-    let button = Button::new(SharedString::from(name.clone()))
+    let button = small_button(SharedString::from(name.clone()))
         .ghost()
-        .small()
         .label(cx.text(label))
         .disabled(busy)
         .on_click(cx.listener(move |this, _, window, cx| does(this, window, cx)));
@@ -374,7 +369,7 @@ impl SpaceAgent {
             "chat.spaceAgent.mode.mentionedMeans"
         });
         let id = self.room.id.clone();
-        let switch = Switch::new("managed")
+        let switch = switch("managed", cx)
             .checked(managed)
             .disabled(self.busy)
             .accessibility_label(title.clone())
@@ -553,7 +548,7 @@ impl SpaceAgent {
         };
         // Only an agent that belongs to this space takes its name here; any other is named by who it belongs to.
         let named = (may && draft.renames(found)).then(|| {
-            let name = div().relative().child(Input::new(&draft.name));
+            let name = div().relative().child(input(&draft.name));
             let name = name.named("agent-name");
             field(cx.text("chat.spaceAgent.identity"), name, cx)
         });
@@ -629,7 +624,7 @@ impl Render for SpaceAgent {
             words.named("agent-problem")
         });
         let stop = (appointed && self.room.manages()).then(|| {
-            Button::new("stop-agent")
+            button("stop-agent")
                 .danger()
                 .ghost()
                 .label(cx.text("chat.spaceAgent.stop"))
@@ -644,7 +639,7 @@ impl Render for SpaceAgent {
         let nobody = |draft: &Draft| !appointed && draft.who.is_empty() && !draft.own;
         let nobody = self.draft.as_ref().is_none_or(nobody);
         let save = may.then(|| {
-            Button::new("save-agent")
+            button("save-agent")
                 .primary()
                 .label(label)
                 .disabled(self.busy || nobody)

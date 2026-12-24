@@ -10,9 +10,9 @@ use gpui::{
     px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Disableable, WindowExt,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
     notification::Notification,
     radio::Radio,
 };
@@ -20,7 +20,7 @@ use ows_ui::{
     Answer, Calls, Named, Route, Words,
     fields::{panel, problem},
     open,
-    parts::{column, field, row},
+    parts::{button, column, field, input, row, small_button},
 };
 use serde_json::{Value, json};
 
@@ -58,8 +58,7 @@ impl Drive {
                 .pt(px(8.))
                 .gap(px(8.))
                 .child(
-                    Button::new("sent-preview")
-                        .small()
+                    small_button("sent-preview")
                         .label(cx.text("drive.uploadToast.preview"))
                         .on_click(cx.listener(move |note, _, window, cx| {
                             note.dismiss(window, cx);
@@ -68,8 +67,7 @@ impl Drive {
                         .named("sent-preview"),
                 )
                 .children(file.capabilities.can_duplicate.then(|| {
-                    Button::new("sent-copy")
-                        .small()
+                    small_button("sent-copy")
                         .primary()
                         .label(cx.text("drive.uploadToast.editCopy"))
                         .on_click(cx.listener(move |note, _, window, cx| {
@@ -188,10 +186,7 @@ impl Render for Copying {
             .child(div().child(body))
             .child(field(
                 cx.text("drive.copyDialog.nameLabel"),
-                div()
-                    .relative()
-                    .child(Input::new(&self.name))
-                    .named("copy-name"),
+                div().relative().child(input(&self.name)).named("copy-name"),
                 cx,
             ))
             .when(kinds.len() > 1, |form| {
@@ -207,13 +202,13 @@ impl Render for Copying {
                     .justify_end()
                     .gap(px(8.))
                     .child(
-                        Button::new("cancel")
+                        button("cancel")
                             .label(cx.text("drive.approvals.cancel"))
                             .on_click(|_, window, cx| window.close_dialog(cx))
                             .named("cancel"),
                     )
                     .child(
-                        Button::new("make-copy")
+                        button("make-copy")
                             .primary()
                             .label(cx.text(if self.busy {
                                 "drive.copyDialog.creating"

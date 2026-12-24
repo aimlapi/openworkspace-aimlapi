@@ -13,10 +13,7 @@ use gpui::{
     ParentElement, Render, SharedString, Styled, Subscription, Task, Window, div, list, prelude::*,
     px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::ButtonVariants;
 use ows_api::notifications::{
     NotificationCount, NotificationCountInput, NotificationList, NotificationListInput,
     NotificationRead, NotificationReadInput,
@@ -25,8 +22,8 @@ use ows_api::notifications::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
-        Parts, column, count, empty, failed, heading, icon_button, main_head, quiet, row, side_row,
-        symbol, toast_problem, waiting,
+        Parts, button, column, count, empty, failed, heading, icon_button, main_head, quiet, row,
+        side_row, symbol, toast_problem, waiting,
     },
 };
 use std::{
@@ -240,7 +237,6 @@ pub fn card(
             if new { "check" } else { "mark_chat_unread" },
             label,
         )
-        .small()
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
             marks(id.clone(), new, window, cx);
@@ -415,7 +411,7 @@ impl Feed {
         let notices = self.notices.ready().map(Vec::as_slice).unwrap_or_default();
         let Some(notice) = notices.get(at) else {
             let more = self.next.clone().map(|next| {
-                Button::new("feed-more")
+                button("feed-more")
                     .ghost()
                     .label(cx.text("chat.showMore"))
                     .on_click(cx.listener(move |this, _, _, cx| this.read(Some(next.clone()), cx)))

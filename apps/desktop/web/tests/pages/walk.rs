@@ -6,6 +6,7 @@ use gpui::{
 };
 use gpui_component::input::{Input, InputState};
 use ows_client::{Address, Api, Client};
+use ows_ui::parts::input;
 use ows_ui::{Entry, Language, Look, Named, News, Page, Paints, Route, Workspace, page};
 use ows_web::{
     Part, Pictures, WebPage, WebText,
@@ -46,10 +47,7 @@ impl Page for Beside {
 impl Render for Beside {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
-        let field = div()
-            .relative()
-            .child(Input::new(&self.field))
-            .named("field");
+        let field = div().relative().child(input(&self.field)).named("field");
         div()
             .relative()
             .size_full()

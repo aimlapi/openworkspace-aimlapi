@@ -9,6 +9,7 @@ use ows_api::copilot::{
     feedback_candidates_list::Candidate, feedback_request_list::Request,
     feedback_stats::Overall as Bucket,
 };
+use ows_ui::parts::small_button;
 
 type Page = Board<Learning>;
 const TARGETS: [&str; 4] = ["feature", "task", "skill", "release_rollout"];
@@ -172,7 +173,7 @@ fn draw_candidates(board: &Page, candidates: &[Candidate], cx: &mut Context<Page
     let shown = board.sheet.shown;
     let tabs = STATES.map(|state| {
         let name = cx.text(&format!("admin.models.feedback.candidateState.{state}"));
-        let button = Button::new(state).small().label(name);
+        let button = small_button(state).label(name);
         let button = if state == shown {
             button.primary()
         } else {

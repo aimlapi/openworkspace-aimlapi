@@ -11,9 +11,9 @@ use gpui::{
     SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
+    Disableable, WindowExt,
+    button::ButtonVariants,
+    input::InputState,
     menu::{DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
 };
@@ -29,7 +29,10 @@ use ows_api::{
 use ows_client::CallError;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, files,
-    parts::{column, confirm, failed, field, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{
+        button, column, confirm, failed, field, glyph, icon_button, input, quiet, row,
+        small_button, symbol, waiting_rows,
+    },
     people::person,
     pick::{Chosen, People},
 };
@@ -332,11 +335,11 @@ impl Sharing {
                         div()
                             .relative()
                             .flex_1()
-                            .child(Input::new(&self.name))
+                            .child(input(&self.name))
                             .named("calendar-name"),
                     )
                     .children(changed.then(|| {
-                        Button::new("rename")
+                        button("rename")
                             .primary()
                             .loading(self.busy)
                             .label(cx.text("calendar.save"))
@@ -389,9 +392,8 @@ impl Sharing {
                 cx,
             );
             row().justify_between().gap(px(8.)).child(level).child(
-                Button::new("share")
+                small_button("share")
                     .primary()
-                    .small()
                     .loading(self.busy)
                     .label(cx.text("calendar.share"))
                     .on_click(cx.listener(|this, _, window, cx| this.share(window, cx)))
@@ -483,10 +485,9 @@ impl Sharing {
         let this = cx.entity();
         Some(
             div().relative().named("audiences").child(
-                Button::new("audiences")
+                small_button("audiences")
                     .ghost()
-                    .small()
-                    .icon(symbol("group"))
+                    .icon(glyph("group"))
                     .label(cx.text("calendar.addAudience"))
                     .disabled(self.busy)
                     .dropdown_menu(move |menu, _, _| {
@@ -546,7 +547,6 @@ impl Sharing {
             .child(levels)
             .child(
                 icon_button(SharedString::from(format!("stop {at}")), "close", stop)
-                    .small()
                     .disabled(self.busy)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.stop(gone.clone(), window, cx);

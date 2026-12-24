@@ -14,14 +14,16 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     input::{Enter, InputEvent, InputState, Textarea, TextareaState},
 };
 use ows_api::Capability;
 use ows_api::automation::{FlowDraft, TemplateList};
 use ows_ui::{
     CallError, Calls, Loaded, Named, Off, Paints, Words, Workspace,
-    parts::{card, column, icon_button, quiet, row, symbol, toast_problem, waiting_rows},
+    parts::{
+        button, card, column, glyph, icon_button, quiet, row, symbol, toast_problem, waiting_rows,
+    },
 };
 use serde_json::{Value, json};
 use templates::{Approval, Template, topic_name};
@@ -249,9 +251,9 @@ impl Discover {
                                 .min_w_0(),
                         )
                         .child(
-                            Button::new("describe")
+                            button("describe")
                                 .primary()
-                                .icon(symbol("wand_stars"))
+                                .icon(glyph("wand_stars"))
                                 .loading(making)
                                 .disabled(!words || state != "ready")
                                 .label(cx.text(if making {
@@ -368,7 +370,7 @@ impl Discover {
                         )
                         .child(
                             row().mt(px(8.)).gap(px(12.)).child(
-                                Button::new("use-featured")
+                                button("use-featured")
                                     .primary()
                                     .disabled(template.definition.is_none())
                                     .loading(self.making.as_ref() == Some(&id))
@@ -401,7 +403,7 @@ impl Render for Discover {
                     .text_color(paint.error)
                     .child(cx.text("flows.templates.failed"))
                     .child(
-                        Button::new("retry")
+                        button("retry")
                             .label(cx.text("flows.templates.retry"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.answer = Loaded::Waiting;
@@ -428,15 +430,15 @@ impl Render for Discover {
                     row()
                         .gap(px(8.))
                         .child(
-                            Button::new("scratch")
-                                .icon(symbol("add"))
+                            button("scratch")
+                                .icon(glyph("add"))
                                 .label(cx.text("flows.discover.scratch"))
                                 .on_click(cx.listener(|_, _, window, cx| from_nothing(window, cx)))
                                 .named("scratch"),
                         )
                         .child(
-                            Button::new("import")
-                                .icon(symbol("upload"))
+                            button("import")
+                                .icon(glyph("upload"))
                                 .label(cx.text("flows.import.button"))
                                 .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))
                                 .named("import"),

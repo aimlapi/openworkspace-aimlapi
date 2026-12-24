@@ -12,14 +12,14 @@ use crate::{
 };
 use gpui::{AnyElement, Context, Div, Role, SharedString, Stateful, div, prelude::*, px};
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     menu::{DropdownMenu, PopupMenuItem},
 };
 use jiff::civil::Date;
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
-    parts::{column, quiet, row, symbol, waiting_rows},
+    parts::{column, glyph, quiet, row, small_button, symbol, tiny_button, waiting_rows},
     people::person,
     texts::grouped,
 };
@@ -244,9 +244,8 @@ impl Overview {
             .map(|at| self.draw_record(*at, which, cx))
             .collect();
         let more = (found.len() > limit).then(|| {
-            Button::new("feed-more")
+            small_button("feed-more")
                 .ghost()
-                .small()
                 .label(cx.text("workbench.loadMore"))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(feed) = this.feed_of(which) {
@@ -362,9 +361,8 @@ impl Overview {
             .gap(px(8.))
             .children((count > 0).then(|| quiet(said, cx).text_size(px(12.))))
             .children(narrowed.then(|| {
-                Button::new("whole")
+                tiny_button("whole")
                     .ghost()
-                    .xsmall()
                     .label(cx.text("workbench.wholePeriod"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.change_feed(which, |feed| {
@@ -377,10 +375,9 @@ impl Overview {
             }))
             .child(div().flex_1())
             .children((which == Which::Board).then(|| {
-                Button::new("counted")
+                tiny_button("counted")
                     .ghost()
-                    .xsmall()
-                    .icon(symbol("info"))
+                    .icon(glyph("info"))
                     .label(cx.text("workbench.howCounted"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.feed.explained = !this.feed.explained;
@@ -421,8 +418,7 @@ impl Overview {
             .bg(paint.surface_container)
             .child(copy(cx.text(title), hint, cx))
             .children(last_week.then(|| {
-                Button::new("review-last")
-                    .small()
+                small_button("review-last")
                     .label(cx.text("workbench.reviewLast"))
                     .on_click(
                         cx.listener(|this, _, _, cx| this.choose_period(Period::LastWeek, cx)),
@@ -430,8 +426,7 @@ impl Overview {
                     .named("review-last")
             }))
             .children((which == Which::Board && !whole && !of_day).then(|| {
-                Button::new("show-all")
-                    .small()
+                small_button("show-all")
                     .label(cx.text("workbench.showAll"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.feed = Feed::default();
@@ -571,8 +566,7 @@ impl Overview {
                 .children(count.map(|count| quiet(count, cx).text_size(px(12.))))
                 .child(
                     div().relative().named("reports").child(
-                        Button::new("reports")
-                            .small()
+                        small_button("reports")
                             .label(cx.text(&format!("workbench.report.{main}")))
                             .accessibility_label(cx.text("workbench.reportMore"))
                             .dropdown_caret(true)

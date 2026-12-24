@@ -13,9 +13,9 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     menu::DropdownMenu,
     scroll::ScrollableElement,
     spinner::Spinner,
@@ -29,8 +29,8 @@ use ows_ui::{
     fields::{panel, problem},
     open,
     parts::{
-        banner, chip, column, failed, heading, icon_button, main_head, menu_item, quiet, row,
-        symbol, toast_problem, waiting,
+        banner, button, chip, column, failed, glyph, heading, icon_button, input, main_head,
+        menu_item, quiet, row, small_button, symbol, tiny_icon_button, toast_problem, waiting,
     },
     passage::FILE,
 };
@@ -330,22 +330,20 @@ impl Notebook {
                     ),
             )
             .children(file.map(|route| {
-                icon_button(
+                tiny_icon_button(
                     SharedString::from(format!("open {}", source.id)),
                     "open_in_new",
                     cx.text("knowledge.notebooks.openCitation"),
                 )
-                .xsmall()
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named(format!("open {name}"))
             }))
             .child(
-                icon_button(
+                tiny_icon_button(
                     SharedString::from(format!("remove {}", source.id)),
                     "close",
                     cx.text("knowledge.notebooks.removeSource"),
                 )
-                .xsmall()
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.remove(removed.clone(), window, cx);
                 }))
@@ -379,9 +377,8 @@ impl Notebook {
                         heading(cx.text("knowledge.notebooks.sourcesHeading")).text_size(px(15.)),
                     )
                     .child(
-                        Button::new("add-source")
-                            .small()
-                            .icon(symbol("add"))
+                        small_button("add-source")
+                            .icon(glyph("add"))
                             .label(cx.text("knowledge.notebooks.addSource"))
                             .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))
                             .named("add-source"),
@@ -511,13 +508,13 @@ impl Notebook {
                         div()
                             .flex_1()
                             .relative()
-                            .child(Input::new(&self.question).off(self.ready != Ready::Yes, cx))
+                            .child(input(&self.question).off(self.ready != Ready::Yes, cx))
                             .named("question"),
                     )
                     .child(
-                        Button::new("ask")
+                        button("ask")
                             .primary()
-                            .icon(symbol("send"))
+                            .icon(glyph("send"))
                             .label(cx.text("knowledge.notebooks.ask"))
                             .disabled(!can_ask || !written)
                             .on_click(cx.listener(|this, _, window, cx| this.ask(window, cx)))
@@ -563,8 +560,7 @@ impl Notebook {
         let offered: Vec<_> = BRIEFS
             .iter()
             .map(|(kind, text)| {
-                Button::new(*kind)
-                    .small()
+                small_button(*kind)
                     .label(cx.text(text))
                     .loading(self.writing == Some(kind))
                     .disabled(!can_write)
@@ -615,8 +611,7 @@ impl Notebook {
         cx: &Context<Self>,
     ) -> AnyElement {
         let on = self.part == part;
-        Button::new(name)
-            .small()
+        small_button(name)
             .map(|tab| if on { tab.primary() } else { tab.ghost() })
             .label(cx.text(text))
             .on_click(cx.listener(move |this, _, _, cx| {

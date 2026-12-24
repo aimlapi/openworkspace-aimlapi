@@ -6,14 +6,14 @@ use gpui::{
     Window, div, prelude::*, px, relative,
 };
 use gpui_component::{
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use jiff::civil::Date;
 use ows_api::calendar::{InsightsGet, InsightsGetInput, InsightsGetOutput};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{column, empty, failed, field, quiet, row, waiting_rows},
+    parts::{column, empty, failed, field, input, quiet, row, waiting_rows},
     people::person,
 };
 use std::time::Duration;
@@ -240,7 +240,7 @@ impl Render for Insights {
                 div()
                     .relative()
                     .w(px(120.))
-                    .child(Input::new(&self.target))
+                    .child(input(&self.target))
                     .named("insights-target"),
                 cx,
             ))

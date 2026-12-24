@@ -26,15 +26,15 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
     menu::DropdownMenu,
 };
 use jiff::{ToSpan, civil::Date};
 use ows_api::meet::{MeetingGet, MeetingGetInput, meeting_get::Meeting};
 use ows_ui::{
     CallError, Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{banner, column, heading, main_head, menu_item, row, symbol},
+    parts::{banner, button, column, glyph, heading, input, main_head, menu_item, row, symbol},
 };
 
 pub struct Home {
@@ -269,9 +269,9 @@ impl Home {
         let schedules = Workspace::of(cx).has("calendar");
         let begins = Self::calls_on(cx);
         div().relative().named("new-meeting").child(
-            Button::new("new-meeting")
+            button("new-meeting")
                 .primary()
-                .icon(symbol("add").size(px(18.)))
+                .icon(glyph("add").size(px(18.)))
                 .label(cx.text("meet.home.newMeeting"))
                 .dropdown_caret(true)
                 .dropdown_menu(move |menu, _, cx| {
@@ -321,11 +321,11 @@ impl Home {
                 div()
                     .relative()
                     .w(px(if tight { 150. } else { 220. }))
-                    .child(Input::new(&self.code))
+                    .child(input(&self.code))
                     .named("code"),
             )
             .child(
-                Button::new("join-code")
+                button("join-code")
                     .label(cx.text("meet.home.join"))
                     .disabled(empty || !Self::calls_on(cx))
                     .on_click(cx.listener(|this, _, window, cx| this.enter(window, cx)))
@@ -375,7 +375,7 @@ impl Render for Home {
                 .flex_none()
                 .px(px(16.))
                 .pt(px(12.))
-                .child(Input::new(&self.search).prefix(symbol("search").size(px(18.))))
+                .child(input(&self.search).prefix(symbol("search").size(px(18.))))
                 .named("search")
         } else {
             self.draw_week(cx)

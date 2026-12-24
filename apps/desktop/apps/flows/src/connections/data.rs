@@ -5,12 +5,7 @@ use gpui::{
     AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    WindowExt,
-    button::{Button, ButtonVariants},
-    input::InputState,
-    switch::Switch,
-};
+use gpui_component::{WindowExt, button::ButtonVariants, input::InputState};
 use ows_api::automation::{
     DataconnectionCreate, DataconnectionDelete, DataconnectionDeleteInput, DataconnectionList,
     DataconnectionListInput, DataconnectionPersonalPolicy, DataconnectionPersonalPolicyInput,
@@ -21,8 +16,8 @@ use ows_api::automation::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
     parts::{
-        Ask, card, chip, column, confirm, failed, field, quiet, row, symbol, toast_problem,
-        waiting_rows,
+        Ask, button, card, chip, column, confirm, failed, field, glyph, quiet, row, switch, symbol,
+        toast_problem, waiting_rows,
     },
     pick::choice_button,
 };
@@ -250,7 +245,7 @@ impl Data {
             )
             .when(allowed && one.enabled, |line| {
                 line.child(
-                    Button::new(id("test"))
+                    button(id("test"))
                         .loading(busy)
                         .label(cx.text("flows.datasync.test"))
                         .on_click(
@@ -261,7 +256,7 @@ impl Data {
                         .named(format!("test {}", one.name)),
                 )
                 .child(
-                    Button::new(id("edit"))
+                    button(id("edit"))
                         .label(cx.text("flows.connections.edit"))
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.edit(&edited, window, cx)),
@@ -270,7 +265,7 @@ impl Data {
                 )
             })
             .child(
-                Button::new(id("delete"))
+                button(id("delete"))
                     .ghost()
                     .label(cx.text("flows.datasync.remove"))
                     .on_click(
@@ -326,8 +321,8 @@ impl Render for Data {
             .when(allowed, |card| {
                 card.child(
                     row().child(
-                        Button::new("add-data")
-                            .icon(symbol("add"))
+                        button("add-data")
+                            .icon(glyph("add"))
                             .label(cx.text("flows.datasync.personal.add"))
                             .on_click(cx.listener(|_, _, window, cx| {
                                 let this = cx.entity();
@@ -639,7 +634,7 @@ impl Render for Target {
         }
         if self.kind == "postgres" {
             form = form.child(
-                Switch::new("tls")
+                switch("tls", cx)
                     .label(cx.text("flows.hub.tls"))
                     .checked(self.tls)
                     .on_click(cx.listener(|this, on: &bool, _, cx| {

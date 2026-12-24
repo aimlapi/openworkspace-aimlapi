@@ -16,14 +16,14 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     input::{InputEvent, InputState},
 };
 use ows_api::projects::{self as api, project_get::Project, project_list::Suggestion};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{Pressed, column, empty, icon_button, quiet, row, waiting_rows},
+    parts::{Pressed, column, empty, icon_button, quiet, row, small_button, waiting_rows},
 };
 use side::draw_face;
 use std::{
@@ -431,9 +431,8 @@ impl Render for Graph {
                     cx,
                 ))
                 .child(
-                    Button::new("graph-again")
+                    small_button("graph-again")
                         .ghost()
-                        .small()
                         .label(cx.text("projects.graph.retry"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.goal.update(cx, |goal, cx| goal.read(cx));

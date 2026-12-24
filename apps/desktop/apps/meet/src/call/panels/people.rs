@@ -10,10 +10,7 @@ use gpui::{
     div, prelude::*, px,
 };
 use gpui_component::{
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
-    menu::DropdownMenu,
-    scroll::ScrollableElement,
+    button::ButtonVariants, input::InputState, menu::DropdownMenu, scroll::ScrollableElement,
 };
 use ows_api::{
     meet::{HostDelegate, HostDelegateInput},
@@ -25,7 +22,7 @@ use ows_api::{
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, confirm, icon_button, menu_item, quiet, row, symbol},
+    parts::{button, column, confirm, glyph, icon_button, input, menu_item, quiet, row, symbol},
     people,
 };
 
@@ -223,7 +220,7 @@ impl People {
         first: bool,
         then: impl Fn(&mut App) + 'static,
     ) -> impl IntoElement {
-        let button = Button::new(SharedString::from(id.clone())).label(text);
+        let button = button(SharedString::from(id.clone())).label(text);
         let button = if first { button.primary() } else { button };
         div().relative().flex_none().child(
             button
@@ -269,7 +266,7 @@ impl People {
         };
         let all: Vec<_> = raised.iter().map(hand).collect();
         let lower_all = hosts.then(|| {
-            Button::new("lower-all")
+            button("lower-all")
                 .ghost()
                 .label(cx.text("meet.people.lowerAll"))
                 .on_click(cx.listener(move |people, _, _, cx| people.lower(all.clone(), cx)))
@@ -301,8 +298,8 @@ impl People {
     /// Inviting somebody who is not of the organization. Whoever is of it joins by the meeting's link.
     fn inviting(&self, cx: &mut Context<Self>) -> Option<Div> {
         let outside = self.outside.clone()?;
-        let opens = Button::new("add-people")
-            .icon(symbol("person_add").size(px(18.)))
+        let opens = button("add-people")
+            .icon(glyph("person_add").size(px(18.)))
             .label(cx.text("meet.people.add"))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.invites = !this.invites;
@@ -488,7 +485,7 @@ impl Render for People {
                         .relative()
                         .px(px(20.))
                         .child(
-                            Input::new(&self.search)
+                            input(&self.search)
                                 .prefix(symbol("search").size(px(18.)))
                                 .cleanable(true),
                         )

@@ -11,13 +11,12 @@ use crate::{
     },
 };
 use gpui::{AppContext, Context, IntoElement, ParentElement, Styled, Window, div, px};
-use gpui_component::button::Button;
 use ows_api::meet::{
     MeetingCreate, MeetingCreateInput, SessionCreate, SessionCreateInput, meeting_get::Meeting,
 };
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{Ask, column, quiet, row, toast_problem},
+    parts::{Ask, button, column, quiet, row, toast_problem},
 };
 
 impl Home {
@@ -75,7 +74,7 @@ fn show_link(meeting: &Meeting, window: &mut Window, cx: &mut Context<Home>) {
                                     .min_w_0(),
                             )
                             .child(
-                                Button::new("copy-new")
+                                button("copy-new")
                                     .label(cx.text("meet.home.copy"))
                                     .on_click(move |_, window, cx| {
                                         copy(copied.clone(), window, cx);

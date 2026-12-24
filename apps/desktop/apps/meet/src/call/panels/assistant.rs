@@ -8,14 +8,14 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_api::meet::{AssistantAsk, AssistantAskInput, assistant_ask::Reply};
 use ows_ui::{
     Calls, Named, Paints, When, Words,
     markdown::markdown,
-    parts::{card, column, quiet, row, symbol},
+    parts::{button, card, column, glyph, input, quiet, row},
 };
 
 /// What it does at one press. The answers are the person's alone.
@@ -121,7 +121,7 @@ impl Assistant {
             },
             cx,
         );
-        let sends = Button::new("ask-assistant")
+        let sends = button("ask-assistant")
             .primary()
             .label(cx.text("meet.sources.askSend"))
             .loading(self.asked == Some("ask"))
@@ -140,7 +140,7 @@ impl Assistant {
                             .relative()
                             .flex_1()
                             .min_w_0()
-                            .child(Input::new(&self.field))
+                            .child(input(&self.field))
                             .named("the-question"),
                     )
                     .child(div().relative().flex_none().child(sends)),
@@ -191,9 +191,9 @@ impl Render for Assistant {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let quick = QUICK.map(|(mode, icon)| {
             div().relative().child(
-                Button::new(mode)
+                button(mode)
                     .rounded(px(16.))
-                    .icon(symbol(icon).size(px(16.)))
+                    .icon(glyph(icon).size(px(16.)))
                     .label(cx.text(&format!("meet.assistant.mode.{mode}")))
                     .loading(self.asked == Some(mode))
                     .disabled(self.asked.is_some())

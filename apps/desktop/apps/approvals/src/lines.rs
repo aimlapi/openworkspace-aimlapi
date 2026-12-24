@@ -12,18 +12,17 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, Sizable,
-    button::Button,
     calendar::Date as Picked,
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     radio::Radio,
 };
 use ows_api::Value;
 use ows_ui::{
     Named, Paints, Words,
     money::{money, number},
-    parts::{column, icon_button, quiet, row, symbol},
+    parts::{column, glyph, icon_button, quiet, row, small_button, small_input},
 };
 use serde_json::{Map, json};
 
@@ -173,7 +172,7 @@ impl Render for Lines {
             let cells = cells.iter().zip(&self.columns).map(|((cell, _), column)| {
                 let name = format!("cell {} {}", column.label, at + 1);
                 let shown = match cell {
-                    Cell::Line(line) => Input::new(line).small().into_any_element(),
+                    Cell::Line(line) => small_input(line).into_any_element(),
                     Cell::Day(day) => DatePicker::new(day).small().into_any_element(),
                 };
                 div().relative().flex_1().min_w_0().child(shown).named(name)
@@ -183,7 +182,6 @@ impl Render for Lines {
                 "delete",
                 cx.text("approvals.form.removeLineItem"),
             )
-            .small()
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.rows.remove(at);
                 cx.emit(Changed);
@@ -203,9 +201,8 @@ impl Render for Lines {
                 &[("amount", sum.as_ref().into())],
             ))
         });
-        let add = Button::new("add-row")
-            .small()
-            .icon(symbol("add"))
+        let add = small_button("add-row")
+            .icon(glyph("add"))
             .label(cx.text("approvals.form.addLineItem"))
             .on_click(cx.listener(|this, _, window, cx| {
                 this.add(&Value::Null, window, cx);

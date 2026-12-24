@@ -18,10 +18,7 @@ use gpui::{
     uniform_list,
 };
 use gpui_component::{
-    ActiveTheme, Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-    scroll::ScrollableElement,
+    ActiveTheme, Disableable, button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
 };
 use ows_api::{Capability, drive::ArchiveRead, knowledge::PassageGet};
 use ows_client::CallError;
@@ -30,7 +27,8 @@ use ows_ui::{
     fields::{hint, problem},
     markdown::markdown,
     parts::{
-        banner, chip, column, failed, heading, icon_button, main_head, quiet, row, symbol, waiting,
+        banner, button, chip, column, failed, heading, icon_button, main_head, quiet, row,
+        small_button, symbol, waiting,
     },
     passage::Passage,
     when,
@@ -221,9 +219,8 @@ impl Preview {
             row()
                 .gap(px(2.))
                 .child(
-                    Button::new("edit-copy")
+                    small_button("edit-copy")
                         .primary()
-                        .small()
                         .label(cx.text("drive.preview.edit"))
                         .disabled(!can_copy)
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -242,7 +239,6 @@ impl Preview {
                                     "keyboard_arrow_down",
                                     cx.text("drive.preview.editOptions"),
                                 )
-                                .small()
                                 .disabled(!can_copy)
                                 .dropdown_menu(
                                     move |menu, _, cx| {
@@ -528,7 +524,7 @@ impl Preview {
                 } else {
                     "drive.preview.play"
                 });
-                let play = Button::new("play")
+                let play = button("play")
                     .primary()
                     .label(text)
                     .disabled(self.fetching)

@@ -12,14 +12,11 @@ use gpui::{
     App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::automation::{FlowList, TemplateList};
 use ows_ui::{
     Calls, Named, Paints, Route, Words, open,
-    parts::{chip, column, empty, quiet, row, symbol, toast_problem},
+    parts::{button, chip, column, empty, glyph, quiet, row, symbol, toast_problem},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -259,7 +256,7 @@ impl Library {
             .children(refused)
             .child(
                 row().child(
-                    Button::new("create-with")
+                    button("create-with")
                         .primary()
                         .loading(self.busy)
                         .disabled(!entry.is_ready())
@@ -285,9 +282,9 @@ impl Library {
             })
             .child(
                 row().child(
-                    Button::new("technical")
+                    button("technical")
                         .ghost()
-                        .icon(symbol(if self.technical {
+                        .icon(glyph(if self.technical {
                             "keyboard_arrow_up"
                         } else {
                             "keyboard_arrow_down"

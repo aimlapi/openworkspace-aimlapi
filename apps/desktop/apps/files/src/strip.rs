@@ -5,13 +5,10 @@ use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement, IntoElement, MouseButton, ParentElement,
     Role, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{
-    Sizable,
-    menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
-};
+use gpui_component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{icon_button, menu_item, row, symbol},
+    parts::{icon_button, menu_item, row, symbol, tiny_icon_button},
     workspace::open_in_browser,
 };
 use ows_web::{WebPage, Zoom};
@@ -92,12 +89,11 @@ impl Files {
             .child(symbol(tab.icon()).flex_none().size(px(18.)))
             .child(div().min_w_0().truncate().child(name.clone()))
             .child(
-                icon_button(
+                tiny_icon_button(
                     ("close", at),
                     "close",
                     cx.text_with("files.closeNamed", &[("name", name.as_ref().into())]),
                 )
-                .xsmall()
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.close(&close, window, cx);

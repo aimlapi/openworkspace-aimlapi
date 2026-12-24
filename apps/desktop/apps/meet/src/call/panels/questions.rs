@@ -7,10 +7,10 @@ use gpui::{
     Render, SharedString, Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, Textarea, TextareaState},
 };
 use ows_api::meet::{
     QuestionAnswer, QuestionAnswerInput, QuestionHide, QuestionHideInput, QuestionList,
@@ -19,7 +19,10 @@ use ows_api::meet::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
-    parts::{card, chip, column, failed, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{
+        button, card, chip, column, failed, glyph, icon_button, input, quiet, row, small_button,
+        waiting_rows,
+    },
     pick::choice_button,
 };
 
@@ -169,9 +172,8 @@ impl Questions {
         };
         let (voted, seen, id) = (question.clone(), question.clone(), question.id.clone());
         let mine = question.upvoted_by_me;
-        let vote = Button::new(SharedString::from(format!("vote {id}")))
-            .small()
-            .icon(symbol("arrow_upward").size(px(16.)))
+        let vote = small_button(SharedString::from(format!("vote {id}")))
+            .icon(glyph("arrow_upward").size(px(16.)))
             .label(question.upvotes.to_string())
             .accessibility_label(cx.text("meet.call.upvote"))
             .tooltip(cx.text("meet.call.upvote"))
@@ -181,10 +183,9 @@ impl Questions {
             .named(format!("upvote {text}"));
         let answers = (hosts && question.state == "open").then(|| {
             let id = id.clone();
-            Button::new(SharedString::from(format!("answer {id}")))
-                .small()
+            small_button(SharedString::from(format!("answer {id}")))
                 .ghost()
-                .icon(symbol("check").size(px(16.)))
+                .icon(glyph("check").size(px(16.)))
                 .label(cx.text("meet.interaction.qaMarkAnswered"))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_answer(id.clone(), window, cx);
@@ -199,13 +200,12 @@ impl Questions {
             };
             let id = SharedString::from(format!("hide {id}"));
             icon_button(id, icon, cx.text(label))
-                .small()
                 .on_click(cx.listener(move |this, _, window, cx| this.hide(&seen, window, cx)))
                 .named(format!("hide {text}"))
         });
         let place = |it| div().relative().child(it);
         let writes = (hosts && self.answers.as_ref() == Some(&question.id)).then(|| {
-            let keep = Button::new("settle")
+            let keep = button("settle")
                 .primary()
                 .label(cx.text("meet.interaction.qaConfirmAnswer"))
                 .loading(self.doing.busy)
@@ -218,7 +218,7 @@ impl Questions {
                         .relative()
                         .flex_1()
                         .min_w_0()
-                        .child(Input::new(&self.answer))
+                        .child(input(&self.answer))
                         .named("the-answer"),
                 )
                 .child(div().relative().flex_none().child(keep))
@@ -264,7 +264,7 @@ impl Questions {
                 this.anonymous = *on;
                 cx.notify();
             }));
-        let sends = Button::new("ask-question")
+        let sends = button("ask-question")
             .primary()
             .label(cx.text("meet.interaction.qaPost"))
             .disabled(empty || self.doing.busy)

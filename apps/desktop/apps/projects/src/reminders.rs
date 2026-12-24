@@ -5,8 +5,8 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable, WindowExt,
-    button::{Button, ButtonVariants},
+    WindowExt,
+    button::ButtonVariants,
     date_picker::{DatePicker, DatePickerState},
     input::InputState,
 };
@@ -14,7 +14,10 @@ use jiff::civil::Time;
 use ows_api::projects::{self as api, project_watch_list::Watch};
 use ows_ui::{
     Calls, Loaded, Named, When, Words,
-    parts::{Ask, card, column, failed, field, quiet, row, symbol, waiting_rows},
+    parts::{
+        Ask, card, column, failed, field, glyph, quiet, row, small_button, symbol, tiny_button,
+        waiting_rows,
+    },
     pick::{choice_button, time_button},
 };
 use serde_json::json;
@@ -86,9 +89,8 @@ impl Reminders {
         };
         let id = watch.id.clone();
         let dismiss = (edits && watch.status == "watching").then(|| {
-            Button::new(SharedString::from(format!("dismiss {id}")))
+            tiny_button(SharedString::from(format!("dismiss {id}")))
                 .ghost()
-                .xsmall()
                 .label(cx.text("projects.workspace.dismissWatch"))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.dismiss(id.clone(), window, cx);
@@ -120,9 +122,8 @@ impl Render for Reminders {
             .ready()
             .is_some_and(|goal| goal.editable());
         let add = edits.then(|| {
-            Button::new("new-reminder")
-                .small()
-                .icon(symbol("add").size(px(16.)))
+            small_button("new-reminder")
+                .icon(glyph("add").size(px(16.)))
                 .label(cx.text("projects.workspace.addWatchToggle"))
                 .on_click(cx.listener(|this, _, window, cx| ask(&this.goal, window, cx)))
                 .named("new-reminder")

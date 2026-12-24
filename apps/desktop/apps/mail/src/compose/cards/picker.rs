@@ -4,9 +4,8 @@ use super::Hit;
 use crate::reading::files;
 use gpui::{AppContext, Context, Render, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
-    button::Button,
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_api::mail::{UploadPrepare, UploadPrepareInput};
@@ -14,7 +13,7 @@ use ows_client::transfer::{self, Destination, media_type};
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words, Workspace,
     files::choose,
-    parts::{column, empty, failed, quiet, row, symbol, waiting},
+    parts::{button, column, empty, failed, input, quiet, row, symbol, waiting},
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -180,7 +179,7 @@ impl Render for Picker {
             }
         };
         let sending = self.sending;
-        let upload = Button::new("upload-to-drive")
+        let upload = button("upload-to-drive")
             .loading(sending)
             .label(cx.text(if sending {
                 "mail.files.sending"
@@ -211,7 +210,7 @@ impl Render for Picker {
                         div()
                             .relative()
                             .flex_1()
-                            .child(Input::new(&self.input))
+                            .child(input(&self.input))
                             .named("drive-search"),
                     )
                     .child(upload),

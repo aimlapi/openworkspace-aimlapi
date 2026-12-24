@@ -13,12 +13,12 @@ use gpui::{
     UniformListScrollHandle, Window, div, prelude::*, px, uniform_list,
 };
 use gpui_component::{
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     input::{InputEvent, InputState},
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, failed, icon_button, quiet, row, symbol, waiting},
+    parts::{button, column, failed, icon_button, quiet, row, symbol, waiting},
     pick::choice_button,
 };
 use std::rc::Rc;
@@ -301,7 +301,7 @@ impl Picker {
             .flex_wrap()
             .gap(px(8.))
             .child(
-                Button::new("picker-app")
+                button("picker-app")
                     .dropdown_caret(true)
                     .label(shown)
                     .on_click(move |_, window, cx| {
@@ -538,7 +538,7 @@ impl Render for Picker {
                     .child(quiet(count, cx).text_size(px(12.)))
                     .when(!plain, |line| {
                         line.child(
-                            Button::new("clear-filters")
+                            button("clear-filters")
                                 .ghost()
                                 .label(cx.text("flows.activity.clearFilters"))
                                 .on_click(cx.listener(|this, _, window, cx| {

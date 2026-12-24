@@ -6,13 +6,12 @@ use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div,
 };
-use gpui_component::button::Button;
 use ows_api::sites::{HomeCheck, HomeGet, HomeGetInput, HomeGetOutput};
 use ows_ui::{
     Calls, Entry, Loaded, Named, Page, Paints, Route, Words, Workspace,
     offer::{Offer, asks},
     page,
-    parts::{empty, failed, waiting},
+    parts::{button, empty, failed, waiting},
 };
 use ows_web::{WebPage, origins_of_site};
 
@@ -124,7 +123,7 @@ impl Company {
             cx,
         )
         .child(
-            Button::new("elsewhere")
+            button("elsewhere")
                 .label(cx.text(label))
                 .on_click(move |_, window, cx| ows_ui::open(route.clone(), window, cx))
                 .named("elsewhere"),

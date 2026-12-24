@@ -9,13 +9,12 @@ use crate::{
 use gpui::{Context, Div, FontWeight, KeyDownEvent, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
     Sizable, WindowExt,
-    button::Button,
     menu::{DropdownMenu, PopupMenuItem},
 };
 use jiff::civil::Date;
 use ows_ui::{
     Named, Paints, Route, When, Words, Workspace, open,
-    parts::{icon_button, main_head, menu_item, row, symbol},
+    parts::{icon_button, main_head, menu_item, row, small_button, symbol, tiny_icon_button},
 };
 
 /// The key of each view, as the page has them.
@@ -76,8 +75,7 @@ impl Calendar {
         let view = self.view.name();
         main_head(cx)
             .child(
-                Button::new("today")
-                    .small()
+                small_button("today")
                     .label(cx.text("calendar.today"))
                     .on_click(cx.listener(|this, _, window, cx| this.today(window, cx)))
                     .named("today"),
@@ -148,8 +146,7 @@ impl Calendar {
                 .text_size(px(12.))
                 .child(div().max_w(px(200.)).truncate().child(name))
                 .child(
-                    icon_button("all", "close", cx.text("calendar.project.all"))
-                        .xsmall()
+                    tiny_icon_button("all", "close", cx.text("calendar.project.all"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.only = None;
                             this.arrange(cx);
@@ -201,8 +198,7 @@ impl Calendar {
         let todos = Workspace::of(cx).has("todos");
         let label = cx.text(&format!("calendar.view.{}", view.name()));
         div().relative().named("views").child(
-            Button::new("views")
-                .small()
+            small_button("views")
                 .label(label)
                 .dropdown_caret(true)
                 .dropdown_menu(move |menu, _, cx| {

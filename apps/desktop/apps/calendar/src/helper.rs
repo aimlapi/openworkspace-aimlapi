@@ -10,7 +10,7 @@ use gpui_component::{
     Disableable, Sizable,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
-    input::{Input, InputState},
+    input::InputState,
 };
 use jiff::{Timestamp, tz::TimeZone};
 use ows_api::calendar::{
@@ -20,7 +20,7 @@ use ows_api::calendar::{
 use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Paints, When, Words,
-    parts::{column, quiet, row, symbol},
+    parts::{column, quiet, row, small_button, small_input, symbol},
 };
 
 /// Said when a time is taken: the instants, a title for what has none, and a room.
@@ -172,8 +172,7 @@ impl Helper {
             .gap(px(6.))
             .child(
                 row().child(
-                    Button::new("suggest-time")
-                        .small()
+                    small_button("suggest-time")
                         .loading(self.waiting)
                         .label(cx.text("calendar.suggestTime"))
                         .on_click(cx.listener(|this, _, _, cx| this.suggest(cx)))
@@ -278,7 +277,7 @@ impl Render for Helper {
                     .child(
                         div()
                             .relative()
-                            .child(Input::new(&self.words).small())
+                            .child(small_input(&self.words))
                             .named("wish"),
                     )
                     .child(
@@ -297,9 +296,8 @@ impl Render for Helper {
                     )
                     .child(
                         row().child(
-                            Button::new("find-slots")
+                            small_button("find-slots")
                                 .primary()
-                                .small()
                                 .loading(self.waiting)
                                 .disabled(self.waiting)
                                 .label(cx.text("calendar.ai.findSlots"))

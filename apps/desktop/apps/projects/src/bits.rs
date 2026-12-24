@@ -4,14 +4,11 @@ use gpui::{
     AnyElement, App, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Sizable, button::ButtonVariants};
 use ows_api::projects::project_get::Project;
 use ows_ui::{
     Named, Paints, Route, Words, open,
-    parts::{Pressed, chip, column, icon_button, row, symbol},
+    parts::{Pressed, chip, column, glyph, icon_button, row, small_button},
 };
 use serde_json::json;
 
@@ -52,11 +49,10 @@ pub fn head(title: impl Into<SharedString>, end: impl IntoElement) -> Div {
 /// Leads to another section of the project.
 pub fn leads(id: &str, section: &'static str, label: &str, cx: &App) -> impl IntoElement + use<> {
     let to = place(id, section);
-    Button::new(SharedString::from(format!("to {section} {label}")))
+    small_button(SharedString::from(format!("to {section} {label}")))
         .ghost()
-        .small()
         .label(cx.text(label))
-        .icon(symbol("chevron_right").size(px(14.)))
+        .icon(glyph("chevron_right").size(px(14.)))
         .on_click(move |_, window, cx| open(to.clone(), window, cx))
         .named(format!("to {section}"))
 }

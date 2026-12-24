@@ -5,10 +5,7 @@ use gpui::{
     AnyElement, App, AppContext, ClipboardItem, Context, Entity, FontWeight, IntoElement, Render,
     SharedString, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, Selectable, button::ButtonVariants};
 use ows_api::{
     Value,
     projects::{self as api, project_share_list::Grant},
@@ -17,7 +14,8 @@ use ows_client::api::Answer;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, Workspace,
     parts::{
-        Ask, chip, column, confirm, failed, quiet, row, symbol, toast, toast_problem, waiting_rows,
+        Ask, button, chip, column, confirm, failed, glyph, quiet, row, small_button, symbol, toast,
+        toast_problem, waiting_rows,
     },
     people::person,
     pick::{Chosen, People, choice_button},
@@ -262,8 +260,7 @@ impl Share {
 
     fn draw_give(&self, cx: &mut Context<Self>) -> AnyElement {
         let tabs = WHOM.map(|(whom, label)| {
-            Button::new(whom)
-                .small()
+            small_button(whom)
                 .ghost()
                 .selected(self.whom == whom)
                 .label(cx.text(label))
@@ -330,7 +327,7 @@ impl Share {
         });
         let asks = self.whom == "members" || self.role == "manager";
         let none = self.subject(cx).is_none() || (self.whom == "members" && open_to_all);
-        let give = Button::new("give-access")
+        let give = button("give-access")
             .label(cx.text(if asks {
                 "projects.head.next"
             } else {
@@ -370,9 +367,8 @@ impl Share {
         let role = ROLES.iter().find(|role| role.0 == grant.role);
         let gone = grant.clone();
         let remove = manages.then(|| {
-            Button::new(("take-access", at))
+            small_button(("take-access", at))
                 .ghost()
-                .small()
                 .label(cx.text("projects.workspace.removeParticipant"))
                 .disabled(self.busy)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -446,10 +442,9 @@ impl Render for Share {
             }
         };
         let id = goal.id.clone();
-        let copy = Button::new("copy-link")
+        let copy = small_button("copy-link")
             .ghost()
-            .small()
-            .icon(symbol("link").size(px(16.)))
+            .icon(glyph("link").size(px(16.)))
             .label(cx.text("projects.workspace.shareCopyLink"))
             .on_click(move |_, window, cx| copy_link(&id, window, cx))
             .named("copy-link");

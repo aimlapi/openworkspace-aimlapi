@@ -8,11 +8,14 @@ use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{Sizable, button::Button, scroll::ScrollableElement};
+use gpui_component::scroll::ScrollableElement;
 use ows_api::mail::{AttachmentPreview, AttachmentPreviewInput, AttachmentPreviewOutput};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace,
-    parts::{column, failed, field, icon_button, quiet, row, symbol, waiting},
+    parts::{
+        button, column, failed, field, glyph, icon_button, quiet, row, small_button, symbol,
+        waiting,
+    },
     picture::picture,
     prose::Prose,
     when,
@@ -222,8 +225,8 @@ impl Render for Look {
                 .child(self.draw_message(message, cx))
                 .into_any_element(),
             Loaded::Ready(Content::Outside) => {
-                let open = Button::new("file-view")
-                    .icon(symbol("open_in_new").size(px(18.)))
+                let open = button("file-view")
+                    .icon(glyph("open_in_new").size(px(18.)))
                     .label(cx.text("mail.files.view"))
                     .on_click(cx.listener(|this, _, window, cx| this.file.view(window, cx)))
                     .named("file-view");
@@ -236,9 +239,8 @@ impl Render for Look {
             }
         };
         let button = |name, icon, text, act: fn(&Wanted, &Window, &App)| {
-            Button::new(name)
-                .small()
-                .icon(symbol(icon).size(px(16.)))
+            small_button(name)
+                .icon(glyph(icon).size(px(16.)))
                 .label(cx.text(text))
                 .on_click(cx.listener(move |this, _, window, cx| act(&this.file, window, cx)))
                 .named(name)

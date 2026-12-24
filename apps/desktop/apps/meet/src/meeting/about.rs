@@ -21,11 +21,11 @@ use gpui::{
     AppContext, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
 use gpui_component::Disableable;
-use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::button::ButtonVariants;
 use ows_api::meet::meeting_get::{Lobby, Meeting};
 use ows_ui::{
     Named, Route, When, Words, Workspace, open,
-    parts::{column, icon_button, quiet, row, symbol},
+    parts::{button, column, glyph, icon_button, quiet, row},
     people::person,
 };
 
@@ -85,9 +85,9 @@ impl Detail {
         column()
             .gap(px(10.))
             .child(
-                Button::new("join-meeting")
+                button("join-meeting")
                     .primary()
-                    .icon(symbol("videocam").size(px(18.)))
+                    .icon(glyph("videocam").size(px(18.)))
                     .label(cx.text("meet.home.joinNow"))
                     .disabled(!on)
                     .on_click(move |_, window, cx| join(&at, window, cx))

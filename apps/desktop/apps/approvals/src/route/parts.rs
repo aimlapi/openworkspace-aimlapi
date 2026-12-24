@@ -7,14 +7,11 @@ use crate::{
     model::Named as Entry,
 };
 use gpui::{Context, Div, FontWeight, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::ButtonVariants;
 use ows_api::Value;
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, field, quiet, row},
+    parts::{column, field, quiet, row, tiny_button},
 };
 use serde_json::json;
 
@@ -35,9 +32,8 @@ impl Designer {
             .unwrap_or_default();
         let act = |name: String, word: &str, next: Value, cx: &mut Context<Self>| {
             let to = path.to_owned();
-            Button::new(SharedString::from(name.clone()))
+            tiny_button(SharedString::from(name.clone()))
                 .ghost()
-                .xsmall()
                 .label(cx.text(word))
                 .on_click(cx.listener(move |this, _, _, cx| this.put(&to, next.clone(), cx)))
                 .named(name)

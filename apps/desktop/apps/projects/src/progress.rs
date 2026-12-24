@@ -5,16 +5,17 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Selectable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
     menu::DropdownMenu,
     progress::Progress,
 };
 use ows_ui::{
     Loaded, Named, Paints, When, Words,
     parts::{
-        Pressed, card, column, empty, icon_button, menu_item, quiet, row, symbol, waiting_rows,
+        Pressed, card, column, empty, glyph, icon_button, menu_item, quiet, row, small_button,
+        small_input, symbol, waiting_rows,
     },
     people::person,
     pick::choice_button,
@@ -324,8 +325,7 @@ impl Progressing {
             (View::Month, "view-month", "projects.panel.kind.calendar"),
         ];
         let views = views.map(|(view, id, label)| {
-            Button::new(id)
-                .small()
+            small_button(id)
                 .selected(self.view == view)
                 .label(cx.text(label))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -361,7 +361,7 @@ impl Progressing {
                     div()
                         .relative()
                         .w(px(200.))
-                        .child(Input::new(&self.find).small().cleanable(true))
+                        .child(small_input(&self.find).cleanable(true))
                         .named("find-item"),
                 )
                 .child(filter)
@@ -371,10 +371,9 @@ impl Progressing {
             let goal = self.goal.clone();
             let planned = record.schedule_id.is_some();
             let meets = rooms::may(cx);
-            let button = Button::new("create")
+            let button = small_button("create")
                 .primary()
-                .small()
-                .icon(symbol("add").size(px(16.)))
+                .icon(glyph("add").size(px(16.)))
                 .label(cx.text("projects.plan.create"))
                 .dropdown_menu(move |menu, _, cx| {
                     let act = |then: fn(&Entity<Goal>, &mut Window, &mut App)| {
@@ -469,11 +468,10 @@ impl Progressing {
                         cx,
                     ))
             });
-        let toggle = Button::new("plan-overview")
+        let toggle = small_button("plan-overview")
             .ghost()
-            .small()
             .icon(
-                symbol(if self.planning {
+                glyph(if self.planning {
                     "keyboard_arrow_down"
                 } else {
                     "chevron_right"
@@ -490,8 +488,7 @@ impl Progressing {
         let body = record.map(|record| {
             let edit = (record.manages() && record.active()).then(|| {
                 let goal = self.goal.clone();
-                Button::new("edit-plan")
-                    .small()
+                small_button("edit-plan")
                     .label(cx.text("projects.plan.change"))
                     .on_click(move |_, window, cx| change(&goal, window, cx))
             });
@@ -519,11 +516,10 @@ impl Progressing {
         let open = self.sources.is_some();
         let pages = rows.len().div_ceil(SOURCES);
         let page = self.sources.unwrap_or_default().min(pages - 1);
-        let toggle = Button::new("sources")
+        let toggle = small_button("sources")
             .ghost()
-            .small()
             .icon(
-                symbol(if open {
+                glyph(if open {
                     "keyboard_arrow_down"
                 } else {
                     "chevron_right"
@@ -559,9 +555,8 @@ impl Progressing {
                     .map(|item| small(link::details(item, cx), false, cx).into_any_element());
                 let unlink = edits.then(|| {
                     let (goal, binding) = (self.goal.clone(), one.binding.clone());
-                    Button::new(SharedString::from(format!("unlink {}", one.binding.id)))
+                    small_button(SharedString::from(format!("unlink {}", one.binding.id)))
                         .ghost()
-                        .small()
                         .label(cx.text("projects.panel.unlink"))
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
@@ -584,11 +579,10 @@ impl Progressing {
         let turn = (open && pages > 1).then(|| {
             let next = (page + 1) % pages;
             row().justify_center().child(
-                Button::new("sources-next")
+                small_button("sources-next")
                     .ghost()
-                    .small()
                     .label(format!("{} / {pages}", page + 1))
-                    .icon(symbol("chevron_right").size(px(16.)))
+                    .icon(glyph("chevron_right").size(px(16.)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.sources = Some(next);
                         cx.notify();

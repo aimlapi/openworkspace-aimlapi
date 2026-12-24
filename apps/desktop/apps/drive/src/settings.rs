@@ -5,15 +5,11 @@ use crate::{
     disk::{CONVERTS, downloads},
 };
 use gpui::{Context, Entity, IntoElement, Render, Window, div, prelude::*, px};
-use gpui_component::{
-    Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-};
+use gpui_component::{WindowExt, button::ButtonVariants, checkbox::Checkbox};
 use ows_ui::{
     Named, Words, Workspace,
     fields::panel,
-    parts::{column, field, quiet, row, symbol},
+    parts::{button, column, field, quiet, row, small_button, symbol},
 };
 
 struct Settings {
@@ -36,8 +32,7 @@ impl Render for Settings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let folder = downloads(cx).to_string_lossy().into_owned();
         let converts = Workspace::of(cx).store.choice(CONVERTS).unwrap_or(false);
-        let choose = Button::new("choose-downloads")
-            .small()
+        let choose = small_button("choose-downloads")
             .label(cx.text("drive.settings.choose"))
             .on_click(cx.listener(|this, _, window, cx| {
                 this.drive
@@ -80,7 +75,7 @@ impl Render for Settings {
             )
             .child(
                 row().justify_end().child(
-                    Button::new("done")
+                    button("done")
                         .primary()
                         .label(cx.text("drive.share.done"))
                         .on_click(|_, window, cx| window.close_dialog(cx))

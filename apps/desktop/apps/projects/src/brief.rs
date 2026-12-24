@@ -7,15 +7,14 @@ use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::ButtonVariants;
 use ows_api::projects::{self as api, ProjectDigestOutput, project_digest::Signal};
 use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace, open, open_link,
-    parts::{Pressed, card, column, quiet, row, symbol, waiting_rows},
+    parts::{
+        Pressed, card, column, glyph, quiet, row, small_button, symbol, tiny_button, waiting_rows,
+    },
     people::person,
 };
 
@@ -265,9 +264,8 @@ impl Brief {
                         .gap(px(4.))
                         .child(
                             row().child(
-                                Button::new(("show-earlier", at))
+                                tiny_button(("show-earlier", at))
                                     .ghost()
-                                    .xsmall()
                                     .label(label)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.before = Some(key.clone())
@@ -367,9 +365,8 @@ impl Render for Brief {
                 cx.text_with("projects.brief.more", &[("count", hidden.into())])
             };
             row().child(
-                Button::new("more-facts")
+                small_button("more-facts")
                     .ghost()
-                    .small()
                     .label(label)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.more = !this.more;
@@ -389,10 +386,9 @@ impl Render for Brief {
             cx.text(basis)
         );
         let ask = id.filter(|_| Workspace::of(cx).has("copilot")).map(|id| {
-            Button::new("ask-project")
+            small_button("ask-project")
                 .ghost()
-                .small()
-                .icon(symbol("wand_stars").size(px(16.)))
+                .icon(glyph("wand_stars").size(px(16.)))
                 .label(cx.text("projects.context.ask"))
                 .on_click(move |_, window, cx| {
                     open(assistant("").with("project", id.as_str()), window, cx);

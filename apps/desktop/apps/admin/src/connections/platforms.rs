@@ -10,6 +10,7 @@ use ows_api::identity::{
     platform_installation_list::{Credential, Installation},
     platform_list::Platform,
 };
+use ows_ui::parts::button;
 use std::collections::BTreeMap;
 
 pub const FOLLOWS: &[&str] = &["identity.platform", "identity.chat"];
@@ -263,7 +264,7 @@ fn draw_platform(platform: &Platform, cx: &mut Context<Board<Platforms>>) -> Any
         cx.text("admin.identity.platformSetup.credentials")
     );
     let one = platform.clone();
-    let start = Button::new(SharedString::from(format!("set-up {}", platform.platform)))
+    let start = button(SharedString::from(format!("set-up {}", platform.platform)))
         .label(cx.text("admin.identity.platformSetup.setUp"))
         .on_click(cx.listener(move |board, _, window, cx| set_up(board, &one, window, cx)))
         .named(format!("set-up {}", platform.platform));

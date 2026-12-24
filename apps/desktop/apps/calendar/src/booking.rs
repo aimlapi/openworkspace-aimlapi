@@ -5,14 +5,14 @@ use gpui::{
     AnyElement, AppContext, Context, EventEmitter, FontWeight, Render, SharedString, Window, div,
     prelude::*, px,
 };
-use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::button::ButtonVariants;
 use jiff::Timestamp;
 use ows_api::calendar::{
     BookingCancel, BookingCancelInput, BookingGet, BookingGetInput, BookingGetOutput,
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{column, confirm, empty, failed, icon_button, main_head, quiet, waiting_rows},
+    parts::{button, column, confirm, empty, failed, icon_button, main_head, quiet, waiting_rows},
 };
 
 pub struct Booking {
@@ -81,7 +81,7 @@ impl Booking {
         };
         let reference = [("reference", self.id.as_str().into())];
         let cancel = (!found.cancelled).then(|| {
-            Button::new("cancel-booking")
+            button("cancel-booking")
                 .danger()
                 .loading(self.sending)
                 .label(cx.text("calendar.booking.cancelAppointment"))

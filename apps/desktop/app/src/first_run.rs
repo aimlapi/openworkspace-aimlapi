@@ -18,6 +18,7 @@ use ows_client::{
 use ows_ui::{
     Named,
     look::{Look, hsla},
+    parts,
     texts::Language,
 };
 use std::{sync::Arc, thread};
@@ -114,7 +115,7 @@ fn problem_of(failure: Failure, address: &Address) -> Problem {
 
 /// A button the tests find by its id.
 fn button(id: &'static str) -> Button {
-    Button::new(id).debug_selector(|| id.to_owned()).named(id)
+    parts::button(id).debug_selector(|| id.to_owned()).named(id)
 }
 
 impl FirstRun {
@@ -595,7 +596,7 @@ impl FirstRun {
                         .relative()
                         .named("address")
                         .child(
-                            Input::new(&self.input)
+                            parts::input(&self.input)
                                 .aria_label(self.text("address.label"))
                                 .h(px(40.)),
                         ),

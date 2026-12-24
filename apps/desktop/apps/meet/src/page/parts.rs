@@ -5,10 +5,9 @@ use gpui::{
     IntoElement, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
     Window, div, prelude::*, px,
 };
-use gpui_component::switch::Switch;
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, quiet, row, symbol, toast},
+    parts::{column, quiet, row, switch, symbol, toast},
 };
 
 /// Whether the window has no room for two columns beside the app's list. The client may be as narrow as 860.
@@ -79,7 +78,7 @@ pub fn switch_line(
         )
         .child(
             div().relative().named(id).child(
-                Switch::new(id)
+                switch(id, cx)
                     .checked(on)
                     .accessibility_label(label)
                     .on_click(changed),

@@ -6,11 +6,11 @@ use crate::{
     wire::Room,
 };
 use gpui::{AnyElement, ClickEvent, Context, IntoElement, ParentElement, Styled, Window, px};
-use gpui_component::{Disableable, Sizable};
+use gpui_component::Disableable;
 use ows_api::chat;
 use ows_ui::{
     Calls, Named, Route, Words, Workspace, enter, open,
-    parts::{icon_button, row, toast_problem},
+    parts::{icon_button, row, tiny_icon_button, toast_problem},
 };
 
 /// Where a meeting for the people of a conversation is planned. One other person is invited at once. Of a larger
@@ -61,12 +61,11 @@ impl Chat {
             }))
             .named("call");
         let shown = room.clone();
-        let more = icon_button(
+        let more = tiny_icon_button(
             "call-options",
             "keyboard_arrow_down",
             cx.text("chat.call.options"),
         )
-        .xsmall()
         .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
             let ways = this.ways_to_meet(&shown, cx);
             this.pop(event.position(), vec![ways], window, cx);

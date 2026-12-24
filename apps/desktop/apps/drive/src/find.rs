@@ -13,10 +13,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, Focusable, IntoElement, MouseButton, Render,
     Role, SharedString, Subscription, WeakEntity, Window, deferred, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    input::{Input, InputEvent, InputState},
-};
+use gpui_component::input::{InputEvent, InputState};
 use jiff::civil::Date;
 use ows_api::{
     Capability,
@@ -26,7 +23,7 @@ use ows_api::{
 use ows_client::{Api, CallError};
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{icon_button, quiet, row, symbol},
+    parts::{quiet, row, small_input, symbol, tiny_icon_button},
     passage::{FILE, Passage, marked},
 };
 use serde_json::json;
@@ -388,8 +385,7 @@ impl Finder {
             .children(line.map(|line| {
                 let say = cx.text_with("drive.find.remove", &[("query", line.as_str().into())]);
                 let name = format!("forget {line}");
-                icon_button(("forget", at), "close", say)
-                    .xsmall()
+                tiny_icon_button(("forget", at), "close", say)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.forget(Some(line.clone()), cx);
@@ -572,8 +568,7 @@ impl Render for Finder {
                 }
             }))
             .child(
-                Input::new(&self.field)
-                    .small()
+                small_input(&self.field)
                     .prefix(symbol("search").size(px(16.)))
                     .cleanable(true),
             )

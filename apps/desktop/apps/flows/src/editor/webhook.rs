@@ -12,7 +12,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     checkbox::Checkbox,
     input::{InputEvent, InputState, Textarea, TextareaState},
 };
@@ -22,7 +22,7 @@ use ows_api::automation::{
 };
 use ows_ui::{
     CallError, Calls, Loaded, Named, Off, Paints, When, Words, Workspace,
-    parts::{banner, column, confirm, failed, icon_button, row, waiting_rows},
+    parts::{banner, button, column, confirm, failed, icon_button, row, waiting_rows},
     pick::choice_button,
 };
 use serde_json::{Value, json};
@@ -429,7 +429,7 @@ impl Webhook {
                 said = format!("{said} \u{b7} {}", cx.text_with(id, &when));
             }
         }
-        let rotate = Button::new("rotate-secret")
+        let rotate = button("rotate-secret")
             .label(cx.text("flows.webhook.rotateSecret"))
             .disabled(!self.editable || self.busy)
             .on_click(cx.listener(|this, _, window, cx| this.rotate(window, cx)));
@@ -648,7 +648,7 @@ impl Render for Webhook {
             .as_ref()
             .is_some_and(|webhook| webhook["enabled"] == true);
         let ready = ready && (allowed || was_on && !self.enabled);
-        let save = Button::new("save-webhook")
+        let save = button("save-webhook")
             .primary()
             .loading(self.busy)
             .disabled(!ready)
@@ -659,7 +659,7 @@ impl Render for Webhook {
             }))
             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)));
         let remove = webhook.as_ref().map(|_| {
-            Button::new("remove-webhook")
+            button("remove-webhook")
                 .disabled(!self.editable || self.busy)
                 .label(cx.text("flows.webhook.delete"))
                 .on_click(cx.listener(|_, _, window, cx| {

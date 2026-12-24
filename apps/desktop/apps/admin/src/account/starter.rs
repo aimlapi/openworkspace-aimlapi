@@ -9,6 +9,7 @@ use ows_api::organization::{
     starterpack_list::{Applied, Name, Pack},
     starterpack_preview::Items,
 };
+use ows_ui::parts::small_button;
 
 const ENGLISH: &str = "en-US";
 const CATEGORIES: [&str; 5] = ["general", "finance-legal", "operations", "industry", "demo"];
@@ -311,8 +312,7 @@ fn draw_applied(
     let meta = cx.text_with("admin.organization.starterPack.appliedMeta", &given);
     let one = pack.clone();
     let name = SharedString::from(format!("remove {}", pack.id));
-    let remove = Button::new(name.clone())
-        .small()
+    let remove = small_button(name.clone())
         .disabled(board.busy)
         .label(cx.text("admin.organization.starterPack.removeAction"))
         .on_click(cx.listener(move |board, _, window, cx| remove(board, &one, window, cx)))
@@ -349,8 +349,7 @@ fn draw_pack(
         let (one, all) = (pack.clone(), packs.clone());
         let name = SharedString::from(format!("apply {}", pack.id));
         back.push(
-            Button::new(name.clone())
-                .small()
+            small_button(name.clone())
                 .disabled(board.busy)
                 .label(cx.text("admin.starter.add"))
                 .on_click(cx.listener(move |board, _, window, cx| {

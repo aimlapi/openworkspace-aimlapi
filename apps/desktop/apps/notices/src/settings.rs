@@ -10,12 +10,9 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable,
-    button::Button,
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
-    switch::Switch,
 };
 use jiff::civil::Time;
 use ows_api::{
@@ -30,7 +27,10 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, SettingsPart, Words, Workspace,
-    parts::{column, failed, quiet, row, symbol, toast, toast_problem, waiting_rows},
+    parts::{
+        button, column, failed, glyph, quiet, row, small_button, small_input, switch, symbol,
+        toast, toast_problem, waiting_rows,
+    },
     pick::{Chosen, People, time_button},
 };
 use std::collections::HashMap;
@@ -236,7 +236,7 @@ impl Settings {
         cx: &mut Context<Self>,
     ) -> Div {
         let label = cx.text(text);
-        let switch = Switch::new(name)
+        let switch = switch(name, cx)
             .checked(on)
             .accessibility_label(label.clone())
             .on_click(cx.listener(move |this, on: &bool, window, cx| {
@@ -246,7 +246,7 @@ impl Settings {
     }
 
     fn pacing(&self, kept: &AttentionPreferencesGetOutput, cx: &mut Context<Self>) -> Div {
-        let seconds = div().w(px(90.)).child(Input::new(&self.seconds).small());
+        let seconds = div().w(px(90.)).child(small_input(&self.seconds));
         section("notices.attention.prefsTitle", None, cx)
             .child(self.switch(
                 "outside-hours",
@@ -324,8 +324,8 @@ impl Settings {
                 .children(chips)
                 .child(choose)
                 .child(
-                    Button::new("add-time")
-                        .icon(symbol("add"))
+                    button("add-time")
+                        .icon(glyph("add"))
                         .label(cx.text("notices.attention.addDigestTime"))
                         .map(|button| gpui_component::Disableable::disabled(button, known))
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -348,8 +348,7 @@ impl Settings {
                         .child(cx.text_with("notices.attention.delegateCurrent", &given)),
                 )
                 .child(
-                    Button::new("clear-delegate")
-                        .small()
+                    small_button("clear-delegate")
                         .label(cx.text("notices.attention.delegateClear"))
                         .on_click(cx.listener(|this, _, window, cx| {
                             let input = AttentionPreferencesUpdateInput {
@@ -392,8 +391,7 @@ impl Settings {
             let rest = kept.muted_kinds.iter().filter(|one| *one != kind);
             let rest: Vec<_> = rest.cloned().collect();
             let given = [("kind", self.describe(kind, cx).as_ref().into())];
-            Button::new(SharedString::from(format!("unmute {kind}")))
-                .small()
+            small_button(SharedString::from(format!("unmute {kind}")))
                 .label(cx.text_with("notices.attention.unmuteKind", &given))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let input = AttentionPreferencesUpdateInput {
@@ -456,7 +454,7 @@ impl Settings {
             div()
                 .relative()
                 .w(px(320.))
-                .child(Input::new(&self.find).small())
+                .child(small_input(&self.find))
                 .named("find-kind"),
         )
         .children(none)

@@ -12,7 +12,7 @@ use first_run::Services;
 use futures_channel::mpsc;
 use futures_util::StreamExt;
 use gpui::{
-    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, Window, WindowBounds, WindowOptions,
+    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, TitlebarOptions, Window, WindowBounds, WindowOptions, point,
     actions, px, size,
 };
 use gpui_component::{Root, TitleBar};
@@ -186,6 +186,11 @@ fn main() {
             app_id: Some(ID.into()),
             show: !start.background,
             focus: !start.background,
+            titlebar: Some(TitlebarOptions {
+                // In the middle of the shell's bar, which is higher than the components'.
+                traffic_light_position: Some(point(px(13.), px(13.))),
+                ..TitleBar::title_bar_options()
+            }),
             ..TitleBar::window_options()
         };
         let quits = folder.clone();

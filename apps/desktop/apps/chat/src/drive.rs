@@ -7,12 +7,12 @@ use gpui::{
 };
 use gpui_component::{
     WindowExt,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
-    parts::{column, empty, failed, row, symbol, waiting},
+    parts::{column, empty, failed, input, row, symbol, waiting},
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -166,7 +166,7 @@ impl Render for Search {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.input))
+                    .child(input(&self.input))
                     .named("drive-search"),
             )
             .child(div().h(px(320.)).overflow_y_scrollbar().child(body))

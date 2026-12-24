@@ -22,6 +22,7 @@ use ows_api::{
     },
     models::{FeatureList, FeatureListInput, feature_list::Feature},
 };
+use ows_ui::parts::small_button;
 
 /// The tabs. Any other place in the page is an agent.
 const TABS: [&str; 4] = ["agents", "meetings", "spaces", "activity"];
@@ -587,8 +588,7 @@ fn draw_people(read: &Whole, cx: &mut Context<Board<One>>) -> AnyElement {
     ];
     for one in agent.maintainers.iter().flatten() {
         let (person, input) = (one.clone(), read.update());
-        let leave = Button::new(SharedString::from(format!("remove {}", one.id)))
-            .small()
+        let leave = small_button(SharedString::from(format!("remove {}", one.id)))
             .label(cx.text("admin.identity.shared.removeAction"))
             .on_click(cx.listener(move |board, _, window, cx| {
                 remove_person(board, person.clone(), input.clone(), window, cx);

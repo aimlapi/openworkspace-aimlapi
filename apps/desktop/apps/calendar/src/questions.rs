@@ -2,15 +2,10 @@
 
 use crate::{choice::choice, schedule::Schedule, words::offer};
 use gpui::{AppContext, Context, Div, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable, Sizable,
-    button::Button,
-    checkbox::Checkbox,
-    input::{Input, InputState},
-};
+use gpui_component::{Disableable, Sizable, checkbox::Checkbox, input::InputState};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{Ask, column, field, icon_button, quiet, row},
+    parts::{Ask, column, field, icon_button, input, quiet, row, small_button, tiny_icon_button},
 };
 use serde::{Deserialize, Serialize};
 
@@ -101,8 +96,7 @@ impl Schedule {
                 row()
                     .gap(px(4.))
                     .child(
-                        Button::new(("question", at))
-                            .small()
+                        small_button(("question", at))
                             .label(text)
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.ask_question(Some(at), window, cx);
@@ -110,12 +104,11 @@ impl Schedule {
                             .named(format!("question {label}")),
                     )
                     .child(
-                        icon_button(
+                        tiny_icon_button(
                             ("remove-question", at),
                             "close",
                             cx.text_with("calendar.schedule.removeQuestion", &remove),
                         )
-                        .xsmall()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.questions.remove(at);
                             cx.notify();
@@ -194,7 +187,7 @@ impl Schedule {
                 let text = (one.kind == "text").then(|| {
                     div()
                         .relative()
-                        .child(Input::new(&label))
+                        .child(input(&label))
                         .named("question-label")
                 });
                 column()
@@ -364,7 +357,7 @@ impl Schedule {
                 let amount = div()
                     .relative()
                     .w(px(100.))
-                    .child(Input::new(&amount))
+                    .child(input(&amount))
                     .named("lead-amount");
                 column()
                     .gap(px(10.))

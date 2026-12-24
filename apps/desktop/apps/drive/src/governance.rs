@@ -6,10 +6,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::{
     Capability,
     drive::{
@@ -24,7 +21,7 @@ use ows_api::{
 use ows_ui::{
     Calls, Loaded, Named, Words,
     fields::{Offer, hint, problem, select, tick},
-    parts::{column, field, icon_button, row},
+    parts::{column, field, icon_button, row, small_button},
     people::person,
     pick::{Chosen, People},
 };
@@ -588,9 +585,8 @@ impl Render for Governance {
             .children(self.problem.clone().map(|text| problem(text, cx)))
             .child(
                 row().child(
-                    Button::new("save-rules")
+                    small_button("save-rules")
                         .primary()
-                        .small()
                         .label(cx.text("drive.teamDrives.governance.save"))
                         .disabled(self.busy)
                         .on_click(cx.listener(|this, _, _, cx| this.save(cx)))

@@ -9,9 +9,8 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    button::{Button, ButtonVariants},
-    input::{Input, InputState, Textarea, TextareaState},
-    switch::Switch,
+    button::ButtonVariants,
+    input::{InputState, Textarea, TextareaState},
 };
 use ows_api::contacts::{
     BatchCreate, BatchCreateInput, ContactCombine, ContactCombineInput, ContactTrash,
@@ -21,7 +20,9 @@ use ows_api::contacts::{
 };
 use ows_ui::{
     Answer, Calls, Named, Words, Workspace,
-    parts::{Ask, column, confirm, field, row, toast, toast_problem, toast_with},
+    parts::{
+        Ask, button, column, confirm, field, input, row, switch, toast, toast_problem, toast_with,
+    },
     pick::choice_button,
 };
 
@@ -267,7 +268,7 @@ impl Contacts {
         Ask::new(cx.text(title), cx.text("contacts.save"))
             .width(420.)
             .open(
-                move |_, _| Input::new(&shown).into_any_element(),
+                move |_, _| ows_ui::parts::input(&shown).into_any_element(),
                 move |window, cx| {
                     let name = input.read(cx).value().trim().to_owned();
                     if name.is_empty() {
@@ -443,7 +444,7 @@ impl Contacts {
                         .gap(px(12.))
                         .child(
                             div().relative().named("compact").child(
-                                Switch::new("compact")
+                                switch("compact", cx)
                                     .label(cx.text("contacts.compact"))
                                     .checked(looks.compact)
                                     .on_change(move |on, _, cx| {
@@ -533,7 +534,7 @@ impl Render for Assign {
         let ways = ways.map(|(remove, text)| {
             let on = self.remove == remove;
             let name = if remove { "take" } else { "give" };
-            let button = Button::new(name).label(cx.text(text));
+            let button = button(name).label(cx.text(text));
             if on { button.primary() } else { button }
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.remove = remove;
@@ -559,7 +560,7 @@ impl Render for Assign {
                 div()
                     .relative()
                     .named("label-name")
-                    .child(Input::new(&self.name))
+                    .child(input(&self.name))
             }))
     }
 }

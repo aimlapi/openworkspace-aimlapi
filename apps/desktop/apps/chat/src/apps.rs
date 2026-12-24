@@ -2,13 +2,10 @@
 
 use crate::{Chat, place::RoomPlace, wire::Room};
 use gpui::{App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
-use gpui_component::{
-    WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{WindowExt, button::ButtonVariants};
 use ows_ui::{
     Loaded, Named, Route, Words, open,
-    parts::{Parts, column, empty, quiet, row, symbol},
+    parts::{Parts, button, column, empty, glyph, quiet, row, symbol},
 };
 
 /// What a question to one of the organization's agents is called: some may cite what was said, too.
@@ -46,9 +43,9 @@ impl Chat {
                 };
                 let route = route.route();
                 let name = SharedString::from(format!("ask {}", agent.name));
-                Button::new(name.clone())
+                button(name.clone())
                     .ghost()
-                    .icon(symbol("smart_toy"))
+                    .icon(glyph("smart_toy"))
                     .label(question_title(&room, &agent.name, cx))
                     .on_click(move |_, window, cx| {
                         window.close_dialog(cx);
@@ -69,7 +66,7 @@ impl Chat {
                 .is_some();
             let mention = (speaks && room.allows("post")).then(|| {
                 let view = view.clone();
-                Button::new("mention-app")
+                button("mention-app")
                     .primary()
                     .label(cx.text("chat.apps.mention"))
                     .on_click(move |_, window, cx| {
@@ -84,7 +81,7 @@ impl Chat {
                     })
                     .named("mention-app")
             });
-            let connections = Button::new("connections")
+            let connections = button("connections")
                 .label(cx.text("chat.apps.connections"))
                 .on_click(|_, window, cx| {
                     window.close_dialog(cx);

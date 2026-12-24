@@ -207,7 +207,6 @@ impl Render for Wanted {
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, window, cx| this.ask_why(window, cx)));
             let away = icon_button("dismiss-wanted", "close", cx.text("copilot.rating.dismiss"))
-                .small()
                 .ghost()
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, _, cx| this.dismiss(cx)));

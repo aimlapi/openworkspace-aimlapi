@@ -13,16 +13,16 @@ use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants};
 use jiff::{civil::DateTime, tz::TimeZone};
 use ows_api::projects::project_get::Project;
 use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open,
-    parts::{Ask, Pressed, column, quiet, row, symbol, toast, toast_problem, waiting_rows},
+    parts::{
+        Ask, Pressed, column, glyph, quiet, row, small_button, symbol, toast, toast_problem,
+        waiting_rows,
+    },
     people::person,
 };
 use serde_json::{Value, json};
@@ -281,9 +281,8 @@ impl Timing {
 
     fn draw_acts(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let act = |name: &'static str, icon: &str, label: &str, cx: &App| {
-            Button::new(name)
-                .small()
-                .icon(symbol(icon).size(px(16.)))
+            small_button(name)
+                .icon(glyph(icon).size(px(16.)))
                 .label(cx.text(label))
                 .disabled(self.busy)
         };
@@ -390,9 +389,8 @@ impl Timing {
                 cx.text_with("projects.plan.moreMeetings", &[("count", rest.into())])
             };
             row().child(
-                Button::new("more-meetings")
+                small_button("more-meetings")
                     .ghost()
-                    .small()
                     .label(label)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.more = !this.more;
@@ -405,11 +403,10 @@ impl Timing {
     }
     fn draw_history(&self, cx: &mut Context<Self>) -> gpui::Div {
         let open = self.history.is_some();
-        let toggle = Button::new("task-history")
+        let toggle = small_button("task-history")
             .ghost()
-            .small()
             .icon(
-                symbol(if open {
+                glyph(if open {
                     "keyboard_arrow_down"
                 } else {
                     "chevron_right"

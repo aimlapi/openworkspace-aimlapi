@@ -11,7 +11,7 @@ use gpui::{
     SharedString, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Selectable, Sizable,
+    Selectable,
     button::{Button, ButtonVariants},
     input::Escape,
     scroll::ScrollableElement,
@@ -20,7 +20,7 @@ use gpui_component::{
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace,
-    parts::{column, failed, quiet, row, symbol, waiting},
+    parts::{column, failed, quiet, row, small_button, symbol, waiting},
     people::person,
 };
 use std::{collections::HashMap, time::Duration};
@@ -240,9 +240,8 @@ impl Readers {
             .as_ref()
             .map(|totals| if unread { totals.unread } else { totals.read });
         let total = total.map_or_else(|| "\u{2026}".to_owned(), |total| total.to_string());
-        Button::new(name)
+        small_button(name)
             .ghost()
-            .small()
             .label(format!("{total} {}", cx.text(label)))
             .selected(self.unread == unread)
             .on_click(cx.listener(move |this, _, _, cx| {

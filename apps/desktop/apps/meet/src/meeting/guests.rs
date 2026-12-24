@@ -7,8 +7,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::Button,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use ows_api::meet::{
     ExternalInvite, ExternalInviteInput, ExternalRevoke, ExternalRevokeInput, GuestlinkCreate,
@@ -17,7 +16,10 @@ use ows_api::meet::{
 };
 use ows_ui::{
     Calls, Named, Paints, When, Words,
-    parts::{column, confirm, field, icon_button, quiet, row, symbol, toast, toast_problem},
+    parts::{
+        button, column, confirm, field, icon_button, input, quiet, row, symbol, toast,
+        toast_problem,
+    },
     pick::choice_button,
 };
 
@@ -119,7 +121,7 @@ impl GuestLink {
 
     fn draw_revoke(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
-        Button::new("revoke-link")
+        button("revoke-link")
             .label(cx.text("meet.visitor.revoke"))
             .on_click(move |_, window, cx| {
                 let this = this.clone();
@@ -209,7 +211,7 @@ impl Render for GuestLink {
                 row()
                     .gap(px(8.))
                     .children(self.available.then(|| {
-                        Button::new("copy-guest")
+                        button("copy-guest")
                             .label(cx.text(label))
                             .loading(self.busy)
                             .on_click(cx.listener(|this, _, window, cx| this.make(window, cx)))
@@ -337,11 +339,11 @@ impl Render for External {
                         .relative()
                         .flex_1()
                         .min_w_0()
-                        .child(Input::new(&self.email))
+                        .child(input(&self.email))
                         .named("external"),
                 )
                 .child(
-                    Button::new("invite-external")
+                    button("invite-external")
                         .label(cx.text("meet.people.inviteSend"))
                         .loading(self.busy)
                         .disabled(!valid)

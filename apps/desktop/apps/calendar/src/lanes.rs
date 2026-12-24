@@ -20,7 +20,7 @@ use jiff::{Timestamp, tz::TimeZone};
 use ows_api::calendar::{FreebusyQuery, FreebusyQueryInput, freebusy_query::Calendar as Busy};
 use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace,
-    parts::{column, icon_button, row, waiting},
+    parts::{column, icon_button, row, tiny_button, waiting},
     people::person,
     when::offset,
 };
@@ -440,8 +440,7 @@ impl Lanes {
             .enumerate()
             .map(|(at, range)| {
                 let slot = Slot::of(self.slot.first, range);
-                Button::new(("opening", at))
-                    .xsmall()
+                tiny_button(("opening", at))
                     .label(clock.times(slot.start, slot.end))
                     .on_click(cx.listener(move |this, _, _, cx| this.choose(slot, cx)))
                     .named(format!("opening {at}"))
@@ -490,14 +489,12 @@ impl Render for Lanes {
                     "chevron_left",
                     cx.text("calendar.previous.day"),
                 )
-                .small()
                 .on_click(cx.listener(|this, _, _, cx| this.turn(-1, cx)))
                 .named("lanes-before"),
             )
             .child(div().child(day))
             .child(
                 icon_button("lanes-after", "chevron_right", cx.text("calendar.next.day"))
-                    .small()
                     .on_click(cx.listener(|this, _, _, cx| this.turn(1, cx)))
                     .named("lanes-after"),
             )

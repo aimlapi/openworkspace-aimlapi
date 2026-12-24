@@ -1,24 +1,35 @@
 //! The parts every app is drawn with. They follow the client's one arrangement: a list on the left in the palette's
 //! own color, and the content on the right. What `gpui-component` has is used as it is; these are what it has not.
 
-use crate::{look::Paints, picture::picture, workspace::Words};
+use crate::{
+    look::{Paints, hsla, over},
+    palette::AVATARS,
+    picture::picture,
+    workspace::Words,
+};
 use gpui::{
-    AnyElement, App, BoxShadow, ClickEvent, Div, ElementId, FontWeight, Hsla, InteractiveElement,
-    IntoElement, ParentElement, RenderOnce, Role, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
+    Animation, AnimationExt, AnyElement, App, BoxShadow, ClickEvent, Div, ElementId, Entity,
+    Focusable, FontWeight, Hsla, Image, ImageFormat, ImageSource, InteractiveElement, IntoElement,
+    ParentElement, RenderOnce, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
+    Window, div, ease_in_out, img, prelude::*, px, relative,
 };
 use gpui_component::{
     Disableable, Icon, Sizable, WindowExt,
     button::{Button, ButtonCustomVariant, ButtonVariants},
-    input::{Input, Textarea},
+    input::{Input, InputState, Textarea},
     menu::PopupMenuItem,
     notification::Notification,
     scroll::ScrollableElement,
     skeleton::Skeleton,
-    spinner::Spinner,
+    switch::Switch,
 };
 use ows_client::CallError;
-use std::{panic::Location, rc::Rc};
+use std::{
+    panic::Location,
+    rc::Rc,
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 /// An icon of `icons/`, by its name.
 pub fn symbol(name: &str) -> Icon {
@@ -79,15 +90,68 @@ pub fn column() -> Div {
     div().flex().flex_col()
 }
 
+/// An icon in a button beside its words. A button sizes the icon it is given by its own steps, all smaller than the
+/// pack's 18 pixels; the least size holds against them.
+pub fn glyph(name: &str) -> Icon {
+    symbol(name).min_size(px(18.))
+}
+
+/// The pack's sizes of a control (`interfaces/slack/skin/controls.css`): 36 pixels in a form or a dialog, 28 in a head,
+/// a card or a line, 24 inside of something small. A button that is a link in a text keeps the text's own size, with
+/// `Button::new(…).link()`.
+pub fn button(id: impl Into<ElementId>) -> Button {
+    Button::new(id)
+        .h(px(36.))
+        .px(px(14.))
+        .font_weight(FontWeight::MEDIUM)
+}
+pub fn small_button(id: impl Into<ElementId>) -> Button {
+    Button::new(id)
+        .small()
+        .h(px(28.))
+        .px(px(10.))
+        .font_weight(FontWeight::MEDIUM)
+}
+pub fn tiny_button(id: impl Into<ElementId>) -> Button {
+    Button::new(id)
+        .xsmall()
+        .h(px(24.))
+        .px(px(8.))
+        .font_weight(FontWeight::MEDIUM)
+}
+/// A field of one line, in the same sizes.
+pub fn input(state: &Entity<InputState>) -> Input {
+    Input::new(state).h(px(36.)).px(px(12.))
+}
+pub fn small_input(state: &Entity<InputState>) -> Input {
+    Input::new(state).h(px(28.)).px(px(8.)).text_size(px(13.))
+}
+/// On or off at once, without a button that saves it. On is green, as the pack has it.
+pub fn switch(id: impl Into<ElementId>, cx: &App) -> Switch {
+    Switch::new(id).color(cx.paint().success)
+}
+
 /// A button that is only an icon: its label is read aloud and shown on hover.
 pub fn icon_button(id: impl Into<ElementId>, icon: &str, label: impl Into<SharedString>) -> Button {
     let label = label.into();
     Button::new(id)
         .ghost()
-        .compact()
-        .icon(symbol(icon).size(px(20.)))
+        .size(px(28.))
+        // A button with a child, such as the tour's name, has the padding of one with words.
+        .p_0()
+        .icon(glyph(icon))
         .accessibility_label(label.clone())
         .tooltip(label)
+}
+/// The same where there is little room, such as in a line of a list or in a chip.
+pub fn tiny_icon_button(
+    id: impl Into<ElementId>,
+    icon: &str,
+    label: impl Into<SharedString>,
+) -> Button {
+    icon_button(id, icon, label)
+        .size(px(24.))
+        .icon(symbol(icon).min_size(px(16.)))
 }
 
 /// The same on the bar over the window, in its colors.
@@ -97,13 +161,7 @@ pub fn bar_button(
     label: impl Into<SharedString>,
     cx: &App,
 ) -> Button {
-    let on = cx.paint().on_chrome;
-    icon_button(id, icon, label).custom(
-        ButtonCustomVariant::new(cx)
-            .foreground(on)
-            .hover(on.opacity(0.14))
-            .active(on.opacity(0.24)),
-    )
+    on_ground(icon_button(id, icon, label), cx.paint().on_chrome, cx)
 }
 
 /// The same in the list on the left, in its colors.
@@ -130,7 +188,11 @@ pub fn side_row_button(
     } else {
         paint.on_chrome_container
     };
-    icon_button(id, icon, label).custom(
+    on_ground(icon_button(id, icon, label), on, cx)
+}
+/// A button without a ground of its own, on one that is not the content's.
+fn on_ground(button: Button, on: Hsla, cx: &App) -> Button {
+    button.custom(
         ButtonCustomVariant::new(cx)
             .foreground(on)
             .hover(on.opacity(0.14))
@@ -138,11 +200,54 @@ pub fn side_row_button(
     )
 }
 
+/// The field that searches in the list on the left. It lies in the list's own color until it is written in.
+pub fn side_input(state: &Entity<InputState>, window: &Window, cx: &App) -> Input {
+    let paint = cx.paint();
+    let on = paint.on_chrome_container;
+    let writes = state.read(cx).focus_handle(cx).is_focused(window);
+    let icon = symbol("search").size(px(16.));
+    let field = small_input(state);
+    if writes {
+        return field.prefix(icon.text_color(paint.on_surface_variant));
+    }
+    field
+        .bg(on.opacity(0.12))
+        .border_color(on.opacity(0.2))
+        .text_color(on)
+        .prefix(icon.text_color(on.opacity(0.86)))
+}
+
+/// The workspace's own mark.
+pub fn brand(size: f32) -> gpui::Img {
+    static MARK: LazyLock<Arc<Image>> = LazyLock::new(|| {
+        let mark = include_bytes!("../../../../public/favicon.svg").to_vec();
+        Arc::new(Image::from_bytes(ImageFormat::Svg, mark))
+    });
+    img(ImageSource::Image(MARK.clone()))
+        .size(px(size))
+        .flex_none()
+}
+
+/// The shadow of what lies over the content, such as a card that is lifted: the pack's `elevation.menu`.
+pub fn lifted() -> Vec<BoxShadow> {
+    vec![
+        BoxShadow::new(px(0.), px(4.), gpui::black().opacity(0.14)).blur_radius(px(12.)),
+        BoxShadow::new(px(0.), px(0.), gpui::black().opacity(0.12)).blur_radius(px(1.)),
+    ]
+}
+/// The same for what lies flat, such as the cards of a page: its `elevation.control`.
+pub fn resting() -> Vec<BoxShadow> {
+    vec![BoxShadow::new(px(0.), px(1.), gpui::black().opacity(0.06)).blur_radius(px(2.))]
+}
+
+/// How wide the list on the left is, and how high its head and the content's are: they are one line.
+pub const SIDE: f32 = 260.;
+pub const HEAD: f32 = 49.;
 /// The list on the left of an app.
 pub fn side(cx: &App) -> Div {
     let paint = cx.paint();
     column()
-        .w(px(272.))
+        .w(px(SIDE))
         .flex_none()
         .h_full()
         .bg(paint.chrome_container)
@@ -151,13 +256,17 @@ pub fn side(cx: &App) -> Div {
 pub fn side_head(title: impl Into<SharedString>, actions: impl IntoElement) -> Div {
     row()
         .justify_between()
-        .h(px(52.))
+        .h(px(HEAD))
         .flex_none()
         .pl(px(16.))
-        .pr(px(8.))
+        .pr(px(10.))
+        .gap(px(8.))
         .child(
             div()
-                .text_size(px(17.))
+                .min_w_0()
+                .truncate()
+                .text_size(px(16.))
+                .line_height(px(22.))
                 .font_weight(FontWeight::BOLD)
                 .child(title.into()),
         )
@@ -169,7 +278,9 @@ pub fn side_section(title: impl Into<SharedString>) -> Div {
         .pt(px(14.))
         .pb(px(4.))
         .text_size(px(12.))
-        .opacity(0.8)
+        .line_height(px(18.))
+        .font_weight(FontWeight::MEDIUM)
+        .opacity(0.76)
         .child(title.into())
 }
 /// An entry of the list. It is a button to a screen reader, and shows whether it is the one that is open.
@@ -182,13 +293,14 @@ pub fn side_row(id: impl Into<ElementId>, open: bool, cx: &App) -> Stateful<Div>
         .gap(px(8.))
         .mx(px(8.))
         .px(px(8.))
-        .min_h(px(32.))
+        .min_h(px(28.))
         .rounded(px(6.))
         .cursor_pointer()
         .map(|row| {
             if open {
                 row.bg(paint.chrome_selected)
                     .text_color(paint.on_chrome_selected)
+                    .font_weight(FontWeight::MEDIUM)
             } else {
                 row.hover(|row| row.bg(paint.chrome_hover))
             }
@@ -198,16 +310,17 @@ pub fn side_row(id: impl Into<ElementId>, open: bool, cx: &App) -> Stateful<Div>
 /// The head of the content: what is open, and what can be done with it.
 pub fn main_head(cx: &App) -> Div {
     row()
-        .h(px(52.))
+        .h(px(HEAD))
         .flex_none()
         .px(px(16.))
-        .gap(px(8.))
+        .gap(px(10.))
         .border_b_1()
         .border_color(cx.paint().outline_variant)
 }
 pub fn heading(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(16.))
+        .line_height(px(22.))
         .font_weight(FontWeight::BOLD)
         .min_w_0()
         .truncate()
@@ -217,6 +330,7 @@ pub fn heading(text: impl Into<SharedString>) -> Div {
 pub fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .text_size(px(12.))
+        .line_height(px(18.))
         .text_color(cx.paint().on_surface_variant)
         .child(text.into())
 }
@@ -228,13 +342,14 @@ pub fn count(count: usize, cx: &App) -> Option<Div> {
         row()
             .justify_center()
             .flex_none()
-            .h(px(18.))
-            .min_w(px(18.))
-            .px(px(5.))
+            .h(px(16.))
+            .min_w(px(16.))
+            .px(px(4.))
             .rounded_full()
             .bg(paint.error)
-            .text_color(paint.surface)
-            .text_size(px(11.))
+            .text_color(paint.on_error)
+            .text_size(px(10.))
+            .line_height(px(16.))
             .font_weight(FontWeight::BOLD)
             .child(if count > 99 {
                 "99+".to_owned()
@@ -250,19 +365,21 @@ pub fn chip(text: impl Into<SharedString>, ground: Hsla, ink: Hsla) -> Div {
         .flex_none()
         .h(px(20.))
         .px(px(8.))
-        .rounded(px(5.))
+        .rounded(px(4.))
         .bg(ground)
         .text_color(ink)
         .text_size(px(12.))
+        .line_height(px(16.))
+        .font_weight(FontWeight::MEDIUM)
         .child(text.into())
 }
 
 pub fn card(cx: &App) -> Div {
     let paint = cx.paint();
     column()
-        .bg(paint.surface)
+        .bg(paint.card)
         .border_1()
-        .border_color(paint.outline_variant)
+        .border_color(paint.card_outline)
         .rounded(px(8.))
 }
 
@@ -299,13 +416,13 @@ impl RenderOnce for Avatar {
         let round = if self.round {
             size / 2.
         } else {
-            px(self.size / 5.)
+            px((self.size / 6.).clamp(3., 12.))
         };
         let shown = self.picture.and_then(|path| picture(&path, window, cx));
-        let hue = self.name.bytes().fold(7u32, |hue, byte| {
-            hue.wrapping_mul(31).wrapping_add(byte.into())
-        }) % 360;
-        let ground = gpui::hsla(hue as f32 / 360., 0.42, 0.42, 1.);
+        let hash = self.name.bytes().fold(7u32, |hash, byte| {
+            hash.wrapping_mul(31).wrapping_add(byte.into())
+        });
+        let ground = hsla(AVATARS[hash as usize % AVATARS.len()]);
         let letter = self.name.chars().find(|letter| letter.is_alphanumeric());
         div()
             .size(size)
@@ -334,41 +451,83 @@ pub fn empty(
     lead: Option<SharedString>,
     cx: &App,
 ) -> Div {
-    let paint = cx.paint();
     column()
         .size_full()
         .items_center()
         .justify_center()
-        .gap(px(8.))
+        .gap(px(6.))
         .p(px(24.))
         .text_center()
-        .child(
-            row()
-                .justify_center()
-                .size(px(72.))
-                .rounded_full()
-                .bg(paint.surface_container)
-                .child(
-                    symbol(icon)
-                        .size(px(34.))
-                        .text_color(paint.on_surface_variant),
-                ),
-        )
+        .child(scene(icon, cx))
         .child(
             div()
-                .pt(px(4.))
+                .pt(px(10.))
                 .text_size(px(16.))
-                .font_weight(FontWeight::MEDIUM)
+                .line_height(px(22.))
+                .font_weight(FontWeight::BOLD)
                 .child(title.into()),
         )
         .when_some(lead, |empty, lead| {
             empty.child(
                 div()
-                    .max_w(px(420.))
-                    .text_color(paint.on_surface_variant)
+                    .max_w(px(400.))
+                    .pb(px(6.))
+                    .text_color(cx.paint().on_surface_variant)
                     .child(lead),
             )
         })
+}
+/// The picture of an empty place: its icon on a card, before shapes in the palette's softer colors.
+fn scene(icon: &str, cx: &App) -> Div {
+    let paint = cx.paint();
+    let soft = |color: Hsla, share: f32| over(color, share, paint.surface);
+    let piece = |left: f32, top: f32, wide: f32, high: f32| {
+        div()
+            .absolute()
+            .left(px(left))
+            .top(px(top))
+            .w(px(wide))
+            .h(px(high))
+    };
+    div()
+        .relative()
+        .flex_none()
+        .w(px(136.))
+        .h(px(104.))
+        .child(
+            piece(22., 6., 92., 92.)
+                .rounded_full()
+                .bg(soft(paint.primary_container, 0.55)),
+        )
+        .child(
+            piece(106., 14., 18., 18.)
+                .rounded_full()
+                .bg(soft(paint.secondary_container, 1.)),
+        )
+        .child(
+            piece(8., 60., 26., 26.)
+                .rounded(px(8.))
+                .bg(soft(paint.tertiary_container, 1.)),
+        )
+        .child(
+            piece(108., 72., 12., 12.)
+                .rounded(px(4.))
+                .bg(soft(paint.warning_container, 1.)),
+        )
+        .child(
+            piece(38., 22., 60., 60.)
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(16.))
+                .bg(paint.card)
+                .shadow(lifted())
+                .child(
+                    symbol(icon)
+                        .size(px(30.))
+                        .text_color(paint.on_primary_container),
+                ),
+        )
 }
 
 /// What could not be read, and a way to try again.
@@ -386,21 +545,46 @@ pub fn failed(
         "error"
     };
     empty(icon, cx.problem(error), None, cx).child(
-        Button::new(place)
+        small_button(place)
+            .icon(glyph("refresh"))
             .label(cx.text("ui.retry"))
             .on_click(retry)
             .named("retry"),
     )
 }
 
-/// The place of what is being read.
-pub fn waiting(_: &App) -> Div {
-    column()
+/// The place of what is being read: a line that runs along its top, as everywhere in the workspace. A place that is
+/// there soon stays quiet instead of flashing something.
+pub fn waiting(cx: &App) -> Div {
+    let ink = cx.paint().primary;
+    let run = Animation::new(Duration::from_millis(1400))
+        .repeat()
+        .with_easing(ease_in_out);
+    div()
         .relative()
         .size_full()
-        .items_center()
-        .justify_center()
-        .child(Spinner::new().large())
+        .overflow_hidden()
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .w_full()
+                .h(px(3.))
+                .overflow_hidden()
+                .bg(ink.opacity(0.1))
+                .child(
+                    div()
+                        .absolute()
+                        .h_full()
+                        .w(relative(0.35))
+                        .rounded_full()
+                        .bg(ink)
+                        .with_animation("runs", run, |line, way| {
+                            line.left(relative(way * 1.4 - 0.4))
+                        }),
+                ),
+        )
         .named("waiting")
 }
 /// Rows that stand in for a list while it is read.
@@ -421,7 +605,7 @@ pub fn waiting_rows(rows: usize) -> Div {
                 )
                 .child(
                     Skeleton::new()
-                        .h(px(14.))
+                        .h(px(12.))
                         .w(px([180., 130., 160., 110.][at % 4]))
                         .rounded(px(4.)),
                 )
@@ -484,8 +668,7 @@ fn offer_toast(
         .id::<Last>()
         .action(move |_, _, cx| {
             let then = then.clone();
-            Button::new("toast-action")
-                .small()
+            small_button("toast-action")
                 .label(action.clone())
                 .on_click(cx.listener(move |note, _, window, cx| {
                     note.dismiss(window, cx);
@@ -635,7 +818,7 @@ impl Ask {
             let (entered, clicked) = (then.clone(), then.clone());
             let (left, escaped) = (self.unsaved.clone(), self.unsaved.clone());
             let ready = self.ready.as_ref().is_none_or(|ready| ready(cx));
-            let agree = Button::new("confirm")
+            let agree = button("confirm")
                 .label(self.action.clone())
                 .disabled(!ready);
             let agree = if self.danger {
@@ -646,7 +829,7 @@ impl Ask {
             let waits = self.danger || self.careful;
             // The first in the order of Tab has the focus: the action, unless it destroys.
             let cancel = (!self.closes).then(|| {
-                Button::new("cancel")
+                button("cancel")
                     .tab_index(if waits { 0 } else { 1 })
                     .label(cancel.clone())
                     .on_click(move |_, window, cx| {
@@ -658,7 +841,17 @@ impl Ask {
             });
             dialog
                 .w(px(self.width))
-                .title(self.title.clone())
+                .p(px(24.))
+                .text_size(px(14.))
+                .line_height(px(20.))
+                .title(
+                    div()
+                        .pr(px(28.))
+                        .text_size(px(20.))
+                        .line_height(px(28.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(self.title.clone()),
+                )
                 .child(body(window, cx))
                 .footer(
                     row()
@@ -693,14 +886,21 @@ pub fn part(
     let paint = cx.paint();
     column()
         .gap(px(14.))
-        .p(px(18.))
+        .p(px(16.))
+        .bg(paint.card)
         .border_1()
-        .border_color(paint.outline_variant)
-        .rounded(px(10.))
+        .border_color(paint.card_outline)
+        .rounded(px(8.))
         .child(
             column()
-                .gap(px(4.))
-                .child(div().font_weight(FontWeight::BOLD).child(title.into()))
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(px(15.))
+                        .line_height(px(22.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(title.into()),
+                )
                 .children(lead.map(|lead| quiet(lead, cx))),
         )
         .child(body)

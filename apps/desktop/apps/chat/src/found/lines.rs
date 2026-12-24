@@ -12,10 +12,11 @@ use gpui::{
     AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
     px,
 };
-use gpui_component::Sizable;
-use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::button::ButtonVariants;
 use ows_api::chat;
-use ows_ui::parts::{chip, column, count, icon_button, quiet, row, symbol, toast_problem};
+use ows_ui::parts::{
+    chip, column, count, icon_button, quiet, row, small_button, symbol, toast_problem,
+};
 use ows_ui::{Calls, Named, Paints, When, Words, open};
 
 impl Found {
@@ -133,7 +134,6 @@ impl Found {
                 "star",
                 cx.text("chat.message.unstar"),
             )
-            .small()
             .on_click(cx.listener(move |_, _, window, cx| {
                 cx.stop_propagation();
                 let input = chat::MessageUnstarInput {
@@ -223,9 +223,7 @@ impl Found {
         let route = RoomPlace::of(&id).route();
         let waits = self.requested.contains(&id);
         let button = |word: &'static str, label: &str| {
-            Button::new(SharedString::from(format!("{word} {id}")))
-                .small()
-                .label(cx.text(label))
+            small_button(SharedString::from(format!("{word} {id}"))).label(cx.text(label))
         };
         let action = if space.joined {
             let to = route.clone();

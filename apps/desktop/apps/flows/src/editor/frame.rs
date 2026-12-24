@@ -11,7 +11,7 @@ use gpui::{
     AnyElement, App, Context, Div, Entity, Render, SharedString, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::{Button, ButtonVariants},
     menu::{DropdownMenu, PopupMenuItem},
 };
@@ -19,7 +19,8 @@ use ows_api::Capability;
 use ows_ui::{
     Loaded, Named, Paints, Route, Words, Workspace, open,
     parts::{
-        banner, column, failed, icon_button, main_head, menu_item, quiet, row, symbol, waiting,
+        banner, button, column, failed, glyph, icon_button, main_head, menu_item, quiet, row,
+        small_button, waiting,
     },
 };
 use serde_json::json;
@@ -50,8 +51,7 @@ impl Editor {
         }
         if !self.is_editable() {
             let words = [("name", (&flow.owner.name).into())];
-            let copy = Button::new("make-copy")
-                .small()
+            let copy = small_button("make-copy")
                 .label(cx.text("flows.editor.copy"))
                 .on_click(cx.listener(|this, _, window, cx| this.copy(window, cx)))
                 .named("make-copy");
@@ -69,8 +69,7 @@ impl Editor {
                 let words = [("latest", latest.into())];
                 let pointer = format!("{}/with/nodeVersion", newer.pointer);
                 let id = SharedString::from(format!("upgrade {at}"));
-                Button::new(id.clone())
-                    .small()
+                small_button(id.clone())
                     .label(cx.text_with("flows.datasync.upgradeVersion", &words))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.put(&pointer, Some(json!(latest)), cx);
@@ -102,9 +101,8 @@ impl Editor {
         for (step, said) in known.into_iter().flatten().filter_map(|one| drift(one, cx)) {
             let id = SharedString::from(format!("accept {step}"));
             let accept = self.is_editable().then(|| {
-                Button::new(id.clone())
+                small_button(id.clone())
                     .primary()
-                    .small()
                     .disabled(self.busy)
                     .label(cx.text("flows.datasync.acceptSchemaResume"))
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -173,9 +171,9 @@ impl Editor {
             Status::Saved => ("check_circle", cx.text("flows.editor.checksPass")),
         };
         let adding = self.adding.is_some();
-        let status = Button::new("checks")
+        let status = button("checks")
             .ghost()
-            .icon(symbol(icon))
+            .icon(glyph(icon))
             .disabled(self.status != Status::Saved)
             .label(said)
             .on_click(cx.listener(|this, _, window, cx| this.turn_to(Side::Checks, window, cx)));
@@ -185,9 +183,9 @@ impl Editor {
         } else {
             status
         };
-        let runs = Button::new("runs")
+        let runs = button("runs")
             .ghost()
-            .icon(symbol("history"))
+            .icon(glyph("history"))
             .label(cx.text("flows.editor.side.activity"))
             .on_click(cx.listener(|this, _, window, cx| this.turn_to(Side::Activity, window, cx)));
         row()
@@ -306,15 +304,15 @@ impl Editor {
         });
         let fit = act("fit", "fit_screen", "flows.editor.fit", Chart::fit);
         let testing = self.side == Side::Test && self.adding.is_none();
-        let test = Button::new("test")
-            .icon(symbol("science"))
+        let test = button("test")
+            .icon(glyph("science"))
             .disabled(!editable)
             .label(cx.text("flows.editor.test"))
             .on_click(cx.listener(|this, _, window, cx| this.turn_to(Side::Test, window, cx)));
         // What runs as the organization's own account is turned on by those who may review it.
         let reviewed = flow.service.is_some() || needs_review(&self.definition);
         let allowed = !reviewed || Workspace::of(cx).me.administers();
-        let turn = Button::new("turn")
+        let turn = button("turn")
             .disabled(self.busy || !editable || !allowed || !flow.enabled && !self.may_run())
             .loading(self.busy)
             .label(cx.text(if flow.enabled {

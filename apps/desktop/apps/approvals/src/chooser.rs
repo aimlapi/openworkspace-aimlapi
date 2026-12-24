@@ -11,14 +11,14 @@ use gpui::{
     Role, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_ui::{
     CallError, Calls, Loaded, Named, Paints, Words,
     parts::{
-        Pressed, column, empty, failed, heading, icon_button, main_head, quiet, row, symbol,
-        waiting_rows,
+        Pressed, button, column, empty, failed, glyph, heading, icon_button, input, main_head,
+        quiet, row, symbol, waiting_rows,
     },
     pick::choice_button,
 };
@@ -104,7 +104,7 @@ impl Chooser {
         match &self.owned {
             Loaded::Waiting => None,
             Loaded::Failed(_) => {
-                let again = Button::new("definitions-again")
+                let again = button("definitions-again")
                     .ghost()
                     .label(cx.text("approvals.definition.retry"))
                     .on_click(cx.listener(|this, _, _, cx| this.read_owned(cx)));
@@ -117,8 +117,8 @@ impl Chooser {
             Loaded::Ready(owned) if owned.types.is_empty() => None,
             Loaded::Ready(owned) => {
                 let owned = owned.clone();
-                let change = Button::new("change-definition")
-                    .icon(symbol("label").size(px(16.)))
+                let change = button("change-definition")
+                    .icon(glyph("label").size(px(16.)))
                     .label(cx.text("approvals.definition.title"))
                     .on_click(move |_, window, cx| definition::ask(owned.clone(), window, cx));
                 Some(change.named("change-definition").into_any_element())
@@ -318,7 +318,7 @@ impl Chooser {
                 div()
                     .relative()
                     .w(px(360.))
-                    .child(Input::new(&self.search))
+                    .child(input(&self.search))
                     .named("find-template"),
             )
             .child(category)
@@ -344,7 +344,7 @@ impl Render for Chooser {
                 };
                 let go = manages.then(|| {
                     row().justify_center().child(
-                        Button::new("go-templates")
+                        button("go-templates")
                             .label(cx.text("approvals.new.openTemplates"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Templates)))
                             .named("go-templates"),

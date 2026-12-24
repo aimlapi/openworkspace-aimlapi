@@ -4,7 +4,6 @@ use crate::{sources, talk::Talk};
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px,
 };
-use gpui_component::{Sizable, button::Button};
 use jiff::civil::{Date, DateTime, Time, Weekday};
 use ows_api::copilot::{
     run_read::{Passage, SourceCitation, Value2},
@@ -12,7 +11,7 @@ use ows_api::copilot::{
 };
 use ows_ui::{
     Named, Paints, When, Words, open_link,
-    parts::{column, quiet, row, symbol},
+    parts::{column, quiet, row, small_button, symbol},
     route::encode,
 };
 
@@ -73,8 +72,7 @@ pub fn times(run: &Run, cx: &mut Context<Talk>) -> Option<AnyElement> {
                 let choices = mention.candidates.iter().flatten().map(|choice| {
                     let (label, said) = (shown(&choice.value, cx), plain(&choice.value));
                     let name = format!("date {said}");
-                    Button::new(SharedString::from(name.clone()))
-                        .small()
+                    small_button(SharedString::from(name.clone()))
                         .label(label)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.say(said.clone(), window, cx);

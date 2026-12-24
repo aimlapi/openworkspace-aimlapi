@@ -7,17 +7,16 @@ use gpui::{
     div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
+    Disableable, WindowExt,
     button::{Button, ButtonVariants},
     notification::Notification,
-    switch::Switch,
 };
 use ows_client::Store;
 use ows_computer::{command_line, start_up};
 use ows_ui::{
     Named, Paints, Route, Words, Workspace,
     offer::leave,
-    parts::{column, icon_button, quiet, row, symbol, toast},
+    parts::{button, column, glyph, quiet, row, switch, tiny_icon_button, toast},
     texts::Given,
     work,
     workspace::open_in_browser,
@@ -149,7 +148,7 @@ impl Computer {
             }
         };
         let placed = matches!(self.command, Some(State::Placed { .. }));
-        let control = Switch::new("command")
+        let control = switch("command", cx)
             .checked(placed)
             .disabled(matches!(self.command, Some(State::Other(_))))
             .accessibility_label(title.clone())
@@ -177,8 +176,7 @@ impl Computer {
                         .bg(paint.surface_container)
                         .child(div().font_family(MONO).text_size(px(12.)).child(line))
                         .child(
-                            icon_button("copy-line", "content_copy", cx.text("shell.copy"))
-                                .xsmall()
+                            tiny_icon_button("copy-line", "content_copy", cx.text("shell.copy"))
                                 .on_click(move |_, window, cx| copy(copied.clone(), window, cx)),
                         ),
                 )
@@ -198,7 +196,7 @@ impl Computer {
         };
         let look = |updates: &Entity<Updates>| {
             let updates = updates.clone();
-            Button::new("look")
+            button("look")
                 .label(cx.text("shell.update.look"))
                 .on_click(move |_, _, cx| updates.update(cx, |updates, cx| updates.look(cx)))
                 .named("update look")
@@ -219,8 +217,8 @@ impl Computer {
             State::ByHand { version } => (
                 with("shell.update.byHand", version, cx),
                 Some(
-                    Button::new("page")
-                        .icon(symbol("open_in_new"))
+                    button("page")
+                        .icon(glyph("open_in_new"))
                         .label(cx.text("shell.update.page"))
                         .on_click(|_, _, cx| open_in_browser(&Route::of(["desktop"]), cx)),
                 ),
@@ -262,7 +260,7 @@ pub(crate) fn refused(error: &io::Error, window: &mut Window, cx: &mut gpui::App
 
 pub(crate) fn restart_button(updates: &Entity<Updates>, cx: &gpui::App) -> Button {
     let updates = updates.clone();
-    Button::new("restart")
+    button("restart")
         .primary()
         .label(cx.text("shell.update.restart"))
         .on_click(move |_, window, cx| {
@@ -281,13 +279,13 @@ impl Render for Computer {
             cx.text("shell.computer.start"),
             cx.text("shell.computer.keep"),
         );
-        let starts = Switch::new("start")
+        let starts = switch("start", cx)
             .checked(self.starts)
             .accessibility_label(start.clone())
             .on_click(cx.listener(|this, on: &bool, window, cx| {
                 this.starts_with_it(*on, window, cx);
             }));
-        let keeps = Switch::new("keep")
+        let keeps = switch("keep", cx)
             .checked(keeps_running(&store))
             .accessibility_label(keep.clone())
             .on_click(cx.listener(move |_, on: &bool, _, cx| {

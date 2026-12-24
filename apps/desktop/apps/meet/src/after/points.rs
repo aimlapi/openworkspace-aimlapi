@@ -13,8 +13,8 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
     input::{Textarea, TextareaState},
 };
@@ -25,7 +25,7 @@ use ows_api::minutes::{
 };
 use ows_ui::{
     Calls, Named, Paints, Route, Words, open,
-    parts::{card, chip, column, field, icon_button, quiet, row, toast_problem},
+    parts::{card, chip, column, field, icon_button, quiet, row, small_button, toast_problem},
     pick::{People, Someone},
 };
 
@@ -388,8 +388,7 @@ impl Minutes {
                 row()
                     .gap(px(8.))
                     .child(
-                        Button::new("save-point")
-                            .small()
+                        small_button("save-point")
                             .primary()
                             .label(cx.text("meet.minutes.save"))
                             .loading(draft.busy)
@@ -398,8 +397,7 @@ impl Minutes {
                             .named("save-point"),
                     )
                     .child(
-                        Button::new("leave-point")
-                            .small()
+                        small_button("leave-point")
                             .label(cx.text("ui.cancel"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.draft = None;

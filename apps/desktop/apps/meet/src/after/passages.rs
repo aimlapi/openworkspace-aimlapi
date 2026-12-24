@@ -7,14 +7,14 @@ use gpui::{
     Role, SharedString, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     input::{Textarea, TextareaState},
 };
 use ows_api::transcription::{TranscriptEdit, TranscriptEditInput, transcript_get::Segment};
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{chip, column, field, icon_button, quiet, row, symbol, toast_problem},
+    parts::{chip, column, field, glyph, icon_button, quiet, row, small_button, toast_problem},
     pick::{People, Someone},
 };
 
@@ -323,10 +323,9 @@ impl Speech {
                 row()
                     .gap(px(8.))
                     .child(
-                        Button::new("save-words")
-                            .small()
+                        small_button("save-words")
                             .primary()
-                            .icon(symbol("check").size(px(16.)))
+                            .icon(glyph("check").size(px(16.)))
                             .label(cx.text("meet.minutes.save"))
                             .loading(correcting.busy)
                             .disabled(unsaid)
@@ -336,8 +335,7 @@ impl Speech {
                             .named("save-words"),
                     )
                     .child(
-                        Button::new("leave-words")
-                            .small()
+                        small_button("leave-words")
                             .label(cx.text("ui.cancel"))
                             .on_click(cx.listener(|this, _, _, cx| this.leave_correction(cx)))
                             .named("leave-words"),

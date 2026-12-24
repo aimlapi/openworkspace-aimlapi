@@ -8,7 +8,7 @@ use gpui::{
 use gpui_component::{
     Disableable, WindowExt,
     date_picker::{DatePicker, DatePickerState},
-    input::{Input, InputState, Textarea, TextareaState},
+    input::{InputState, Textarea, TextareaState},
     radio::{Radio, RadioGroup},
 };
 use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
@@ -17,7 +17,7 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Off, When, Words,
-    parts::{banner, column, failed, field, quiet, row, waiting},
+    parts::{banner, column, failed, field, input, quiet, row, waiting},
 };
 
 /// What the fields say.
@@ -223,9 +223,7 @@ impl Render for Vacation {
             .gap(px(16.))
             .child(day("vacation-first", "mail.vacation.first", &self.first))
             .child(day("vacation-last", "mail.vacation.last", &self.last));
-        let subject = div()
-            .relative()
-            .child(Input::new(&self.subject).off(fixed, cx));
+        let subject = div().relative().child(input(&self.subject).off(fixed, cx));
         let text = div()
             .relative()
             .child(Textarea::new(&self.text).h(px(100.)).off(fixed, cx));

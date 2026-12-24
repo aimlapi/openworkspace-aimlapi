@@ -14,7 +14,6 @@ use gpui::{
 };
 use gpui_component::{
     WindowExt,
-    button::Button,
     input::{Textarea, TextareaState},
     menu::DropdownMenu,
 };
@@ -25,7 +24,7 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Answer, CallError, Calls, Loaded, Named, Paints, Words,
-    parts::{Ask, column, failed, field, menu_item, quiet, side_button, waiting},
+    parts::{Ask, button, column, failed, field, menu_item, quiet, side_button, waiting},
     pick::choice_button,
 };
 
@@ -57,7 +56,7 @@ fn show<V: Sheet>(title: &str, view: Entity<V>, window: &mut Window, cx: &mut Ap
 fn look<V: Render>(title: &str, view: Entity<V>, window: &mut Window, cx: &mut App) {
     let (title, close) = (cx.text(title), cx.text("mail.read.close"));
     window.open_dialog(cx, move |dialog, _, _| {
-        let close = Button::new("close-settings")
+        let close = button("close-settings")
             .label(close.clone())
             .on_click(|_, window, cx| window.close_dialog(cx))
             .named("close-settings");

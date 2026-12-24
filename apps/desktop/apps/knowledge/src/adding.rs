@@ -10,15 +10,15 @@ use gpui::{
     div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    Disableable, WindowExt,
+    button::ButtonVariants,
+    input::{InputEvent, InputState, Textarea, TextareaState},
 };
 use ows_api::{Capability, knowledge::NotebookSourceAdd};
 use ows_ui::{
     Calls, Loaded, Named, Words,
     fields::problem,
-    parts::{column, field, quiet, row, symbol, waiting_rows},
+    parts::{button, column, field, glyph, input, quiet, row, small_button, waiting_rows},
     passage::{Passage, source_line},
 };
 use serde_json::{Value, json};
@@ -160,8 +160,7 @@ impl Adding {
                     .map(|passage| {
                         let (added, chosen) = (self.added.contains(&passage.id), passage.clone());
                         let name: String = one_line(&passage.text).chars().take(40).collect();
-                        let add = Button::new(SharedString::from(format!("add {}", passage.id)))
-                            .small()
+                        let add = small_button(SharedString::from(format!("add {}", passage.id)))
                             .label(cx.text(if added {
                                 "knowledge.added"
                             } else {
@@ -200,13 +199,13 @@ impl Adding {
                         div()
                             .flex_1()
                             .relative()
-                            .child(Input::new(&self.query))
+                            .child(input(&self.query))
                             .named("source-query"),
                     )
                     .child(
-                        Button::new("find-sources")
+                        button("find-sources")
                             .primary()
-                            .icon(symbol("search"))
+                            .icon(glyph("search"))
                             .label(cx.text("knowledge.notebooks.searchAction"))
                             .disabled(empty)
                             .on_click(cx.listener(|this, _, _, cx| this.search(cx)))
@@ -225,7 +224,7 @@ impl Adding {
                 cx.text("knowledge.notebooks.noteTitle"),
                 div()
                     .relative()
-                    .child(Input::new(&self.title))
+                    .child(input(&self.title))
                     .named("note-title"),
                 cx,
             ))
@@ -238,7 +237,7 @@ impl Adding {
             )
             .child(
                 row().justify_end().child(
-                    Button::new("add-note")
+                    button("add-note")
                         .primary()
                         .label(cx.text("knowledge.notebooks.addNote"))
                         .disabled(empty || self.busy)
@@ -254,8 +253,7 @@ impl Render for Adding {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tab = |name: &'static str, text: &str, pastes: bool, cx: &mut Context<Self>| {
             let on = self.pastes == pastes;
-            Button::new(name)
-                .small()
+            small_button(name)
                 .map(|tab| if on { tab.primary() } else { tab })
                 .label(cx.text(text))
                 .on_click(cx.listener(move |this, _, _, cx| {

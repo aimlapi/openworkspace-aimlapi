@@ -6,14 +6,10 @@ use crate::{
     rows::{card, copy, head, line, note, tab},
 };
 use gpui::{Context, Div, SharedString, Stateful, div, prelude::*, px};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-};
+use gpui_component::{button::ButtonVariants, menu::DropdownMenu};
 use ows_ui::{
     Loaded, Named, Paints, When, Words, open_link,
-    parts::{column, menu_item, row, symbol, waiting_rows},
+    parts::{column, icon_button, menu_item, row, waiting_rows},
     people::person,
     route::encode,
 };
@@ -155,13 +151,8 @@ impl Overview {
             .map(|(name, icon, label, to)| (name, icon, cx.text(label), to))
             .collect();
         div().relative().named("new-contact").child(
-            Button::new("new-contact")
-                .ghost()
-                .small()
-                .icon(symbol("add"))
-                .accessibility_label(cx.text("workbench.newContact"))
-                .tooltip(cx.text("workbench.newContact"))
-                .dropdown_menu(move |menu, _, _| {
+            icon_button("new-contact", "add", cx.text("workbench.newContact")).dropdown_menu(
+                move |menu, _, _| {
                     ways.iter().fold(menu, |menu, (name, icon, label, to)| {
                         let to = to.clone();
                         menu.item(
@@ -169,7 +160,8 @@ impl Overview {
                                 .on_click(move |_, window, cx| open_link(&to, window, cx)),
                         )
                     })
-                }),
+                },
+            ),
         )
     }
 }

@@ -16,12 +16,12 @@ use gpui_component::{
     Disableable, WindowExt,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use ows_api::chat;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, Words, open,
-    parts::{Parts, column, failed, icon_button, quiet, row, waiting},
+    parts::{Parts, button, column, failed, icon_button, input, quiet, row, waiting},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -608,7 +608,7 @@ impl Forwarding {
         } else {
             "chat.rules.enable"
         };
-        let enable = Button::new("rule-enable")
+        let enable = button("rule-enable")
             .primary()
             .label(cx.text(label))
             .loading(self.busy)
@@ -634,7 +634,7 @@ impl Forwarding {
         let choose = |id: Option<String>, label: SharedString, cx: &mut Context<Self>| {
             let on = self.example == id;
             let name = SharedString::from(format!("example {label}"));
-            let button = Button::new(name.clone())
+            let button = button(name.clone())
                 .label(label)
                 .map(|button| if on { button.primary() } else { button });
             button
@@ -651,7 +651,7 @@ impl Forwarding {
         for (id, words) in posts.collect::<Vec<_>>() {
             choices.push(choose(Some(id), words.into(), cx));
         }
-        let own = self.example.is_none().then(|| Input::new(&self.words));
+        let own = self.example.is_none().then(|| input(&self.words));
         let shown = self.shown.as_ref().map(|shown| {
             let words = match &shown.refusal {
                 Some(why) => cx.text(&format!("chat.forward.refusal.{why}")),

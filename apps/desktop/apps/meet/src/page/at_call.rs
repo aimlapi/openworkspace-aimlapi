@@ -7,10 +7,10 @@ use crate::{
     home::Home,
 };
 use gpui::{AppContext, Context, Div, Entity, ParentElement, Styled, Window, div, px};
-use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::button::ButtonVariants;
 use ows_ui::{
     CallError, Loaded, Named, Paints, Words,
-    parts::{column, heading, icon_button, main_head, quiet, row, symbol, toast},
+    parts::{button, column, heading, icon_button, main_head, quiet, row, symbol, toast},
 };
 use std::time::SystemTime;
 
@@ -148,7 +148,7 @@ impl Meet {
                 )
                 .child(
                     div().relative().child(
-                        Button::new("show-window")
+                        button("show-window")
                             .label(cx.text("meet.window.show"))
                             .on_click(|_, _, cx| call::open_apart(cx))
                             .named("show-window"),
@@ -156,7 +156,7 @@ impl Meet {
                 )
                 .child(
                     div().relative().child(
-                        Button::new("bring-back")
+                        button("bring-back")
                             .primary()
                             .label(cx.text("meet.window.back"))
                             .on_click(|_, _, cx| call::bring_back(cx))

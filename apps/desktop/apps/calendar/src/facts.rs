@@ -20,7 +20,10 @@ use jiff::Timestamp;
 use ows_api::calendar::event_get::Event;
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
-    parts::{column, failed, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{
+        column, failed, icon_button, quiet, row, small_button, symbol, tiny_icon_button,
+        waiting_rows,
+    },
 };
 
 /// Who changed an event and when, the last change first.
@@ -221,8 +224,7 @@ impl Details {
                     .gap(px(8.))
                     .child(div().flex_1().min_w_0().child(text))
                     .child(
-                        Button::new(name)
-                            .small()
+                        small_button(name)
                             .label(cx.text(id))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 let keep = if name == "keep-ours" { "ows" } else { "google" };
@@ -279,21 +281,19 @@ impl Details {
             Some(Ok(code)) => row()
                 .gap(px(10.))
                 .child(
-                    Button::new("join")
+                    small_button("join")
                         .primary()
-                        .small()
                         .label(cx.text("calendar.openMeeting"))
                         .on_click(cx.listener(|this, _, window, cx| this.join(window, cx)))
                         .named("join"),
                 )
                 .child(quiet(code.clone(), cx))
                 .child(
-                    icon_button(
+                    tiny_icon_button(
                         "copy-meeting",
                         "content_copy",
                         cx.text("calendar.schedule.copy"),
                     )
-                    .xsmall()
                     .on_click(cx.listener(|this, _, window, cx| this.copy_link(window, cx)))
                     .named("copy-meeting"),
                 ),
@@ -345,8 +345,7 @@ impl Details {
                 .named("prepared")
         } else {
             row().child(
-                Button::new("prepare")
-                    .small()
+                small_button("prepare")
                     .label(cx.text("calendar.prep.enable"))
                     .on_click(cx.listener(|this, _, window, cx| this.prepare(window, cx)))
                     .named("prepare"),
@@ -382,8 +381,7 @@ impl Details {
             line("mail", body, cx)
         });
         let conference = it.conference_url.clone().map(|address| {
-            let link = Button::new("conference")
-                .small()
+            let link = small_button("conference")
                 .label(cx.text("calendar.coex.joinGoogle"))
                 .on_click(move |_, window, cx| open_link(&address, window, cx))
                 .named("conference");

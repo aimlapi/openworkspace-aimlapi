@@ -3,6 +3,7 @@
 
 use crate::{common::*, intelligence::feature_name};
 use ows_api::models::feature_list::Feature;
+use ows_ui::parts::button;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Area {
@@ -215,7 +216,7 @@ pub fn draw_scope<S: Ruled>(scope: &Scope, cx: &Context<Board<S>>) -> AnyElement
         _ => cx.text("admin.copilot.adminControls.scope.organization"),
     };
     let label = cx.text("admin.copilot.adminControls.scope");
-    Button::new("scope")
+    button("scope")
         .label(format!("{label}: {name}"))
         .on_click(cx.listener(|board, _, window, cx| ask_scope(board, window, cx)))
         .named("scope")

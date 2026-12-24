@@ -13,13 +13,13 @@ use gpui_component::{
     Sizable, WindowExt,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
-    input::{Input, InputState, Textarea, TextareaState},
+    input::{InputState, Textarea, TextareaState},
     radio::Radio,
 };
 use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{Ask, chip, column, field, icon_button, quiet, row},
+    parts::{Ask, chip, column, field, icon_button, input, quiet, row, small_button},
     pick::choice_button,
 };
 use std::collections::BTreeMap;
@@ -156,7 +156,6 @@ impl Draft {
         let remove = (self.questions.len() > 1).then(|| {
             let label = cx.text_with("chat.survey.removeQuestion", &[("number", number.into())]);
             icon_button(SharedString::from(format!("remove {at}")), "close", label)
-                .small()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.questions.remove(at);
                     cx.notify();
@@ -175,7 +174,6 @@ impl Draft {
                         "close",
                         label,
                     )
-                    .small()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.questions[at].options.remove(place);
                         cx.notify();
@@ -184,7 +182,7 @@ impl Draft {
                 row()
                     .relative()
                     .gap(px(4.))
-                    .child(Input::new(option))
+                    .child(input(option))
                     .children(remove)
                     .named(format!("answer {number} {}", place + 1))
             });
@@ -235,7 +233,7 @@ impl Draft {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&question.prompt))
+                    .child(input(&question.prompt))
                     .named(format!("prompt {number}")),
             )
             .children(options)
@@ -275,11 +273,11 @@ impl Render for Draft {
         });
         let title = div()
             .relative()
-            .child(Input::new(&self.title))
+            .child(input(&self.title))
             .named("survey-title");
         let about = div()
             .relative()
-            .child(Input::new(&self.about))
+            .child(input(&self.about))
             .named("survey-about");
         column()
             .gap(px(12.))
@@ -523,9 +521,8 @@ impl Timeline {
                 .into_any_element();
             }
             let survey = survey.clone();
-            Button::new(SharedString::from(format!("answer {}", survey.id)))
+            small_button(SharedString::from(format!("answer {}", survey.id)))
                 .primary()
-                .small()
                 .label(cx.text("chat.survey.answerPrivately"))
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.answer_survey(&survey, window, cx)),

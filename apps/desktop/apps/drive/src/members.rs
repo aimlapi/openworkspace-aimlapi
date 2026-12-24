@@ -11,10 +11,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, IntoElement, Render, SharedString, Window,
     div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants};
 use ows_api::{
     drive::{
         DriveGet, DriveGetInput, DriveMemberAdd, DriveMemberAddInput, DriveMemberRemove,
@@ -31,7 +28,7 @@ use ows_client::CallError;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words, Workspace,
     fields::{Offer, hint, panel, problem, select, tick},
-    parts::{chip, column, quiet, row, symbol, waiting},
+    parts::{button, chip, column, quiet, row, small_button, symbol, waiting},
     people::person,
     when,
 };
@@ -420,9 +417,8 @@ impl Managing {
                 ))
                 .child(div().flex_1())
                 .child(
-                    Button::new("add-member")
+                    small_button("add-member")
                         .primary()
-                        .small()
                         .label(cx.text("drive.teamDrives.addMember"))
                         .disabled(self.busy || self.who.is_empty())
                         .on_click(cx.listener(|this, _, _, cx| this.add(cx)))
@@ -520,8 +516,7 @@ impl Managing {
             Part::Members => ("members", "drive.teamDrives.members"),
             Part::Settings => ("drive-settings", "drive.teamDrives.driveSettings"),
         };
-        Button::new(name)
-            .small()
+        small_button(name)
             .map(|button| {
                 if self.part == part {
                     button.primary()
@@ -567,8 +562,7 @@ impl Render for Managing {
                     .when(changed, |part| {
                         part.child(
                             row().child(
-                                Button::new("reload")
-                                    .small()
+                                small_button("reload")
                                     .label(cx.text("drive.teamDrives.reload"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.problem = None;
@@ -582,7 +576,7 @@ impl Render for Managing {
             .child(body)
             .child(
                 row().justify_end().pt(px(8.)).child(
-                    Button::new("done")
+                    button("done")
                         .primary()
                         .label(cx.text("drive.teamDrives.done"))
                         .on_click(|_, window, cx| window.close_dialog(cx))

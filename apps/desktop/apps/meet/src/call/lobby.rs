@@ -15,18 +15,14 @@ use gpui::{
     App, AppContext, Context, Div, Entity, FontWeight, Render, SharedString, Task, Window, div,
     prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-};
+use gpui_component::{Disableable, button::ButtonVariants, menu::DropdownMenu};
 use ows_calls::{
     engine::{Camera, DeviceKind, Failure, Microphone, Track, Watch},
     local::{Choice, Control},
 };
 use ows_ui::{
     Loaded, Named, Paints, Words, Workspace,
-    parts::{avatar, column, failed, row, symbol, toast, waiting},
+    parts::{avatar, button, column, failed, glyph, row, toast, waiting},
     people::{agent, person},
 };
 use std::{sync::Arc, time::Duration};
@@ -383,10 +379,10 @@ impl Lobby {
         div()
             .relative()
             .child(
-                Button::new(id)
+                button(id)
                     .ghost()
                     .rounded_full()
-                    .icon(symbol(icon).size(px(18.)))
+                    .icon(glyph(icon).size(px(18.)))
                     .label(name)
                     .dropdown_caret(true)
                     .max_w(px(220.))
@@ -456,7 +452,7 @@ impl Lobby {
         let title = room.title(cx);
         let button =
             |id: &'static str, text: &str, way: Way, first: bool, cx: &mut Context<Self>| {
-                let button = Button::new(id)
+                let button = button(id)
                     .label(cx.text(text))
                     .w(px(246.))
                     .h(px(56.))
@@ -599,7 +595,7 @@ impl Render for Lobby {
                     .child(self.device("cameras", "videocam", DeviceKind::Camera, cx))
                     .child(
                         div().relative().child(
-                            Button::new("chime")
+                            button("chime")
                                 .ghost()
                                 .rounded_full()
                                 .label(cx.text(if self.chimes {

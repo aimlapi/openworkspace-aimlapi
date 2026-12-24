@@ -7,7 +7,6 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::Button,
     input::{Textarea, TextareaState},
 };
 use ows_api::meet::{
@@ -16,7 +15,7 @@ use ows_api::meet::{
 };
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{chip, column, field, quiet, row, toast_problem},
+    parts::{button, chip, column, field, quiet, row, toast_problem},
 };
 
 /// The longest update an agent reads out for its person.
@@ -148,7 +147,7 @@ impl Agents {
                 }
             };
             let stops = (waits && mine).then(|| {
-                Button::new("stop-agent")
+                button("stop-agent")
                     .label(cx.text("meet.hosting.cancel"))
                     .on_click(cx.listener(|this, _, window, cx| this.stop(window, cx)))
                     .named("stop-agent")
@@ -190,7 +189,7 @@ impl Agents {
                 .child(quiet(refused.clone().unwrap_or(lead), cx))
                 .child(
                     div().flex().child(
-                        Button::new("appoint")
+                        button("appoint")
                             .label(cx.text("meet.hosting.lobbyAppoint"))
                             .loading(self.busy)
                             .disabled(refused.is_some())
@@ -236,7 +235,7 @@ impl Agents {
             "meet.attend.send"
         };
         let cancels = goes.then(|| {
-            Button::new("cancel-agent")
+            button("cancel-agent")
                 .label(cx.text("meet.attend.cancel"))
                 .on_click(cx.listener(|this, _, window, cx| this.attend(false, window, cx)))
                 .named("cancel-agent")
@@ -259,7 +258,7 @@ impl Agents {
                     row()
                         .gap(px(8.))
                         .child(
-                            Button::new("send-agent")
+                            button("send-agent")
                                 .label(cx.text(label))
                                 .loading(self.busy)
                                 .disabled(long)

@@ -7,13 +7,10 @@ use crate::{
     outline::{condition_words, target_words},
 };
 use gpui::{Context, Div, FontWeight, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, Selectable, Sizable, button::ButtonVariants};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{chip, column, field, icon_button, quiet, row, symbol},
+    parts::{button, chip, column, field, glyph, icon_button, quiet, row, small_button, symbol},
 };
 use serde_json::json;
 
@@ -64,7 +61,6 @@ impl Designer {
                 icon,
                 cx.text(word),
             )
-            .small()
             .disabled(to.is_none())
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(to) = to {
@@ -92,7 +88,6 @@ impl Designer {
             "content_copy",
             cx.text("approvals.author.copy"),
         )
-        .small()
         .on_click(cx.listener(move |this, _, _, cx| {
             let mut twin = twin.clone();
             renew(&mut twin);
@@ -105,7 +100,6 @@ impl Designer {
             "delete",
             cx.text("approvals.action.remove"),
         )
-        .small()
         .on_click(cx.listener(move |this, _, _, cx| {
             this.change(cx, |design| drop(edit::list_mut(design, &from).remove(at)))
         }))
@@ -117,7 +111,6 @@ impl Designer {
                 "edit",
                 cx.text("approvals.action.edit"),
             )
-            .small()
             .selected(open)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.open = if this.open.as_ref() == Some(&id) {
@@ -161,12 +154,12 @@ impl Designer {
             } else {
                 ("keyboard_arrow_down", "approvals.author.collapse")
             };
-            let button = Button::new(SharedString::from(format!("fold {id}")));
+            let button = button(SharedString::from(format!("fold {id}")));
             row().child(
                 button
                     .ghost()
                     .small()
-                    .icon(symbol(icon).size(px(16.)))
+                    .icon(glyph(icon).size(px(16.)))
                     .label(cx.text(word))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.folded.remove(&id) {
@@ -225,7 +218,6 @@ impl Designer {
                             icon,
                             cx.text(word),
                         )
-                        .small()
                         .disabled(to.is_none())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(to) = to {
@@ -254,7 +246,6 @@ impl Designer {
                             "delete",
                             cx.text("approvals.action.remove"),
                         )
-                        .small()
                         .disabled(count < 2)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.change(cx, |design| {
@@ -289,10 +280,9 @@ impl Designer {
         let more = open.then(|| {
             let all = format!("{place}/branches");
             row().child(
-                Button::new(SharedString::from(format!("another {place}")))
+                small_button(SharedString::from(format!("another {place}")))
                     .ghost()
-                    .small()
-                    .icon(symbol("add"))
+                    .icon(glyph("add"))
                     .label(cx.text("approvals.routing.another"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let field = this.fields().first().map(|field| text(field, "/id").to_owned()).unwrap_or_default();

@@ -5,16 +5,13 @@ use gpui::{
     AnyElement, App, Context, Div, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
     Role, SharedString, StatefulInteractiveElement, Styled, Window, div, px, uniform_list,
 };
-use gpui_component::{
-    input::Input,
-    menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
-};
+use gpui_component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
 use ows_api::forms::form_list::Form;
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words,
     parts::{
-        chip, column, count, empty, failed, heading, icon_button, main_head, menu_item, quiet, row,
-        side, side_head, side_row, side_section, symbol, waiting_rows,
+        chip, column, count, empty, failed, heading, icon_button, input, main_head, menu_item,
+        quiet, row, side, side_head, side_row, side_section, symbol, waiting_rows,
     },
     workspace::open_in_browser,
 };
@@ -63,7 +60,7 @@ impl Forms {
             .child(
                 place(
                     "search",
-                    Input::new(&self.search)
+                    input(&self.search)
                         .cleanable(true)
                         .prefix(symbol("search").size(px(18.))),
                 )

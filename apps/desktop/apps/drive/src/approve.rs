@@ -15,9 +15,9 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     date_picker::{DatePicker, DatePickerState},
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, Textarea, TextareaState},
 };
 use jiff::ToSpan;
 use ows_api::{
@@ -36,7 +36,7 @@ use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace,
     fields::{Offer, hint, panel, problem, select, tick},
-    parts::{column, confirm, field, icon_button, quiet, row, symbol, toast},
+    parts::{button, column, confirm, field, icon_button, quiet, row, symbol, toast},
     people::person,
     pick::{Chosen, People},
 };
@@ -467,7 +467,7 @@ impl Render for Approving {
         };
         let view = cx.entity();
         if let Some(lacking) = &self.lacking {
-            let back = Button::new("cancel")
+            let back = button("cancel")
                 .label(cx.text("drive.approvals.cancel"))
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -475,7 +475,7 @@ impl Render for Approving {
                     cx.notify();
                 }))
                 .named("cancel");
-            let on = Button::new("send")
+            let on = button("send")
                 .primary()
                 .label(lacking.action(cx))
                 .disabled(self.busy)
@@ -545,12 +545,12 @@ impl Render for Approving {
             )
         });
         let locked = view;
-        let back = Button::new("cancel")
+        let back = button("cancel")
             .label(cx.text("drive.approvals.cancel"))
             .disabled(self.busy)
             .on_click(cx.listener(|this, _, window, cx| this.leave(window, cx)))
             .named("cancel");
-        let on = Button::new("send")
+        let on = button("send")
             .primary()
             .label(cx.text("drive.approvals.sendRequest"))
             .disabled(self.busy || self.approvers.is_empty())

@@ -17,17 +17,15 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::Button,
-    input::{Input, InputState},
-    menu::DropdownMenu,
-};
+use gpui_component::{input::InputState, menu::DropdownMenu};
 use ows_api::admin::{SettingList, SettingListInput, setting_list::Setting};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
     cards::lines,
-    parts::{Parts, column, failed, icon_button, menu_item, quiet, row, symbol, waiting_rows},
+    parts::{
+        Parts, column, failed, icon_button, input, menu_item, quiet, row, small_button, symbol,
+        waiting_rows,
+    },
     pick::choice_button,
 };
 use std::rc::Rc;
@@ -248,8 +246,7 @@ impl Settings {
         if editable {
             let (scope, shared, then) = (scope.clone(), shared.clone(), then.clone());
             back.push(
-                Button::new(SharedString::from(format!("change {}", setting.key)))
-                    .small()
+                small_button(SharedString::from(format!("change {}", setting.key)))
                     .label(cx.text("admin.change"))
                     .on_click(move |_, window, cx| {
                         edit::change(&shared, &scope, then.clone(), window, cx);
@@ -272,7 +269,6 @@ impl Settings {
                         "more_vert",
                         cx.text("ui.more"),
                     )
-                    .small()
                     .dropdown_menu(move |menu, _, cx| {
                         let act = |name: &'static str,
                                    icon: &'static str,
@@ -618,7 +614,7 @@ impl Render for Settings {
                     .relative()
                     .w(px(280.))
                     .child(
-                        Input::new(&self.filter)
+                        input(&self.filter)
                             .cleanable(true)
                             .prefix(symbol("search").size(px(16.))),
                     )

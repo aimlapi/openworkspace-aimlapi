@@ -6,7 +6,7 @@ use gpui::{
     Size, Window, canvas, div, img, prelude::*, px, size,
 };
 use gpui_component::{
-    Disableable, Sizable, VirtualListScrollHandle, scroll::ScrollableElement, v_virtual_list,
+    Disableable, VirtualListScrollHandle, scroll::ScrollableElement, v_virtual_list,
 };
 use hayro::{
     PixmapSettings, RenderCache, RenderSettings, hayro_interpret::InterpreterSettings,
@@ -252,7 +252,7 @@ impl Render for Pages {
         let (page, count) = (self.page() + 1, self.sizes.len());
         let percent = SharedString::from(format!("{:.0}%", self.zoom() * 100.));
         let button = |id: &'static str, icon: &str, text: &str, cx: &gpui::App| {
-            icon_button(id, icon, cx.text(text)).small()
+            icon_button(id, icon, cx.text(text))
         };
         let bar = row()
             .absolute()

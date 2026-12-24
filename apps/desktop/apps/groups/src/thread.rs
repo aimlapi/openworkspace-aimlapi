@@ -16,6 +16,7 @@ use ows_api::organization::{
     GroupTopicManageInput,
 };
 use ows_ui::parts::menu_item;
+use ows_ui::parts::{glyph, small_button};
 
 pub struct Thread {
     group: String,
@@ -187,11 +188,12 @@ impl Thread {
             .gap(px(6.))
             .child(symbol(status_icon(&topic.status)).size(px(16.)))
             .child(status_text(&topic.status, cx));
-        let state =
-            if editable {
-                let (view, now) = (cx.weak_entity(), topic.status.clone());
-                let button = Button::new("status").small().child(state).dropdown_menu(
-                    move |mut menu, _, cx| {
+        let state = if editable {
+            let (view, now) = (cx.weak_entity(), topic.status.clone());
+            let button =
+                small_button("status")
+                    .child(state)
+                    .dropdown_menu(move |mut menu, _, cx| {
                         for status in STATUSES.into_iter().filter(|status| *status != now) {
                             let view = view.clone();
                             let words = status_text(status, cx);
@@ -210,23 +212,21 @@ impl Thread {
                                 .item(menu_item(name, status_icon(status), words).on_click(choose));
                         }
                         menu
-                    },
-                );
-                div()
-                    .relative()
-                    .child(button)
-                    .named("status")
-                    .into_any_element()
-            } else {
-                state.into_any_element()
-            };
+                    });
+            div()
+                .relative()
+                .child(button)
+                .named("status")
+                .into_any_element()
+        } else {
+            state.into_any_element()
+        };
         let name = topic.assignee_name.clone().map(SharedString::from);
         let name = name.unwrap_or_else(|| cx.text("groups.app.unassigned"));
         let assignee = if rights.manages {
             let now = topic.assignee_id.clone();
-            Button::new("assignee")
-                .small()
-                .icon(symbol("person"))
+            small_button("assignee")
+                .icon(glyph("person"))
                 .label(name)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.ask_assignee(now.clone(), window, cx);
@@ -244,9 +244,8 @@ impl Thread {
                 "groups.editNote"
             };
             let now = note.clone();
-            Button::new("note")
+            small_button("note")
                 .ghost()
-                .small()
                 .label(cx.text(label))
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.ask_note(now.clone(), window, cx)),

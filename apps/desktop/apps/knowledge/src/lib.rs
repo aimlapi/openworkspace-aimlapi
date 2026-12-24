@@ -16,10 +16,7 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    WindowExt,
-    input::{Input, InputState},
-    menu::ContextMenuExt,
-    scroll::ScrollableElement,
+    WindowExt, input::InputState, menu::ContextMenuExt, scroll::ScrollableElement,
 };
 use model::{Notebook as Summary, contributions, notebooks};
 use notebook::Notebook;
@@ -149,7 +146,12 @@ impl Knowledge {
         let (view, drawn, said) = (cx.entity(), name.clone(), about.clone());
         Ask::new(cx.text(title), cx.text(action)).open(
             move |_, cx| {
-                let line = |state, name| div().relative().child(Input::new(state)).named(name);
+                let line = |state, name| {
+                    div()
+                        .relative()
+                        .child(ows_ui::parts::input(state))
+                        .named(name)
+                };
                 column()
                     .gap(px(14.))
                     .child(field(

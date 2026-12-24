@@ -23,7 +23,7 @@ use gpui::{
     AnyElement, AppContext, Context, Div, Entity, IntoElement, Render, ScrollHandle, SharedString,
     Subscription, WeakEntity, Window, div, prelude::*, px,
 };
-use gpui_component::{button::Button, menu::DropdownMenu, scroll::ScrollableElement};
+use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
 use letter::{Letter, Over};
 use ows_api::mail::{
     DeliveryGet, DeliveryGetInput, DeliveryGetOutput, MessageMark, MessageMarkInput,
@@ -31,7 +31,7 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
-    parts::{chip, column, failed, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{button, chip, column, failed, glyph, icon_button, quiet, row, waiting_rows},
 };
 use std::collections::{HashMap, HashSet};
 
@@ -497,8 +497,8 @@ impl Reading {
             forward,
         ));
         let buttons = answers.into_iter().map(|(name, icon, text, start)| {
-            Button::new(SharedString::from(name.clone()))
-                .icon(symbol(icon).size(px(18.)))
+            button(SharedString::from(name.clone()))
+                .icon(glyph(icon).size(px(18.)))
                 .label(text)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.answer(start.clone(), window, cx);

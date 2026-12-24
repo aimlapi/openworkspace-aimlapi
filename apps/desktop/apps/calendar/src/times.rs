@@ -15,7 +15,7 @@ use gpui_component::{
     calendar::Date as Picked,
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     select::{SearchableVec, Select, SelectEvent, SelectState},
 };
 use jiff::{
@@ -24,7 +24,7 @@ use jiff::{
 };
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{column, quiet, row, symbol},
+    parts::{column, quiet, row, small_input, symbol},
     pick::date_field,
 };
 
@@ -394,7 +394,7 @@ impl Times {
                 div()
                     .relative()
                     .w(px(56.))
-                    .child(Input::new(&self.interval).small())
+                    .child(small_input(&self.interval))
                     .named("interval"),
             )
             .child(choice(
@@ -450,7 +450,7 @@ impl Times {
                 div()
                     .relative()
                     .w(px(64.))
-                    .child(Input::new(&self.count).small())
+                    .child(small_input(&self.count))
                     .named("count")
             }));
         column()

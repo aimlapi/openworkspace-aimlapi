@@ -13,15 +13,12 @@ use gpui::{
     AnyElement, App, Context, Entity, Hsla, IntoElement, MouseButton, PathBuilder, SharedString,
     Window, canvas, div, point, prelude::*, px,
 };
-use gpui_component::{
-    Selectable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Selectable, WindowExt, button::ButtonVariants};
 use jiff::civil::Date;
 use ows_api::projects::project_get::{Milestone, Project};
 use ows_ui::{
     Named, Paints, Route, When, Words, open,
-    parts::{Ask, column, icon_button, quiet, row, symbol},
+    parts::{Ask, column, glyph, icon_button, quiet, row, small_button, symbol},
 };
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -230,9 +227,8 @@ impl Gantt {
             .filter(|task| task.start.is_none())
             .count();
         let undated = (undated > 0).then(|| {
-            Button::new("unscheduled")
+            small_button("unscheduled")
                 .ghost()
-                .small()
                 .label(format!(
                     "{} \u{b7} {undated}",
                     cx.text("projects.plan.unscheduled")
@@ -242,11 +238,10 @@ impl Gantt {
         });
         let planned = goal.plan().baselines.is_some_and(|all| !all.is_empty());
         let toggle = |id: &'static str, icon: &str, label: &str, on: bool, cx: &App| {
-            Button::new(id)
+            small_button(id)
                 .ghost()
-                .small()
                 .selected(on)
-                .icon(symbol(if on { "check" } else { icon }).size(px(16.)))
+                .icon(glyph(if on { "check" } else { icon }).size(px(16.)))
                 .label(cx.text(label))
         };
         let compare = planned.then(|| {
@@ -280,8 +275,7 @@ impl Gantt {
         row()
             .gap(px(6.))
             .child(
-                Button::new("timeline-today")
-                    .small()
+                small_button("timeline-today")
                     .label(cx.text("projects.month.today"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         let today = this.axis.as_ref().map_or(0, |axis| axis.today);

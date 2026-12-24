@@ -7,11 +7,7 @@ use crate::{
     known::Known,
 };
 use gpui::{AnyElement, App, Context, IntoElement, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    switch::Switch,
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::{
     admin::{
         IncidentList, IncidentListInput, SetupGet, SetupGetInput, SetupGetOutput, SetupStepDismiss,
@@ -24,7 +20,7 @@ use ows_ui::{
     board::{Board, Body, Reading, Sheet, reading},
     cards::{Tone, block, figure, figures, front, line, lines, state},
     open,
-    parts::{Parts, column, heading, quiet, row, symbol},
+    parts::{Parts, column, glyph, heading, quiet, row, small_button, switch, symbol},
     workspace::open_in_browser,
 };
 
@@ -133,9 +129,8 @@ impl Sheet for Home {
                         let id = SharedString::from(format!("all {}", section.id()));
                         card.child(
                             row().child(
-                                Button::new(id.clone())
+                                small_button(id.clone())
                                     .ghost()
-                                    .small()
                                     .label(label)
                                     .on_click(cx.listener(move |board, _, _, cx| {
                                         let all = &mut board.sheet.all;
@@ -211,9 +206,8 @@ fn draw_setup(setup: &SetupGetOutput, cx: &mut Context<Board<Home>>) -> Option<A
             if step.required != Some(true) {
                 let id = step.id.clone();
                 back.push(
-                    Button::new(SharedString::from(format!("dismiss {id}")))
+                    small_button(SharedString::from(format!("dismiss {id}")))
                         .ghost()
-                        .small()
                         .label(cx.text("admin.setup.dismiss"))
                         .on_click(cx.listener(move |board, _, window, cx| {
                             let step = id.clone();
@@ -228,9 +222,8 @@ fn draw_setup(setup: &SetupGetOutput, cx: &mut Context<Board<Home>>) -> Option<A
             // The set-up is a walk through pages the browser has; the console leads into it.
             let route = Route::of(["setup"]).with("step", &step.id);
             back.push(
-                Button::new(SharedString::from(format!("continue {}", step.id)))
-                    .small()
-                    .icon(symbol("open_in_new"))
+                small_button(SharedString::from(format!("continue {}", step.id)))
+                    .icon(glyph("open_in_new"))
                     .label(cx.text("admin.setup.continue"))
                     .tooltip(cx.text("admin.opensInBrowser"))
                     .on_click(move |_, _, cx| open_in_browser(&route, cx))
@@ -380,7 +373,7 @@ impl Sheet for Services {
                         div()
                             .relative()
                             .child(
-                                Switch::new(SharedString::from(format!("turn {}", service.id)))
+                                switch(SharedString::from(format!("turn {}", service.id)), cx)
                                     .checked(on)
                                     .disabled(essential || board.busy)
                                     .accessibility_label(cx.text_with(

@@ -13,17 +13,14 @@ use gpui::{
     App, AppContext, ClipboardItem, Context, Div, Entity, FontWeight, Render, SharedString,
     Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants};
 use ows_api::automation::{
     FlowExport, FlowExportInput, FlowRevisionList, FlowRevisionListInput, JudgmentList,
     flow_export::Flow as Document, flow_revision_list::Revision,
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, files,
-    parts::{chip, column, failed, quiet, row, symbol, toast, waiting_rows},
+    parts::{button, chip, column, failed, glyph, quiet, row, toast, waiting_rows},
 };
 use serde_json::{Value, json};
 
@@ -260,8 +257,8 @@ impl Render for Export {
                 .into_any_element(),
         };
         let ready = content.is_some();
-        let copy = Button::new("copy-document")
-            .icon(symbol("content_copy"))
+        let copy = button("copy-document")
+            .icon(glyph("content_copy"))
             .disabled(!ready)
             .label(cx.text("flows.export.copy"))
             .on_click(move |_, window, cx| {
@@ -269,9 +266,9 @@ impl Render for Export {
                 cx.write_to_clipboard(ClipboardItem::new_string(content));
                 toast(cx.text("flows.export.copied"), window, cx);
             });
-        let save = Button::new("save-document")
+        let save = button("save-document")
             .primary()
-            .icon(symbol("download"))
+            .icon(glyph("download"))
             .disabled(!ready)
             .label(cx.text("flows.export.download"))
             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)));

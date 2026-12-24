@@ -2,14 +2,11 @@
 
 use crate::timeline::Timeline;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, px};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::ButtonVariants;
 use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{chip, row, symbol},
+    parts::{chip, glyph, row, small_button},
 };
 
 impl Timeline {
@@ -34,9 +31,8 @@ impl Timeline {
                 Some(done.into_any_element())
             }
             None => may.then(|| {
-                Button::new("resolve-thread")
+                small_button("resolve-thread")
                     .ghost()
-                    .small()
                     .label(cx.text("chat.thread.resolve"))
                     .on_click(cx.listener(move |_, _, window, cx| {
                         let (input, id) = (input.clone(), input.thread.clone());
@@ -58,10 +54,9 @@ impl Timeline {
         } else {
             "chat.follow"
         };
-        let follow = Button::new("follow-thread")
+        let follow = small_button("follow-thread")
             .ghost()
-            .small()
-            .icon(symbol(if follows { "star-fill" } else { "star" }))
+            .icon(glyph(if follows { "star-fill" } else { "star" }))
             .label(cx.text(words))
             .on_click(cx.listener(move |this, _, window, cx| {
                 let input = chat::ThreadFollowInput {

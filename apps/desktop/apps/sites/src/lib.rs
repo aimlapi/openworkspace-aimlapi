@@ -16,7 +16,7 @@ use gpui::{
     AnyElement, App, AppContext, ClipboardItem, Context, Div, Entity, IntoElement, ParentElement,
     Render, SharedString, Styled, Subscription, Window, div,
 };
-use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::input::{InputEvent, InputState};
 use ows_api::{
     drive::{FileTrash, FileTrashInput, FileUpdate, FileUpdateInput},
     sites::{ProjectList, ProjectListInput, project_list::Project as Site},
@@ -171,7 +171,7 @@ impl Sites {
         Ask::new(cx.text("sites.rename"), cx.text("sites.save"))
             .width(420.)
             .open(
-                move |_, _| Input::new(&shown).into_any_element(),
+                move |_, _| ows_ui::parts::input(&shown).into_any_element(),
                 move |window, cx| {
                     let name = input.read(cx).value().trim().to_owned();
                     if name.is_empty() {

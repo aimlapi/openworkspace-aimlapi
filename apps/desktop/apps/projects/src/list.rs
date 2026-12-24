@@ -6,14 +6,16 @@ use gpui::{
     uniform_list,
 };
 use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_api::projects::{self as api, project_list::Card};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace, open,
-    parts::{Pressed, column, empty, failed, heading, main_head, quiet, row, symbol, waiting_rows},
+    parts::{
+        Pressed, column, empty, failed, glyph, heading, main_head, quiet, row, small_button,
+        small_input, symbol, waiting_rows,
+    },
 };
 
 use crate::{bits::assistant, sources::ms};
@@ -220,19 +222,17 @@ impl Render for List {
             format!("projects.filter.{}", self.scope)
         };
         let begin = (self.begins && !archived).then(|| {
-            Button::new("new-project")
+            small_button("new-project")
                 .primary()
-                .small()
-                .icon(symbol("add").size(px(18.)))
+                .icon(glyph("add").size(px(18.)))
                 .label(cx.text("projects.create"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::New)))
                 .named("begin-project")
         });
         let helped = begin.is_some() && Workspace::of(cx).has("copilot");
         let helped = helped.then(|| {
-            Button::new("secretary")
-                .small()
-                .icon(symbol("wand_stars").size(px(16.)))
+            small_button("secretary")
+                .icon(glyph("wand_stars").size(px(16.)))
                 .label(cx.text("projects.secretary.start"))
                 .on_click(|_, window, cx| {
                     let words = cx.text("projects.secretary.prompt");
@@ -282,7 +282,7 @@ impl Render for List {
                         div()
                             .relative()
                             .w(px(260.))
-                            .child(Input::new(&self.find).small().cleanable(true))
+                            .child(small_input(&self.find).cleanable(true))
                             .named("find-project"),
                     )
                     .children(helped)

@@ -7,11 +7,9 @@ use gpui::{
     Render, Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable,
-    button::Button,
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use jiff::civil::Date;
 use ows_api::meet::{
@@ -20,7 +18,7 @@ use ows_api::meet::{
 };
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{card, chip, column, field, quiet, row, symbol},
+    parts::{card, chip, column, field, input, quiet, row, small_button, symbol},
     pick::{People, Someone, choice_button},
 };
 
@@ -63,8 +61,7 @@ impl AgendaPane {
         let known = item.clone();
         let records = self.host.then(|| {
             div().flex().child(
-                Button::new("record")
-                    .small()
+                small_button("record")
                     .label(cx.text("meet.agenda.outcomePlaceholder"))
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.record(&known, window, cx)),
@@ -293,7 +290,7 @@ impl Render for Outcome {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.text))
+                    .child(input(&self.text))
                     .named("outcome-text"),
             )
             .children(unsaid)

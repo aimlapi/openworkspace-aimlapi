@@ -15,11 +15,13 @@ use gpui::{
     AnyElement, ClickEvent, Context, IntoElement, ParentElement, Pixels, Point, Styled, Window,
     prelude::*, px,
 };
-use gpui_component::{Selectable, Sizable, button::Button};
+use gpui_component::Selectable;
 use ows_api::chat;
 use ows_ui::{
     Named, Paints, Words, Workspace, open,
-    parts::{chip, column, heading, icon_button, main_head, quiet, row, symbol, toast},
+    parts::{
+        chip, column, heading, icon_button, main_head, quiet, row, small_button, symbol, toast,
+    },
 };
 
 impl Chat {
@@ -133,8 +135,7 @@ impl Chat {
         };
         let mine = ends.initiator == Workspace::of(cx).me.user.id;
         let (timed, ended) = (room.clone(), room.clone());
-        let button =
-            |name: &'static str, label: &str| Button::new(name).small().label(cx.text(label));
+        let button = |name: &'static str, label: &str| small_button(name).label(cx.text(label));
         let timers = mine.then(|| {
             button("timers", "chat.ephemeral.timersAction")
                 .on_click(

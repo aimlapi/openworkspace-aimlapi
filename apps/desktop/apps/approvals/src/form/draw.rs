@@ -4,14 +4,17 @@ use super::{Control, Form, files_of};
 use crate::{lines::draw_grid, model::Field, starters};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px};
 use gpui_component::{
-    Disableable, Selectable, Sizable, button::Button, checkbox::Checkbox, date_picker::DatePicker,
-    input::Input, radio::Radio, rating::Rating,
+    Disableable, Selectable, checkbox::Checkbox, date_picker::DatePicker, radio::Radio,
+    rating::Rating,
 };
 use ows_api::Value;
 use ows_ui::{
     Named, Off, Paints, Words,
     money::number,
-    parts::{column, icon_button, pointed, quiet, row, symbol},
+    parts::{
+        column, glyph, input, pointed, quiet, row, small_button, small_input, symbol,
+        tiny_icon_button,
+    },
     pick::choice_button,
 };
 
@@ -78,7 +81,7 @@ impl Form {
                         .child(text)
                         .into_any_element();
                 }
-                let input = Input::new(state).off(off, cx);
+                let input = input(state).off(off, cx);
                 let short = matches!(
                     field.r#type.as_str(),
                     "number" | "currency" | "time" | "phone"
@@ -127,7 +130,7 @@ impl Form {
             div()
                 .relative()
                 .w(px(260.))
-                .child(Input::new(state).small().off(off, cx))
+                .child(small_input(state).off(off, cx))
                 .named(format!("other {}", field.label)),
         )
     }
@@ -328,8 +331,7 @@ impl Form {
         let said = value.as_f64();
         let steps = (least..=most.max(least)).map(|step| {
             let id = field.id.clone();
-            Button::new(("scale", (step - least) as usize))
-                .small()
+            small_button(("scale", (step - least) as usize))
                 .w(px(34.))
                 .label(step.to_string())
                 .selected(said == Some(step as f64))
@@ -367,8 +369,7 @@ impl Form {
                 .child(symbol("draft").size(px(16.)))
                 .child(div().flex_1().min_w_0().truncate().child(name))
                 .child(
-                    icon_button(("take-file", at), "close", label)
-                        .xsmall()
+                    tiny_icon_button(("take-file", at), "close", label)
                         .disabled(off)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             let mut files = files.clone();
@@ -379,9 +380,8 @@ impl Form {
         });
         let lines: Vec<_> = lines.collect();
         let of = field.clone();
-        let add = Button::new(SharedString::from(format!("attach {}", field.id)))
-            .small()
-            .icon(symbol("attach_file"))
+        let add = small_button(SharedString::from(format!("attach {}", field.id)))
+            .icon(glyph("attach_file"))
             .label(cx.text("approvals.materials.attach"))
             .disabled(off || full)
             .on_click(cx.listener(move |this, _, window, cx| this.attach(&of, window, cx)))

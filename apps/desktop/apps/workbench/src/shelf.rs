@@ -11,17 +11,15 @@ use crate::{
 use gpui::{
     Context, Div, FontWeight, ObjectFit, Role, SharedString, Stateful, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-    popover::Popover,
-};
+use gpui_component::{button::ButtonVariants, menu::DropdownMenu, popover::Popover};
 use ows_api::office::{DocumentCreate, DocumentCreateInput};
 use ows_client::transfer::{self, Destination};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, files, open, open_link,
-    parts::{column, icon_button, menu_item, quiet, row, symbol, toast_problem, waiting_rows},
+    parts::{
+        column, glyph, icon_button, menu_item, quiet, row, small_button, symbol, toast_problem,
+        waiting_rows,
+    },
     picture::picture,
 };
 use std::collections::HashMap;
@@ -204,12 +202,7 @@ impl Overview {
         div().relative().named(name).child(
             Popover::new(name)
                 .anchor(gpui::Anchor::TopRight)
-                .trigger(
-                    Button::new(name)
-                        .ghost()
-                        .small()
-                        .label(format!("{label} {count}")),
-                )
+                .trigger(small_button(name).ghost().label(format!("{label} {count}")))
                 .content(move |_, _, cx| {
                     let paint = cx.paint();
                     let lines = rows.iter().enumerate().map(|(at, (title, to, when))| {
@@ -267,10 +260,9 @@ impl Overview {
         let this = cx.entity();
         Some(
             div().relative().named("new-file").child(
-                Button::new("new-file")
+                small_button("new-file")
                     .ghost()
-                    .small()
-                    .icon(symbol("add"))
+                    .icon(glyph("add"))
                     .loading(self.making)
                     .accessibility_label(cx.text("workbench.newFile"))
                     .tooltip(cx.text("workbench.newFile"))

@@ -4,13 +4,10 @@ use super::Reading;
 use crate::known::{CalendarInvite, Message};
 use crate::told;
 use gpui::{Context, Div, FontWeight, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_ui::{
     CallError, Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{card, column, quiet, row, symbol, toast_problem},
+    parts::{button, card, column, quiet, row, symbol, toast_problem},
 };
 use serde_json::json;
 
@@ -86,7 +83,7 @@ impl Reading {
         let given = self.invites.get(&message.id).copied();
         let buttons = Answer::ALL.map(|answer| {
             let chosen = given.is_some_and(|given| given.answer == answer);
-            let button = Button::new(answer.name())
+            let button = button(answer.name())
                 .label(cx.text(&format!("mail.invite.{}", answer.name())))
                 .disabled(given.is_some_and(|given| !given.sent));
             let button = if chosen { button.primary() } else { button };
@@ -106,7 +103,7 @@ impl Reading {
         });
         let has_calendar = Workspace::of(cx).has("calendar");
         let calendar = has_calendar.then(|| {
-            Button::new("open-calendar")
+            button("open-calendar")
                 .ghost()
                 .label(cx.text("mail.invite.openCalendar"))
                 .on_click(|_, window, cx| open(Route::of(["calendar"]), window, cx))

@@ -6,12 +6,7 @@ use gpui::{
     AnyElement, AppContext, ClipboardItem, Context, Entity, IntoElement, ParentElement, Render,
     Styled, Window, div, px,
 };
-use gpui_component::{
-    WindowExt,
-    button::{Button, ButtonVariants},
-    radio::Radio,
-    switch::Switch,
-};
+use gpui_component::{WindowExt, button::ButtonVariants, radio::Radio};
 use ows_api::forms::{
     FormGet, FormGetInput, FormGetOutput, FormPublish, FormPublishInput, FormUnpublish,
     FormUnpublishInput, FormUpdate, FormUpdateInput, PolicyGet, PolicyGetInput,
@@ -21,7 +16,9 @@ use ows_api::forms::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Words,
-    parts::{Ask, banner, column, failed, field, row, toast, toast_problem, waiting},
+    parts::{
+        Ask, banner, button, column, failed, field, row, switch, toast, toast_problem, waiting,
+    },
     pick::People,
 };
 
@@ -231,7 +228,7 @@ impl Publish {
             .child(cx.text("forms.accepting"))
             .child(place(
                 "accepting",
-                Switch::new("accepting")
+                switch("accepting", cx)
                     .checked(self.accepting)
                     .on_click(cx.listener(|this, on: &bool, window, cx| {
                         this.accept(*on, window, cx);
@@ -255,7 +252,7 @@ impl Publish {
             .child(field(cx.text("forms.link"), address, cx))
             .child(
                 row().child(
-                    Button::new("close-form")
+                    button("close-form")
                         .ghost()
                         .danger()
                         .label(cx.text("forms.close"))

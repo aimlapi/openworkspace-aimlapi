@@ -8,7 +8,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, px,
 };
-use gpui_component::{Sizable, button::ButtonVariants};
+use gpui_component::button::ButtonVariants;
 use ows_api::copilot::{FeedbackDelete, FeedbackDeleteInput, FeedbackSubmit, FeedbackSubmitInput};
 use ows_ui::{
     Answer, Calls, Named, Words,
@@ -142,7 +142,7 @@ impl Rating {
         ];
         let of = cx.entity_id();
         let marks = marks.map(|(verdict, icon, words)| {
-            let button = icon_button((verdict, of), icon, cx.text(words)).small();
+            let button = icon_button((verdict, of), icon, cx.text(words));
             let button = match self.verdict == verdict {
                 true => button.secondary(),
                 false => button,

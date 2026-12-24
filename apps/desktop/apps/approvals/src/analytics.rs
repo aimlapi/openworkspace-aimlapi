@@ -14,18 +14,15 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
-    scroll::ScrollableElement,
+    Disableable, button::ButtonVariants, input::InputState, scroll::ScrollableElement,
 };
 use ows_api::approvals as api;
 use ows_ui::{
     Calls, Loaded, Named, When, Words, files,
     money::number,
     parts::{
-        Ask, column, confirm, failed, field, heading, main_head, quiet, row, symbol, toast_problem,
-        waiting_rows,
+        Ask, button, column, confirm, failed, field, glyph, heading, input, main_head, quiet, row,
+        toast_problem, waiting_rows,
     },
     pick::choice_button,
 };
@@ -412,7 +409,7 @@ impl Render for Fields {
         );
         let name = div()
             .relative()
-            .child(Input::new(&self.name))
+            .child(input(&self.name))
             .named("report-name");
         column()
             .gap(px(14.))
@@ -477,13 +474,13 @@ impl Render for Analytics {
             .pb(px(88.))
             .child(quiet(cx.text("approvals.report.lead"), cx))
             .child(body);
-        let export = Button::new("export")
-            .icon(symbol("download"))
+        let export = button("export")
+            .icon(glyph("download"))
             .label(cx.text("approvals.report.export"))
             .disabled(!there)
             .on_click(cx.listener(|this, _, window, cx| this.export(window, cx)))
             .named("export");
-        let save = Button::new("save-report")
+        let save = button("save-report")
             .primary()
             .label(cx.text("approvals.report.save"))
             .disabled(!there)

@@ -7,6 +7,7 @@ use ows_api::organization::{
     DepartmentImportCsv, DepartmentImportCsvInput, DepartmentImportCsvOutput, MemberImportCsv,
     MemberImportCsvInput, MemberImportCsvOutput,
 };
+use ows_ui::parts::button;
 
 const PEOPLE: &str = "email,name,role,status,title,department,groups,employee_id,cost_center,manager_email\n\
 alice@example.com,Alice Chen,member,active,Staff Engineer,/Engineering/Platform,Platform;Security,E-1001,CC-ENG,\n\
@@ -141,7 +142,7 @@ impl Sheet for Import {
         };
         let apply = (changes > 0).then(|| {
             let label = counted("admin.organization.csv.applyButton", changes as usize, cx);
-            Button::new("apply")
+            button("apply")
                 .primary()
                 .label(label)
                 .on_click(cx.listener(|board, _, window, cx| run(board, false, window, cx)))

@@ -4,7 +4,7 @@
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, px,
 };
-use gpui_component::{Disableable, button::ButtonVariants, switch::Switch};
+use gpui_component::{Disableable, button::ButtonVariants};
 use jiff::civil::Time;
 use ows_api::{
     automation::{
@@ -25,7 +25,7 @@ use ows_ui::{
     cards::{Tone, block, front, line, lines, note, state},
     form::{Choice, Form, Given, choices},
     open,
-    parts::{Ask, column, confirm, quiet, row, toast},
+    parts::{Ask, column, confirm, quiet, row, switch, toast},
     pick::Someone,
 };
 use std::sync::Arc;
@@ -444,7 +444,7 @@ fn meetings(
     cx: &mut Context<Board<Scheduled>>,
 ) -> AnyElement {
     let version = setting.version;
-    let prepare = Switch::new("prepare")
+    let prepare = switch("prepare", cx)
         .checked(setting.enabled)
         .disabled(board.busy || !setting.allowed && !setting.enabled)
         .accessibility_label(cx.text("copilot.work.prepareMeetings"))
@@ -458,7 +458,7 @@ fn meetings(
             });
         }));
     let version = setting.format_version;
-    let light = Switch::new("light")
+    let light = switch("light", cx)
         .checked(setting.lightweight)
         .disabled(board.busy || !setting.allowed)
         .accessibility_label(cx.text("copilot.work.lightPreparation"))

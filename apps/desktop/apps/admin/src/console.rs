@@ -15,7 +15,7 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_ui::{
@@ -24,8 +24,8 @@ use ows_ui::{
     cards::{front, line, lines},
     open,
     parts::{
-        Parts, column, empty, heading, main_head, quiet, row, side, side_head, side_row, symbol,
-        waiting,
+        Parts, column, empty, heading, input, main_head, quiet, row, side, side_head, side_row,
+        symbol, waiting,
     },
     texts::Language,
     workspace::Opened,
@@ -312,7 +312,7 @@ impl Console {
                     .px(px(10.))
                     .pb(px(8.))
                     .child(
-                        Input::new(&self.search)
+                        input(&self.search)
                             .cleanable(true)
                             .prefix(symbol("search").size(px(16.))),
                     )

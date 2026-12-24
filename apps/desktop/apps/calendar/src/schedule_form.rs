@@ -14,7 +14,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     checkbox::Checkbox,
     date_picker::DatePicker,
     input::{Input, InputState},
@@ -24,7 +24,10 @@ use gpui_component::{
 use jiff::civil::Weekday;
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
-    parts::{column, field, icon_button, main_head, quiet, row},
+    parts::{
+        button, column, field, icon_button, input, main_head, quiet, row, small_button,
+        small_input, tiny_icon_button,
+    },
 };
 use std::collections::BTreeSet;
 
@@ -49,7 +52,7 @@ fn number(name: &'static str, label: &str, input: &Entity<InputState>, cx: &App)
         div()
             .relative()
             .w(px(120.))
-            .child(Input::new(input))
+            .child(ows_ui::parts::input(input))
             .named(name),
         cx,
     )
@@ -85,7 +88,7 @@ impl Schedule {
             div()
                 .relative()
                 .w(px(90.))
-                .child(Input::new(&self.duration_field).small())
+                .child(small_input(&self.duration_field))
                 .named("own-duration")
         });
         part(
@@ -110,12 +113,11 @@ impl Schedule {
         let next = another(&values);
         let more = {
             let take = take.clone();
-            icon_button(
+            tiny_icon_button(
                 SharedString::from(format!("add {name}")),
                 "add",
                 cx.text("calendar.schedule.addPeriod"),
             )
-            .xsmall()
             .disabled(next.is_none())
             .on_click(cx.listener(move |this, _, window, cx| {
                 let period = this.period(next.unwrap_or(WORKDAY), window, cx);
@@ -141,12 +143,11 @@ impl Schedule {
             .map(|(at, period)| {
                 let take = take.clone();
                 let copied = copy.filter(|_| at == 0).map(|day| {
-                    icon_button(
+                    tiny_icon_button(
                         ("copy", day),
                         "content_copy",
                         cx.text("calendar.schedule.copyHours"),
                     )
-                    .xsmall()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let open = this.copying.as_ref().map(|(day, _)| *day);
                         this.copying = (open != Some(day)).then(|| (day, BTreeSet::new()));
@@ -159,12 +160,11 @@ impl Schedule {
                     .gap(px(4.))
                     .child(period.clone())
                     .child(
-                        icon_button(
+                        tiny_icon_button(
                             SharedString::from(format!("remove {name} {at}")),
                             "close",
                             cx.text("calendar.schedule.removePeriod"),
                         )
-                        .xsmall()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(periods) = take(this) {
                                 periods.remove(at);
@@ -279,9 +279,8 @@ impl Schedule {
                     .justify_end()
                     .gap(px(8.))
                     .child(
-                        Button::new("copy-cancel")
+                        small_button("copy-cancel")
                             .ghost()
-                            .small()
                             .label(cx.text("calendar.cancel"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.copying = None;
@@ -290,9 +289,8 @@ impl Schedule {
                             .named("copy-cancel"),
                     )
                     .child(
-                        Button::new("copy-apply")
+                        small_button("copy-apply")
                             .primary()
-                            .small()
                             .disabled(to.is_empty())
                             .label(cx.text("calendar.schedule.apply"))
                             .on_click(
@@ -335,12 +333,11 @@ impl Schedule {
                     )
                     .child(div().flex_1().child(periods))
                     .child(
-                        icon_button(
+                        tiny_icon_button(
                             SharedString::from(format!("restore {day}")),
                             "undo",
                             cx.text("calendar.schedule.restoreHours"),
                         )
-                        .xsmall()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.own_days.retain(|(one, _)| *one != day);
                             this.show_hours(cx);
@@ -407,7 +404,7 @@ impl Schedule {
         let host = div()
             .relative()
             .max_w(px(360.))
-            .child(Input::new(&self.host))
+            .child(input(&self.host))
             .named("host-name");
         let description = div()
             .relative()
@@ -476,7 +473,7 @@ impl Render for Schedule {
                     .named("schedule-title"),
             )
             .child(
-                Button::new("save-schedule")
+                button("save-schedule")
                     .primary()
                     .loading(self.sending)
                     .label(cx.text(if public {

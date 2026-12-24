@@ -15,7 +15,7 @@ use gpui_component::input::{
 };
 use ows_ui::{
     Named, Paints, Words, Workspace, main_key,
-    parts::{column, row, symbol},
+    parts::{column, glyph, row},
 };
 use std::{
     ops::Range,
@@ -387,7 +387,7 @@ impl Render for Editor {
             .bordered(false)
             .h(gpui::relative(1.))
             .aria_label(cx.text("mail.compose.body"))
-            .token(|token, _, _| InputToken::new(token).icon(symbol("image")))
+            .token(|token, _, _| InputToken::new(token).icon(glyph("image")))
             .on_paste(move |item, _, cx| {
                 let pictures = item.entries().iter().filter_map(|entry| match entry {
                     ClipboardEntry::Image(image) => Some(image.clone()),

@@ -10,14 +10,13 @@ use gpui::{
     SharedString, Styled, Window, div, px,
 };
 use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState, Textarea, TextareaState},
+    button::ButtonVariants,
+    input::{InputState, Textarea, TextareaState},
 };
 use ows_api::chat;
 use ows_ui::{
     Named, Off, Paints, Words,
-    parts::{column, field, icon_button, quiet, row, symbol},
+    parts::{column, field, icon_button, input, quiet, row, small_button, symbol},
     pick::choice_button,
 };
 use serde_json::{Value, json};
@@ -257,9 +256,8 @@ impl Draft {
             .is_empty()
             .then(|| quiet(cx.text("chat.spaceAgent.noSources"), cx));
         let add = may.then(|| {
-            Button::new("add-source")
+            small_button("add-source")
                 .ghost()
-                .small()
                 .label(cx.text("chat.spaceAgent.addSource"))
                 .on_click(cx.listener(|_, _, window, cx| {
                     let view = cx.entity().downgrade();
@@ -336,7 +334,7 @@ impl Draft {
         });
         let more = Textarea::new(&self.more).off(!may, cx);
         let more = div().relative().child(more).named("agent-instructions");
-        let tone = Input::new(&self.tone).off(!may, cx);
+        let tone = input(&self.tone).off(!may, cx);
         let tone = div().relative().child(tone).named("agent-tone");
         column()
             .gap(px(12.))
@@ -361,7 +359,7 @@ impl Draft {
                     },
                 ))
             });
-            let line = Input::new(rule).off(!may, cx);
+            let line = input(rule).off(!may, cx);
             let line = div().relative().flex_1().child(line);
             row()
                 .gap(px(8.))
@@ -370,9 +368,8 @@ impl Draft {
         });
         let rules: Vec<_> = rules.collect();
         let add = may.then(|| {
-            let add = Button::new("add-rule")
+            let add = small_button("add-rule")
                 .ghost()
-                .small()
                 .label(cx.text("chat.spaceAgent.addRule"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     let hint = Some("chat.spaceAgent.rulePlaceholder");
@@ -382,7 +379,7 @@ impl Draft {
                 }));
             div().flex().child(add.named("add-rule"))
         });
-        let welcome = Input::new(&self.welcome).off(!may, cx);
+        let welcome = input(&self.welcome).off(!may, cx);
         let welcome = div().relative().child(welcome).named("agent-welcome");
         let start = Textarea::new(&self.start).off(!may, cx);
         let start = div().relative().child(start).named("agent-start");
@@ -503,7 +500,7 @@ impl Draft {
                         },
                     ))
                 });
-                let topic = Input::new(topic).off(!may, cx);
+                let topic = input(topic).off(!may, cx);
                 let topic = div().relative().flex_1().child(topic);
                 row()
                     .gap(px(8.))
@@ -513,9 +510,8 @@ impl Draft {
             });
         let contacts: Vec<_> = contacts.collect();
         let add = may.then(|| {
-            let add = Button::new("add-contact")
+            let add = small_button("add-contact")
                 .ghost()
-                .small()
                 .label(cx.text("chat.spaceAgent.addContact"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     let topic = line(None, Some("chat.spaceAgent.topic"), window, cx);

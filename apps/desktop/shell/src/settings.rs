@@ -10,12 +10,7 @@ use gpui::{
     AnyElement, AnyView, Context, Div, Entity, EventEmitter, FontWeight, Render, Role,
     SharedString, Window, div, prelude::*, px, rgba,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
-    switch::Switch,
-};
+use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::{
     localization::{
         PreferencesGet, PreferencesGetInput, PreferencesGetOutput, PreferencesUpdate,
@@ -32,8 +27,8 @@ use ows_ui::{
     offer::leave,
     palette::PALETTES,
     parts::{
-        column, confirm, failed, field, quiet, row, side, side_head, side_row, symbol,
-        toast_problem, waiting_rows,
+        button, column, confirm, failed, field, glyph, quiet, row, side, side_head, side_row,
+        switch, symbol, toast_problem, waiting_rows,
     },
     people::person,
     texts::Language,
@@ -204,8 +199,8 @@ impl Settings {
         let modes: Vec<_> = modes
             .into_iter()
             .map(|(label, icon, dark)| {
-                let button = Button::new(label)
-                    .icon(symbol(icon))
+                let button = button(label)
+                    .icon(glyph(icon))
                     .label(cx.text(label))
                     .named(label);
                 if kept.dark == dark {
@@ -308,7 +303,7 @@ impl Settings {
         let languages: Vec<_> = Language::ALL
             .into_iter()
             .map(|language| {
-                let button = Button::new(language.tag())
+                let button = button(language.tag())
                     .label(language.name())
                     .disabled(locked)
                     .named(format!("language {}", language.tag()));
@@ -355,7 +350,7 @@ impl Settings {
         let here = line(
             cx.text("shell.notices.system"),
             Some(cx.text("shell.notices.system.lead")),
-            Switch::new("system")
+            switch("system", cx)
                 .checked(system)
                 .accessibility_label(cx.text("shell.notices.system"))
                 .on_click(cx.listener(move |_, on: &bool, _, cx| {
@@ -382,7 +377,7 @@ impl Settings {
                 lines.sort_by(|a, b| a.0.cmp(&b.0));
                 let lines = lines.into_iter().map(|(name, app, on)| {
                     let changed = app.clone();
-                    let switch = Switch::new(SharedString::from(app.clone()))
+                    let switch = switch(SharedString::from(app.clone()), cx)
                         .checked(on)
                         .accessibility_label(name.clone())
                         .on_click(cx.listener(move |this, on: &bool, window, cx| {
@@ -440,14 +435,14 @@ impl Settings {
                 row()
                     .gap(px(8.))
                     .child(
-                        Button::new("page")
-                            .icon(symbol("open_in_new"))
+                        button("page")
+                            .icon(glyph("open_in_new"))
                             .label(cx.text("shell.account.page"))
                             .on_click(move |_, _, cx| cx.open_url(&page)),
                     )
                     .child(
-                        Button::new("sign-out")
-                            .icon(symbol("logout"))
+                        button("sign-out")
+                            .icon(glyph("logout"))
                             .label(cx.text("shell.account.signOut"))
                             .named("sign-out")
                             .on_click(cx.listener(|_, _, window, cx| {

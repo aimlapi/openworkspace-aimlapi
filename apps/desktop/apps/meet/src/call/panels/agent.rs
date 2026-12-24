@@ -13,7 +13,6 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::Button,
     input::{InputEvent, Textarea, TextareaState},
 };
 use ows_api::meet::{
@@ -23,7 +22,7 @@ use ows_api::meet::{
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, field, quiet, row, symbol},
+    parts::{button, column, field, glyph, quiet, row, symbol},
     people,
     pick::choice_button,
 };
@@ -178,8 +177,8 @@ impl Agent {
         then: fn(&mut Self, &Window, &mut Context<Self>),
     ) -> Div {
         div().relative().child(
-            Button::new(id)
-                .icon(symbol(icon).size(px(18.)))
+            button(id)
+                .icon(glyph(icon).size(px(18.)))
                 .label(cx.text(text))
                 .disabled(off || self.doing.busy)
                 .on_click(cx.listener(move |this, _, window, cx| then(this, window, cx)))

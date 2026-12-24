@@ -2,18 +2,18 @@
 
 use gpui::{AnyElement, App, IntoElement, SharedString, Styled, Window, div, prelude::*, px};
 use gpui_component::{
-    Disableable, Selectable, Sizable,
+    Disableable, Selectable,
     button::{Button, ButtonVariants},
     menu::{DropdownMenu, PopupMenuItem},
 };
+use ows_ui::parts::small_button;
 use ows_ui::{Named, Paints};
 
 /// One of several faces of the same thing; the shown one stands out in every look.
 pub fn tab(name: &'static str, label: impl Into<SharedString>, on: bool, cx: &App) -> Button {
     let paint = cx.paint();
-    Button::new(name)
+    small_button(name)
         .ghost()
-        .small()
         .selected(on)
         .label(label)
         .when(on, |tab| {
@@ -41,8 +41,7 @@ pub fn choice<T: Clone + PartialEq + 'static>(
         .max_w_full()
         .named(id.clone())
         .child(
-            Button::new(id.clone())
-                .small()
+            small_button(id.clone())
                 .label(shown)
                 .accessibility_label(label)
                 .dropdown_caret(true)

@@ -6,14 +6,14 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled
 use gpui_component::Sizable;
 use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::date_picker::DatePicker;
-use ows_ui::parts::{column, row};
+use ows_ui::parts::{column, row, small_button};
 use ows_ui::pick::choice_button;
 use ows_ui::{Named, Words};
 use std::collections::HashSet;
 
 /// A button that leaves things out, or in. The one that holds now stands out.
 pub fn sieve_button(name: impl Into<SharedString>, label: SharedString, on: bool) -> Button {
-    let button = Button::new(name.into()).small().label(label);
+    let button = small_button(name.into()).label(label);
     if on { button.primary() } else { button }
 }
 

@@ -4,14 +4,13 @@ use crate::{
     relations::CATEGORIES,
 };
 use gpui::{AnyElement, Context, Div, SharedString, div, prelude::*, px};
-use gpui_component::{
-    Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    input::Input,
-};
+use gpui_component::{Selectable, button::ButtonVariants};
 use ows_ui::{
     Loaded, Named, Words,
-    parts::{card, column, failed, quiet, row, symbol, waiting_rows},
+    parts::{
+        card, column, failed, glyph, quiet, row, small_button, small_input, symbol, tiny_button,
+        waiting_rows,
+    },
     people::person,
     pick::choice_button,
 };
@@ -24,8 +23,7 @@ impl Graph {
             (true, "graph-list", "projects.graph.list"),
         ];
         let views = views.map(|(list, id, label)| {
-            Button::new(id)
-                .small()
+            small_button(id)
                 .selected(self.list == list)
                 .label(cx.text(label))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -37,7 +35,7 @@ impl Graph {
         let find = div()
             .relative()
             .w(px(200.))
-            .child(Input::new(&self.find).small().cleanable(true))
+            .child(small_input(&self.find).cleanable(true))
             .named("find-connection");
         let modes = [
             (Mode::Overview, "mode-overview", "projects.graph.overview"),
@@ -45,8 +43,7 @@ impl Graph {
             (Mode::Every, "mode-every", "projects.graph.every"),
         ];
         let modes = modes.map(|(mode, id, label)| {
-            Button::new(id)
-                .small()
+            small_button(id)
                 .selected(self.mode == mode)
                 .label(cx.text(label))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -58,16 +55,14 @@ impl Graph {
         let modes =
             (!self.list && !shown.kinds.is_empty()).then(|| row().gap(px(4.)).children(modes));
         let compare = match &self.other {
-            None => Button::new("compare-projects")
-                .small()
+            None => small_button("compare-projects")
                 .selected(self.offers.is_some())
-                .icon(symbol("compare_arrows").size(px(16.)))
+                .icon(glyph("compare_arrows").size(px(16.)))
                 .label(cx.text("projects.graph.discover"))
                 .on_click(cx.listener(|this, _, _, cx| this.offer(cx)))
                 .named("compare-projects"),
-            Some(_) => Button::new("stop-comparing")
-                .small()
-                .icon(symbol("close").size(px(16.)))
+            Some(_) => small_button("stop-comparing")
+                .icon(glyph("close").size(px(16.)))
                 .label(cx.text("projects.graph.remove"))
                 .on_click(cx.listener(|this, _, _, cx| this.compare(None, cx)))
                 .named("stop-comparing"),
@@ -130,8 +125,7 @@ impl Graph {
             choose("graph-kind", kind, kinds, put, cx)
         });
         let common = self.other.is_some().then(|| {
-            Button::new("graph-common")
-                .small()
+            small_button("graph-common")
                 .selected(self.common)
                 .label(cx.text("projects.graph.common"))
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -146,9 +140,8 @@ impl Graph {
             || self.common
             || !self.find.read(cx).value().is_empty();
         let clear = narrowed.then(|| {
-            Button::new("graph-clear")
+            small_button("graph-clear")
                 .ghost()
-                .small()
                 .label(cx.text("projects.graph.clear"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     (this.category, this.kind, this.days) = ("", "", 0);
@@ -216,8 +209,7 @@ impl Graph {
                 words(to)
             );
             let id = SharedString::from(format!("{from} {kind} {to}"));
-            Button::new(id.clone())
-                .xsmall()
+            tiny_button(id.clone())
                 .label(label)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     (this.kind, this.mode) = (kind, Mode::Every);
@@ -275,8 +267,7 @@ impl Graph {
                 .children(owner)
                 .child(small(reasons, false, cx).flex_1())
                 .child(
-                    Button::new(SharedString::from(format!("compare {id}")))
-                        .small()
+                    small_button(SharedString::from(format!("compare {id}")))
                         .label(cx.text("projects.graph.add"))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.compare(Some(id.clone()), cx);

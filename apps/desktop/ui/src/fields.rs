@@ -3,7 +3,7 @@
 
 use crate::{
     look::Paints,
-    parts::{Named, column, field, menu_item, quiet, row},
+    parts::{Named, column, field, menu_item, quiet, row, small_button},
     workspace::Words,
 };
 use gpui::{
@@ -12,7 +12,6 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, Sizable, WindowExt,
-    button::Button,
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerState},
     menu::DropdownMenu,
@@ -93,8 +92,7 @@ pub fn select(
         .flex_none()
         .max_w_full()
         .child(
-            Button::new(name.clone())
-                .small()
+            small_button(name.clone())
                 .label(shown)
                 .dropdown_caret(true)
                 .disabled(disabled)

@@ -9,15 +9,17 @@ use gpui::{
     SharedString, Stateful, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Disableable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, Workspace, open,
-    parts::{column, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{
+        column, glyph, icon_button, quiet, row, small_button, small_input, symbol, waiting_rows,
+    },
     texts::grouped,
 };
 
@@ -152,8 +154,7 @@ impl Duties {
             }))
             .collect();
         div().relative().named("duty-filter").child(
-            Button::new("duty-filter")
-                .small()
+            small_button("duty-filter")
                 .label(label)
                 .accessibility_label(cx.text("workbench.manage.filter"))
                 .dropdown_caret(true)
@@ -236,9 +237,8 @@ impl Duties {
             )
             .children(lines)
             .children(left.then(|| {
-                Button::new("duties-more")
+                small_button("duties-more")
                     .ghost()
-                    .small()
                     .label(cx.text("workbench.loadMore"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.limit += PAGE;
@@ -268,8 +268,7 @@ impl Duties {
                 } else {
                     none.child(quiet(cx.text("workbench.manage.noMatch"), cx))
                         .child(
-                            Button::new("clear-filters")
-                                .small()
+                            small_button("clear-filters")
                                 .label(cx.text("workbench.manage.reset"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.chosen = None;
@@ -391,17 +390,15 @@ impl Render for Duties {
             .child(div().flex_1())
             .child(
                 div().w(px(260.)).relative().named("duty-search").child(
-                    Input::new(&self.query)
-                        .small()
+                    small_input(&self.query)
                         .prefix(symbol("search").size(px(16.)))
                         .cleanable(true),
                 ),
             )
             .child(
-                Button::new("refresh")
+                small_button("refresh")
                     .ghost()
-                    .small()
-                    .icon(symbol("refresh"))
+                    .icon(glyph("refresh"))
                     .label(cx.text("workbench.refresh"))
                     .loading(self.reading > 0)
                     .disabled(self.reading > 0)

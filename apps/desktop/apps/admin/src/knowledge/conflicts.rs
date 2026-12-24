@@ -6,6 +6,7 @@ use ows_api::knowledge::{
     ConflictList, ConflictListInput, ConflictResolve, ConflictResolveInput,
     conflict_list::{Conflict, Fact},
 };
+use ows_ui::parts::button;
 
 pub type Conflicts = Entity<Records<Conflict>>;
 
@@ -121,7 +122,7 @@ fn draw_fact(board: &Board<One>, fact: &Fact, cx: &mut Context<Board<One>>) -> A
     let mut actions = vec![];
     if conflict.status == "open" && fact.superseded_at.is_none() {
         let (chosen, id) = (fact.clone(), format!("accept {}", value(fact)));
-        let button = Button::new(SharedString::from(fact.id.clone()))
+        let button = button(SharedString::from(fact.id.clone()))
             .label(cx.text("admin.conflicts.acceptValue"))
             .on_click(cx.listener(move |board, _, window, cx| accept(board, &chosen, window, cx)))
             .named(id);

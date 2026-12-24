@@ -10,10 +10,7 @@ use gpui::{
     AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Task, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    button::{Button, ButtonVariants},
-    input::InputState,
-};
+use gpui_component::{button::ButtonVariants, input::InputState};
 use ows_api::automation::{
     ConnectionList, ConnectionListInput, ConnectorCheck, ConnectorCheckInput, ConnectorConnect,
     ConnectorConnectInput, ConnectorDelete, ConnectorDeleteInput, ConnectorDisconnect,
@@ -23,7 +20,7 @@ use ows_api::automation::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, open_link,
     parts::{
-        Ask, avatar, card, chip, column, confirm, empty, failed, field, quiet, row, symbol,
+        Ask, avatar, button, card, chip, column, confirm, empty, failed, field, quiet, row, symbol,
         toast_problem, waiting_rows,
     },
 };
@@ -319,7 +316,7 @@ impl Connections {
                 let connection = own.map_or_else(|| id.clone(), |connection| connection.id.clone());
                 let of = id.clone();
                 actions = actions.child(
-                    Button::new(SharedString::from(format!("check {id}")))
+                    button(SharedString::from(format!("check {id}")))
                         .loading(busy)
                         .label(cx.text("flows.connectors.checkConnection"))
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -335,7 +332,7 @@ impl Connections {
                 } else {
                     "flows.connectors.connect"
                 };
-                let button = Button::new(SharedString::from(format!("connect {id}")));
+                let button = button(SharedString::from(format!("connect {id}")));
                 let button = if again { button } else { button.primary() };
                 let of = connector.clone();
                 actions = actions.child(
@@ -354,7 +351,7 @@ impl Connections {
                 let (of, connection) = (id.clone(), link.id.clone());
                 let given = [("name", (&link.name).into())];
                 actions = actions.child(
-                    Button::new(SharedString::from(format!("check {}", link.id)))
+                    button(SharedString::from(format!("check {}", link.id)))
                         .loading(busy)
                         .label(cx.text_with("flows.connectors.checkNamed", &given))
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -367,7 +364,7 @@ impl Connections {
         if own.is_some() {
             let of = connector.clone();
             actions = actions.child(
-                Button::new(SharedString::from(format!("disconnect {id}")))
+                button(SharedString::from(format!("disconnect {id}")))
                     .ghost()
                     .label(cx.text("flows.connectors.disconnect"))
                     .on_click(
@@ -379,7 +376,7 @@ impl Connections {
         if connector.own && self.tab != "shared" {
             let of = connector.clone();
             actions = actions.child(
-                Button::new(SharedString::from(format!("remove {id}")))
+                button(SharedString::from(format!("remove {id}")))
                     .ghost()
                     .label(cx.text("flows.connectors.removeServer"))
                     .on_click(cx.listener(move |this, _, window, cx| this.remove(&of, window, cx)))

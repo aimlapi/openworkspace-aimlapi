@@ -2,7 +2,6 @@
 
 use crate::common::*;
 use gpui::{Hsla, Rgba, Role};
-use gpui_component::switch::Switch;
 use ows_api::admin::{
     InterfaceGet, InterfaceGetInput, InterfaceGetOutput as View, InterfaceUpdate,
     InterfaceUpdateInput,
@@ -10,6 +9,7 @@ use ows_api::admin::{
     interface_get::{InstalledItem as Pack, Palette},
     interface_update::Palette as Palette2,
 };
+use ows_ui::parts::{small_button, switch};
 
 /// What the organization locks its colors with; the page writes the same words.
 const LOCK: &str = "Organization default palette policy";
@@ -177,8 +177,7 @@ fn draw_pack(
         state(cx.text("admin.interface.active"), Tone::Good, cx).into_any_element()
     } else {
         let (view, one) = (view.clone(), pack.clone());
-        Button::new(SharedString::from(format!("wear {}", pack.id)))
-            .small()
+        small_button(SharedString::from(format!("wear {}", pack.id)))
             .disabled(board.busy)
             .label(cx.text("admin.interface.confirmApply"))
             .on_click(cx.listener(move |board, _, window, cx| {
@@ -263,7 +262,7 @@ fn draw_palettes(
     });
     let swatches: Vec<_> = swatches.collect();
     let now = view.clone();
-    let lock = Switch::new("lock")
+    let lock = switch("lock", cx)
         .checked(locked)
         .disabled(board.busy)
         .accessibility_label(cx.text("admin.interface.lockPalette"))

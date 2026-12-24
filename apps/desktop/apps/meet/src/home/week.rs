@@ -2,11 +2,10 @@
 
 use super::{Home, list};
 use gpui::{Context, Div, FontWeight, ParentElement, Role, Styled, div, prelude::*, px};
-use gpui_component::button::Button;
 use jiff::{ToSpan, civil::Date, civil::Weekday};
 use ows_ui::{
     Named, Paints, Route, When, Words, Workspace, open,
-    parts::{icon_button, row},
+    parts::{button, icon_button, row},
 };
 
 /// The first day of the week a day is in.
@@ -116,7 +115,7 @@ impl Home {
                     .named("week-after"),
             )
             .child(
-                Button::new("today")
+                button("today")
                     .label(cx.text("ui.today"))
                     .on_click(cx.listener(move |this, _, _, cx| this.look_at_day(today, cx)))
                     .named("today"),

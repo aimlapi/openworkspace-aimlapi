@@ -8,17 +8,14 @@ use crate::{compose::Start, reading::Reading, told};
 use gpui::{
     App, Context, Div, IntoElement, Render, SharedString, WeakEntity, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::mail::{
     AiReply, AiReplyInput, AiReplyOutput, AiSummarize, AiSummarizeInput, AiSummarizeOutput,
     AiTimesSuggest, AiTimesSuggestInput, AiTimesSuggestOutput, DraftSave, DraftSaveInput,
 };
 use ows_ui::{
     CallError, Calls, Named, Paints, Route, When, Words,
-    parts::{chip, column, icon_button, quiet, row, symbol, toast},
+    parts::{chip, column, glyph, icon_button, quiet, row, small_button, symbol, toast},
     workspace::open,
 };
 use serde_json::json;
@@ -321,17 +318,15 @@ impl Help {
                     let act = match self.booked.get(&slot.start) {
                         Some(event) => {
                             let route = Route::of(["calendar", "event", event.as_str()]);
-                            Button::new(("booked", at))
-                                .small()
+                            small_button(("booked", at))
                                 .ghost()
-                                .icon(symbol("check").size(px(16.)))
+                                .icon(glyph("check").size(px(16.)))
                                 .label(cx.text("mail.ai.times.booked"))
                                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                         }
                         None => {
                             let this_one = slot.clone();
-                            Button::new(("book", at))
-                                .small()
+                            small_button(("book", at))
                                 .loading(self.booking.as_ref() == Some(&slot.start))
                                 .disabled(self.booking.is_some())
                                 .label(cx.text("mail.ai.times.book"))
@@ -353,8 +348,7 @@ impl Help {
                 let none = slots.is_empty().then(|| cx.text("mail.ai.times.none"));
                 let snippet = times.reply_snippet.clone();
                 let insert = (!snippet.is_empty()).then(|| {
-                    Button::new("insert-times")
-                        .small()
+                    small_button("insert-times")
                         .label(cx.text("mail.ai.times.insertReply"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.write(snippet.clone(), window, cx);
@@ -386,15 +380,13 @@ impl Help {
                 let paint = cx.paint();
                 let all = replies.suggestions.iter().enumerate().map(|(at, one)| {
                     let (opened, saved) = (one.text.clone(), one.text.clone());
-                    let write = Button::new(("open-reply", at))
-                        .small()
+                    let write = small_button(("open-reply", at))
                         .label(cx.text("mail.ai.reply.openDraft"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.write(opened.clone(), window, cx);
                         }))
                         .named(format!("open-reply {}", at + 1));
-                    let save = Button::new(("save-reply", at))
-                        .small()
+                    let save = small_button(("save-reply", at))
                         .ghost()
                         .disabled(self.saved.contains(&at))
                         .label(cx.text("mail.ai.reply.saveDraft"))
@@ -468,10 +460,9 @@ impl Render for Help {
             ),
         ];
         let asks = asks.map(|(name, going, text, works, act)| {
-            Button::new(name)
-                .small()
+            small_button(name)
                 .loading(going)
-                .icon(symbol("diamond_shine").size(px(16.)))
+                .icon(glyph("diamond_shine").size(px(16.)))
                 .label(cx.text(if going { works } else { text }))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.problem = None;

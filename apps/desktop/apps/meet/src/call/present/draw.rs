@@ -11,7 +11,7 @@ use gpui_component::{Disableable, button::Button, scroll::ScrollableElement};
 use ows_ui::{
     Named, Route, Words,
     drive::kind_symbol,
-    parts::{column, row, symbol},
+    parts::{button, column, glyph, row, symbol},
     when::length,
     workspace::open_in_browser,
 };
@@ -51,10 +51,10 @@ impl Presented {
         } else {
             (paint.surface_container_high, paint.on_surface)
         };
-        filled(Button::new(id), ground, ink, cx)
+        filled(button(id), ground, ink, cx)
             .h(px(28.))
             .rounded(px(14.))
-            .icon(symbol(icon).size(px(16.)))
+            .icon(glyph(icon).size(px(16.)))
             .label(text)
             .on_click(cx.listener(move |this, _, window, cx| then(this, window, cx)))
     }
@@ -518,13 +518,13 @@ impl Presented {
         let count = cx.text_with("meet.present.slideOf", &count);
         let paint = dark(cx);
         let step = |id: &'static str, icon: &str, text: &str, on: bool, cx: &mut Context<Self>| {
-            let button = Button::new(id);
+            let button = button(id);
             let button = filled(button, paint.surface_container_high, paint.on_surface, cx);
             div().relative().child(
                 button
                     .size(px(32.))
                     .rounded_full()
-                    .icon(symbol(icon).size(px(20.)))
+                    .icon(glyph(icon).size(px(20.)))
                     .tooltip(cx.text(text))
                     .disabled(if on { at + 1 >= of } else { at == 0 })
                     .on_click(cx.listener(move |this, _, _, cx| this.step(on, cx)))

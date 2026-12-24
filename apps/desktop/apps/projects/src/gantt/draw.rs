@@ -11,12 +11,11 @@ use gpui::{
     AnyElement, App, Bounds, Context, CursorStyle, Hsla, IntoElement, MouseButton, MouseDownEvent,
     PathBuilder, Pixels, SharedString, Window, canvas, div, point, prelude::*, px, size,
 };
-use gpui_component::Sizable;
 use jiff::civil::Date;
 use ows_api::projects::project_get::Project;
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{Pressed, column, icon_button, row, symbol},
+    parts::{Pressed, column, row, symbol, tiny_icon_button},
     people::person,
 };
 use std::collections::HashMap;
@@ -309,12 +308,11 @@ impl Gantt {
             } else {
                 "arrow_forward"
             };
-            icon_button(
+            tiny_icon_button(
                 SharedString::from(format!("seek {}", item.key())),
                 icon,
                 label,
             )
-            .xsmall()
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 this.look_at((first + last) as f32 / 2., cx);

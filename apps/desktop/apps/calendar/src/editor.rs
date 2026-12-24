@@ -9,15 +9,10 @@ use crate::{
 use gpui::{
     AnyElement, Context, Div, FontWeight, KeyDownEvent, Render, Role, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    scroll::ScrollableElement,
-};
+use gpui_component::{button::ButtonVariants, checkbox::Checkbox, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, icon_button, row},
+    parts::{button, column, icon_button, row, tiny_icon_button},
 };
 
 impl Form {
@@ -73,7 +68,7 @@ impl Form {
             .px(px(20.))
             .py(px(12.))
             .children((!task).then(|| {
-                Button::new("more-options")
+                button("more-options")
                     .ghost()
                     .label(cx.text("calendar.moreOptions"))
                     .on_click(cx.listener(|this, _, _, cx| this.go_full(cx)))
@@ -86,7 +81,6 @@ impl Form {
             .child(
                 row().flex_none().justify_end().px(px(8.)).pt(px(6.)).child(
                     icon_button("close-form", "close", cx.text("calendar.close"))
-                        .small()
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Closed)))
                         .named("close-form"),
                 ),
@@ -301,12 +295,11 @@ impl Form {
                             .child(cx.text("calendar.resource.busyTag"))
                     }))
                     .child(
-                        icon_button(
+                        tiny_icon_button(
                             gpui::SharedString::from(format!("free {id}")),
                             "close",
                             label,
                         )
-                        .xsmall()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.booked.retain(|id| *id != gone);
                             cx.notify();

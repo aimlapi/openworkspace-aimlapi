@@ -4,15 +4,14 @@ use gpui::{
     App, AppContext, Context, Entity, FontWeight, IntoElement, Render, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, WindowExt,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    input::InputState,
+    Disableable, WindowExt, button::ButtonVariants, checkbox::Checkbox, input::InputState,
 };
 use ows_api::{Value, projects::project_report_generate::Report};
 use ows_ui::{
     Calls, Named, Paints, Words, open_link,
-    parts::{Ask, Pressed, column, field, pointed, quiet, row, symbol, toast_problem},
+    parts::{
+        Ask, Pressed, button, column, field, glyph, pointed, quiet, row, symbol, toast_problem,
+    },
 };
 use serde_json::json;
 
@@ -185,8 +184,8 @@ impl Draft {
             )
         };
         let link = report.href.clone();
-        let see = Button::new("open-report")
-            .icon(symbol(format_icon(&report.format)).size(px(16.)))
+        let see = button("open-report")
+            .icon(glyph(format_icon(&report.format)).size(px(16.)))
             .label(cx.text("projects.head.open"))
             .disabled(self.busy)
             .on_click(move |_, window, cx| {
@@ -195,7 +194,7 @@ impl Draft {
             })
             .named("open-report");
         let again = fell_back.then(|| {
-            Button::new("retry-report")
+            button("retry-report")
                 .ghost()
                 .label(cx.text("projects.head.retry"))
                 .disabled(self.busy)

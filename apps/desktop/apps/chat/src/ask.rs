@@ -7,12 +7,12 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, WindowExt,
-    button::{Button, ButtonVariants},
-    input::{Enter, Input, InputState},
+    button::ButtonVariants,
+    input::{Enter, InputState},
 };
 use ows_ui::{
     Calls, Named, Paints, Route, Words, open as go,
-    parts::{column, empty, quiet, row, symbol},
+    parts::{button, column, empty, input, quiet, row, symbol},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -238,12 +238,12 @@ impl Render for Question {
                 .child(answer);
             answer.named("agent-answer")
         });
-        let look = Button::new("find-sources")
+        let look = button("find-sources")
             .label(cx.text("chat.spaceQuestion.look"))
             .disabled(!ready)
             .on_click(cx.listener(|this, _, window, cx| this.look(window, cx)))
             .named("find-sources");
-        let ask = Button::new("ask-agent")
+        let ask = button("ask-agent")
             .primary()
             .label(cx.text("chat.spaceQuestion.ask"))
             .disabled(!ready)
@@ -259,7 +259,7 @@ impl Render for Question {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.line))
+                    .child(input(&self.line))
                     .named("agent-question"),
             )
             .child(quiet(cx.text(private), cx))

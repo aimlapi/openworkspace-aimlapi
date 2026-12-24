@@ -17,10 +17,7 @@ use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, InteractiveElement,
     IntoElement, ParentElement, Render, Styled, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-};
+use gpui_component::{button::ButtonVariants, menu::DropdownMenu};
 use ows_api::{
     meet::{MeetingGet, MeetingGetInput},
     minutes::{SummaryGet, SummaryGetInput, summary_get::Summary},
@@ -33,8 +30,8 @@ use ows_client::api::Api;
 use ows_ui::{
     CallError, Calls, Loaded, Named, Paints, When, Words, Workspace,
     parts::{
-        Ask, chip, column, confirm, empty, failed, field, heading, icon_button, main_head,
-        menu_item, quiet, row, symbol, toast, toast_problem, waiting,
+        Ask, button, chip, column, confirm, empty, failed, field, glyph, heading, icon_button,
+        main_head, menu_item, quiet, row, toast, toast_problem, waiting,
     },
     pick::{People, choice_button},
 };
@@ -364,9 +361,9 @@ impl Reader {
         let objects = playable(recording);
         let id = recording.id.clone();
         let plays = (!objects.is_empty()).then(|| {
-            Button::new("play")
+            button("play")
                 .primary()
-                .icon(symbol("open_in_new").size(px(18.)))
+                .icon(glyph("open_in_new").size(px(18.)))
                 .label(cx.text("meet.detail.play"))
                 .on_click(move |_, window, cx| play(&id, None, window, cx))
                 .named("play")
@@ -379,8 +376,8 @@ impl Reader {
                 .map(|object| (object.clone(), label_of(recording, object, cx)))
                 .collect();
             div().relative().named("download").child(
-                Button::new("download")
-                    .icon(symbol("download").size(px(18.)))
+                button("download")
+                    .icon(glyph("download").size(px(18.)))
                     .label(cx.text("meet.recordingFile.download"))
                     .dropdown_caret(true)
                     .dropdown_menu(move |menu, _, _| {

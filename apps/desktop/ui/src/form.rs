@@ -3,7 +3,7 @@
 
 use crate::{
     look::Paints,
-    parts::{Ask, Named, column, quiet, row, symbol},
+    parts::{Ask, Named, button, column, glyph, input, quiet, row, switch, symbol},
     pick::{People, Someone, choice_button},
     work::{self, Found, found},
     workspace::{Calls, Words, Workspace},
@@ -14,15 +14,13 @@ use gpui::{
 };
 use gpui_component::{
     WindowExt,
-    button::Button,
     calendar::Date as Chosen,
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerState},
-    input::{Input, InputState, Textarea, TextareaState},
+    input::{InputState, Textarea, TextareaState},
     radio::Radio,
     scroll::ScrollableElement,
     spinner::Spinner,
-    switch::Switch,
 };
 use ows_client::{Api, api::Answer};
 use std::{
@@ -554,7 +552,7 @@ impl Form {
                     .gap(px(6.))
                     .child(
                         row().child(
-                            Button::new(name)
+                            button(name)
                                 .label(label)
                                 .loading(self.busy)
                                 .on_click(cx.listener(move |form, _, _, cx| {
@@ -575,7 +573,7 @@ impl Form {
                     );
             }
             Kind::Yes(on) => {
-                let switch = Switch::new(name)
+                let switch = switch(name, cx)
                     .checked(*on)
                     .accessibility_label(label.clone())
                     .on_click(cx.listener(move |form, on: &bool, _, cx| {
@@ -596,7 +594,7 @@ impl Form {
                     .child(div().relative().child(switch).named(name));
             }
             Kind::Line(state, hidden) => {
-                let input = Input::new(state).aria_label(label.clone());
+                let input = input(state).aria_label(label.clone());
                 let input = if *hidden { input.mask_toggle() } else { input };
                 div().relative().child(input).named(name).into_any_element()
             }
@@ -643,8 +641,8 @@ impl Form {
                 row()
                     .gap(px(10.))
                     .child(
-                        Button::new(name)
-                            .icon(symbol("upload"))
+                        button(name)
+                            .icon(glyph("upload"))
                             .label(cx.text("ui.chooseFile"))
                             .on_click(cx.listener(move |_, _, window, cx| {
                                 crate::files::choose(
@@ -805,7 +803,7 @@ impl Form {
                         div()
                             .relative()
                             .flex_1()
-                            .child(Input::new(&ticks.search).prefix(symbol("search").size(px(16.))))
+                            .child(input(&ticks.search).prefix(symbol("search").size(px(16.))))
                             .named(format!("search {name}")),
                     )
                     .children((!ticks.one).then(|| {

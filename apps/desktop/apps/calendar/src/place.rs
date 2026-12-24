@@ -13,7 +13,7 @@ use gpui_component::{
     Disableable, Sizable, WindowExt,
     button::{Button, ButtonVariants},
     date_picker::{DatePickerEvent, DatePickerState},
-    input::{Input, InputState},
+    input::InputState,
 };
 use jiff::civil::Date;
 use ows_api::calendar::{
@@ -23,7 +23,7 @@ use ows_api::calendar::{
 use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Words,
-    parts::{Ask, column, field, row, toast},
+    parts::{Ask, column, field, input, row, toast},
     pick::date_field,
 };
 
@@ -259,7 +259,7 @@ impl Render for WorkPlace {
         let label = (self.kind == "custom").then(|| {
             let input = div()
                 .relative()
-                .child(Input::new(&self.label))
+                .child(input(&self.label))
                 .named("place-label");
             field(cx.text("calendar.workloc.customLabel"), input, cx)
         });

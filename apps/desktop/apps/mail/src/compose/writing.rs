@@ -8,7 +8,7 @@ use gpui::{
     StyledText, UnderlineStyle, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Selectable, Sizable,
+    Disableable, Selectable,
     button::{Button, ButtonVariants},
     input::{InputEvent, Textarea, TextareaState},
     scroll::ScrollableElement,
@@ -18,7 +18,7 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Answer, Calls, Named, Paints, Words,
-    parts::{column, icon_button, quiet, row, waiting},
+    parts::{column, icon_button, quiet, row, small_button, waiting},
 };
 use std::{collections::BTreeSet, ops::Range};
 
@@ -238,16 +238,14 @@ impl Composer {
         let (written, long) = (!text.trim().is_empty(), text.chars().count() > PROOFREAD);
         let busy = writing.going.is_some();
         let asked = !prompt.read(cx).value().trim().is_empty();
-        let write = Button::new("write")
-            .small()
+        let write = small_button("write")
             .primary()
             .disabled(busy || !asked)
             .label(cx.text("mail.writing.generate"))
             .on_click(cx.listener(|this, _, _, cx| this.ask_writing(Way::Write, cx)))
             .named("write");
         let correct = written.then(|| {
-            Button::new("proofread")
-                .small()
+            small_button("proofread")
                 .disabled(busy || long)
                 .label(cx.text("mail.writing.proofread"))
                 .on_click(cx.listener(|this, _, _, cx| this.ask_writing(Way::Correct, cx)))
@@ -258,8 +256,7 @@ impl Composer {
             .enumerate()
             .filter(|_| written)
             .map(|(at, tone)| {
-                Button::new(*tone)
-                    .small()
+                small_button(*tone)
                     .ghost()
                     .disabled(busy)
                     .label(cx.text(&format!("mail.ai.refine.{tone}")))
@@ -345,7 +342,7 @@ impl Composer {
             div().child(proposal.text.clone())
         };
         let take = |name: &'static str, text: &str, over: bool, main: bool| {
-            let button = Button::new(name).small().label(cx.text(text));
+            let button = small_button(name).label(cx.text(text));
             let button = if main { button.primary() } else { button };
             button
                 .on_click(

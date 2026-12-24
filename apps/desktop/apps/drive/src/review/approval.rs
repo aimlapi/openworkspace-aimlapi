@@ -1,6 +1,7 @@
 //! One approval of a file: its steps, what the approvers were given, and what the person can decide.
 
 use super::*;
+use ows_ui::parts::{glyph, small_button, small_input};
 
 impl Review {
     pub(super) fn draw_approval(
@@ -120,9 +121,8 @@ impl Review {
                 let id = approval.id.clone();
                 card.child(
                     row().child(
-                        Button::new(SharedString::from(format!("cancel {id}")))
+                        small_button(SharedString::from(format!("cancel {id}")))
                             .ghost()
-                            .small()
                             .label(cx.text("drive.approvals.cancelRequest"))
                             .disabled(self.busy)
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -171,10 +171,9 @@ impl Review {
             .map(|(route, icon, name, id)| {
                 row()
                     .child(
-                        Button::new(SharedString::from(format!("material {id}")))
+                        small_button(SharedString::from(format!("material {id}")))
                             .ghost()
-                            .small()
-                            .icon(symbol(icon))
+                            .icon(glyph(icon))
                             .label(name)
                             .on_click(move |_, window, cx| open(route.clone(), window, cx)),
                     )
@@ -191,8 +190,7 @@ impl Review {
                 ("decline", "drive.approvals.decline")
             };
             let approval = approval.clone();
-            Button::new(SharedString::from(format!("{name} {}", approval.id)))
-                .small()
+            small_button(SharedString::from(format!("{name} {}", approval.id)))
                 .label(cx.text(text))
                 .disabled(self.busy)
                 .map(|button| if approved { button.primary() } else { button })
@@ -206,7 +204,7 @@ impl Review {
             .children(self.comments.get(&approval.id).map(|input| {
                 div()
                     .relative()
-                    .child(Input::new(input).small())
+                    .child(small_input(input))
                     .named("approval-comment")
             }))
             .child(

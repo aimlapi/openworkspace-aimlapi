@@ -2,6 +2,7 @@
 
 use super::*;
 use ows_ui::Off;
+use ows_ui::parts::small_input;
 
 impl Approving {
     /// Files that go with the request: looked for by their names among the person's own.
@@ -49,7 +50,7 @@ impl Approving {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.looked_for).small().off(self.busy, cx))
+                    .child(small_input(&self.looked_for).off(self.busy, cx))
                     .named("attach"),
             )
             .children(found.into_iter().map(|file| {

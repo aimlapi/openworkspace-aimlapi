@@ -4,12 +4,13 @@
 use crate::{shared::*, thread::Thread};
 use gpui::{Role, Subscription};
 use gpui_component::{
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_api::organization::{
     GroupTopicCreate, GroupTopicCreateInput, GroupTopicList, GroupTopicListInput,
 };
+use ows_ui::parts::input;
 
 pub struct Conversations {
     id: String,
@@ -175,7 +176,6 @@ impl Conversations {
             if starred { "star-fill" } else { "star" },
             cx.text("groups.starTopic"),
         )
-        .small()
         .on_click(cx.listener(move |this, _, window, cx| {
             cx.stop_propagation();
             this.star(&one, !starred, window, cx);
@@ -312,7 +312,7 @@ impl Conversations {
                         div()
                             .relative()
                             .child(
-                                Input::new(&self.search)
+                                input(&self.search)
                                     .cleanable(true)
                                     .prefix(symbol("search").size(px(16.))),
                             )

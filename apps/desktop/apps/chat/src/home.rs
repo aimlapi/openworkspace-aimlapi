@@ -11,13 +11,13 @@ use gpui::{
     MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Render, SharedString, Styled,
     Subscription, Window, div, list, prelude::*, px,
 };
-use gpui_component::{Selectable, Sizable, button::Button, switch::Switch};
+use gpui_component::{Selectable, Sizable};
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
     parts::{
-        chip, column, count, empty, failed, heading, icon_button, main_head, quiet, row, symbol,
-        waiting,
+        chip, column, count, empty, failed, glyph, heading, icon_button, main_head, quiet, row,
+        small_button, switch, symbol, waiting,
     },
 };
 use std::collections::HashMap;
@@ -250,7 +250,6 @@ impl Home {
                 icon,
                 cx.text(label),
             )
-            .small()
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
                 let target = target.clone().filter(|_| unread == 0);
@@ -462,16 +461,15 @@ fn last_words(room: &Room, cx: &App) -> Option<SharedString> {
 
 impl Render for Home {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let unread = Switch::new("only-unread")
+        let unread = switch("only-unread", cx)
             .checked(self.unread)
             .label(cx.text("chat.unreadOnly"))
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.unread = *on;
                 this.arrange(cx);
             }));
-        let threads = Button::new("only-threads")
-            .small()
-            .icon(symbol("forum"))
+        let threads = small_button("only-threads")
+            .icon(glyph("forum"))
             .label(cx.text("chat.threads"))
             .selected(self.only_threads)
             .on_click(cx.listener(|this, _, _, cx| {

@@ -14,16 +14,13 @@ use gpui::{
     px,
 };
 use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    menu::DropdownMenu,
+    Disableable, Selectable, button::ButtonVariants, checkbox::Checkbox, menu::DropdownMenu,
 };
 use ows_ui::{
     Loaded, Named, Paints, Route, Words,
     parts::{
-        banner, column, empty, failed, heading, icon_button, main_head, quiet, row, symbol,
-        waiting_rows,
+        banner, button, column, empty, failed, glyph, heading, icon_button, main_head, quiet, row,
+        small_button, waiting_rows,
     },
     workspace::open_in_browser,
 };
@@ -125,9 +122,9 @@ impl Mail {
             ("mail.web.notSetUp", cx.text("mail.web.hostingUnavailable"))
         };
         let add = connects.then(|| {
-            Button::new("add-first")
+            button("add-first")
                 .primary()
-                .icon(symbol("open_in_new").size(px(18.)))
+                .icon(glyph("open_in_new").size(px(18.)))
                 .label(cx.text("mail.add.add"))
                 .on_click(|_, _, cx| {
                     open_in_browser(&Route::of(["mail"]).with("setup", "1"), cx);
@@ -305,9 +302,8 @@ impl Mail {
             out.push(
                 strip
                     .child(
-                        Button::new("reconnect")
-                            .small()
-                            .icon(symbol("open_in_new").size(px(16.)))
+                        small_button("reconnect")
+                            .icon(glyph("open_in_new").size(px(16.)))
                             .label(cx.text("mail.web.reconnect"))
                             .on_click(|_, _, cx| {
                                 open_in_browser(&Route::of(["mail"]).with("setup", "1"), cx);
@@ -442,7 +438,7 @@ pub(crate) fn star(
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             icon_button("star", icon, title)
-                .icon(symbol(icon).size(px(18.)).text_color(ink))
+                .icon(glyph(icon).size(px(18.)).text_color(ink))
                 .disabled(disabled)
                 .on_click(turn),
         )

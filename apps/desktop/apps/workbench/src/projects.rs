@@ -10,13 +10,10 @@ use crate::{
     rows::{arrow, aside, card, copy, head, line, mark, note, tag, tone},
 };
 use gpui::{Context, Div, Hsla, Role, SharedString, Stateful, div, prelude::*, px, rgb};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::ButtonVariants;
 use ows_ui::{
     Loaded, Named, Paints, When, Words, open_link,
-    parts::{column, icon_button, quiet, row, waiting_rows},
+    parts::{column, icon_button, quiet, row, small_button, waiting_rows},
 };
 use std::collections::HashSet;
 
@@ -83,9 +80,8 @@ impl Overview {
                 Loaded::Ready(_) => card.children(cards),
             })
             .children(left.then(|| {
-                Button::new("projects-more")
+                small_button("projects-more")
                     .ghost()
-                    .small()
                     .label(cx.text("workbench.loadMore"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.project_limit += 12;

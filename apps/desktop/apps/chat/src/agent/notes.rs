@@ -6,14 +6,10 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
-};
+use gpui_component::{button::ButtonVariants, input::InputState};
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{chip, column, confirm, quiet, row, toast_problem},
+    parts::{chip, column, confirm, input, quiet, row, small_button, toast_problem},
     pick::choice_button,
 };
 use serde::Deserialize;
@@ -160,7 +156,7 @@ impl Notes {
                 this.act("copilot.place.memory.add", input, window, cx);
             },
         );
-        let line = div().relative().flex_1().child(Input::new(&self.line));
+        let line = div().relative().flex_1().child(input(&self.line));
         row()
             .gap(px(8.))
             .child(kind)
@@ -233,10 +229,9 @@ impl Render for Notes {
             .then(|| quiet(cx.text("chat.spaceMemory.empty"), cx));
         let add = self.manages.then(|| self.adder(cx));
         let clear = (self.manages && !notes.is_empty()).then(|| {
-            let clear = Button::new("clear-notes")
+            let clear = small_button("clear-notes")
                 .danger()
                 .ghost()
-                .small()
                 .label(cx.text("chat.spaceMemory.clear"))
                 .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)));
             div().flex().child(clear.named("clear-notes"))

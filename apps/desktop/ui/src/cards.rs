@@ -3,7 +3,7 @@
 
 use crate::{
     look::Paints,
-    parts::{Named, Parts, chip, column, heading, icon_button, quiet, row, symbol, toast},
+    parts::{Named, Parts, button, chip, column, heading, icon_button, quiet, row, symbol, toast},
     workspace::Words,
 };
 use gpui::{
@@ -11,10 +11,7 @@ use gpui::{
     SharedString, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    ActiveTheme, WindowExt,
-    button::{Button, ButtonVariants},
-    chart::BarChart,
-    scroll::ScrollableElement,
+    ActiveTheme, WindowExt, button::ButtonVariants, chart::BarChart, scroll::ScrollableElement,
 };
 use std::panic::Location;
 
@@ -30,9 +27,9 @@ pub fn block(
         .w_full()
         .p(px(16.))
         .gap(px(12.))
-        .bg(paint.surface)
+        .bg(paint.card)
         .border_1()
-        .border_color(paint.outline_variant)
+        .border_color(paint.card_outline)
         .rounded(px(8.))
         .child(
             // What can be done goes under the title where a narrow card has no room beside it.
@@ -243,9 +240,9 @@ pub fn figure(
         .min_w(px(150.))
         .p(px(14.))
         .gap(px(4.))
-        .bg(paint.surface)
+        .bg(paint.card)
         .border_1()
-        .border_color(paint.outline_variant)
+        .border_color(paint.card_outline)
         .rounded(px(8.))
         .child(quiet(label, cx))
         .child(
@@ -387,7 +384,7 @@ pub fn tell(
             )
             .footer(
                 row().w_full().justify_end().child(
-                    Button::new("done")
+                    button("done")
                         .primary()
                         .label(done.clone())
                         .on_click(|_, window, cx| window.close_dialog(cx))

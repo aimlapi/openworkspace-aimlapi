@@ -7,7 +7,7 @@ use gpui::{
     Subscription, Window, prelude::*, px,
 };
 use gpui_component::{
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     calendar::Date as Picked,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
 };
@@ -15,7 +15,7 @@ use jiff::civil::Date;
 use ows_api::approvals as api;
 use ows_ui::{
     Named, When, Words,
-    parts::{column, field, row},
+    parts::{button, column, field, row},
     pick::{Chosen, People, choice_button},
 };
 
@@ -345,7 +345,7 @@ impl Render for Filter {
             }))
             .children(some.then(|| {
                 row().child(
-                    Button::new("clear-filters")
+                    button("clear-filters")
                         .ghost()
                         .label(cx.text("approvals.filter.clear"))
                         .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)))

@@ -3,13 +3,10 @@
 use super::{NAMES, NamedFile, Results, Search};
 use crate::model::Ready;
 use gpui::{AnyElement, App, Context, IntoElement, Role, SharedString, div, prelude::*, px};
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, open,
-    parts::{banner, column, empty, heading, quiet, row, symbol},
+    parts::{banner, column, empty, glyph, heading, quiet, row, small_button, symbol},
     passage::{marked, source_line, source_name},
     report::report_button,
 };
@@ -59,9 +56,8 @@ impl Search {
                 .child(self.draw_title("knowledge.search.names", files.len(), false, cx))
                 .children(lines)
                 .children(more.then(|| {
-                    Button::new("more-names")
+                    small_button("more-names")
                         .ghost()
-                        .small()
                         .label(cx.text("knowledge.search.moreNames"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.names += NAMES.1;
@@ -163,9 +159,8 @@ impl Search {
         });
         let asking = matches!(self.answer, Some(Loaded::Waiting));
         let ask = (self.can_answer == Ready::Yes && !page.passages.is_empty()).then(|| {
-            Button::new("ask")
-                .small()
-                .icon(symbol("wand_stars"))
+            small_button("ask")
+                .icon(glyph("wand_stars"))
                 .label(cx.text("knowledge.answer"))
                 .disabled(asking)
                 .on_click(cx.listener(|this, _, _, cx| this.ask(cx)))
@@ -198,9 +193,8 @@ impl Search {
                         .named(format!("result {}", at + 1))
                 }))
                 .children(has_more.then(|| {
-                    Button::new("more-sources")
+                    small_button("more-sources")
                         .ghost()
-                        .small()
                         .label(cx.text("knowledge.search.more"))
                         .disabled(self.reading_more)
                         .on_click(cx.listener(|this, _, _, cx| this.read_more(cx)))

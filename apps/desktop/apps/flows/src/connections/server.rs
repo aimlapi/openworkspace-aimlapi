@@ -6,16 +6,11 @@ use gpui::{
     AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, Role, SharedString, Window,
     div, prelude::*, px,
 };
-use gpui_component::{
-    WindowExt,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    input::InputState,
-};
+use gpui_component::{WindowExt, button::ButtonVariants, checkbox::Checkbox, input::InputState};
 use ows_api::automation::ConnectorAdd;
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace, open_link,
-    parts::{Ask, avatar, card, column, field, quiet, row, symbol},
+    parts::{Ask, avatar, button, card, column, field, glyph, quiet, row, symbol},
     pick::choice_button,
 };
 use serde_json::json;
@@ -155,8 +150,8 @@ impl Connections {
             .child(row().flex_wrap().gap(px(8.)).children(tiles))
             .child(
                 row().child(
-                    Button::new("add-server")
-                        .icon(symbol("add"))
+                    button("add-server")
+                        .icon(glyph("add"))
                         .label(cx.text("flows.connectors.addServer"))
                         .on_click(cx.listener(|_, _, window, cx| add(None, window, cx)))
                         .named("add-server"),
@@ -431,9 +426,9 @@ impl Render for Form {
         if let Some(provider) = self.provider {
             form = form.child(
                 row().child(
-                    Button::new("more-options")
+                    button("more-options")
                         .ghost()
-                        .icon(symbol(if self.more {
+                        .icon(glyph(if self.more {
                             "keyboard_arrow_up"
                         } else {
                             "keyboard_arrow_down"
@@ -469,7 +464,7 @@ impl Render for Form {
                     .when(provider.token.is_some(), |form| {
                         form.child(
                             row().child(
-                                Button::new("other-way")
+                                button("other-way")
                                     .label(cx.text(words))
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.turn(other, window, cx)

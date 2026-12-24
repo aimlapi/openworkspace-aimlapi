@@ -7,17 +7,19 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Selectable, Sizable,
-    button::{Button, ButtonVariants},
+    Selectable,
+    button::ButtonVariants,
     calendar::Date as Chosen,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use jiff::civil::Date;
 use ows_api::projects::project_get::{Baseline, Dependency, Milestone, Plan, Project};
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{Pressed, column, icon_button, quiet, row, symbol},
+    parts::{
+        Pressed, column, glyph, quiet, row, small_button, small_input, symbol, tiny_icon_button,
+    },
 };
 
 use crate::{form::written, goal::Record, groups::fresh, plan::turns_back, sources::Item};
@@ -217,12 +219,11 @@ impl Extras {
             .text_color(paint.on_primary_container)
             .child(div().min_w_0().truncate().child(title))
             .child(
-                icon_button(
+                tiny_icon_button(
                     SharedString::from(name.clone()),
                     "close",
                     cx.text("projects.plan.remove"),
                 )
-                .xsmall()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let_go(this);
                     cx.notify();
@@ -293,7 +294,7 @@ impl Extras {
         });
         let find = div()
             .relative()
-            .child(Input::new(&self.find).small())
+            .child(small_input(&self.find))
             .named("find-before");
         column()
             .gap(px(8.))
@@ -324,10 +325,9 @@ impl Extras {
             let id = mark.id.clone();
             let day = mark.date.parse::<Date>();
             let day = day.map_or_else(|_| mark.date.clone(), |day| cx.clock().date_of(day));
-            Button::new(SharedString::from(format!("mark {}", mark.id)))
-                .small()
+            small_button(SharedString::from(format!("mark {}", mark.id)))
                 .selected(on)
-                .icon(symbol(if on { "check" } else { "flag" }).size(px(14.)))
+                .icon(glyph(if on { "check" } else { "flag" }).size(px(14.)))
                 .label(format!("{} \u{b7} {day}", mark.title))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if on {
@@ -340,10 +340,9 @@ impl Extras {
                 .named(format!("mark {}", mark.title))
         });
         let marks = marks.collect::<Vec<_>>();
-        let make = Button::new("new-mark")
+        let make = small_button("new-mark")
             .ghost()
-            .small()
-            .icon(symbol(if self.making { "close" } else { "add" }).size(px(14.)))
+            .icon(glyph(if self.making { "close" } else { "add" }).size(px(14.)))
             .label(cx.text("projects.plan.createMark"))
             .on_click(cx.listener(|this, _, window, cx| {
                 this.making = !this.making;
@@ -393,9 +392,8 @@ impl Extras {
             .days
             .filter(|_| self.value.start.is_empty() && self.value.end.is_empty());
         let copy = copy.map(|(first, last)| {
-            Button::new("copy-days")
+            small_button("copy-days")
                 .ghost()
-                .small()
                 .label(cx.text("projects.plan.copy"))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.plan_on(first, last, window, cx);
@@ -446,10 +444,9 @@ impl Render for Extras {
             ("extra-marks", "projects.plan.mark"),
         ];
         let toggles = parts.iter().enumerate().map(|(at, (name, label))| {
-            Button::new(*name)
-                .small()
+            small_button(*name)
                 .selected(self.shown[at])
-                .icon(symbol(if filled[at] { "check" } else { "add" }).size(px(14.)))
+                .icon(glyph(if filled[at] { "check" } else { "add" }).size(px(14.)))
                 .label(cx.text(label))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.shown[at] = !this.shown[at];

@@ -6,17 +6,17 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_api::projects::{self as api, PolicyAnswerForDateOutput, policy_get::Policy};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open,
     parts::{
-        Pressed, card, chip, column, empty, failed, heading, main_head, quiet, row, symbol,
-        toast_problem, waiting_rows,
+        Pressed, card, chip, column, empty, failed, glyph, heading, main_head, quiet, row,
+        small_button, small_input, symbol, toast_problem, waiting_rows,
     },
 };
 use serde_json::json;
@@ -255,9 +255,8 @@ impl Policies {
             let version = version
                 .map(|version| format!(" (v{version})"))
                 .unwrap_or_default();
-            Button::new("open-policy-file")
-                .small()
-                .icon(symbol("description").size(px(16.)))
+            small_button("open-policy-file")
+                .icon(glyph("description").size(px(16.)))
                 .label(format!(
                     "{}{version}",
                     cx.text("projects.policies.openLockedFile")
@@ -317,9 +316,8 @@ impl Policies {
 impl Render for Policies {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
-        let ask = Button::new("ask-policy")
+        let ask = small_button("ask-policy")
             .primary()
-            .small()
             .label(cx.text("projects.policies.checkButton"))
             .loading(self.asking)
             .disabled(self.asking)
@@ -341,7 +339,7 @@ impl Render for Policies {
                     .relative()
                     .flex_1()
                     .min_w(px(220.))
-                    .child(Input::new(&self.question).small())
+                    .child(small_input(&self.question))
                     .named("policy-question"),
             )
             .child(ask);

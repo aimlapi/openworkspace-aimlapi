@@ -14,14 +14,11 @@ use crate::{
     words,
 };
 use gpui::{Context, Div, FontWeight, Role, SharedString, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::Capability;
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{avatar, column, icon_button, row, symbol},
+    parts::{avatar, button, column, icon_button, row, symbol},
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -284,7 +281,7 @@ impl Editor {
             );
             labeled(cx.text("flows.chatMessage.example"), typed, cx)
         });
-        let ask = Button::new("preview-message")
+        let ask = button("preview-message")
             .loading(busy)
             .disabled(busy || none)
             .label(cx.text("flows.chatMessage.preview"))
@@ -462,7 +459,7 @@ impl Editor {
                 .child(div().child(text))
         });
         let lines: Vec<Div> = lines.collect();
-        let apply = Button::new("apply-message")
+        let apply = button("apply-message")
             .primary()
             .disabled(!ready)
             .label(cx.text("flows.chatMessage.apply"))

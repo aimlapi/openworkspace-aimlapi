@@ -21,8 +21,8 @@ use ows_api::mail::{MessageOriginalGet, MessageOriginalGetInput, SenderBlock, Se
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
     parts::{
-        avatar, column, confirm, failed, field, icon_button, menu_item, quiet, row, symbol, toast,
-        toast_problem, waiting,
+        avatar, column, confirm, failed, field, glyph, icon_button, menu_item, quiet, row, symbol,
+        toast, toast_problem, waiting,
     },
     prose::Prose,
 };
@@ -572,7 +572,7 @@ impl gpui::Render for Original {
             .child(
                 row().child(
                     gpui_component::button::Button::new("download-original")
-                        .icon(symbol("download").size(px(16.)))
+                        .icon(glyph("download").size(px(16.)))
                         .label(cx.text("mail.read.downloadOriginal"))
                         .on_click(move |_, window, cx| {
                             let input = input.clone();

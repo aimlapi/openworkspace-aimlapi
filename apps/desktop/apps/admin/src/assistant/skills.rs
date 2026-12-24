@@ -7,6 +7,7 @@ use ows_api::copilot::{
     SkillRoles, SkillRolesInput, SkillUnpublish, SkillUnpublishInput, skill_get::Skill,
     skill_roles::Role,
 };
+use ows_ui::parts::button;
 use std::collections::BTreeMap;
 
 type Page = Board<Skills>;
@@ -293,7 +294,7 @@ fn draw_role(role: &Role, cx: &mut Context<Page>) -> AnyElement {
     let read_label = cx.text("admin.copilot.adminSkills.viewInstructions");
     let (one, instructions) = (role.clone(), role.active.instructions.clone());
     let title = role.active.name.clone();
-    let shown = Button::new(SharedString::from(format!("read-{}", role.role)))
+    let shown = button(SharedString::from(format!("read-{}", role.role)))
         .label(read_label)
         .on_click(move |_, window, cx| {
             let words = instructions.clone();
@@ -311,7 +312,7 @@ fn draw_role(role: &Role, cx: &mut Context<Page>) -> AnyElement {
             );
         })
         .named(format!("read-{}", role.role));
-    let publish = Button::new(SharedString::from(format!("publish-{}", role.role)))
+    let publish = button(SharedString::from(format!("publish-{}", role.role)))
         .label(label)
         .on_click(cx.listener(move |board, _, window, cx| publish(board, &one, window, cx)))
         .named(format!("publish-{}", role.role));

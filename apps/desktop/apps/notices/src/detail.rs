@@ -14,8 +14,8 @@ use gpui::{
     IntoElement, KeyDownEvent, Render, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     input::{Textarea, TextareaState},
     scroll::ScrollableElement,
 };
@@ -26,7 +26,9 @@ use ows_api::notifications::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{column, failed, icon_button, quiet, row, symbol, toast, waiting_rows},
+    parts::{
+        column, failed, glyph, icon_button, quiet, row, small_button, symbol, toast, waiting_rows,
+    },
     pick::{Chosen, People},
 };
 
@@ -208,8 +210,7 @@ impl Detail {
             return None;
         }
         let toggle = |name: &'static str, label: &str, what: Asked, cx: &mut Context<Self>| {
-            Button::new(name)
-                .small()
+            small_button(name)
                 .label(cx.text(label))
                 .disabled(self.busy)
                 .on_click(cx.listener(move |this, _, window, cx| this.ask(what, window, cx)))
@@ -219,8 +220,7 @@ impl Detail {
         if open_yet {
             for action in &item.actions {
                 let (item, taken) = (item.clone(), action.clone());
-                let button = Button::new(SharedString::from(format!("action {}", action.id)))
-                    .small()
+                let button = small_button(SharedString::from(format!("action {}", action.id)))
                     .label(sentence(language, &action.label))
                     .disabled(self.busy);
                 let button = if action.primary == Some(true) {
@@ -260,8 +260,7 @@ impl Detail {
             buttons.push(toggle("hand-over", label, Asked::HandOver, cx).into_any_element());
             let id = self.id.clone();
             buttons.push(
-                Button::new("dismiss")
-                    .small()
+                small_button("dismiss")
                     .label(cx.text("notices.detail.dismiss"))
                     .disabled(self.busy)
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -280,9 +279,8 @@ impl Detail {
             let given = [("title", title(language, item).as_ref().into())];
             let prompt = cx.text_with("notices.detail.askSecretaryPrompt", &given);
             buttons.push(
-                Button::new("secretary")
-                    .small()
-                    .icon(symbol("smart_toy"))
+                small_button("secretary")
+                    .icon(glyph("smart_toy"))
                     .label(cx.text("notices.detail.askSecretary"))
                     .on_click(move |_, window, cx| {
                         let route = Route::of(["copilot"]).with("prompt", prompt.to_string());
@@ -300,9 +298,8 @@ impl Detail {
     }
     fn draw_asked(&self, cx: &mut Context<Self>) -> Option<Div> {
         let send = |name: &'static str, label: &str, ready: bool, cx: &gpui::App| {
-            Button::new(name)
+            small_button(name)
                 .primary()
-                .small()
                 .label(cx.text(label))
                 .disabled(self.busy || !ready)
                 .named(name)
@@ -316,8 +313,7 @@ impl Detail {
                 .gap(px(8.))
                 .children(LATER.map(|(name, label, after)| {
                     let id = self.id.clone();
-                    Button::new(name)
-                        .small()
+                    small_button(name)
                         .label(cx.text(label))
                         .disabled(self.busy)
                         .on_click(cx.listener(move |this, _, window, cx| {

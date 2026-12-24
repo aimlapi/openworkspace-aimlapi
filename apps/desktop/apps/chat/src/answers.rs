@@ -7,7 +7,7 @@ use gpui::{
     Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::{Button, ButtonVariants},
     input::{Textarea, TextareaState},
 };
@@ -26,7 +26,7 @@ use ows_ui::{
     drive::kind_symbol,
     fields::problem,
     open_link,
-    parts::{column, quiet, row, symbol},
+    parts::{column, glyph, quiet, row, small_button},
     route::encode,
 };
 use serde::Deserialize;
@@ -309,9 +309,8 @@ impl Answers {
         deed: impl Fn() -> Deed + 'static,
         cx: &mut Context<Self>,
     ) -> Button {
-        Button::new(name)
+        small_button(name)
             .outline()
-            .small()
             .label(cx.text(label))
             .disabled(self.busy)
             .on_click(cx.listener(move |this, _, window, cx| this.act(deed(), window, cx)))
@@ -326,10 +325,9 @@ impl Answers {
     ) -> AnyElement {
         let paint = cx.paint();
         let link = self.notice.link.clone().unwrap_or_default();
-        let open = Button::new("open-file")
+        let open = small_button("open-file")
             .outline()
-            .small()
-            .icon(symbol(kind_symbol(kind)))
+            .icon(glyph(kind_symbol(kind)))
             .label(name.to_owned())
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.seen(window, cx);
@@ -361,9 +359,8 @@ impl Answers {
 
     fn reply_to_comment(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(field) = self.reply.clone() else {
-            let reply = Button::new("reply")
+            let reply = small_button("reply")
                 .outline()
-                .small()
                 .label(cx.text("chat.feed.reply"))
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -380,9 +377,8 @@ impl Answers {
                 .into_any_element();
         };
         let empty = field.read(cx).value().trim().is_empty();
-        let send = Button::new("send-reply")
+        let send = small_button("send-reply")
             .primary()
-            .small()
             .label(cx.text("chat.feed.reply"))
             .disabled(self.busy || empty)
             .on_click(cx.listener({
@@ -392,9 +388,8 @@ impl Answers {
                     this.act(Deed::Reply(text), window, cx);
                 }
             }));
-        let cancel = Button::new("cancel-reply")
+        let cancel = small_button("cancel-reply")
             .ghost()
-            .small()
             .label(cx.text("chat.cancel"))
             .disabled(self.busy)
             .on_click(cx.listener(|this, _, _, cx| {

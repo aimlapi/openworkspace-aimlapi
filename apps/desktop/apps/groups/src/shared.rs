@@ -5,10 +5,7 @@ pub use gpui::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
     SharedString, Styled, WeakEntity, Window, div, prelude::*, px,
 };
-pub use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+pub use gpui_component::{Disableable, button::ButtonVariants};
 pub use ows_api::organization::{
     GroupPreferenceUpdate, GroupPreferenceUpdateInput, GroupPreferenceUpdateOutput as Preference,
     group_get::Group,

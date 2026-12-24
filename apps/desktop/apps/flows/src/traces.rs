@@ -9,7 +9,7 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     input::{InputEvent, InputState},
 };
 use ows_api::automation::{
@@ -18,7 +18,7 @@ use ows_api::automation::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open,
-    parts::{chip, column, failed, quiet, row, symbol, waiting_rows},
+    parts::{button, chip, column, failed, quiet, row, symbol, waiting_rows},
     texts::grouped,
 };
 
@@ -416,7 +416,7 @@ impl Render for Traces {
                         .gap(px(8.))
                         .child(div().flex_1().child(typed("trace-search", &self.search)))
                         .child(
-                            Button::new("open-trace")
+                            button("open-trace")
                                 .primary()
                                 .label(cx.text("flows.trace.searchButton"))
                                 .on_click(cx.listener(|this, _, _, cx| this.find(cx)))

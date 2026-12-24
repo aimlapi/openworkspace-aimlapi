@@ -9,9 +9,9 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    WindowExt,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_api::approvals as api;
 use ows_ui::{
@@ -19,8 +19,8 @@ use ows_ui::{
     money::money,
     open,
     parts::{
-        Ask, Pressed, column, empty, failed, heading, icon_button, quiet, row, symbol,
-        toast_problem, waiting_rows,
+        Ask, Pressed, button, column, empty, failed, heading, icon_button, input, quiet, row,
+        symbol, toast_problem, waiting_rows,
     },
     pick::choice_button,
 };
@@ -235,7 +235,6 @@ impl Linked {
                         &[("name", item.title.clone().into())],
                     ),
                 )
-                .small()
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.look_into(of.clone(), window, cx);
@@ -272,7 +271,7 @@ impl Render for Linked {
                         id: item.id.clone(),
                     });
                     let more = self.more.then(|| {
-                        Button::new("load-more")
+                        button("load-more")
                             .ghost()
                             .label(cx.text("approvals.materials.loadMore"))
                             .on_click(
@@ -305,7 +304,7 @@ impl Render for Linked {
                         div()
                             .relative()
                             .flex_1()
-                            .child(Input::new(&self.input))
+                            .child(input(&self.input))
                             .named("find-request"),
                     )
                     .child(state),

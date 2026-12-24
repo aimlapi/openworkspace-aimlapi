@@ -2,16 +2,12 @@
 //! 0138, item 10). The person reads all of it first, and nothing leaves the computer unless they say so.
 
 use gpui::{ClipboardItem, Context, Entity, Render, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable, WindowExt,
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::identity::{DesktopReport, DesktopReportInput};
 use ows_computer::reports::Report;
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{column, quiet, row, symbol, toast, toast_problem},
+    parts::{button, column, glyph, quiet, row, toast, toast_problem},
 };
 use url::Url;
 
@@ -115,21 +111,21 @@ impl Render for Ask {
                     .relative()
                     .gap(px(8.))
                     .child(
-                        Button::new("drop")
+                        button("drop")
                             .label(cx.text("shell.report.drop"))
                             .on_click(cx.listener(|this, _, window, cx| this.end(window, cx)))
                             .named("report drop"),
                     )
                     .child(div().flex_1())
                     .child(
-                        Button::new("publish")
-                            .icon(symbol("open_in_new"))
+                        button("publish")
+                            .icon(glyph("open_in_new"))
                             .label(cx.text("shell.report.publish"))
                             .on_click(cx.listener(|this, _, window, cx| this.publish(window, cx)))
                             .named("report publish"),
                     )
                     .children(connected.then(|| {
-                        Button::new("send")
+                        button("send")
                             .primary()
                             .loading(self.sending)
                             .disabled(self.sending)

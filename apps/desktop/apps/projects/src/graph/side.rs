@@ -8,13 +8,10 @@ use crate::{
     relations::{Group, Path, overlap},
 };
 use gpui::{AnyElement, App, Context, Div, FontWeight, SharedString, div, prelude::*, px};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::ButtonVariants;
 use ows_ui::{
     Named, Paints, When, Words, Workspace, open,
-    parts::{Pressed, card, column, icon_button, quiet, row, symbol},
+    parts::{Pressed, card, column, glyph, icon_button, quiet, row, small_button, symbol},
     people::person,
     pick::choice_button,
 };
@@ -144,9 +141,8 @@ impl Graph {
         }
         if related.len() > self.limit {
             parts.push(
-                Button::new("more-ties")
+                small_button("more-ties")
                     .ghost()
-                    .small()
                     .label(cx.text("projects.graph.next"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.limit += SOME;
@@ -183,9 +179,8 @@ impl Graph {
                 let since = cx.text_with("projects.graph.since", &[("when", since.into())]);
                 words = format!("{words} {since}");
             }
-            Button::new("ask-connection")
-                .small()
-                .icon(symbol("wand_stars").size(px(16.)))
+            small_button("ask-connection")
+                .icon(glyph("wand_stars").size(px(16.)))
                 .label(cx.text("projects.graph.ask"))
                 .on_click(move |_, window, cx| {
                     open(assistant(words.as_str()), window, cx);
@@ -279,10 +274,9 @@ fn draw_proof(at: usize, row_of: &Path, cx: &App) -> AnyElement {
         None => cx.long(start).to_string(),
     });
     let source = row_of.to.clone().map(|to| {
-        Button::new(("open-source", at))
+        small_button(("open-source", at))
             .ghost()
-            .small()
-            .icon(symbol("open_in_new").size(px(14.)))
+            .icon(glyph("open_in_new").size(px(14.)))
             .label(cx.text("projects.graph.open"))
             .on_click(move |_, window, cx| open(to.clone(), window, cx))
             .named(format!("open source {at}"))

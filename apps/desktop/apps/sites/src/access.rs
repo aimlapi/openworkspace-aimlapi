@@ -7,8 +7,8 @@ use gpui::{
     ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
+    Disableable, WindowExt,
+    button::ButtonVariants,
     checkbox::Checkbox,
     menu::{DropdownMenu, PopupMenuItem},
 };
@@ -19,7 +19,10 @@ use ows_api::{
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Words, Workspace,
-    parts::{column, failed, quiet, row, symbol, toast_problem, waiting_rows},
+    parts::{
+        button, column, failed, glyph, quiet, row, small_button, symbol, toast_problem,
+        waiting_rows,
+    },
     pick::{People, Someone},
 };
 use serde_json::{Value, json};
@@ -358,7 +361,7 @@ impl Access {
                 .gap(px(8.))
                 .child(place(format!("add-{}", part.name()), field.clone()).flex_1())
                 .child(
-                    Button::new(SharedString::from(format!("send-{}", part.name())))
+                    button(SharedString::from(format!("send-{}", part.name())))
                         .primary()
                         .label(cx.text("sites.send"))
                         .disabled(!chosen)
@@ -425,11 +428,10 @@ impl Access {
         }
         let (this, role) = (cx.entity(), role.to_owned());
         let id = format!("role {} {name}", part.name());
-        let button = Button::new(SharedString::from(id.clone()))
+        let button = small_button(SharedString::from(id.clone()))
             .ghost()
-            .small()
             .label(label)
-            .icon(symbol("keyboard_arrow_down").size(px(16.)))
+            .icon(glyph("keyboard_arrow_down").size(px(16.)))
             .dropdown_menu(move |mut menu, _, cx| {
                 for choice in part.roles() {
                     let (this, subject) = (this.clone(), subject.clone());
@@ -482,10 +484,9 @@ impl Access {
         };
         let name = format!("general {}", part.name());
         let this = cx.entity();
-        let button = Button::new(SharedString::from(name.clone()))
-            .small()
+        let button = small_button(SharedString::from(name.clone()))
             .label(say(at, cx))
-            .icon(symbol("keyboard_arrow_down").size(px(16.)))
+            .icon(glyph("keyboard_arrow_down").size(px(16.)))
             .disabled(!self.may_change(part))
             .dropdown_menu(move |mut menu, _, cx| {
                 for &whom in choices {

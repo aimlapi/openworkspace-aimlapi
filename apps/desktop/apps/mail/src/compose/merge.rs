@@ -5,13 +5,12 @@ use crate::known::Addressee;
 use crate::told;
 use gpui::{App, Context, Div, Entity, Window, div, prelude::*, px};
 use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    button::ButtonVariants,
+    input::{InputEvent, InputState, Textarea, TextareaState},
 };
 use ows_ui::{
     Named, Paints, Words, Workspace,
-    parts::{column, icon_button, quiet, row},
+    parts::{column, icon_button, quiet, row, small_button, small_input},
     pick::choice_button,
 };
 use std::collections::BTreeMap;
@@ -187,7 +186,7 @@ impl Composer {
                     .relative()
                     .flex_1()
                     .min_w_0()
-                    .child(Input::new(field).small())
+                    .child(small_input(field))
                     .named(name)
             };
             let away = many.then(|| {
@@ -209,8 +208,7 @@ impl Composer {
                 .children(away)
         });
         let rows: Vec<_> = rows.collect();
-        let add = Button::new("add-row")
-            .small()
+        let add = small_button("add-row")
             .label(cx.text("mail.merge.addRecipient"))
             .on_click(cx.listener(|this, _, window, cx| {
                 let row = this.row(&Default::default(), window, cx);
@@ -220,8 +218,7 @@ impl Composer {
                 cx.notify();
             }))
             .named("add-row");
-        let paste = Button::new("paste-rows")
-            .small()
+        let paste = small_button("paste-rows")
             .ghost()
             .label(cx.text("mail.merge.importCsv"))
             .on_click(cx.listener(|this, _, _, cx| {
@@ -232,8 +229,7 @@ impl Composer {
             }))
             .named("paste-rows");
         let pasted = merge.pastes.then(|| {
-            let load = Button::new("load-rows")
-                .small()
+            let load = small_button("load-rows")
                 .label(cx.text("mail.merge.applyCsv"))
                 .on_click(cx.listener(|this, _, window, cx| this.load_rows(window, cx)))
                 .named("load-rows");

@@ -18,7 +18,7 @@ use gpui_component::{
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, icon_button, quiet, row, symbol},
+    parts::{button, column, glyph, quiet, row, small_button, small_input, tiny_icon_button},
 };
 
 /// The reminders that are offered, in minutes before.
@@ -59,7 +59,7 @@ pub fn reminder(
                 div()
                     .relative()
                     .w(px(72.))
-                    .child(Input::new(field).small())
+                    .child(small_input(field))
                     .named("reminder-minutes"),
             )
             .child(quiet(cx.text("calendar.reminder.minutes"), cx))
@@ -119,9 +119,8 @@ impl Form {
             .into_iter()
             .filter(|_| more)
             .map(|(name, text, said)| {
-                Button::new(name)
+                small_button(name)
                     .ghost()
-                    .small()
                     .label(cx.text(text))
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(said())))
                     .named(format!("kind {name}"))
@@ -147,7 +146,7 @@ impl Form {
             let note = self.decline.then(|| {
                 div()
                     .relative()
-                    .child(Input::new(&self.decline_note).small())
+                    .child(small_input(&self.decline_note))
                     .named("decline-note")
             });
             let body = column()
@@ -248,8 +247,7 @@ impl Form {
             .then(|| self.lanes.update(cx, |lanes, cx| lanes.summary(cx)))
             .flatten();
         let find = (!self.full).then(|| {
-            Button::new("find-time")
-                .small()
+            small_button("find-time")
                 .selected(self.finding)
                 .label(cx.text("calendar.findTime"))
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -279,8 +277,7 @@ impl Form {
                 .gap(px(6.))
                 .child(div().flex_1().child(cx.text(text)))
                 .child(
-                    icon_button("no-meet", "close", cx.text("calendar.meet.remove"))
-                        .xsmall()
+                    tiny_icon_button("no-meet", "close", cx.text("calendar.meet.remove"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.meet = Meet::None;
                             cx.notify();
@@ -300,7 +297,7 @@ impl Form {
     pub(crate) fn draw_location(&self, cx: &Context<Self>) -> Div {
         let field = div()
             .relative()
-            .child(Input::new(&self.location).small())
+            .child(small_input(&self.location))
             .named("location");
         line("location_on", field, cx)
     }
@@ -349,19 +346,18 @@ impl Form {
                     .child(
                         ColorPicker::new(&self.colors)
                             .small()
-                            .icon(symbol("palette"))
+                            .icon(glyph("palette"))
                             .accessibility_label(cx.text("calendar.eventColor"))
                             .featured_colors(COLORS.iter().map(|hex| color(hex)).collect()),
                     )
                     .named("event-color"),
             )
             .children(self.color.is_some().then(|| {
-                icon_button(
+                tiny_icon_button(
                     "calendar-color",
                     "undo",
                     cx.text("calendar.useCalendarColor"),
                 )
-                .xsmall()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.color = None;
                     cx.notify();
@@ -537,7 +533,7 @@ impl Form {
         )
     }
     pub(crate) fn draw_save(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        Button::new("save")
+        button("save")
             .primary()
             .loading(self.saving)
             .disabled(self.saving || self.over_limit(cx) || self.calendar.is_empty())

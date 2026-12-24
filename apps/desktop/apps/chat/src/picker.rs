@@ -13,14 +13,14 @@ use gpui::{
     div, prelude::*, px, uniform_list,
 };
 use gpui_component::{
-    Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Selectable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, files,
-    parts::{Parts, column, quiet, row, symbol, toast, waiting},
+    parts::{Parts, column, glyph, input, quiet, row, small_button, toast, waiting},
     pick::choice_button,
 };
 use std::ops::Range;
@@ -369,9 +369,8 @@ impl Render for Picker {
         let searching = self.searches(cx);
         let (count, across) = (self.shown(cx).len(), self.across(cx));
         let packs = PACKS.map(|(pack, label)| {
-            Button::new(label)
+            small_button(label)
                 .ghost()
-                .small()
                 .label(cx.text(label))
                 .selected(!searching && self.pack == pack)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -392,9 +391,8 @@ impl Render for Picker {
         });
         let upload = self.own.ready().is_some_and(|own| own.can_upload);
         let upload = (upload && self.pack == Pack::Own && !searching).then(|| {
-            let button = Button::new("upload-emoji")
-                .small()
-                .icon(symbol("upload"))
+            let button = small_button("upload-emoji")
+                .icon(glyph("upload"))
                 .label(cx.text("chat.emoji.upload"))
                 .on_click(cx.listener(|this, _, window, cx| this.upload(window, cx)));
             row().child(button.named("upload-emoji"))
@@ -443,7 +441,7 @@ impl Render for Picker {
                         div()
                             .flex_1()
                             .relative()
-                            .child(Input::new(&self.search))
+                            .child(input(&self.search))
                             .named("emoji-search"),
                     )
                     .children(tone),

@@ -11,10 +11,7 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    input::{Input, InputState},
+    Disableable, button::ButtonVariants, checkbox::Checkbox, input::InputState,
     scroll::ScrollableElement,
 };
 use jiff::Timestamp;
@@ -29,7 +26,10 @@ use ows_api::calendar::{
 use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Loaded, Named, Off, Paints, When, Words, open_link,
-    parts::{banner, chip, column, confirm, failed, field, icon_button, quiet, row, waiting_rows},
+    parts::{
+        banner, button, chip, column, confirm, failed, field, icon_button, input, quiet, row,
+        small_button, waiting_rows,
+    },
 };
 use std::collections::HashMap;
 
@@ -398,9 +398,8 @@ impl Outside {
             if one.auto_refresh == Some(true) {
                 let write = one.org_write_allowed && one.user_write_enabled;
                 row().child(
-                    Button::new(SharedString::from(format!("again {}", one.id)))
+                    small_button(SharedString::from(format!("again {}", one.id)))
                         .primary()
-                        .small()
                         .disabled(self.busy || !oauth)
                         .label(cx.text("calendar.coex.oauth.reconnect"))
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -416,12 +415,11 @@ impl Outside {
                         div()
                             .relative()
                             .flex_1()
-                            .child(Input::new(&self.renewed).mask_toggle())
+                            .child(input(&self.renewed).mask_toggle())
                             .named("renewed-token"),
                     )
                     .child(
-                        Button::new(SharedString::from(format!("again {}", one.id)))
-                            .small()
+                        small_button(SharedString::from(format!("again {}", one.id)))
                             .disabled(self.busy)
                             .label(cx.text("calendar.coex.reconnectButton"))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -511,7 +509,6 @@ impl Outside {
                             "refresh",
                             cx.text_with("calendar.coex.syncNamed", &named),
                         )
-                        .small()
                         .disabled(self.busy || one.status != "connected")
                         .on_click(cx.listener(move |this, _, _, cx| this.sync(&synced, cx)))
                         .named(format!("sync {label}")),
@@ -522,7 +519,6 @@ impl Outside {
                             "delete",
                             cx.text_with("calendar.coex.disconnectNamed", &named),
                         )
-                        .small()
                         .disabled(self.busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.disconnect(&gone, window, cx);
@@ -569,7 +565,7 @@ impl Outside {
         );
         let oauth = connection.google_oauth == Some(true);
         let input = |name: &'static str, id: &str, input: &Entity<InputState>, masked: bool| {
-            let input = Input::new(input).off(self.busy, cx);
+            let input = ows_ui::parts::input(input).off(self.busy, cx);
             let input = if masked { input.mask_toggle() } else { input };
             field(cx.text(id), div().relative().child(input).named(name), cx).flex_1()
         };
@@ -626,7 +622,7 @@ impl Outside {
             )
             .child(
                 row().child(
-                    Button::new("connect-outside")
+                    button("connect-outside")
                         .loading(self.busy)
                         .label(cx.text(if oauth {
                             "calendar.coex.oauth.connect"

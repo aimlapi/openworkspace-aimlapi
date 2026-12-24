@@ -14,7 +14,7 @@ use ows_ui::{
     Calls, Named, Route, Words,
     fields::{hint, problem},
     open,
-    parts::{column, row, toast},
+    parts::{button, column, row, toast},
 };
 
 const COMMENTS: [&str; 3] = ["all", "yours", "none"];
@@ -152,13 +152,13 @@ impl Render for Notify {
                     )
                     .child(div().flex_1())
                     .child(
-                        Button::new("cancel")
+                        button("cancel")
                             .label(cx.text("drive.approvals.cancel"))
                             .on_click(|_, window, cx| window.close_dialog(cx))
                             .named("cancel"),
                     )
                     .child(
-                        Button::new("save")
+                        button("save")
                             .primary()
                             .label(cx.text("drive.notify.ok"))
                             .disabled(self.waiting || self.saving)

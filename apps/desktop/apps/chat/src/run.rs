@@ -13,7 +13,7 @@ use gpui_component::{
 use ows_api::chat;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words, Workspace,
-    parts::{column, failed, quiet, row, symbol, toast_problem, waiting},
+    parts::{button, column, failed, quiet, row, small_button, symbol, toast_problem, waiting},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -193,7 +193,7 @@ impl Render for Run {
             .filter(|_| waits)
             .map(|words| part("chat.task.question", div().child(words).into_any_element()));
         let grant = task.grant_url.clone().filter(|_| own).map(|url| {
-            let review = Button::new("review-access")
+            let review = button("review-access")
                 .label(cx.text("chat.task.reviewAccess"))
                 .on_click(move |_, window, cx| ows_ui::open_link(&url, window, cx))
                 .named("review-access");
@@ -208,7 +208,7 @@ impl Render for Run {
                 let decide =
                     |allow: bool, name: &'static str, label: &str, cx: &mut Context<Self>| {
                         let ask = ask.id.clone();
-                        let button = Button::new(name).label(cx.text(label)).disabled(self.busy);
+                        let button = button(name).label(cx.text(label)).disabled(self.busy);
                         let button = if allow { button.primary() } else { button };
                         button
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -225,7 +225,7 @@ impl Render for Run {
                     .into_any_element()
             }
             None => {
-                let send = Button::new("answer-task")
+                let send = button("answer-task")
                     .primary()
                     .label(cx.text("chat.task.sendAnswer"))
                     .disabled(self.busy)
@@ -254,8 +254,7 @@ impl Render for Run {
             } else {
                 "chat.task.cancel"
             };
-            Button::new("cancel-task")
-                .small()
+            small_button("cancel-task")
                 .label(cx.text(label))
                 .disabled(self.stops)
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -328,9 +327,8 @@ impl Timeline {
             } else {
                 "chat.task.cancel"
             };
-            Button::new(SharedString::from(format!("stop {id}")))
+            small_button(SharedString::from(format!("stop {id}")))
                 .ghost()
-                .small()
                 .label(cx.text(label))
                 .disabled(asked)
                 .on_click(cx.listener(move |this, _, window, cx| {

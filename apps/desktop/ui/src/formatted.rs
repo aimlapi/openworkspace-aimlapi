@@ -12,10 +12,7 @@ use gpui::{
     App, Context, Div, Entity, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement,
     Render, SharedString, Styled, StyledText, UnderlineStyle, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::input::{Textarea, TextareaState};
 use std::ops::Range;
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
@@ -222,13 +219,11 @@ impl Render for Writing {
         ];
         let around = around.map(|(icon, label, mark)| {
             icon_button(icon, icon, cx.text(label))
-                .small()
                 .on_click(cx.listener(move |this, _, window, cx| this.wrap(mark, window, cx)))
                 .named(format!("{icon} {}", self.name))
         });
         let before = before.map(|(icon, label, mark)| {
             icon_button(icon, icon, cx.text(label))
-                .small()
                 .on_click(cx.listener(move |this, _, window, cx| this.begin(mark, window, cx)))
         });
         column()

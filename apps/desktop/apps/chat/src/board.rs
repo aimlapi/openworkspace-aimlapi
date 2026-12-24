@@ -13,15 +13,14 @@ use gpui::{
     AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
     div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    input::Input,
-};
+use gpui_component::button::ButtonVariants;
 use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace, open, open_link,
-    parts::{column, empty, icon_button, quiet, row, symbol, toast, toast_problem},
+    parts::{
+        column, empty, glyph, icon_button, input, quiet, row, small_button, symbol, toast,
+        toast_problem,
+    },
 };
 
 pub struct Board {
@@ -125,7 +124,6 @@ impl Panel {
                     "keep_off",
                     cx.text("chat.pin.unpin"),
                 )
-                .small()
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     let input = chat::MessageUnpinInput {
@@ -214,17 +212,15 @@ impl Panel {
         let leads: Vec<_> = leads.collect();
         let shares = may_pin && self.room.allows("post") && self.room.encrypted != Some(true);
         let from_drive = self.room.allows("shareFiles").then(|| {
-            Button::new("board-drive")
-                .small()
+            small_button("board-drive")
                 .outline()
-                .icon(symbol("folder_open"))
+                .icon(glyph("folder_open"))
                 .label(cx.text("chat.addFromDrive"))
                 .on_click(cx.listener(|this, _, window, cx| this.ask_drive(window, cx)))
                 .named("board-drive")
         });
         let again = self.unpinned.clone().map(|message| {
-            let again = Button::new("board-again")
-                .small()
+            let again = small_button("board-again")
                 .outline()
                 .label(cx.text("chat.board.retry"))
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -236,8 +232,7 @@ impl Panel {
                 .child(again.named("board-again"))
         });
         let add = shares.then(|| {
-            let send = Button::new("board-post")
-                .small()
+            let send = small_button("board-post")
                 .primary()
                 .label(cx.text("chat.board.post"));
             let send = send.on_click(cx.listener(|this, _, window, cx| this.share(window, cx)));
@@ -249,7 +244,7 @@ impl Panel {
                 .child(
                     div()
                         .relative()
-                        .child(Input::new(&self.link))
+                        .child(input(&self.link))
                         .named("board-link"),
                 )
                 .child(

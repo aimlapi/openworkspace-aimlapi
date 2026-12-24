@@ -12,14 +12,12 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, px,
 };
-use gpui_component::{
-    Sizable, button::Button, input::InputState, menu::DropdownMenu, scroll::ScrollableElement,
-};
+use gpui_component::{Sizable, input::InputState, menu::DropdownMenu, scroll::ScrollableElement};
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace, open,
     parts::{
-        Parts, chip, column, empty, failed, icon_button, menu_item, quiet, row, symbol,
+        Parts, button, chip, column, empty, failed, glyph, icon_button, menu_item, quiet, row,
         toast_problem, waiting,
     },
     people::person,
@@ -260,8 +258,8 @@ impl Panel {
         let lines: Parts = lines.collect();
         let room = self.room.clone();
         let add = (self.room.is_group() && self.room.allows("addMembers")).then(|| {
-            let button = Button::new("add-people")
-                .icon(symbol("person_add"))
+            let button = button("add-people")
+                .icon(glyph("person_add"))
                 .label(cx.text("chat.addPeople"));
             button
                 .on_click(move |_, window, cx| crate::manage::ask_people(&room, window, cx))
@@ -346,7 +344,6 @@ impl Panel {
                 "chat",
                 cx.text("chat.goToMessage"),
             )
-            .small()
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 open(place.clone(), window, cx);

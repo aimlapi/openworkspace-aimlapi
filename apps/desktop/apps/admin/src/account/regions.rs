@@ -14,6 +14,7 @@ use ows_api::region::{
     department_list::Department,
     migration_get::Migration as Move,
 };
+use ows_ui::parts::small_button;
 
 const SAVED: &str = "ui.saved";
 /// The states in which a move can still be given up.
@@ -424,8 +425,7 @@ fn draw_departments(
         if !department.inherited {
             let id = department.department_id.clone();
             let name = SharedString::from(format!("inherit {}", department.name));
-            let clear = Button::new(name.clone())
-                .small()
+            let clear = small_button(name.clone())
                 .disabled(board.busy)
                 .label(cx.text("admin.regions.departments.clear"))
                 .on_click(cx.listener(move |board, _, window, cx| {

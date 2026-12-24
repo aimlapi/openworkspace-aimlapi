@@ -8,10 +8,7 @@ use gpui::{
     prelude::*, px, uniform_list,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    menu::DropdownMenu,
+    Disableable, button::ButtonVariants, checkbox::Checkbox, menu::DropdownMenu,
     scroll::ScrollableElement,
 };
 use ows_api::contacts::{
@@ -20,8 +17,8 @@ use ows_api::contacts::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, open,
     parts::{
-        avatar, empty, failed, icon_button, menu_item, quiet, row, symbol, toast, toast_problem,
-        waiting_rows,
+        avatar, button, empty, failed, glyph, icon_button, menu_item, quiet, row, small_button,
+        symbol, toast, toast_problem, waiting_rows,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -133,7 +130,7 @@ impl Contacts {
                 row()
                     .gap(px(8.))
                     .child(
-                        Button::new("first")
+                        button("first")
                             .primary()
                             .label(cx.text("contacts.create"))
                             .on_click(
@@ -142,7 +139,7 @@ impl Contacts {
                             .named("first"),
                     )
                     .child(
-                        Button::new("first-import")
+                        button("first-import")
                             .label(cx.text("contacts.import"))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.ask_import(window, cx)),
@@ -198,10 +195,9 @@ impl Contacts {
         let paint = cx.paint();
         let many = self.chosen.len();
         let button = |name: &'static str, icon: &str, text: &str, cx: &App| {
-            Button::new(name)
+            small_button(name)
                 .ghost()
-                .small()
-                .icon(symbol(icon).size(px(18.)))
+                .icon(glyph(icon).size(px(18.)))
                 .label(cx.text(text))
                 .named(name)
         };
@@ -386,7 +382,6 @@ impl Contacts {
                     .group_hover("contact", |tools| tools.visible())
                     .child(
                         icon_button("copy", "content_copy", cx.text("contacts.copyEmail"))
-                            .small()
                             .disabled(!has_email)
                             .on_click(cx.listener(move |_, _, window, cx| {
                                 cx.stop_propagation();
@@ -399,7 +394,6 @@ impl Contacts {
                     )
                     .child(
                         icon_button("edit", "edit", cx.text("contacts.edit"))
-                            .small()
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.edit(Some(edited.clone()), window, cx);
@@ -410,7 +404,6 @@ impl Contacts {
             .child(
                 div().relative().named(format!("menu {name}")).child(
                     icon_button("menu", "more_vert", cx.text("contacts.more"))
-                        .small()
                         .dropdown_menu(move |menu, _, cx| contact_menu(menu, &this, &own, cx)),
                 ),
             )

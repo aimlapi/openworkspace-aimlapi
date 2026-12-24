@@ -13,10 +13,7 @@ use gpui::{
     AnyElement, AnyView, App, Context, Div, Entity, FocusHandle, FontWeight, IntoElement, Render,
     Role, SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants};
 use ows_api::{
     Capability,
     notifications::{
@@ -30,7 +27,7 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Language, Named, Paints, When, Words, Workspace, open_link,
-    parts::{column, icon_button, quiet as small, row, symbol, toast, toast_problem},
+    parts::{column, glyph, icon_button, quiet as small, row, small_button, toast, toast_problem},
     quiet::{self, Quiet},
 };
 use std::{collections::HashSet, time::Duration};
@@ -331,7 +328,6 @@ impl Card {
             )
             .child(
                 icon_button("card-close", "close", cx.text("notices.attention.dismiss"))
-                    .small()
                     .disabled(self.busy)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.dismiss(id.clone(), window, cx);
@@ -402,7 +398,7 @@ impl Card {
         let id = item.id.clone();
         let muted = item.clone();
         let plain = |name: &'static str, label: SharedString, main: bool| {
-            let button = Button::new(name).small().label(label).disabled(self.busy);
+            let button = small_button(name).label(label).disabled(self.busy);
             if main { button.primary() } else { button }
         };
         // What an agent only tells leads to the conversation with it.
@@ -471,7 +467,6 @@ impl Card {
                     "notifications_off",
                     cx.text("notices.attention.stopSuggesting"),
                 )
-                .small()
                 .disabled(self.busy)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.mute(&muted, window, cx);
@@ -479,10 +474,9 @@ impl Card {
                 .named("card-mute"),
             )
             .child(
-                Button::new("card-later")
+                small_button("card-later")
                     .ghost()
-                    .small()
-                    .icon(symbol("schedule"))
+                    .icon(glyph("schedule"))
                     .label(cx.text("notices.attention.later"))
                     .disabled(self.busy)
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -500,8 +494,7 @@ impl Card {
     fn times(&self, item: &Item, cx: &mut Context<Self>) -> Div {
         let times = LATER.map(|(name, label, after)| {
             let id = item.id.clone();
-            Button::new(name)
-                .small()
+            small_button(name)
                 .label(cx.text(label))
                 .disabled(self.busy)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -510,10 +503,9 @@ impl Card {
                 .named(format!("card {name}"))
         });
         row().gap(px(8.)).flex_wrap().children(times).child(
-            Button::new("card-quiet")
+            small_button("card-quiet")
                 .ghost()
-                .small()
-                .icon(symbol("bedtime"))
+                .icon(glyph("bedtime"))
                 .label(cx.text("ui.quiet"))
                 .on_click(|_, window, cx| quiet::ask(window, cx))
                 .named("card-quiet"),

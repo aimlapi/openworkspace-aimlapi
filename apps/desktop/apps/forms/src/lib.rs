@@ -13,9 +13,8 @@ use gpui::{
     Render, SharedString, Styled, Subscription, Window, div, px,
 };
 use gpui_component::{
-    Sizable,
     button::Button,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use ows_api::{
     forms::{
@@ -26,7 +25,7 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Entry, Loaded, Named, Page, Paints, Route, Words, Workspace, page,
-    parts::{Ask, column, confirm, heading, icon_button, main_head, toast, toast_problem},
+    parts::{Ask, button, column, confirm, heading, icon_button, main_head, toast, toast_problem},
     workspace::open_in_browser,
 };
 use ows_web::WebPage;
@@ -206,7 +205,7 @@ impl Forms {
         Ask::new(cx.text("forms.rename"), cx.text("forms.save"))
             .width(420.)
             .open(
-                move |_, _| Input::new(&shown).into_any_element(),
+                move |_, _| ows_ui::parts::input(&shown).into_any_element(),
                 move |window, cx| {
                     let title = input.read(cx).value().trim().to_owned();
                     if title.is_empty() {
@@ -288,7 +287,6 @@ impl Forms {
                 )
                 .child(
                     icon_button("browser", "open_in_new", cx.text("forms.browser"))
-                        .small()
                         .on_click(move |_, _, cx| {
                             open_in_browser(&page.read(cx).route().clone(), cx);
                         })
@@ -373,7 +371,7 @@ fn place(name: impl Into<String>, control: impl IntoElement) -> Div {
 
 /// A button of a dialog's or the gallery's, with an icon before its words.
 fn named_button(name: &'static str, icon: &str, label: SharedString) -> Button {
-    Button::new(name)
+    button(name)
         .icon(ows_ui::parts::symbol(icon).size(px(18.)))
         .label(label)
 }

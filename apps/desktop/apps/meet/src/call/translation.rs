@@ -8,10 +8,10 @@ use gpui::{
     App, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
     px,
 };
-use gpui_component::{Disableable, switch::Switch};
+use gpui_component::Disableable;
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, icon_button, row, symbol},
+    parts::{column, icon_button, row, switch, symbol},
     pick::choice_button,
 };
 
@@ -73,7 +73,7 @@ impl CallView {
             choice_button("caption-language", &language, choices, chosen).into_any_element()
         };
         let name = cx.text("meet.translation.interpretation");
-        let speaks = Switch::new("interpretation")
+        let speaks = switch("interpretation", cx)
             .checked(hears)
             .disabled(busy || (silent.is_some() && !hears))
             .accessibility_label(name.clone())

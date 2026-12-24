@@ -11,7 +11,7 @@ use gpui_component::{
     Disableable, WindowExt,
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, Textarea, TextareaState},
 };
 use jiff::civil::Time;
 use ows_api::{
@@ -21,7 +21,7 @@ use ows_api::{
 use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Off, Paints, Route, When, Words, Workspace, open,
-    parts::{Ask, Pressed, column, field, pointed, quiet, row, toast, toast_problem},
+    parts::{Ask, Pressed, column, field, input, pointed, quiet, row, toast, toast_problem},
     people::person,
     pick::{People, time_button},
 };
@@ -421,7 +421,7 @@ pub fn written(
 ) -> impl IntoElement {
     div()
         .relative()
-        .child(Input::new(line).off(busy, cx))
+        .child(input(line).off(busy, cx))
         .named(name)
 }
 

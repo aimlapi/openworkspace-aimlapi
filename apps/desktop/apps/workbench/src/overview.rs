@@ -16,7 +16,7 @@ use gpui::{
 };
 use gpui_component::{
     button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use jiff::civil::Date;
@@ -28,7 +28,7 @@ use ows_api::{
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Loaded, Named, News, Route, When, Words, Workspace, open,
-    parts::{column, quiet, row, symbol},
+    parts::{button, column, glyph, input, quiet, row, symbol},
 };
 use std::{
     cell::Cell,
@@ -547,10 +547,10 @@ impl Overview {
                     .flex_1()
                     .relative()
                     .named("secretary")
-                    .child(Input::new(&self.secretary).prefix(symbol("smart_toy").size(px(18.)))),
+                    .child(input(&self.secretary).prefix(symbol("smart_toy").size(px(18.)))),
             )
             .children(blank.then(|| {
-                Button::new("plan")
+                button("plan")
                     .label(cx.text("workbench.plan"))
                     .on_click(cx.listener(|this, _, window, cx| this.ask_secretary(window, cx)))
                     .named("plan")
@@ -558,7 +558,9 @@ impl Overview {
             .child(
                 Button::new("ask-secretary")
                     .primary()
-                    .icon(symbol("arrow_upward"))
+                    .size(px(36.))
+                    .p_0()
+                    .icon(glyph("arrow_upward"))
                     .accessibility_label(cx.text("workbench.openDraft"))
                     .tooltip(cx.text("workbench.openDraft"))
                     .on_click(cx.listener(|this, _, window, cx| this.ask_secretary(window, cx)))

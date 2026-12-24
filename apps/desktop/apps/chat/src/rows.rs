@@ -12,7 +12,7 @@ use gpui::{
     ParentElement, Pixels, Point, Render, SharedString, Styled, Subscription, Window, div,
     prelude::*, px,
 };
-use gpui_component::{Sizable, tooltip::Tooltip};
+use gpui_component::tooltip::Tooltip;
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, enter, open,
@@ -163,7 +163,6 @@ impl Chat {
         let id = room.id.clone();
         has.then(|| {
             side_button(SharedString::from(format!("unfold {id}")), icon, label, cx)
-                .small()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     let id = id.clone();
@@ -242,7 +241,6 @@ impl Chat {
                 self.is_open(&room.id),
                 cx,
             )
-            .small()
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 enter::join(&call, window, cx);
@@ -272,7 +270,6 @@ impl Chat {
             self.is_open(&room.id),
             cx,
         )
-        .small()
         .on_click(
             cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
                 cx.stop_propagation();

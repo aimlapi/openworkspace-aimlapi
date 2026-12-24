@@ -3,18 +3,14 @@
 use super::{Inbox, stages, state_chip};
 use crate::{decide, model::HubItem};
 use gpui::{AnyElement, App, Context, Div, FontWeight, Role, SharedString, div, prelude::*, px};
-use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-};
+use gpui_component::{Disableable, Selectable, button::ButtonVariants, checkbox::Checkbox};
 use ows_ui::{
     Loaded, Named, Paints, When, Words,
     formatted::unformatted,
     money::money,
     parts::{
-        Pressed, column, empty, failed, heading, icon_button, main_head, quiet, row, symbol,
-        waiting_rows,
+        Pressed, button, column, empty, failed, heading, icon_button, main_head, quiet, row,
+        small_button, symbol, waiting_rows,
     },
     people::person,
 };
@@ -264,8 +260,7 @@ impl Inbox {
                 };
                 let item = item.clone();
                 let name = format!("{id} {}", item.title);
-                Button::new(id)
-                    .small()
+                small_button(id)
                     .disabled(self.busy)
                     .label(cx.text(word))
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -396,7 +391,7 @@ impl Inbox {
                 .border_t_1()
                 .border_color(cx.paint().outline_variant)
                 .child(
-                    Button::new("approve-chosen")
+                    button("approve-chosen")
                         .label(approve)
                         .loading(self.busy)
                         .disabled(count == 0 || self.busy)
@@ -404,7 +399,7 @@ impl Inbox {
                         .named("approve-chosen"),
                 )
                 .child(
-                    Button::new("stop-choosing")
+                    button("stop-choosing")
                         .ghost()
                         .label(cx.text("approvals.action.cancel"))
                         .on_click(cx.listener(|this, _, _, cx| {

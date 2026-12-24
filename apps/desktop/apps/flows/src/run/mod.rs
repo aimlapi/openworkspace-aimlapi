@@ -14,10 +14,7 @@ use gpui::{
     AnyElement, App, Context, Div, EventEmitter, FontWeight, IntoElement, SharedString,
     Subscription, Task, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::automation::{
     DecisionAnswer, DecisionAnswerInput, RunCancel, RunCancelInput, RunGet, RunGetInput, RunResume,
     RunResumeInput,
@@ -25,7 +22,7 @@ use ows_api::automation::{
 };
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, When, Words, Workspace,
-    parts::{chip, column, heading, quiet, row, symbol, toast_problem},
+    parts::{button, chip, column, glyph, heading, quiet, row, toast_problem},
 };
 use serde_json::Value;
 use std::{collections::HashMap, time::Duration};
@@ -299,8 +296,8 @@ impl Watched {
                 .children(error.map(|error| div().min_w_0().child(error)))
                 .when(may && !ended(&run.state), |line| {
                     line.child(
-                        Button::new("cancel-run")
-                            .icon(symbol("close"))
+                        button("cancel-run")
+                            .icon(glyph("close"))
                             .disabled(self.busy)
                             .label(cx.text("flows.run.cancel"))
                             .on_click(cx.listener(|this, _, window, cx| this.cancel(window, cx)))
@@ -408,9 +405,9 @@ impl Watched {
                     .when(run.state == "failed" && mine, |box_| {
                         box_.child(
                             row().child(
-                                Button::new("resume")
+                                button("resume")
                                     .primary()
-                                    .icon(symbol("refresh"))
+                                    .icon(glyph("refresh"))
                                     .disabled(self.busy)
                                     .label(cx.text("flows.run.resume"))
                                     .on_click(cx.listener(|this, _, window, cx| {
@@ -428,9 +425,9 @@ impl Watched {
                 .child(cx.text("flows.run.confirmLead"))
                 .child(
                     row().child(
-                        Button::new("confirm-step")
+                        button("confirm-step")
                             .primary()
-                            .icon(symbol("play_arrow"))
+                            .icon(glyph("play_arrow"))
                             .disabled(self.busy)
                             .label(cx.text("flows.run.confirm"))
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -575,7 +572,7 @@ impl Watched {
             .children(asked.map(|id| {
                 let button = |key: &'static str, yes: bool| {
                     let id = id.clone();
-                    let button = Button::new(key)
+                    let button = button(key)
                         .label(cx.text(&format!("flows.decision.{key}")))
                         .disabled(self.busy)
                         .on_click(cx.listener(move |this, _, window, cx| {

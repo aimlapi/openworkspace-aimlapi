@@ -5,13 +5,13 @@ use gpui::{
     div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Disableable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_ui::{
     Named, Off, Paints, Words,
-    parts::{column, quiet, row},
+    parts::{column, quiet, row, small_button, small_input},
 };
 
 const REASONS: [&str; 7] = [
@@ -78,8 +78,7 @@ impl Wrong {
 impl Render for Wrong {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chips = REASONS.iter().map(|reason| {
-            let chip = Button::new(*reason)
-                .small()
+            let chip = small_button(*reason)
                 .disabled(self.busy)
                 .label(cx.text(&format!("copilot.rating.reason.{reason}")));
             let chip = match self.reasons.contains(reason) {
@@ -96,19 +95,16 @@ impl Render for Wrong {
             .named(format!("reason {reason}"))
         });
         let chips: Vec<_> = chips.collect();
-        let note = Input::new(&self.note)
-            .small()
+        let note = small_input(&self.note)
             .aria_label(cx.text("copilot.rating.noteLabel"))
             .off(self.busy, cx);
-        let send = Button::new("rate")
+        let send = small_button("rate")
             .primary()
-            .small()
             .disabled(self.busy)
             .label(cx.text("copilot.rating.submitDetails"))
             .on_click(cx.listener(|this, _, _, cx| this.tell(cx)));
-        let skip = Button::new("rate-skip")
+        let skip = small_button("rate-skip")
             .ghost()
-            .small()
             .disabled(self.busy)
             .label(cx.text("copilot.rating.skip"))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Skipped)));

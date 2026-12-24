@@ -10,15 +10,15 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    Disableable,
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use ows_api::{Capability, knowledge::ExpertiseCorrect};
 use ows_ui::{
     Answer, Calls, Loaded, Named, Words, open,
-    parts::{column, failed, quiet, row, toast_problem, waiting_rows},
+    parts::{button, column, failed, input, quiet, row, small_button, toast_problem, waiting_rows},
     people::person,
 };
 use serde_json::{Value, json};
@@ -155,8 +155,7 @@ impl People {
             .iter()
             .map(|entry| {
                 let (relation, hidden) = (entry.relation.clone(), entry.hidden);
-                let act = Button::new(SharedString::from(format!("hide {relation}")))
-                    .small()
+                let act = small_button(SharedString::from(format!("hide {relation}")))
                     .label(cx.text(if hidden {
                         "knowledge.people.include"
                     } else {
@@ -179,9 +178,8 @@ impl People {
             .is_empty()
             .then(|| quiet(cx.text("knowledge.people.noContributions"), cx));
         let more = mine.next_cursor.clone().map(|cursor| {
-            Button::new("more-contributions")
+            small_button("more-contributions")
                 .ghost()
-                .small()
                 .label(cx.text("knowledge.people.more"))
                 .disabled(self.busy)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -244,11 +242,11 @@ impl Render for People {
                 div()
                     .w(px(360.))
                     .relative()
-                    .child(Input::new(&self.field))
+                    .child(input(&self.field))
                     .named("about"),
             )
             .child(
-                Button::new("find-people")
+                button("find-people")
                     .primary()
                     .label(cx.text("knowledge.people.search"))
                     .disabled(empty)

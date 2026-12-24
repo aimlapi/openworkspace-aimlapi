@@ -13,9 +13,8 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, WindowExt,
-    button::Button,
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
 };
 use ows_api::sites::{
@@ -24,7 +23,10 @@ use ows_api::sites::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace,
-    parts::{Ask, banner, column, failed, field, quiet, row, symbol, toast_problem, waiting_rows},
+    parts::{
+        Ask, banner, button, column, failed, field, glyph, input, quiet, row, symbol,
+        toast_problem, waiting_rows,
+    },
 };
 
 /// The longest name an address may have.
@@ -256,9 +258,9 @@ impl Publish {
             .map(|one| (one.version, label(one.version, cx)))
             .collect();
         let (this, at) = (cx.entity(), self.version);
-        let button = Button::new("version")
+        let button = button("version")
             .label(label(at, cx))
-            .icon(symbol("keyboard_arrow_down").size(px(18.)))
+            .icon(glyph("keyboard_arrow_down").size(px(18.)))
             .dropdown_menu(move |mut menu, _, _| {
                 for (version, label) in choices.clone() {
                     let this = this.clone();
@@ -328,7 +330,7 @@ impl Render for Publish {
         let line = row()
             .gap(px(4.))
             .child(quiet(format!("{host}/s/"), cx).flex_none())
-            .child(place("address", Input::new(&self.address)).flex_1());
+            .child(place("address", input(&self.address)).flex_1());
         let lead = if right {
             quiet(cx.text("sites.addressStays"), cx)
         } else {

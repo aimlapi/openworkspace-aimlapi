@@ -13,8 +13,8 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
+    Disableable, WindowExt,
+    button::ButtonVariants,
     input::{Textarea, TextareaState},
 };
 use joining::{begin, join};
@@ -27,7 +27,7 @@ use ows_api::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Off, Paints, Route, Words,
-    parts::{Ask, card, column, confirm, field, quiet, row, symbol},
+    parts::{Ask, card, column, confirm, field, glyph, quiet, row, small_button, symbol},
     people::person,
     pick::{Chosen, People, choice_button},
 };
@@ -115,18 +115,16 @@ impl Team {
         let mine = me(cx);
         let edit = manages.then(|| {
             let (goal, one) = (self.goal.clone(), one.clone());
-            Button::new(SharedString::from(format!("edit {}", one.user_id)))
+            small_button(SharedString::from(format!("edit {}", one.user_id)))
                 .ghost()
-                .small()
                 .label(cx.text("projects.team.edit"))
                 .on_click(move |_, window, cx| member(&goal, Some(one.clone()), window, cx))
                 .named(format!("edit {name}"))
         });
         let hands = (manages && goal.owner_id == mine && one.user_id != mine).then(|| {
             let (goal, one) = (self.goal.clone(), one.clone());
-            Button::new(SharedString::from(format!("transfer {}", one.user_id)))
+            small_button(SharedString::from(format!("transfer {}", one.user_id)))
                 .ghost()
-                .small()
                 .label(cx.text("projects.team.transfer"))
                 .on_click(move |_, window, cx| transfer(&goal, &one, window, cx))
                 .named(format!("transfer {name}"))
@@ -181,9 +179,8 @@ impl Team {
         }
         let unlink = manages.then(|| {
             let (goal, binding) = (self.goal.clone(), binding.clone());
-            Button::new(SharedString::from(format!("unlink {}", binding.id)))
+            small_button(SharedString::from(format!("unlink {}", binding.id)))
                 .ghost()
-                .small()
                 .label(cx.text("projects.unlink"))
                 .disabled(self.goal.read(cx).busy)
                 .on_click(move |_, window, cx| {
@@ -211,9 +208,8 @@ impl Render for Team {
         };
         let manages = goal.manages() && goal.active();
         let button = |id: &'static str, icon: &str, label: &str, cx: &App| {
-            Button::new(id)
-                .small()
-                .icon(symbol(icon).size(px(16.)))
+            small_button(id)
+                .icon(glyph(icon).size(px(16.)))
                 .label(cx.text(label))
         };
         let add = manages.then(|| {
@@ -411,10 +407,9 @@ impl Render for Member {
         });
         let remove = (self.of.is_some() && !owns).then(|| {
             row().child(
-                Button::new("remove-person")
+                small_button("remove-person")
                     .ghost()
-                    .small()
-                    .icon(symbol("person_remove").size(px(16.)))
+                    .icon(glyph("person_remove").size(px(16.)))
                     .label(cx.text("projects.team.remove"))
                     .text_color(cx.paint().error)
                     .disabled(self.busy)

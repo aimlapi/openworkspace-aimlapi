@@ -16,6 +16,7 @@ use ows_api::{
     },
     organization::member_list::Member,
 };
+use ows_ui::parts::small_button;
 use std::{collections::BTreeSet, rc::Rc};
 
 /// How they sign in, and the help they get when they cannot.
@@ -88,8 +89,7 @@ pub fn draw_ways_in(read: &Whole, mine: bool, cx: &mut Context<Board<Person>>) -
             ends,
             cx,
         );
-        let revoke = Button::new(SharedString::from(format!("revoke {id}")))
-            .small()
+        let revoke = small_button(SharedString::from(format!("revoke {id}")))
             .label(cx.text("admin.organization.invitations.revoke"))
             .on_click(cx.listener(move |board, _, window, cx| {
                 let id = id.clone();
@@ -420,8 +420,7 @@ fn draw_session(user: &str, session: &Session, cx: &mut Context<Board<Person>>) 
         session: Some(session.id.clone()),
         all: None,
     };
-    let end = Button::new(SharedString::from(format!("end {}", session.id)))
-        .small()
+    let end = small_button(SharedString::from(format!("end {}", session.id)))
         .label(cx.text("admin.identity.sessions.members.signOut"))
         .on_click(cx.listener(move |board, _, window, cx| {
             let input = input.clone();

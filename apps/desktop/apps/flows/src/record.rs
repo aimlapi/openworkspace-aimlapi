@@ -12,7 +12,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     input::{InputEvent, InputState},
 };
 use ows_api::{
@@ -26,7 +26,8 @@ use ows_api::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, open, open_link,
     parts::{
-        card, chip, column, failed, icon_button, quiet, row, symbol, toast_problem, waiting_rows,
+        button, card, chip, column, failed, glyph, icon_button, quiet, row, symbol, toast_problem,
+        waiting_rows,
     },
 };
 use serde_json::json;
@@ -330,16 +331,16 @@ impl RecordPage {
             .flex_wrap()
             .gap(px(10.))
             .children(link.map(|link| {
-                Button::new("open-record")
+                button("open-record")
                     .primary()
-                    .icon(symbol("open_in_new"))
+                    .icon(glyph("open_in_new"))
                     .label(there)
                     .on_click(move |_, window, cx| open_link(&link, window, cx))
                     .named("open-record")
             }))
             .children(record.correlation_id.clone().map(|id| {
                 let route = Route::of(["flows", "traces"]).with("correlation", id);
-                Button::new("open-trace")
+                button("open-trace")
                     .label(cx.text("flows.extref.viewTrace"))
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
                     .named("open-trace")
@@ -361,7 +362,7 @@ impl RecordPage {
                     .gap(px(8.))
                     .child(div().flex_1().child(typed("record-status", &self.status)))
                     .child(
-                        Button::new("save-status")
+                        button("save-status")
                             .primary()
                             .loading(self.saving)
                             .disabled(is_empty)

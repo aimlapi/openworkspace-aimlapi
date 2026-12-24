@@ -11,14 +11,16 @@ use gpui::{
     SharedString, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::Button,
+    Disableable,
     menu::{PopupMenu, PopupMenuItem},
 };
 use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, Words, open, open_link,
-    parts::{Parts, column, icon_button, menu_item, quiet, row, symbol, toast, toast_problem},
+    parts::{
+        Parts, column, glyph, menu_item, quiet, row, small_button, symbol, tiny_button,
+        tiny_icon_button, toast, toast_problem,
+    },
     picture::picture,
 };
 use serde_json::json;
@@ -206,8 +208,7 @@ impl Timeline {
             } else {
                 "chat.card.requestAccess"
             });
-            Button::new(SharedString::from(format!("ask {id}")))
-                .small()
+            small_button(SharedString::from(format!("ask {id}")))
                 .label(label)
                 .disabled(asked)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -258,10 +259,9 @@ impl Timeline {
             return None;
         };
         let (card, message) = (card.clone(), post.id.clone());
-        let button = Button::new(SharedString::from(format!("access {}", card.r#ref.id)))
-            .xsmall()
+        let button = tiny_button(SharedString::from(format!("access {}", card.r#ref.id)))
             .label(label)
-            .icon(symbol("arrow_drop_down"))
+            .icon(glyph("arrow_drop_down"))
             .on_click(
                 cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
                     cx.stop_propagation();
@@ -387,12 +387,11 @@ fn preview(
         None => symbol("language").size(px(18.)).into_any_element(),
     };
     let (url, copied) = (page.url.clone(), page.url.clone());
-    let copy = icon_button(
+    let copy = tiny_icon_button(
         SharedString::from(format!("copy {}", page.url)),
         "content_copy",
         cx.text("chat.copyLink"),
     )
-    .xsmall()
     .on_click(move |_, window, cx| {
         cx.stop_propagation();
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(copied.clone()));

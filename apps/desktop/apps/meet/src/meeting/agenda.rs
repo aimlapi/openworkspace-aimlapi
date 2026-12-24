@@ -12,8 +12,8 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_api::meet::{
     AgendaAdvance, AgendaAdvanceInput, AgendaDecide, AgendaGet, AgendaGetInput, AgendaPark,
@@ -24,7 +24,8 @@ use ows_api::meet::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
     parts::{
-        Ask, chip, column, failed, icon_button, quiet, row, symbol, toast_problem, waiting_rows,
+        Ask, button, chip, column, failed, icon_button, input, quiet, row, symbol, toast_problem,
+        waiting_rows,
     },
     pick::{People, Someone},
     when::length,
@@ -406,7 +407,7 @@ impl AgendaPane {
         let goal = if self.host {
             div()
                 .relative()
-                .child(Input::new(&self.goal))
+                .child(input(&self.goal))
                 .named("goal")
                 .into_any_element()
         } else {
@@ -461,7 +462,7 @@ impl AgendaPane {
             return None;
         }
         let step = |action: &'static str, label: &str, cx: &mut Context<Self>| {
-            Button::new(action)
+            button(action)
                 .label(cx.text(label))
                 .on_click(cx.listener(move |this, _, window, cx| this.advance(action, window, cx)))
                 .named(format!("agenda {action}"))
@@ -474,7 +475,7 @@ impl AgendaPane {
             ("closing", _) => vec![step("close", "meet.agenda.finish", cx).into_any_element()],
             (_, Some(current)) => vec![
                 step("next", "meet.agenda.nextItem", cx).into_any_element(),
-                Button::new("extend")
+                button("extend")
                     .label(cx.text("meet.agenda.extendFive"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let extend = Extend {
@@ -501,7 +502,7 @@ impl AgendaPane {
             .child(
                 div()
                     .relative()
-                    .child(Input::new(&self.title))
+                    .child(input(&self.title))
                     .named("item-title"),
             )
             .child(
@@ -513,7 +514,7 @@ impl AgendaPane {
                             .relative()
                             .w(px(64.))
                             .flex_none()
-                            .child(Input::new(&self.minutes))
+                            .child(input(&self.minutes))
                             .named("item-minutes"),
                     )
                     .child(
@@ -525,7 +526,7 @@ impl AgendaPane {
                             .named("item-owner"),
                     )
                     .child(
-                        Button::new("add-item")
+                        button("add-item")
                             .primary()
                             .label(cx.text("meet.agenda.add"))
                             .disabled(empty || wrong || self.busy)
@@ -571,11 +572,11 @@ impl AgendaPane {
                         .relative()
                         .flex_1()
                         .min_w_0()
-                        .child(Input::new(&self.park))
+                        .child(input(&self.park))
                         .named("park"),
                 )
                 .child(
-                    Button::new("park-item")
+                    button("park-item")
                         .label(cx.text("meet.agenda.park"))
                         .disabled(empty)
                         .on_click(cx.listener(|this, _, window, cx| this.park(window, cx)))

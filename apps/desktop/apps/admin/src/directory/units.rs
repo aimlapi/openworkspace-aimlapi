@@ -6,12 +6,13 @@ use crate::{
     known::{is_in, path_words},
 };
 use gpui::{ClickEvent, ElementId, Role, UniformListScrollHandle, uniform_list};
-use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::input::{InputEvent, InputState};
 use ows_api::organization::{
     DepartmentArchive, DepartmentArchiveInput, DepartmentCreate, DepartmentCreateInput,
     DepartmentList, DepartmentListInput, DepartmentMove, DepartmentMoveInput,
     department_get::Department,
 };
+use ows_ui::parts::{input, tiny_icon_button};
 use std::{collections::BTreeMap, rc::Rc, sync::Arc};
 
 pub const DEPARTMENTS: &str = "departments.manage";
@@ -148,7 +149,7 @@ fn draw_unit(board: &Board<Units>, shown: &Shown, cx: &mut Context<Board<Units>>
     let (id, folded) = (unit.id.clone(), shown.open);
     let fold = shown.open.map(|is| {
         let id = id.clone();
-        icon_button(
+        tiny_icon_button(
             SharedString::from(format!("fold {id}")),
             if is {
                 "keyboard_arrow_down"
@@ -161,7 +162,6 @@ fn draw_unit(board: &Board<Units>, shown: &Shown, cx: &mut Context<Board<Units>>
                 "admin.units.unfold"
             }),
         )
-        .xsmall()
         .on_click(cx.listener(move |board, _, _, cx| {
             cx.stop_propagation();
             board.sheet.folds.insert(id.clone(), folded != Some(true));
@@ -437,7 +437,7 @@ impl Sheet for Units {
                         div()
                             .relative()
                             .child(
-                                Input::new(&board.sheet.search)
+                                input(&board.sheet.search)
                                     .cleanable(true)
                                     .prefix(symbol("search").size(px(16.))),
                             )

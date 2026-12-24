@@ -11,14 +11,13 @@ use gpui::{
     AnyElement, App, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div,
     px,
 };
-use gpui_component::button::Button;
 use ows_calls::{
     local::{Control, Held},
     session::Phase,
 };
 use ows_ui::{
     Named, Words,
-    parts::{row, symbol},
+    parts::{button, row, symbol},
 };
 
 impl CallView {
@@ -58,7 +57,7 @@ impl CallView {
     ) -> AnyElement {
         let paint = dark(cx);
         let button = filled(
-            Button::new(id),
+            button(id),
             paint.primary_container,
             paint.on_primary_container,
             cx,

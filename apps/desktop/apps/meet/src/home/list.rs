@@ -14,17 +14,15 @@ use gpui::{
     px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-    scroll::ScrollableElement,
+    Disableable, button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
 };
 use jiff::{Timestamp, civil::Date, tz::TimeZone};
 use ows_api::meet::meeting_get::Meeting;
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, open,
     parts::{
-        chip, column, empty, failed, icon_button, menu_item, quiet, row, symbol, waiting_rows,
+        chip, column, empty, failed, icon_button, menu_item, quiet, row, small_button, symbol,
+        waiting_rows,
     },
     when::{Clock, offset},
 };
@@ -98,8 +96,7 @@ impl Home {
         };
         let host = meeting.host.name.clone().unwrap_or_default();
         let at = At::Meeting(meeting.code.clone());
-        let joins = Button::new("join")
-            .small()
+        let joins = small_button("join")
             .label(cx.text("meet.home.join"))
             .disabled(!Self::calls_on(cx))
             .on_click(move |_, window, cx| {

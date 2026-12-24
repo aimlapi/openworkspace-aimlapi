@@ -6,9 +6,7 @@ use gpui::{
     SystemNotificationResponse, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-    notification::Notification as Toast,
+    Disableable, WindowExt, button::ButtonVariants, notification::Notification as Toast,
     scroll::ScrollableElement,
 };
 use ows_api::notifications::{
@@ -19,7 +17,10 @@ use ows_api::notifications::{
 };
 use ows_ui::{
     Calls, Loaded, Named, News, Paints, Route, When, Words, Workspace, open, open_link,
-    parts::{avatar, column, empty, failed, icon_button, quiet, row, toast_problem, waiting_rows},
+    parts::{
+        avatar, column, empty, failed, icon_button, quiet, row, small_button, toast_problem,
+        waiting_rows,
+    },
     people::person,
     workspace::overs,
 };
@@ -275,19 +276,18 @@ impl Notices {
                             "shell.notices.unread"
                         };
                         icon_button("read", if new { "check" } else { "mail" }, cx.text(label))
-                            .small()
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.mark(Some(vec![read_id.clone()]), new, window, cx);
                             }))
                     })
                     .child(
-                        icon_button("remove", "close", cx.text("shell.notices.remove"))
-                            .small()
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                        icon_button("remove", "close", cx.text("shell.notices.remove")).on_click(
+                            cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
                                 this.remove(remove_id.clone(), window, cx);
-                            })),
+                            }),
+                        ),
                     ),
             )
             .named(format!(
@@ -343,7 +343,7 @@ impl Render for Notices {
         let paint = cx.paint();
         let filter =
             |id: &'static str, label: &str, unread: bool, this: &Self, cx: &mut Context<Self>| {
-                let button = Button::new(id).small().label(cx.text(label)).named(id);
+                let button = small_button(id).label(cx.text(label)).named(id);
                 if this.only_unread == unread {
                     button.primary()
                 } else {
@@ -378,9 +378,8 @@ impl Render for Notices {
                     .when(self.next.is_some(), |list| {
                         list.child(
                             row().justify_center().p(px(8.)).child(
-                                Button::new("more")
+                                small_button("more")
                                     .ghost()
-                                    .small()
                                     .label(cx.text("shell.notices.more"))
                                     .on_click(cx.listener(|this, _, _, cx| this.more(cx))),
                             ),
@@ -412,7 +411,6 @@ impl Render for Notices {
                     .child(unread)
                     .child(
                         icon_button("read-all", "done_all", cx.text("shell.notices.readAll"))
-                            .small()
                             .disabled(self.unread == 0)
                             .named("read-all")
                             .on_click(
@@ -431,9 +429,8 @@ impl Render for Notices {
                     .border_t_1()
                     .border_color(paint.outline_variant)
                     .child(
-                        Button::new("notices-page")
+                        small_button("notices-page")
                             .ghost()
-                            .small()
                             .label(cx.text("shell.notices.page"))
                             .on_click(|_, window, cx| {
                                 open(Route::of(["notifications"]), window, cx);

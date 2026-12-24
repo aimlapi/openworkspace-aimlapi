@@ -9,17 +9,16 @@ use gpui::{
     Context, Div, FontWeight, IntoElement, Render, SharedString, Subscription, Task, Window, div,
     prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::automation::{
     DecisionAnswer, DecisionAnswerInput, DecisionList, FlowList, RunList, decision_list::Decision,
     run_list::RunListOutputItem2 as Run,
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open,
-    parts::{card, chip, column, empty, failed, quiet, row, symbol, toast_problem, waiting_rows},
+    parts::{
+        button, card, chip, column, empty, failed, glyph, quiet, row, toast_problem, waiting_rows,
+    },
     pick::choice_button,
 };
 use serde_json::json;
@@ -173,8 +172,8 @@ impl Activity {
                 let button = |id: &str, yes: bool| {
                     let key = if yes { "approve" } else { "decline" };
                     let of = id.to_owned();
-                    let button = Button::new(SharedString::from(format!("{key} {id}")))
-                        .icon(symbol(if yes { "check" } else { "close" }))
+                    let button = button(SharedString::from(format!("{key} {id}")))
+                        .icon(glyph(if yes { "check" } else { "close" }))
                         .label(cx.text(&format!("flows.decision.{key}")))
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -253,7 +252,7 @@ impl Activity {
             .when(self.only.is_some(), |filters| filters.px(px(12.)))
             .when(self.only.is_none(), |filters| {
                 filters.child(
-                    Button::new("activity-flow")
+                    button("activity-flow")
                         .dropdown_caret(true)
                         .label(chosen)
                         .on_click(move |_, window, cx| {
@@ -297,9 +296,9 @@ impl Activity {
                 },
             ))
             .child(
-                Button::new("refresh")
+                button("refresh")
                     .ghost()
-                    .icon(symbol("refresh"))
+                    .icon(glyph("refresh"))
                     .label(cx.text("flows.activity.refresh"))
                     .on_click(cx.listener(|this, _, _, cx| this.read(cx)))
                     .named("refresh"),
@@ -397,7 +396,7 @@ impl Activity {
                     .when(more, |list| {
                         list.child(
                             row().justify_center().p(px(12.)).child(
-                                Button::new("more-runs")
+                                button("more-runs")
                                     .label(cx.text("flows.catalog.more"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.shown += 60;

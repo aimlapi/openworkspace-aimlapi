@@ -8,12 +8,12 @@ use crate::{
 };
 use gpui::{App, Context, Div, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::{Button, ButtonVariants},
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, quiet, row, symbol},
+    parts::{button, column, glyph, quiet, row, small_button},
     pick::choice_button,
 };
 use serde_json::Value;
@@ -52,10 +52,9 @@ pub fn link(
     icon: &'static str,
     label: impl Into<SharedString>,
 ) -> Button {
-    Button::new(name.into())
+    small_button(name.into())
         .ghost()
-        .small()
-        .icon(symbol(icon).size(px(16.)))
+        .icon(glyph(icon).size(px(16.)))
         .label(label.into())
 }
 
@@ -116,7 +115,7 @@ impl Editor {
             }
             // Nothing to choose from: there is nothing, or it is still being read.
             if options.len() < 2 && label == cx.text("flows.panel.choose") {
-                let empty = Button::new(name).disabled(true).label(label);
+                let empty = button(name).disabled(true).label(label);
                 return div().child(empty.dropdown_caret(true));
             }
             return div().child(choice_button(name, &current.to_owned(), options, chosen));
@@ -126,7 +125,7 @@ impl Editor {
             .relative()
             .max_w_full()
             .child(
-                Button::new(name.clone())
+                button(name.clone())
                     .max_w_full()
                     .label(label)
                     .dropdown_caret(true)

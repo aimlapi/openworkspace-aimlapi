@@ -13,17 +13,19 @@ use gpui::{
     uniform_list,
 };
 use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
 use jiff::civil::Date;
 use ows_api::calendar::{EventList, EventListInput, event_list::Search as SearchWords};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
-    parts::{column, empty, failed, field, icon_button, main_head, quiet, row, waiting_rows},
+    parts::{
+        column, empty, failed, field, icon_button, input, main_head, quiet, row, small_button,
+        waiting_rows,
+    },
     pick::{Chosen, People, Someone, date_field},
 };
 
@@ -258,7 +260,10 @@ impl Search {
             },
         );
         let input = |name: &'static str, input: &Entity<InputState>| {
-            div().relative().child(Input::new(input)).named(name)
+            div()
+                .relative()
+                .child(ows_ui::parts::input(input))
+                .named(name)
         };
         let date = |name: &'static str, state: &Entity<DatePickerState>| {
             div()
@@ -315,9 +320,8 @@ impl Search {
             ))
             .child(
                 row().justify_end().child(
-                    Button::new("find-now")
+                    small_button("find-now")
                         .primary()
-                        .small()
                         .label(cx.text("calendar.search.open"))
                         .on_click(cx.listener(|this, _, _, cx| this.look(cx)))
                         .named("find-now"),
@@ -416,7 +420,7 @@ impl Render for Search {
                     .relative()
                     .flex_1()
                     .max_w(px(640.))
-                    .child(Input::new(&self.words).cleanable(true))
+                    .child(input(&self.words).cleanable(true))
                     .named("find-words"),
             )
             .child(
@@ -428,9 +432,8 @@ impl Render for Search {
                     .named("find-more"),
             )
             .child(
-                Button::new("find-go")
+                small_button("find-go")
                     .primary()
-                    .small()
                     .label(cx.text("calendar.search.open"))
                     .on_click(cx.listener(|this, _, _, cx| this.look(cx)))
                     .named("find-go"),

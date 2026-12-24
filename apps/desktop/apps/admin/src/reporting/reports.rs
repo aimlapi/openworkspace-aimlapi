@@ -7,6 +7,7 @@ use ows_api::admin::{
     report_activity::Row,
     report_trends::{Sery, Totals},
 };
+use ows_ui::parts::small_button;
 use ows_ui::{cards::bars, pick::choice_button};
 
 pub struct Reports {
@@ -309,9 +310,8 @@ fn draw_apps(report: &ReportAppsOutput, cx: &mut Context<Board<Reports>>) -> Par
         let share = format!("{}%", (app.adoption_rate * 100.).round());
         let kind = format!("{}.", app.app);
         let name = format!("investigate {}", app.app);
-        let look = Button::new(SharedString::from(name.clone()))
+        let look = small_button(SharedString::from(name.clone()))
             .ghost()
-            .small()
             .label(cx.text("admin.reports.investigate"))
             .on_click(move |_, window, cx| investigate("kind", kind.clone(), window, cx))
             .named(name);

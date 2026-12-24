@@ -7,8 +7,8 @@ use gpui::{
     Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     input::{Textarea, TextareaState},
     scroll::ScrollableElement,
 };
@@ -28,7 +28,9 @@ use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace,
     fields::problem,
     open_link,
-    parts::{avatar, column, empty, failed, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{
+        avatar, column, empty, failed, glyph, icon_button, quiet, row, small_button, waiting_rows,
+    },
     passage::FILE,
     people::person,
 };
@@ -301,7 +303,6 @@ impl Activity {
                 "drive.activity.markUnread"
             }),
         )
-        .small()
         .on_click(cx.listener(move |this, _, _, cx| this.mark(marked.clone(), new, cx)))
         .named(format!("mark {}", notice.title));
         row()
@@ -345,9 +346,8 @@ impl Activity {
         let file = drive.read(cx).get(file_of(notice)?)?.clone();
         let (icon, color) = file.icon();
         let name = file.name.clone();
-        let button = Button::new(SharedString::from(format!("file of {}", notice.id)))
-            .small()
-            .icon(symbol(icon).text_color(color))
+        let button = small_button(SharedString::from(format!("file of {}", notice.id)))
+            .icon(glyph(icon).text_color(color))
             .label(name.clone())
             .on_click(move |_, window, cx| {
                 drive.update(cx, |drive, cx| drive.open_file(&file, window, cx));
@@ -362,10 +362,7 @@ impl Activity {
         let (asked, resolved) = (notice.id.clone(), notice.id.clone());
         let answering = self.answering.as_ref().filter(|(id, _)| *id == notice.id);
         let small = |name: &'static str, text: &str, cx: &Context<Self>| {
-            Button::new(name)
-                .small()
-                .label(cx.text(text))
-                .disabled(self.busy)
+            small_button(name).label(cx.text(text)).disabled(self.busy)
         };
         let acts = if thread.resolved {
             Some(
@@ -463,7 +460,7 @@ impl Activity {
         } else {
             ("activity-all", "drive.activity.all")
         };
-        let button = Button::new(name).small().label(cx.text(text));
+        let button = small_button(name).label(cx.text(text));
         let on = self.only_unread == unread;
         (if on { button.primary() } else { button })
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -517,9 +514,8 @@ impl Render for Activity {
                     lines.push(self.draw_notice(notice, cx));
                 }
                 let more = self.next.is_some().then(|| {
-                    Button::new("more-activity")
+                    small_button("more-activity")
                         .ghost()
-                        .small()
                         .label(cx.text("drive.activity.more"))
                         .on_click(cx.listener(|this, _, _, cx| this.read_more(cx)))
                         .named("more-activity")

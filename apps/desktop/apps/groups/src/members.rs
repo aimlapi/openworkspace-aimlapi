@@ -9,6 +9,7 @@ use ows_api::organization::{
     GroupMembersExpanded, GroupMembersExpandedInput, GroupMembersInput, group_add::Group as Member,
     group_join::Request, group_members_expanded::Member as Reached,
 };
+use ows_ui::parts::small_button;
 
 const ROLES: [&str; 3] = ["member", "manager", "owner"];
 
@@ -164,9 +165,7 @@ impl Members {
             let words: Vec<_> = words.into_iter().flatten().cloned().collect();
             let (yes, no) = (request.clone(), request.clone());
             let button = |id: String, label: &str| {
-                Button::new(SharedString::from(id))
-                    .small()
-                    .label(cx.text(label))
+                small_button(SharedString::from(id)).label(cx.text(label))
             };
             row()
                 .justify_between()

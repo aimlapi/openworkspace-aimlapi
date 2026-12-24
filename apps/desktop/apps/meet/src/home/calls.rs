@@ -10,11 +10,7 @@ use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render,
     Role, SharedString, Styled, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
-};
+use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::{
     meet::{CallStart, CallStartInput},
     rtc::{CallList, CallListInput, call_list::Call},
@@ -22,8 +18,8 @@ use ows_api::{
 use ows_ui::{
     Calls as _, Loaded, Named, Paints, When, Words, Workspace,
     parts::{
-        chip, column, empty, failed, heading, main_head, quiet, row, symbol, toast_problem,
-        waiting_rows,
+        button, chip, column, empty, failed, glyph, heading, main_head, quiet, row, small_button,
+        symbol, toast_problem, waiting_rows,
     },
     pick::People,
     when::length,
@@ -181,8 +177,7 @@ impl Calls {
         };
         let at = At::Call(call.id.clone());
         let joins = live.then(|| {
-            Button::new("join-call")
-                .small()
+            small_button("join-call")
                 .primary()
                 .label(cx.text("meet.home.join"))
                 .on_click(move |_, window, cx| {
@@ -273,9 +268,9 @@ impl Calls {
             .then(|| self.phone.update(cx, |phone, cx| phone.draw_toggle(cx)));
         // Who has a number types it, or opens the keys. People are called once somebody is chosen.
         let call = (!self.telephone || chosen > 0).then(|| {
-            Button::new("call")
+            button("call")
                 .primary()
-                .icon(symbol("call").size(px(18.)))
+                .icon(glyph("call").size(px(18.)))
                 .label(label)
                 .loading(self.calling)
                 .disabled(chosen == 0 || !on)
@@ -289,7 +284,7 @@ impl Calls {
         let extension = self.draw_extension(cx);
         // A number can only be dialed once nobody is chosen.
         let clear = (self.telephone && chosen > 0).then(|| {
-            let button = Button::new("clear-people")
+            let button = button("clear-people")
                 .outline()
                 .label(cx.text("meet.phone.clear"))
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -331,7 +326,7 @@ impl Calls {
         };
         let number = self.phone.read(cx).extension(&one.id, cx)?;
         let text = cx.text_with("meet.phone.extension", &[("number", number.clone().into())]);
-        let button = Button::new("extension").label(text);
+        let button = button("extension").label(text);
         let button = button.on_click(cx.listener(move |this, _, window, cx| {
             this.people
                 .update(cx, |people, cx| people.clear(window, cx));

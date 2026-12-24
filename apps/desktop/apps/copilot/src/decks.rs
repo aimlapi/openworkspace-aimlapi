@@ -7,7 +7,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    input::{Input, InputState, Textarea, TextareaState},
+    input::{InputState, Textarea, TextareaState},
 };
 use ows_api::copilot::{
     DeckCreate, DeckCreateInput, DeckCreateOutput,
@@ -19,7 +19,7 @@ use ows_ui::{
     board::{Board, Body, Reading, Sheet, press, press_first},
     cards::{Tone, block, note},
     open,
-    parts::{card, column, field, icon_button, row},
+    parts::{card, column, field, icon_button, input, row},
 };
 
 /// A slide of the outline while the person changes it.
@@ -192,10 +192,7 @@ impl Sheet for Decks {
                 ))
                 .child(field(
                     cx.text("copilot.bp29.decks.name"),
-                    div()
-                        .relative()
-                        .child(Input::new(&sheet.name))
-                        .named("name"),
+                    div().relative().child(input(&sheet.name)).named("name"),
                     cx,
                 ))
                 .child(row().child(plan))
@@ -244,11 +241,10 @@ fn outline(board: &Board<Decks>, cx: &mut Context<Board<Decks>>) -> AnyElement {
                 row()
                     .gap(px(4.))
                     .child(
-                        div().relative().flex_1().child(
-                            Input::new(&step.title)
-                                .off(board.busy, cx)
-                                .aria_label(title),
-                        ),
+                        div()
+                            .relative()
+                            .flex_1()
+                            .child(input(&step.title).off(board.busy, cx).aria_label(title)),
                     )
                     .child(up.named(format!("up {at}")))
                     .child(down.named(format!("down {at}")))
@@ -282,7 +278,7 @@ fn outline(board: &Board<Decks>, cx: &mut Context<Board<Decks>>) -> AnyElement {
             cx.text("copilot.deck.planTitle"),
             div()
                 .relative()
-                .child(Input::new(&board.sheet.title))
+                .child(input(&board.sheet.title))
                 .named("deck-title"),
             cx,
         ))

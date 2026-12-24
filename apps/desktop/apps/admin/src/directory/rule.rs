@@ -8,7 +8,7 @@ use gpui::{Role, Subscription};
 use gpui_component::WindowExt as _;
 use gpui_component::{
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, Textarea, TextareaState},
     spinner::Spinner,
 };
 use grammar::*;
@@ -17,6 +17,7 @@ use ows_api::organization::{
     GroupDynamicCreate, GroupDynamicPreview, GroupDynamicPreviewOutput as Fits, GroupDynamicUpdate,
     group_dynamic_get::Dynamic,
 };
+use ows_ui::parts::{glyph, input};
 use ows_ui::{
     CallError, Calls,
     pick::{People, Someone, choice_button},
@@ -343,7 +344,7 @@ impl RuleEditor {
         let value = if row.operator == "exists" {
             quiet(cx.text("admin.organization.dynamic.noValueNeeded"), cx).into_any_element()
         } else if !Self::is_chosen(row) {
-            Input::new(&row.value).into_any_element()
+            input(&row.value).into_any_element()
         } else if row.attribute == "manager" {
             row.manager.clone().into_any_element()
         } else {
@@ -380,9 +381,7 @@ impl RuleEditor {
             .id(("condition", at))
             .role(Role::Group)
             .child(attribute)
-            .children(
-                (row.attribute == "custom").then(|| div().w(px(130.)).child(Input::new(&row.key))),
-            )
+            .children((row.attribute == "custom").then(|| div().w(px(130.)).child(input(&row.key))))
             .child(operator)
             .child(
                 div()
@@ -424,7 +423,7 @@ impl RuleEditor {
             cx,
         )
         .small()
-        .icon(symbol("add"))
+        .icon(glyph("add"))
         .on_click(cx.listener(|this, _, window, cx| {
             this.add_row(("title".into(), "eq".into(), String::new()), window, cx);
             this.changed(cx);

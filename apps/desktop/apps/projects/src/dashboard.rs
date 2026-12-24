@@ -6,17 +6,13 @@ use gpui::{
     AnyView, App, AppContext, Context, Div, Entity, EventEmitter, IntoElement, KeyDownEvent,
     Render, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-};
+use gpui_component::{Selectable, button::ButtonVariants, menu::DropdownMenu};
 use ows_api::projects::project_get::Project;
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, open,
     parts::{
-        chip, column, empty, failed, heading, icon_button, menu_item, pane, quiet, row, symbol,
-        waiting_rows,
+        button, chip, column, empty, failed, glyph, heading, icon_button, menu_item, pane, quiet,
+        row, small_button, waiting_rows,
     },
     people::person,
 };
@@ -214,9 +210,8 @@ impl Dashboard {
             .children(faces.collect::<Vec<_>>())
             .children((more > 0).then(|| quiet(format!("+{more}"), cx)))
             .child(
-                Button::new("share-project")
-                    .small()
-                    .icon(symbol("person_add").size(px(16.)))
+                small_button("share-project")
+                    .icon(glyph("person_add").size(px(16.)))
                     .label(cx.text(label))
                     .on_click(move |_, window, cx| share::open(&shared, window, cx))
                     .named("share-project"),
@@ -229,10 +224,9 @@ impl Dashboard {
         });
         let told = self.goal.clone();
         let tell = goal.editable().then(|| {
-            Button::new("make-report")
+            small_button("make-report")
                 .primary()
-                .small()
-                .icon(symbol("description").size(px(16.)))
+                .icon(glyph("description").size(px(16.)))
                 .label(cx.text("projects.workspace.generateReportCta"))
                 .on_click(move |_, window, cx| report::open(&told, window, cx))
                 .named("make-report")
@@ -329,9 +323,8 @@ impl Dashboard {
                 })
                 .pb(px(4.))
                 .child(
-                    Button::new(section)
+                    small_button(section)
                         .ghost()
-                        .small()
                         .selected(on)
                         .label(cx.text(&format!("projects.nav.{section}")))
                         .on_click(move |_, window, cx| open(to.clone(), window, cx))
@@ -345,12 +338,11 @@ impl Dashboard {
             cx.text("projects.nav.more")
         };
         let project = id.clone();
-        let more = Button::new("more-sections")
+        let more = small_button("more-sections")
             .ghost()
-            .small()
             .selected(extra)
             .label(label)
-            .icon(symbol("keyboard_arrow_down").size(px(14.)))
+            .icon(glyph("keyboard_arrow_down").size(px(14.)))
             .dropdown_menu(move |menu, _, cx| {
                 MORE.iter().fold(menu, |menu, section| {
                     let to = place(&project, section);
@@ -396,7 +388,7 @@ impl Render for Dashboard {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = column().relative().size_full();
         if self.gone {
-            let back = Button::new("back-to-projects")
+            let back = button("back-to-projects")
                 .label(cx.text("projects.back"))
                 .on_click(|_, window, cx| open(Route::of(["projects"]), window, cx))
                 .named("back-to-projects");

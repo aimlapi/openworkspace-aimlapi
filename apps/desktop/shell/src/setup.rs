@@ -6,16 +6,12 @@ use gpui::{
     AnyElement, AnyView, App, Context, Div, Entity, EventEmitter, FontWeight, Render, WeakEntity,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-    switch::Switch,
-};
+use gpui_component::{Sizable, button::ButtonVariants};
 use ows_client::Store;
 use ows_computer::{command_line, start_up};
 use ows_ui::{
     Named, Paints, Route, Words,
-    parts::{column, icon_button, quiet, row, symbol},
+    parts::{button, column, icon_button, quiet, row, switch, symbol},
     setup::{Place, SetupPart, Stands},
     work,
 };
@@ -93,7 +89,7 @@ impl Setup {
     /// The client's own choices about this computer.
     fn draw_computer(&self, cx: &mut Context<Self>) -> Div {
         let start = cx.text("shell.computer.start");
-        let starts = Switch::new("start")
+        let starts = switch("start", cx)
             .checked(self.starts)
             .accessibility_label(start.clone())
             .on_click(cx.listener(|this, on: &bool, _, cx| {
@@ -102,7 +98,7 @@ impl Setup {
             }));
         let command = self.command.map(|on| {
             let label = cx.text("shell.computer.command");
-            let switch = Switch::new("command")
+            let switch = switch("command", cx)
                 .checked(on)
                 .accessibility_label(label.clone())
                 .on_click(cx.listener(|this, on: &bool, _, cx| {
@@ -129,7 +125,7 @@ impl Setup {
                 .into_any_element()
         } else {
             let part = part.clone();
-            Button::new(part.id)
+            button(part.id)
                 .label(cx.text("shell.setup.start"))
                 .accessibility_label(cx.text_with(
                     "shell.setup.startOf",
@@ -151,7 +147,7 @@ impl Setup {
 
     fn draw_foot(&self, cx: &mut Context<Self>) -> Div {
         let half = || div().flex_1().relative();
-        let button = |id: &'static str| Button::new(id).large().w_full();
+        let button = |id: &'static str| button(id).large().w_full();
         row()
             .gap(px(12.))
             .pt(px(8.))

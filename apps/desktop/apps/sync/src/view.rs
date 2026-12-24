@@ -11,10 +11,7 @@ use gpui::{
     SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    button::{Button, ButtonVariants},
-    menu::DropdownMenu,
-    progress::Progress,
-    scroll::ScrollableElement,
+    button::ButtonVariants, menu::DropdownMenu, progress::Progress, scroll::ScrollableElement,
 };
 use ows_sync::{
     remote::Id,
@@ -24,7 +21,8 @@ use ows_sync::{
 use ows_ui::{
     Named, Page, Paints, Route, When, Words, open,
     parts::{
-        Ask, card, column, confirm, icon_button, menu_item, quiet, row, symbol, toast, waiting_rows,
+        Ask, button, card, column, confirm, glyph, icon_button, menu_item, quiet, row, symbol,
+        toast, waiting_rows,
     },
     when::size,
     work::aside,
@@ -282,21 +280,21 @@ impl SyncFolder {
                 row()
                     .gap(px(8.))
                     .child(
-                        Button::new("open-folder")
-                            .icon(symbol("folder"))
+                        button("open-folder")
+                            .icon(glyph("folder"))
                             .label(cx.text("sync.openFolder"))
                             .named("open-folder")
                             .on_click(move |_, _, cx| cx.open_with_system(&folder)),
                     )
                     .child(if stuck {
-                        Button::new("again")
+                        button("again")
                             .primary()
                             .label(cx.text("sync.tryAgain"))
                             .named("again")
                             .on_click(cx.listener(|this, _, _, cx| this.try_again(cx)))
                     } else {
-                        Button::new("pause")
-                            .icon(symbol(if paused { "play_arrow" } else { "pause" }))
+                        button("pause")
+                            .icon(glyph(if paused { "play_arrow" } else { "pause" }))
                             .label(cx.text(if paused { "sync.resume" } else { "sync.pause" }))
                             .named("pause")
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -366,7 +364,7 @@ impl SyncFolder {
             .enumerate()
             .map(|(at, (answer, label))| {
                 let id = if answer == Answer::Go { "go" } else { "back" };
-                let button = Button::new(id).label(label);
+                let button = button(id).label(label);
                 // The one that removes nothing stands out.
                 let button = if at == 0 && !gone {
                     button.primary()
@@ -414,7 +412,7 @@ impl SyncFolder {
                     .gap(px(8.))
                     .when(gone, |row| {
                         row.child(
-                            Button::new("where")
+                            button("where")
                                 .primary()
                                 .label(cx.text("sync.answer.moved"))
                                 .named("where")
@@ -426,7 +424,7 @@ impl SyncFolder {
                     .children(answers)
                     .when(gone, |row| {
                         row.child(
-                            Button::new("again")
+                            button("again")
                                 .label(cx.text("sync.tryAgain"))
                                 .named("again")
                                 .on_click(cx.listener(|this, _, _, cx| this.try_again(cx))),
@@ -492,7 +490,7 @@ impl SyncFolder {
             let more = cx.text_with("sync.question.more", &[("count", more.into())]);
             card.child(
                 row().p(px(8.)).child(
-                    Button::new(SharedString::from(format!("all {list}")))
+                    button(SharedString::from(format!("all {list}")))
                         .ghost()
                         .label(more)
                         .named(format!("all {list}"))
@@ -529,9 +527,8 @@ impl SyncFolder {
             .is_here()
             .then(|| shown.folder.join(&trouble.path));
         let there = trouble.id.clone();
-        let button = Button::new(SharedString::from(id.to_owned()))
+        let button = button(SharedString::from(id.to_owned()))
             .ghost()
-            .compact()
             .label(cx.text("sync.show"));
         let button = match (here, there) {
             (Some(path), _) => button.on_click(move |_, _, cx| cx.reveal_path(&path)),
@@ -551,9 +548,8 @@ impl SyncFolder {
             let lead = format!("{} · {}", cx.clock().short(one.at_ms), what(one.what, cx));
             let here = shown.folder.join(&one.name);
             let show = one.what.leaves_a_file().then(|| {
-                Button::new(("happened", at))
+                button(("happened", at))
                     .ghost()
-                    .compact()
                     .label(cx.text("sync.show"))
                     .on_click(move |_, _, cx| cx.reveal_path(&here))
                     .into_any_element()
@@ -577,9 +573,9 @@ impl SyncFolder {
         });
         let list = card(cx).py(px(4.)).children(names).child(
             row().px(px(8.)).py(px(4.)).child(
-                Button::new("choose")
+                button("choose")
                     .ghost()
-                    .icon(symbol("checklist"))
+                    .icon(glyph("checklist"))
                     .label(cx.text("sync.choose"))
                     .named("choose")
                     .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))),
@@ -667,7 +663,7 @@ impl Render for SyncFolder {
         let (title, body) = match (&self.begin, shown, failed) {
             (_, Some(shown), _) => ("sync.name", self.on(&shown, cx)),
             (_, _, Some(why)) => {
-                let again = Button::new("retry").label(cx.text("sync.tryAgain"));
+                let again = button("retry").label(cx.text("sync.tryAgain"));
                 let again = again.named("retry").on_click(cx.listener(|this, _, _, cx| {
                     this.folder.update(cx, |folder, cx| folder.open(cx));
                 }));

@@ -9,7 +9,7 @@ use gpui::{
     App, AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Window, px,
 };
-use gpui_component::{Selectable, button::Button};
+use gpui_component::Selectable;
 use ows_api::meet::{
     AgentAppoint, AgentAppointInput, ListeningSet, ListeningSetInput, PresentNarrate,
     PresentNarrateInput, PresentStart, PresentStartInput,
@@ -18,7 +18,7 @@ use ows_client::api::Answer;
 use ows_ui::{
     Calls, Named, Words,
     drive::Shelf,
-    parts::{Ask, column, quiet, row, toast},
+    parts::{Ask, button, column, quiet, row, toast},
 };
 
 /// What the page's editors can be led through (`platform/core/src/call-presentation.ts`, `presentableKinds`).
@@ -185,7 +185,7 @@ impl Pick {
                 ),
                 None => ("kind any".to_owned(), cx.text("meet.present.anyKind")),
             };
-            let chip = Button::new(SharedString::from(id.clone()))
+            let chip = button(SharedString::from(id.clone()))
                 .outline()
                 .h(px(30.))
                 .rounded(px(8.))

@@ -7,13 +7,12 @@ use crate::{
 };
 use gpui::{Context, Div, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
-    Sizable,
     checkbox::Checkbox,
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{icon_button, pointed, row},
+    parts::{pointed, row, small_input, tiny_icon_button},
     pick::{Chosen, People, Someone, choice_button},
 };
 
@@ -70,7 +69,7 @@ impl Designer {
         };
         div()
             .relative()
-            .child(Input::new(&state).small())
+            .child(small_input(&state))
             .named(format!("at {path}"))
     }
     /// The field that writes people to a place of the design.
@@ -183,12 +182,11 @@ impl Designer {
                 .bg(paint.surface_container_high)
                 .child(name.clone())
                 .child(
-                    icon_button(
+                    tiny_icon_button(
                         SharedString::from(format!("off {path} {at}")),
                         "close",
                         cx.text("approvals.action.remove"),
                     )
-                    .xsmall()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.change(cx, |design| drop(edit::list_mut(design, &to).remove(at)))
                     })),

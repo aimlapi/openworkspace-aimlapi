@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, prelude::*,
     px,
 };
-use gpui_component::{Disableable, switch::Switch};
+use gpui_component::Disableable;
 use ows_api::{
     automation::{DecisionList, DecisionListInput},
     copilot::{
@@ -19,7 +19,7 @@ use ows_ui::{
     board::{Board, Body, Reading, Sheet, press, reading},
     cards::{block, lines},
     open,
-    parts::{column, quiet, row, symbol},
+    parts::{column, quiet, row, switch, symbol},
     pick::choice_button,
 };
 use serde_json::{Value, json};
@@ -243,7 +243,7 @@ fn answers(
     let switch = |flow: &str, label: SharedString, on: bool| {
         let (flow, others) = (flow.to_owned(), kept.flows.clone());
         let name = format!("answers {flow}");
-        let switch = Switch::new(SharedString::from(name.clone()))
+        let switch = switch(SharedString::from(name.clone()), cx)
             .checked(on)
             .disabled(board.busy)
             .accessibility_label(label.clone())

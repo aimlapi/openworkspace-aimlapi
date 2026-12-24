@@ -99,7 +99,6 @@ impl Facts {
                             .group_hover("fact", |button| button.visible())
                             .child(
                                 icon_button(("copy", at), "content_copy", cx.text("contacts.copy"))
-                                    .small()
                                     .on_click(move |_, window, cx| {
                                         cx.write_to_clipboard(ClipboardItem::new_string(
                                             copied.clone(),

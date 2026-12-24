@@ -8,7 +8,6 @@ use gpui::{
     prelude::*, px, uniform_list,
 };
 use gpui_component::{
-    Sizable,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
     scroll::ScrollableElement,
@@ -20,8 +19,8 @@ use ows_api::contacts::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace, open_link,
     parts::{
-        Avatar, avatar, banner, card, column, empty, failed, quiet, row, toast, toast_problem,
-        waiting_rows,
+        Avatar, avatar, banner, card, column, empty, failed, quiet, row, small_button, toast,
+        toast_problem, waiting_rows,
     },
     people::person,
     pick::choice_button,
@@ -173,8 +172,7 @@ impl Contacts {
     }
 
     fn draw_add(&self, id: String, name: &str, cx: &mut Context<Self>) -> Button {
-        Button::new("add")
-            .small()
+        small_button("add")
             .label(cx.text("contacts.add"))
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
@@ -207,9 +205,8 @@ impl Contacts {
                     line(&one.id, name, face, vec![reach], self.shows(&shown), cx)
                         .child(self.draw_add(added, name, cx))
                         .child(
-                            Button::new("dismiss")
+                            small_button("dismiss")
                                 .ghost()
-                                .small()
                                 .label(cx.text("contacts.dismiss"))
                                 .on_click(cx.listener(move |_, _, window, cx| {
                                     cx.stop_propagation();
@@ -376,8 +373,7 @@ impl Contacts {
     pub(crate) fn draw_external(&self, cx: &mut Context<Self>) -> AnyElement {
         read_or(&self.external, cx, |(people, _), cx| {
             let manage = Workspace::of(cx).me.administers().then(|| {
-                Button::new("manage")
-                    .small()
+                small_button("manage")
                     .label(cx.text("contacts.manage"))
                     .on_click(|_, window, cx| {
                         open_link("#/admin/p/contacts.external", window, cx);
@@ -428,8 +424,7 @@ impl Contacts {
     }
     fn draw_more(&self, cx: &mut Context<Self>) -> Div {
         row().flex_none().justify_center().p(px(8.)).child(
-            Button::new("more")
-                .small()
+            small_button("more")
                 .label(cx.text("contacts.loadMore"))
                 .on_click(cx.listener(|this, _, _, cx| this.read_more(cx)))
                 .named("more"),
@@ -450,9 +445,8 @@ impl Contacts {
                 .py(px(10.))
                 .child(cx.text("contacts.duplicates"))
                 .child(
-                    Button::new("merge-all")
+                    small_button("merge-all")
                         .primary()
-                        .small()
                         .label(cx.text("contacts.mergeAll"))
                         .on_click(cx.listener(|this, _, window, cx| this.ask_merge_all(window, cx)))
                         .named("merge-all"),
@@ -512,8 +506,7 @@ impl Contacts {
                     .gap(px(8.))
                     .child(div().flex_1().child(quiet(reasons(&pair.reasons, cx), cx)))
                     .child(
-                        Button::new(SharedString::from(format!("dismiss {}", pair.duplicate.id)))
-                            .small()
+                        small_button(SharedString::from(format!("dismiss {}", pair.duplicate.id)))
                             .label(cx.text("contacts.dismiss"))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.dismiss_pair(&dismissed, window, cx);
@@ -521,9 +514,8 @@ impl Contacts {
                             .named(format!("dismiss-pair {name}")),
                     )
                     .child(
-                        Button::new(SharedString::from(format!("merge {}", pair.duplicate.id)))
+                        small_button(SharedString::from(format!("merge {}", pair.duplicate.id)))
                             .primary()
-                            .small()
                             .label(cx.text("contacts.mergeShort"))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.merge_pair(&merged.primary, &merged.duplicate, window, cx);
@@ -617,8 +609,7 @@ impl Contacts {
                                 .child(quiet(cx.text("contacts.retention"), cx)),
                         )
                         .child(
-                            Button::new("empty-trash")
-                                .small()
+                            small_button("empty-trash")
                                 .label(cx.text("contacts.emptyTrash"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     let rows = this.trash.ready().into_iter().flatten();
@@ -629,8 +620,7 @@ impl Contacts {
                         )
                     } else {
                         head.child(
-                            Button::new("recover")
-                                .small()
+                            small_button("recover")
                                 .label(cx.text("contacts.recover"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     let people = this.chosen_people();
@@ -640,9 +630,8 @@ impl Contacts {
                                 .named("recover"),
                         )
                         .child(
-                            Button::new("purge")
+                            small_button("purge")
                                 .danger()
-                                .small()
                                 .label(cx.text("contacts.purge"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     let people = this.chosen_people();
@@ -669,8 +658,7 @@ impl Contacts {
                     let face = avatar(name.clone(), contact.photo.clone(), 32.);
                     line(&contact.id, &name, face, cells, chosen, cx)
                         .child(
-                            Button::new("recover-one")
-                                .small()
+                            small_button("recover-one")
                                 .label(cx.text("contacts.recover"))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();

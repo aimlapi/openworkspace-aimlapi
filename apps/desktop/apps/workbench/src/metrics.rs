@@ -10,10 +10,10 @@ use crate::{
     week,
 };
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px};
-use gpui_component::{Disableable, Sizable, button::Button, scroll::ScrollableElement};
+use gpui_component::{Disableable, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{column, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{button, column, glyph, icon_button, quiet, row, small_button, symbol, waiting_rows},
     texts::grouped,
 };
 
@@ -517,7 +517,7 @@ impl Overview {
         cx: &mut Context<Self>,
     ) -> Div {
         let retry = |cx: &mut Context<Self>| {
-            Button::new("retry")
+            button("retry")
                 .label(cx.text("workbench.refresh"))
                 .disabled(self.is_reading())
                 .on_click(cx.listener(|this, _, _, cx| this.read_all(cx)))
@@ -577,8 +577,8 @@ impl Overview {
                     nothing(title, Some(told), cx)
                         .when(act && kind == Kind::Tasks, |none| {
                             none.child(
-                                Button::new("add-task")
-                                    .icon(symbol("add"))
+                                button("add-task")
+                                    .icon(glyph("add"))
                                     .label(cx.text("workbench.newTask"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.panel = None;
@@ -614,8 +614,7 @@ impl Overview {
                 let left = rows.len() > limit;
                 body.children(self.draw_current(kind, &rows, limit, cx))
                     .children(left.then(|| {
-                        Button::new("panel-more")
-                            .small()
+                        small_button("panel-more")
                             .label(cx.text("workbench.loadMore"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Some(panel) = &mut this.panel {

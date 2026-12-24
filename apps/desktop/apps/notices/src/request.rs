@@ -14,7 +14,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     input::{Textarea, TextareaState},
     scroll::ScrollableElement,
 };
@@ -29,8 +29,8 @@ use ows_api::{
 use ows_ui::{
     CallError, Calls, Loaded, Named, Off, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
-        Ask, card, column, empty, failed, icon_button, main_head, quiet, row, symbol, toast_with,
-        waiting_rows,
+        Ask, button, card, column, empty, failed, glyph, icon_button, main_head, quiet, row,
+        symbol, toast_with, waiting_rows,
     },
     people::{self, person},
 };
@@ -414,9 +414,9 @@ impl One {
                     .flex_wrap()
                     .gap(px(8.))
                     .children((explains && !self.explaining).then(|| {
-                        Button::new("add-reason")
+                        button("add-reason")
                             .ghost()
-                            .icon(symbol("chat"))
+                            .icon(glyph("chat"))
                             .label(label)
                             .disabled(self.busy)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -428,7 +428,7 @@ impl One {
                     }))
                     .child(div().flex_1())
                     .child(
-                        Button::new("decline")
+                        button("decline")
                             .label(cx.text("notices.request.decline"))
                             .disabled(blocked)
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -437,9 +437,9 @@ impl One {
                             .named("decline"),
                     )
                     .child(
-                        Button::new("approve")
+                        button("approve")
                             .primary()
-                            .icon(symbol("check"))
+                            .icon(glyph("check"))
                             .label(asked::approve(language, request))
                             .disabled(blocked || unseen(request))
                             .on_click(cx.listener(|this, _, window, cx| {
@@ -525,7 +525,7 @@ impl One {
             .children(
                 (!request.may_decide && request.state == "waiting").then(|| {
                     row().child(
-                        Button::new("take-back")
+                        button("take-back")
                             .label(cx.text("notices.request.cancel"))
                             .disabled(self.busy)
                             .on_click(cx.listener(|this, _, window, cx| this.take_back(window, cx)))

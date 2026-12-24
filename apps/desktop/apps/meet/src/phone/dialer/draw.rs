@@ -20,7 +20,7 @@ use gpui_component::{
 use ows_ui::{
     Named, Paints, Words,
     fields::{Offer, problem, select},
-    parts::{avatar, column, icon_button, quiet, row, symbol},
+    parts::{avatar, button, column, glyph, icon_button, quiet, row, symbol},
     people::person,
 };
 
@@ -43,7 +43,7 @@ impl Dialer {
         };
         div().relative().flex_none().child(
             // As the page has it: 24 beside the field, 32 under the keys.
-            filled(Button::new("dial"), ground, ink, cx)
+            filled(button("dial"), ground, ink, cx)
                 .with_size(icon_of(if size <= 40. { 24. } else { 32. }))
                 .size(px(size))
                 .rounded_full()
@@ -51,7 +51,7 @@ impl Dialer {
                 .disabled(!can)
                 .accessibility_label(label.clone())
                 .tooltip(label)
-                .icon(symbol("call-fill"))
+                .icon(glyph("call-fill"))
                 .on_click(cx.listener(|this, _, _, cx| this.dial(cx)))
                 .named("dial"),
         )

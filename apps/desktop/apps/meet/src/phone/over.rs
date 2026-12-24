@@ -17,12 +17,12 @@ use gpui::{
     Anchor, AnyElement, AnyView, App, AppContext, Context, Div, Entity, FontWeight, Render, Role,
     SharedString, Subscription, Task, Window, anchored, deferred, div, point, prelude::*, px,
 };
-use gpui_component::{Disableable, button::Button};
+use gpui_component::Disableable;
 use ows_ui::{
     Named, Paints, Route, Words,
     fields::problem,
     open,
-    parts::{column, row, symbol},
+    parts::{button, column, glyph, row, symbol},
 };
 use std::time::Duration;
 
@@ -113,11 +113,11 @@ impl Over {
         let kind = cx.text("meet.phone.incoming");
         let lead = format!("{kind} · {}", line(call, cx));
         let action = |id, icon: &str, text: &str, ground, cx: &App| {
-            filled(Button::new(id), ground, paint.surface, cx)
+            filled(button(id), ground, paint.surface, cx)
                 .h(px(40.))
                 .flex_1()
                 .rounded_full()
-                .icon(symbol(icon))
+                .icon(glyph(icon))
                 .label(cx.text(text))
                 .disabled(busy)
         };
@@ -238,7 +238,7 @@ impl Over {
         }))
         .named("phone-strip-end");
         let (ground, ink) = (paint.primary_container, paint.on_primary_container);
-        let leads = filled(Button::new("phone-back"), ground, ink, cx)
+        let leads = filled(button("phone-back"), ground, ink, cx)
             .h(px(40.))
             .rounded_full()
             .label(cx.text("meet.phone.return"))

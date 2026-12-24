@@ -8,12 +8,12 @@ use gpui::{
 use gpui_component::{
     Selectable,
     button::Button,
-    input::{Input, InputState},
+    input::InputState,
     menu::{DropdownMenu, PopupMenuItem},
 };
 use ows_ui::{
     Named, Words, main_key,
-    parts::{Ask, column, field, icon_button, row, symbol},
+    parts::{Ask, column, field, icon_button, input, row, symbol},
 };
 use std::ops::Range;
 
@@ -152,8 +152,8 @@ impl Composer {
         let ask = Ask::new(cx.text("chat.insertLink"), cx.text("chat.insert"));
         ask.open(
             move |_, cx| {
-                let name = Input::new(&shown.0);
-                let to = Input::new(&shown.1);
+                let name = input(&shown.0);
+                let to = input(&shown.1);
                 let form = column().gap(px(12.));
                 form.child(field(
                     cx.text("chat.linkText"),

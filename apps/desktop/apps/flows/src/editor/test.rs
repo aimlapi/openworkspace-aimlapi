@@ -15,15 +15,12 @@ use gpui::{
     AppContext, Context, Entity, FontWeight, Render, SharedString, Subscription, WeakEntity,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::Capability;
 use ows_api::automation::FlowRun;
 use ows_ui::{
     Calls, Named, Paints, When, Words,
-    parts::{column, quiet, row, symbol},
+    parts::{button, column, glyph, quiet, row},
 };
 use serde_json::{Map, Value, json};
 use std::{collections::HashMap, rc::Rc};
@@ -291,9 +288,9 @@ impl Render for Test {
                 .child(self.fields.draw(cx))
                 .children(way)
         });
-        let start = Button::new("start-test")
+        let start = button("start-test")
             .primary()
-            .icon(symbol("science"))
+            .icon(glyph("science"))
             .loading(self.busy)
             .disabled(!ready || self.busy)
             .label(cx.text("flows.test.start"))

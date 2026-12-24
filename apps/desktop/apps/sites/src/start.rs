@@ -6,11 +6,11 @@ use gpui::{
     ObjectFit, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
     StyledImage, div, img, prelude::FluentBuilder, px,
 };
-use gpui_component::{button::Button, scroll::ScrollableElement};
+use gpui_component::scroll::ScrollableElement;
 use ows_api::sites::{ProjectCreate, ProjectCreateInput};
 use ows_ui::{
     Calls, Named, Paints, Route, Words,
-    parts::{column, quiet, row, symbol, toast_problem},
+    parts::{button, column, glyph, quiet, row, symbol, toast_problem},
 };
 use std::sync::{Arc, LazyLock};
 
@@ -91,8 +91,8 @@ impl Sites {
         } else {
             ("keyboard_arrow_down", "sites.templateGallery")
         };
-        let gallery = Button::new("gallery")
-            .icon(symbol(icon).size(px(18.)))
+        let gallery = button("gallery")
+            .icon(glyph(icon).size(px(18.)))
             .label(cx.text(text))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.whole_gallery = !this.whole_gallery;

@@ -1,6 +1,7 @@
 //! The people who are being added: what they may do, and whether they are told.
 
 use super::*;
+use ows_ui::parts::button;
 
 impl Share {
     pub(super) fn draw_adding(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -52,7 +53,7 @@ impl Share {
                     .justify_end()
                     .gap(px(8.))
                     .child(
-                        Button::new("cancel")
+                        button("cancel")
                             .label(cx.text("ui.cancel"))
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.people
@@ -63,7 +64,7 @@ impl Share {
                             .named("cancel"),
                     )
                     .child(
-                        Button::new("send")
+                        button("send")
                             .primary()
                             .label(cx.text("drive.share"))
                             .disabled(self.busy)

@@ -26,7 +26,7 @@ use ows_api::{
 use ows_client::CallError;
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, Words, Workspace,
-    parts::{column, icon_button, menu_item, quiet, row, symbol},
+    parts::{column, glyph, icon_button, menu_item, quiet, row, symbol},
     voice::{Clip, Recorded, Recorder},
 };
 use std::{
@@ -666,14 +666,18 @@ impl Composer {
         let send = if self.busy && !ready {
             Button::new("stop")
                 .primary()
-                .icon(symbol("stop"))
+                .size(px(28.))
+                .p_0()
+                .icon(glyph("stop"))
                 .tooltip(cx.text("copilot.stop"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(Wish::Stop)))
                 .named("stop")
         } else {
             Button::new("send")
                 .primary()
-                .icon(symbol("send"))
+                .size(px(28.))
+                .p_0()
+                .icon(glyph("send"))
                 .tooltip(cx.text("copilot.send"))
                 .disabled(!ready)
                 .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))

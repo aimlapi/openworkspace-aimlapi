@@ -7,14 +7,11 @@ use crate::{
     words::capability,
 };
 use gpui::{AnyElement, App, Div, FontWeight, SharedString, div, prelude::*, px};
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::{Button, ButtonVariants};
 use ows_api::workspace::request_list::{Attachment, Request, Shown};
 use ows_ui::{
     Named, Paints, Route, When, Words, Workspace, open,
-    parts::{column, quiet, row, symbol},
+    parts::{column, glyph, quiet, row, small_button, symbol},
 };
 use serde_json::Value;
 
@@ -170,9 +167,8 @@ fn plain(request: &Request, shown: &Shown, cx: &App) -> Div {
     let link = resource.filter(|_| (access || file) && request.may_decide);
     let link = link.map(|resource| {
         let id = resource.id.clone();
-        Button::new("open-file")
-            .small()
-            .icon(symbol("open_in_new"))
+        small_button("open-file")
+            .icon(glyph("open_in_new"))
             .label(cx.text("notices.request.openFile"))
             .on_click(move |_, window, cx| open(Route::of(["file", &id]), window, cx))
             .named("open-file")
@@ -318,9 +314,8 @@ fn materials(request: &Request, shown: &Shown, cx: &App) -> Option<Div> {
     let files = shown.attachments.iter().flatten().enumerate();
     let files = files.map(|(at, file)| {
         let id = file.id.clone();
-        Button::new(("material", at))
-            .small()
-            .icon(symbol("attach_file"))
+        small_button(("material", at))
+            .icon(glyph("attach_file"))
             .label(attachment(file, cx))
             .on_click(move |_, window, cx| open(Route::of(["file", &id]), window, cx))
             .named(format!("material {}", file.id))
@@ -331,9 +326,8 @@ fn materials(request: &Request, shown: &Shown, cx: &App) -> Option<Div> {
         .filter(|_| Workspace::of(cx).has("approvals"))
         .map(|(at, id)| {
             let route = id.clone();
-            Button::new(("related", at))
-                .small()
-                .icon(symbol("approval"))
+            small_button(("related", at))
+                .icon(glyph("approval"))
                 .label(cx.text("notices.request.related"))
                 .on_click(move |_, window, cx| open(Route::of(["approvals", &route]), window, cx))
                 .named(format!("related {id}"))

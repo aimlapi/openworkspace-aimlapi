@@ -14,13 +14,12 @@ use gpui::{
     App, AppContext, Context, Div, Entity, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
-    button::Button,
+    Disableable,
     input::{InlineToken, InputContent, InputEvent, Textarea, TextareaState},
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{icon_button, row, symbol},
+    parts::{button, glyph, icon_button, row, tiny_icon_button},
 };
 use serde_json::Value;
 use std::rc::Rc;
@@ -299,7 +298,7 @@ impl Editor {
         }
         let name = SharedString::from(format!("variable {key}"));
         if offered.is_empty() {
-            let none = Button::new(name.clone())
+            let none = button(name.clone())
                 .disabled(true)
                 .label(cx.text("flows.panel.noVariables"));
             return Some(div().child(none));
@@ -322,7 +321,7 @@ impl Editor {
         let button = if optional {
             div().child(icon_button(name.clone(), "data_object", label).on_click(open))
         } else {
-            let button = Button::new(name.clone()).icon(symbol("data_object"));
+            let button = button(name.clone()).icon(glyph("data_object"));
             div().child(button.label(label).on_click(open))
         };
         Some(button.relative().flex_none().named(name))
@@ -366,8 +365,7 @@ impl Editor {
                 .child(div().min_w_0().truncate().child(label))
                 .when(self.is_editable(), |chip| {
                     chip.child(
-                        icon_button(id.clone(), "close", remove)
-                            .xsmall()
+                        tiny_icon_button(id.clone(), "close", remove)
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 removed(this, window, cx);
                             }))

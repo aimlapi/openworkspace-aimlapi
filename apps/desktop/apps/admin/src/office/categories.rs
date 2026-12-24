@@ -13,6 +13,7 @@ use ows_api::office::{
     TemplateTypeCreate, TemplateTypeCreateInput, TemplateTypeUpdate, TemplateTypeUpdateInput,
     template_type_list::Type,
 };
+use ows_ui::parts::button;
 
 /// A category as it is shown: one that was made, or one of the workspace's own that nobody changed yet.
 #[derive(Clone)]
@@ -97,7 +98,7 @@ fn holds(read: &Read, place: &Place, category: &Category, one: &Starter) -> bool
 pub fn draw(board: &Page, read: &Read, place: &Place, cx: &mut Context<Page>) -> Parts {
     let kind = board.sheet.kind;
     let page = cx.weak_entity();
-    let choose = Button::new("kind")
+    let choose = button("kind")
         .label(kind_label(kind, cx))
         .dropdown_caret(true)
         .named("kind")

@@ -10,17 +10,12 @@ use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, Render, SharedString, Window, div,
     prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    input::Input,
-    menu::DropdownMenu,
-};
+use gpui_component::{Disableable, button::ButtonVariants, menu::DropdownMenu};
 use ows_ui::{
     CallError, Loaded, Named, Paints, When, Words,
     parts::{
-        banner, card, chip, column, empty, failed, field, heading, icon_button, main_head,
-        menu_item, quiet, row, symbol, waiting,
+        banner, button, card, chip, column, empty, failed, field, glyph, heading, icon_button,
+        input, main_head, menu_item, quiet, row, small_button, symbol, tiny_icon_button, waiting,
     },
     people::person,
 };
@@ -193,8 +188,7 @@ impl RequestView {
             let taken = self.note == words;
             let button = decides.then(|| {
                 let words = words.clone();
-                Button::new("use-comment")
-                    .small()
+                small_button("use-comment")
                     .disabled(taken)
                     .label(cx.text(if taken {
                         "approvals.secretary.used"
@@ -231,13 +225,16 @@ impl RequestView {
                     ))
                     .child(div().flex_1())
                     .child(
-                        icon_button("close-summary", "close", cx.text("approvals.action.close"))
-                            .xsmall()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.summary = None;
-                                cx.notify();
-                            }))
-                            .named("close-summary"),
+                        tiny_icon_button(
+                            "close-summary",
+                            "close",
+                            cx.text("approvals.action.close"),
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.summary = None;
+                            cx.notify();
+                        }))
+                        .named("close-summary"),
                     ),
             )
             .child(div().child(summary.summary.clone()))
@@ -316,7 +313,7 @@ impl RequestView {
                     div()
                         .relative()
                         .flex_1()
-                        .child(Input::new(&self.comment))
+                        .child(input(&self.comment))
                         .named("comment"),
                 )
                 .child(
@@ -366,8 +363,8 @@ impl RequestView {
                    label: &str,
                    act: fn(&mut Self, &mut Window, &mut Context<Self>),
                    cx: &mut Context<Self>| {
-            Button::new(id)
-                .icon(symbol(icon))
+            button(id)
+                .icon(glyph(icon))
                 .label(cx.text(label))
                 .disabled(self.busy)
                 .on_click(cx.listener(move |this, _, window, cx| act(this, window, cx)))

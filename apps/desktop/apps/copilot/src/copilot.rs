@@ -23,7 +23,6 @@ use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div, prelude::*, px, uniform_list,
 };
-use gpui_component::Sizable;
 use ows_api::copilot::{
     AgentGet, AgentGetInput, AgentStatus, AgentStatusInput, AgentStatusOutput, SessionList,
     SessionListInput, SessionRemove, SessionRemoveInput, session_list::Session,
@@ -263,7 +262,7 @@ impl Copilot {
             let label = cx.text_with("copilot.deleteConversation", &named);
             let gone = session.clone();
             let away = side_button(("remove", at), "delete", label, cx)
-                .xsmall()
+                .size(px(24.))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.remove(gone.clone(), window, cx);

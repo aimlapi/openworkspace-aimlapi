@@ -6,14 +6,14 @@ use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Selectable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Selectable, WindowExt, button::ButtonVariants};
 use ows_api::Value;
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, open,
-    parts::{Ask, Pressed, column, confirm, empty, icon_button, quiet, row, symbol, waiting_rows},
+    parts::{
+        Ask, Pressed, column, confirm, empty, glyph, icon_button, quiet, row, small_button,
+        waiting_rows,
+    },
     people::person,
 };
 
@@ -138,8 +138,7 @@ impl Render for Requests {
         let filters = FILTERS.map(|filter| {
             let count = all.iter().filter(|one| of(filter, one)).count();
             let label = cx.text(&format!("projects.approval.filter.{filter}"));
-            Button::new(filter)
-                .small()
+            small_button(filter)
                 .selected(self.filter == filter)
                 .label(format!("{label} {count}"))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -153,9 +152,8 @@ impl Render for Requests {
             row()
                 .gap(px(6.))
                 .child(
-                    Button::new("link-request")
-                        .small()
-                        .icon(symbol("link").size(px(16.)))
+                    small_button("link-request")
+                        .icon(glyph("link").size(px(16.)))
                         .label(cx.text("projects.approval.link"))
                         .on_click(move |_, window, cx| {
                             link::open(&linked, Kind::Request, window, cx)
@@ -163,10 +161,9 @@ impl Render for Requests {
                         .named("link-request"),
                 )
                 .child(
-                    Button::new("start-request")
+                    small_button("start-request")
                         .primary()
-                        .small()
-                        .icon(symbol("add").size(px(16.)))
+                        .icon(glyph("add").size(px(16.)))
                         .label(cx.text("projects.approval.start"))
                         .on_click(move |_, window, cx| {
                             let to = Route::of(["approvals", "new"]).with("project", &begun);
@@ -175,11 +172,10 @@ impl Render for Requests {
                         .named("start-request"),
                 )
         });
-        let center = Button::new("approval-center")
+        let center = small_button("approval-center")
             .ghost()
-            .small()
             .label(cx.text("projects.approval.center"))
-            .icon(symbol("chevron_right").size(px(14.)))
+            .icon(glyph("chevron_right").size(px(14.)))
             .on_click(|_, window, cx| open(Route::of(["approvals"]), window, cx))
             .named("approval-center");
         let refresh = icon_button(
@@ -367,8 +363,7 @@ pub fn preview(goal: &Entity<Goal>, one: &Asked, window: &mut Window, cx: &mut A
                 let unlink = (editable && !held).then(|| {
                     let (goal, binding, title) =
                         (goal.clone(), binding.clone(), request.title.clone());
-                    Button::new("unlink-request")
-                        .small()
+                    small_button("unlink-request")
                         .label(cx.text("projects.panel.unlink"))
                         .on_click(move |_, window, cx| {
                             window.close_dialog(cx);

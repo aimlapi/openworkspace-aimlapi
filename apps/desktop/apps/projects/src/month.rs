@@ -4,14 +4,11 @@ use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, MouseButton, MouseDownEvent, Render,
     SharedString, Window, div, prelude::*, px, relative,
 };
-use gpui_component::{
-    Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::button::ButtonVariants;
 use jiff::{ToSpan, civil::Date, tz::TimeZone};
 use ows_ui::{
     Calls, Named, Paints, Route, When, Words, open,
-    parts::{Pressed, column, icon_button, row, symbol},
+    parts::{Pressed, column, glyph, icon_button, row, small_button, symbol, tiny_button},
 };
 
 use crate::{
@@ -296,9 +293,8 @@ impl Month {
                 .w(relative(1. / 7.))
                 .px(px(3.))
                 .child(
-                    Button::new(("more of", at as usize))
+                    tiny_button(("more of", at as usize))
                         .ghost()
-                        .xsmall()
                         .label(label)
                         .on_click(move |_, window, cx| {
                             list_day(&goal, day, all.clone(), window, cx);
@@ -356,10 +352,9 @@ impl Render for Month {
         let before = self.shown.saturating_sub(1.month());
         let after = self.shown.saturating_add(1.month());
         let calendar = record.and_then(|goal| goal.schedule_id.clone()).map(|id| {
-            Button::new("in-calendar")
+            small_button("in-calendar")
                 .ghost()
-                .small()
-                .icon(symbol("open_in_new").size(px(16.)))
+                .icon(glyph("open_in_new").size(px(16.)))
                 .label(cx.text("projects.calendar.open"))
                 .on_click(move |_, window, cx| {
                     let to = Route::of(["calendar"]).with("projectCalendar", &id);
@@ -373,8 +368,7 @@ impl Render for Month {
                 row()
                     .gap(px(6.))
                     .child(
-                        Button::new("month-today")
-                            .small()
+                        small_button("month-today")
                             .label(cx.text("projects.month.today"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let today = cx.clock().now().date();

@@ -5,14 +5,14 @@ use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render,
     SharedString, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Selectable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Selectable, button::ButtonVariants};
 use ows_api::projects::{self as api, project_get::Project, project_report_list::Report};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open, open_link,
-    parts::{Pressed, card, column, failed, quiet, row, symbol, waiting_rows},
+    parts::{
+        Pressed, button, card, column, failed, glyph, quiet, row, small_button, symbol,
+        waiting_rows,
+    },
     people::person,
 };
 
@@ -428,9 +428,8 @@ impl Overview {
 
     fn draw_reports(&self, goal: &Project, cx: &mut Context<Self>) -> Div {
         let add = goal.editable().then(|| {
-            Button::new("new-report")
-                .small()
-                .icon(symbol("add").size(px(16.)))
+            small_button("new-report")
+                .icon(glyph("add").size(px(16.)))
                 .label(cx.text("projects.workspace.generateReportShort"))
                 .on_click(cx.listener(|this, _, window, cx| report::open(&this.goal, window, cx)))
                 .named("new-report")
@@ -457,10 +456,10 @@ impl Overview {
     }
 
     fn draw_records(&self, goal: &Project, cx: &mut Context<Self>) -> Div {
-        let toggle = Button::new("records")
+        let toggle = button("records")
             .ghost()
             .icon(
-                symbol(if self.records {
+                glyph(if self.records {
                     "keyboard_arrow_down"
                 } else {
                     "chevron_right"
@@ -642,8 +641,7 @@ impl Render for Overview {
         let edit = goal.manages() && goal.active() && goal.plan().objective.is_none();
         let edit = edit.then(|| {
             let entity = self.goal.clone();
-            Button::new("write-objective")
-                .small()
+            small_button("write-objective")
                 .label(cx.text("projects.edit"))
                 .on_click(move |_, window, cx| change(&entity, window, cx))
         });

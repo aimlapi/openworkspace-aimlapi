@@ -9,14 +9,14 @@ use gpui_component::{
     Disableable, WindowExt, calendar,
     checkbox::Checkbox,
     date_picker::{DatePicker, DatePickerState},
-    input::{Input, InputState, Textarea, TextareaState},
+    input::{InputState, Textarea, TextareaState},
 };
 use jiff::civil::Date;
 use ows_api::Capability;
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Named, Paints, Words,
-    parts::{Ask, column, field, quiet},
+    parts::{Ask, column, field, input, quiet},
     pick::{People, Someone, choice_button},
 };
 use serde_json::json;
@@ -329,7 +329,7 @@ impl Form {
         let label = piece.label.clone();
         match &piece.kind {
             Kind::Line(state) => {
-                let line = div().relative().child(Input::new(state)).named(name);
+                let line = div().relative().child(input(state)).named(name);
                 field(label, line, cx).into_any_element()
             }
             Kind::Lines(state) => {

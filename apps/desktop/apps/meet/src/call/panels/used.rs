@@ -11,13 +11,13 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    button::ButtonVariants,
+    input::{InputEvent, InputState},
 };
 use ows_api::meet::{AgentAsk, AgentAskInput};
 use ows_ui::{
     Named, Route, Words, open,
-    parts::{column, quiet, row},
+    parts::{button, column, input, quiet, row},
 };
 
 /// The longest question the server takes.
@@ -118,7 +118,7 @@ impl Used {
                 .child(quiet(cx.text("meet.sources.privateNote"), cx))
                 .child(row().child(own.named("own-agent")))
         });
-        let sends = Button::new("ask-agent")
+        let sends = button("ask-agent")
             .primary()
             .label(cx.text("meet.sources.askSend"))
             .loading(self.doing.busy)
@@ -137,7 +137,7 @@ impl Used {
                             .relative()
                             .flex_1()
                             .min_w_0()
-                            .child(Input::new(&self.field).disabled(held))
+                            .child(input(&self.field).disabled(held))
                             .named("the-question"),
                     )
                     .child(div().relative().flex_none().child(sends)),

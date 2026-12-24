@@ -11,16 +11,16 @@ use gpui::{
     relative,
 };
 use gpui_component::{
-    ActiveTheme, Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    ActiveTheme, Disableable,
+    button::ButtonVariants,
     chart::PieChart,
-    input::{Input, InputState, Textarea, TextareaState},
+    input::{InputState, Textarea, TextareaState},
     progress::Progress,
 };
 use ows_ui::{
     Named, Paints, Words,
     markdown::markdown,
-    parts::{card, column, icon_button, quiet, row, symbol},
+    parts::{button, card, column, glyph, icon_button, input, quiet, row, small_button, symbol},
     pick::choice_button,
     picture::picture,
 };
@@ -137,10 +137,9 @@ impl Shown {
                         .children(std::iter::once(label.clone().into()).chain(cells).map(cell))
                 }))
         });
-        let toggle = Button::new("numbers")
+        let toggle = small_button("numbers")
             .ghost()
-            .small()
-            .icon(symbol(if self.numbers {
+            .icon(glyph(if self.numbers {
                 "keyboard_arrow_up"
             } else {
                 "table_chart"
@@ -213,7 +212,7 @@ impl Shown {
             "tabs" => {
                 let chosen = self.chosen.min(items.len() - 1);
                 let tabs = items.iter().enumerate().map(|(at, item)| {
-                    let tab = Button::new(("tab", at)).small().label(item.label.clone());
+                    let tab = small_button(("tab", at)).label(item.label.clone());
                     let tab = if at == chosen {
                         tab.secondary()
                     } else {
@@ -373,7 +372,7 @@ impl Shown {
             } else {
                 div()
                     .relative()
-                    .child(Input::new(&self.fields[at]))
+                    .child(input(&self.fields[at]))
                     .named(format!("form {}", field.label))
                     .into_any_element()
             };
@@ -390,7 +389,7 @@ impl Shown {
             .child(quiet(cx.text("copilot.visual.local"), cx))
             .child(
                 row().child(
-                    Button::new("insert")
+                    button("insert")
                         .primary()
                         .label(cx.text("copilot.visual.insert"))
                         .disabled(!whole)
@@ -532,7 +531,6 @@ impl Render for Draft {
                             "content_copy",
                             cx.text("copilot.answer.copyDraft"),
                         )
-                        .small()
                         .on_click(move |_, _, cx| {
                             let text = text.read(cx).value().to_string();
                             cx.write_to_clipboard(ClipboardItem::new_string(text));

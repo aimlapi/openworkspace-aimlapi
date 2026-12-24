@@ -7,16 +7,15 @@ use crate::{
 };
 use gpui::{App, Context, Div, Entity, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
+    Disableable,
+    button::ButtonVariants,
     date_picker::{DatePicker, DatePickerState},
-    input::Input,
     menu::{DropdownMenu, PopupMenuItem},
 };
 use jiff::civil::Date;
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{Ask, column, field, quiet, row, symbol},
+    parts::{Ask, column, field, glyph, quiet, row, small_button, small_input, symbol},
     pick::date_field,
 };
 
@@ -134,9 +133,8 @@ impl Overview {
             .children(main)
             .child(
                 div().relative().named("more-dates").child(
-                    Button::new("more-dates")
+                    small_button("more-dates")
                         .ghost()
-                        .small()
                         .rounded_full()
                         .label(own.unwrap_or_else(|| cx.text("workbench.more")))
                         .accessibility_label(cx.text("workbench.moreDates"))
@@ -202,8 +200,7 @@ impl Overview {
             .child(div().flex_1())
             .child(
                 div().w(px(260.)).relative().named("search").child(
-                    Input::new(&self.query)
-                        .small()
+                    small_input(&self.query)
                         .prefix(symbol("search").size(px(16.)))
                         .cleanable(true),
                 ),
@@ -217,7 +214,7 @@ impl Overview {
                             cx.text("workbench.manage.title"),
                             "#/workbench?view=management",
                         )
-                        .icon(symbol("group")),
+                        .icon(glyph("group")),
                     )
                     .children(has_duties.then(|| {
                         div()
@@ -242,10 +239,9 @@ impl Overview {
             ))
             .child(div().flex_1())
             .child(
-                Button::new("refresh")
+                small_button("refresh")
                     .ghost()
-                    .small()
-                    .icon(symbol("refresh"))
+                    .icon(glyph("refresh"))
                     .label(cx.text("workbench.refresh"))
                     .loading(self.is_reading())
                     .disabled(self.is_reading())

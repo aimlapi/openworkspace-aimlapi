@@ -11,17 +11,14 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Selectable, Sizable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputState},
-    scroll::ScrollableElement,
+    Disableable, Selectable, button::ButtonVariants, input::InputState, scroll::ScrollableElement,
 };
 use ows_api::approvals as api;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
     parts::{
-        Ask, column, confirm, failed, field, heading, icon_button, main_head, quiet, row, symbol,
-        toast, toast_problem, waiting_rows,
+        Ask, button, column, confirm, failed, field, glyph, heading, icon_button, input, main_head,
+        quiet, row, small_button, symbol, toast, toast_problem, waiting_rows,
     },
     pick::choice_button,
 };
@@ -58,7 +55,7 @@ impl Render for Fields {
         });
         let name = div()
             .relative()
-            .child(Input::new(&self.name))
+            .child(input(&self.name))
             .named("category-name");
         column()
             .gap(px(14.))
@@ -349,9 +346,8 @@ impl Categories {
                         .named(format!("edit {name}")),
                     )
                     .child(
-                        Button::new(SharedString::from(format!("merge {}", category.id)))
+                        small_button(SharedString::from(format!("merge {}", category.id)))
                             .ghost()
-                            .small()
                             .label(cx.text("approvals.catalog.merge"))
                             .disabled(self.busy || (active < 2 && category.enabled) || active == 0)
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -360,9 +356,8 @@ impl Categories {
                             .named(format!("merge {name}")),
                     )
                     .child(
-                        Button::new(SharedString::from(format!("switch {}", category.id)))
+                        small_button(SharedString::from(format!("switch {}", category.id)))
                             .ghost()
-                            .small()
                             .label(cx.text(word))
                             // One that templates use stays, and so does the last one.
                             .disabled(self.busy || (category.enabled && (count > 0 || active == 1)))
@@ -438,9 +433,9 @@ impl Render for Categories {
                 column().children(lines).into_any_element()
             }
         };
-        let create = Button::new("new-category")
+        let create = button("new-category")
             .primary()
-            .icon(symbol("add"))
+            .icon(glyph("add"))
             .label(cx.text("approvals.catalog.create"))
             .disabled(self.busy)
             .on_click(cx.listener(|this, _, window, cx| this.write(None, window, cx)))

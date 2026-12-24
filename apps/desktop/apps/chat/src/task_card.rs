@@ -8,15 +8,12 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, FontWeight, IntoElement, ParentElement, SharedString,
     Styled, Window, div, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::{chat, todos};
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{chip, column, icon_button, quiet, row, symbol},
+    parts::{chip, column, icon_button, quiet, row, small_button, symbol},
 };
 
 /// The message that asks someone to look at a task: their name and the task's address, and nothing else.
@@ -181,15 +178,13 @@ impl Timeline {
             accept: may_accept,
             follow: !holds("following"),
         };
-        let show = Button::new(SharedString::from(format!("open-task {}", post.id)))
-            .small()
+        let show = small_button(SharedString::from(format!("open-task {}", post.id)))
             .label(cx.text("chat.task.open"));
         let route = address(&id);
         let show = show.on_click(move |_, window, cx| open(route.clone(), window, cx));
         let add = may_add.then(|| {
-            Button::new(SharedString::from(format!("add-task {}", post.id)))
+            small_button(SharedString::from(format!("add-task {}", post.id)))
                 .primary()
-                .small()
                 .label(cx.text("chat.tasks.addToMine"))
                 .loading(busy)
                 .disabled(busy)
@@ -200,7 +195,6 @@ impl Timeline {
             let leave = (!owner.is_caller).then(|| {
                 let id = SharedString::from(format!("leave-task {}", post.id));
                 icon_button(id, "close", cx.text("chat.tasks.removeFromMine"))
-                    .small()
                     .disabled(busy)
                     .on_click(change.listener(cx))
                     .named(format!("leave {title}"))

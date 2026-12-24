@@ -8,7 +8,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    input::{Input, InputState, Textarea, TextareaState},
+    input::{InputState, Textarea, TextareaState},
 };
 use ows_api::copilot::{ImageEdit, ImageEditInput, ImageGenerate, ImageGenerateInput};
 use ows_client::Api;
@@ -17,7 +17,7 @@ use ows_ui::{
     board::{Board, Body, Reading, Sheet, press, press_first},
     cards::block,
     files,
-    parts::{column, field, quiet, row, toast},
+    parts::{column, field, input, quiet, row, toast},
     pick::choice_button,
 };
 use std::sync::Arc;
@@ -209,10 +209,7 @@ impl Sheet for Images {
             ))
             .child(field(
                 cx.text("copilot.bp29.images.style"),
-                div()
-                    .relative()
-                    .child(Input::new(&sheet.style))
-                    .named("style"),
+                div().relative().child(input(&sheet.style)).named("style"),
                 cx,
             ))
             .child(field(

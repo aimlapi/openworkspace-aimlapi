@@ -3,13 +3,10 @@
 use super::Discover;
 use crate::draw::{marks, pill, searched};
 use gpui::{App, Context, Div, FontWeight, SharedString, div, prelude::*, px};
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_ui::{
     Language, Loaded, Named, Paints, Route, Words, open,
-    parts::{card, column, quiet, row, symbol},
+    parts::{button, card, column, quiet, row, symbol},
 };
 use serde_json::Value;
 
@@ -206,7 +203,7 @@ impl Discover {
                 }))
                 .child(
                     row().child(
-                        Button::new(SharedString::from(format!("use {id}")))
+                        button(SharedString::from(format!("use {id}")))
                             .disabled(template.definition.is_none())
                             .loading(self.making.as_ref() == Some(&id))
                             .label(cx.text("flows.templates.use"))
@@ -228,7 +225,7 @@ impl Discover {
         let named = cx.text_with("flows.templates.useApprovalStarterNamed", &words);
         let id = format!("approval {}", approval.slug);
         let route = Route::of([APPROVALS, "templates"]).with("starter", &approval.slug);
-        let button = Button::new(SharedString::from(id.clone()))
+        let button = button(SharedString::from(id.clone()))
             .label(cx.text("flows.templates.useApprovalStarter"))
             .accessibility_label(named)
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
@@ -269,7 +266,7 @@ impl Discover {
             .collect();
         let filtered = self.topic.is_some() || !query.is_empty();
         let clear = filtered.then(|| {
-            Button::new("clear-filters")
+            button("clear-filters")
                 .ghost()
                 .label(cx.text("flows.activity.clearFilters"))
                 .on_click(cx.listener(|this, _, window, cx| {

@@ -17,12 +17,12 @@ use gpui::{
 };
 use gpui_component::calendar::Date;
 use gpui_component::date_picker::{DatePickerEvent, DatePickerState};
-use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::input::{InputEvent, InputState};
 use ows_api::{
     chat,
     notifications::{NotificationList, NotificationListInput, notification_list::Notification},
 };
-use ows_ui::parts::{column, empty, failed, heading, main_head, symbol, waiting};
+use ows_ui::parts::{column, empty, failed, heading, input, main_head, symbol, waiting};
 use ows_ui::{CallError, Calls, Loaded, Named, When, Words, open};
 use std::collections::HashSet;
 
@@ -518,7 +518,7 @@ impl Render for Found {
         let head = (!in_pane).then(|| main_head(cx).child(heading(cx.text(title))));
         let writes = matches!(self.of, Of::Search(_) | Of::Threads(_) | Of::Browse);
         let field = writes.then(|| {
-            let input = Input::new(&self.words)
+            let input = input(&self.words)
                 .prefix(symbol("search").size(px(18.)))
                 .cleanable(true);
             div()

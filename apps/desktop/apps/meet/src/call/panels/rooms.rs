@@ -8,9 +8,9 @@ use gpui::{
     Render, SharedString, Styled, Subscription, Window, div, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    input::{InputEvent, InputState},
 };
 use ows_api::meet::{
     BreakoutBroadcast, BreakoutBroadcastInput, BreakoutClose, BreakoutCloseInput, BreakoutCreate,
@@ -19,7 +19,7 @@ use ows_api::meet::{
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{card, chip, column, quiet, row, symbol},
+    parts::{button, card, chip, column, glyph, input, quiet, row, small_button, symbol},
 };
 use std::ops::RangeInclusive;
 
@@ -156,7 +156,7 @@ impl Rooms {
         cx: &mut Context<Self>,
         then: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
     ) -> Button {
-        Button::new(name)
+        button(name)
             .label(cx.text(text))
             .disabled(self.doing.busy)
             .on_click(cx.listener(move |this, _, window, cx| then(this, window, cx)))
@@ -176,7 +176,7 @@ impl Rooms {
                 .min_w_0()
                 .gap(px(4.))
                 .child(quiet(cx.text(text), cx))
-                .child(div().relative().child(Input::new(field)).named(name))
+                .child(div().relative().child(input(field)).named(name))
         };
         let (count, minutes) = (
             "meet.interaction.breakoutRoomCount",
@@ -266,7 +266,7 @@ impl Rooms {
                             .relative()
                             .flex_1()
                             .min_w_0()
-                            .child(Input::new(&self.words))
+                            .child(input(&self.words))
                             .named("to-every-room"),
                     )
                     .child(div().relative().flex_none().child(send)),
@@ -311,8 +311,7 @@ impl Rooms {
         });
         let open = part.call_id.clone().filter(|_| own || hosts);
         let join = open.map(|call| {
-            Button::new(SharedString::from(format!("join {id}")))
-                .small()
+            small_button(SharedString::from(format!("join {id}")))
                 .primary()
                 .label(cx.text("meet.home.join"))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -322,9 +321,8 @@ impl Rooms {
                 .named(format!("join {name}"))
         });
         let ask = (own && !hosts && room.rooms.are_open()).then(|| {
-            Button::new(SharedString::from(format!("ask {id}")))
-                .small()
-                .icon(symbol("notifications").size(px(16.)))
+            small_button(SharedString::from(format!("ask {id}")))
+                .icon(glyph("notifications").size(px(16.)))
                 .label(cx.text("meet.interaction.breakoutAskHelp"))
                 .disabled(self.doing.busy)
                 .on_click(cx.listener(move |this, _, window, cx| {

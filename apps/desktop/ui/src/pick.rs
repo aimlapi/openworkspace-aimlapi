@@ -2,7 +2,7 @@
 
 use crate::{
     look::Paints,
-    parts::{Named, column, icon_button, quiet, row, symbol},
+    parts::{Named, button, column, input, quiet, row, symbol, tiny_icon_button},
     people::{Face, agent, person},
     texts::Language,
     when::When,
@@ -14,8 +14,6 @@ use gpui::{
     Subscription, Window, deferred, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable,
-    button::Button,
     calendar::Date as Picked,
     date_picker::DatePickerState,
     input::{Input, InputEvent, InputState},
@@ -519,32 +517,31 @@ impl People {
 impl Render for People {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
-        let chips: Vec<_> = self
-            .chosen
-            .iter()
-            .enumerate()
-            .map(|(at, one)| {
-                row()
-                    .gap(px(4.))
-                    .h(px(26.))
-                    .pl(px(3.))
-                    .rounded_full()
-                    .border_1()
-                    .border_color(paint.outline_variant)
-                    .child(one.face(20., cx))
-                    .child(div().max_w(px(180.)).truncate().child(one.name.clone()))
-                    .child(
-                        icon_button(("without", at), "close", cx.text("ui.remove"))
-                            .xsmall()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.chosen.remove(at);
-                                cx.emit(Chosen);
-                                cx.notify();
-                            })),
-                    )
-                    .named(format!("chosen {}", one.name))
-            })
-            .collect();
+        let chips: Vec<_> =
+            self.chosen
+                .iter()
+                .enumerate()
+                .map(|(at, one)| {
+                    row()
+                        .gap(px(4.))
+                        .h(px(26.))
+                        .pl(px(3.))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(paint.outline_variant)
+                        .child(one.face(20., cx))
+                        .child(div().max_w(px(180.)).truncate().child(one.name.clone()))
+                        .child(
+                            tiny_icon_button(("without", at), "close", cx.text("ui.remove"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.chosen.remove(at);
+                                    cx.emit(Chosen);
+                                    cx.notify();
+                                })),
+                        )
+                        .named(format!("chosen {}", one.name))
+                })
+                .collect();
         let found = (self.open && !self.found.is_empty()).then(|| {
             let rows: Vec<_> = self
                 .found
@@ -639,12 +636,7 @@ impl Render for People {
                     .when(!chips.is_empty(), |field| {
                         field.child(row().flex_wrap().gap(px(6.)).children(chips))
                     })
-                    .child(
-                        div()
-                            .relative()
-                            .child(Input::new(&self.input))
-                            .children(found),
-                    )
+                    .child(div().relative().child(input(&self.input)).children(found))
             })
     }
 }
@@ -663,31 +655,26 @@ pub fn time_button(
     div()
         .relative()
         .named(id)
-        .child(
-            Button::new(id)
-                .label(label)
-                .dropdown_menu(move |menu, _, _| {
-                    let half_hours =
-                        (0..48).map(|half| Time::constant(half / 2, half % 2 * 30, 0, 0));
-                    let times = none
-                        .is_some()
-                        .then_some(None)
-                        .into_iter()
-                        .chain(half_hours.map(Some));
-                    times.fold(menu.scrollable(true).max_h(px(280.)), |menu, time| {
-                        let chosen = chosen.clone();
-                        let label = time.map_or_else(
-                            || none.clone().unwrap_or_default(),
-                            |time| time.strftime("%H:%M").to_string().into(),
-                        );
-                        menu.item(
-                            PopupMenuItem::new(label)
-                                .checked(time == value)
-                                .on_click(move |_, window, cx| chosen(time, window, cx)),
-                        )
-                    })
-                }),
-        )
+        .child(button(id).label(label).dropdown_menu(move |menu, _, _| {
+            let half_hours = (0..48).map(|half| Time::constant(half / 2, half % 2 * 30, 0, 0));
+            let times = none
+                .is_some()
+                .then_some(None)
+                .into_iter()
+                .chain(half_hours.map(Some));
+            times.fold(menu.scrollable(true).max_h(px(280.)), |menu, time| {
+                let chosen = chosen.clone();
+                let label = time.map_or_else(
+                    || none.clone().unwrap_or_default(),
+                    |time| time.strftime("%H:%M").to_string().into(),
+                );
+                menu.item(
+                    PopupMenuItem::new(label)
+                        .checked(time == value)
+                        .on_click(move |_, window, cx| chosen(time, window, cx)),
+                )
+            })
+        }))
 }
 
 /// A button that shows which of a few things is chosen, and a menu to choose another.
@@ -714,7 +701,7 @@ fn choice_of(id: SharedString, names: Vec<(bool, SharedString)>, chosen: Chooses
     let label = names.iter().find(|(is_chosen, _)| *is_chosen);
     let label = label.map(|(_, name)| name.clone()).unwrap_or_default();
     div().relative().named(id.clone()).child(
-        Button::new(id)
+        button(id)
             .label(label)
             .dropdown_caret(true)
             .dropdown_menu(move |menu, _, _| {

@@ -2,8 +2,8 @@
 
 use super::Composer;
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, div, px};
-use gpui_component::{Sizable, button::Button};
 use ows_api::chat;
+use ows_ui::parts::small_button;
 use ows_ui::{Named, Paints, Words, parts::row};
 
 impl Composer {
@@ -27,7 +27,7 @@ impl Composer {
     pub fn closed(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let why = self.why_closed(cx)?;
         let unblock = (self.room.blocked_by_me == Some(true)).then(|| {
-            let button = Button::new("unblock-here").small();
+            let button = small_button("unblock-here");
             let button = button.label(cx.text("chat.dm.unblock"));
             let allow = cx.listener(|this, _, window, cx| {
                 let change = chat::PreferenceUpdateInput {

@@ -5,13 +5,12 @@ use gpui::{
     AppContext, ClipboardItem, Context, Entity, IntoElement, Render, SharedString, Window, div,
     prelude::*, px,
 };
-use gpui_component::button::Button;
 use ows_api::contacts::{
     CsvImport, CsvImportInput, SourceExport, SourceExportInput, SourceImport, SourceImportInput,
 };
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace, files,
-    parts::{Ask, column, field, quiet, row, symbol, toast, toast_problem},
+    parts::{Ask, button, column, field, glyph, quiet, row, toast, toast_problem},
     pick::choice_button,
 };
 use std::path::PathBuf;
@@ -78,8 +77,8 @@ impl Render for Import {
                         }
                     }))
                     .child(
-                        Button::new("choose-file")
-                            .icon(symbol("upload_file").size(px(18.)))
+                        button("choose-file")
+                            .icon(glyph("upload_file").size(px(18.)))
                             .label(cx.text("contacts.chooseFile"))
                             .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx)))
                             .named("choose-file"),

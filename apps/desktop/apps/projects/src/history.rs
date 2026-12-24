@@ -8,7 +8,7 @@ use gpui::{
 };
 use gpui_component::{
     Sizable,
-    button::{Button, ButtonVariants},
+    button::ButtonVariants,
     date_picker::{DatePicker, DatePickerEvent, DatePickerState},
 };
 use jiff::ToSpan;
@@ -16,7 +16,7 @@ use ows_api::Value;
 use ows_client::{Api, api::Answer};
 use ows_ui::{
     Calls, Named, Paints, When, Words,
-    parts::{column, field, quiet, row, symbol, waiting_rows},
+    parts::{column, field, glyph, quiet, row, small_button, waiting_rows},
     pick::choice_button,
 };
 use serde_json::json;
@@ -376,11 +376,10 @@ impl Render for History {
         if events.is_empty() {
             return column();
         }
-        let toggle = Button::new("event-history")
+        let toggle = small_button("event-history")
             .ghost()
-            .small()
             .icon(
-                symbol(if self.open {
+                glyph(if self.open {
                     "keyboard_arrow_down"
                 } else {
                     "chevron_right"
@@ -456,9 +455,8 @@ impl Render for History {
             field(cx.text("projects.schedule.moment"), row().child(choose), cx)
         });
         let every = self.at.is_some().then(|| {
-            Button::new("all-changes")
+            small_button("all-changes")
                 .ghost()
-                .small()
                 .label(cx.text("projects.schedule.all"))
                 .on_click(cx.listener(|this, _, window, cx| this.all_changes(window, cx)))
                 .named("all-changes")

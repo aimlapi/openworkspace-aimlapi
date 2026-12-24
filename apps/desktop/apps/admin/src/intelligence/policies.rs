@@ -7,8 +7,8 @@ use super::{
     usage::METERS,
 };
 use crate::{common::*, settings};
-use gpui_component::switch::Switch;
 use ows_api::models::policy_get::{Meters, Model as Allowed};
+use ows_ui::parts::switch;
 use serde_json::json;
 
 type Page = Board<Intelligence>;
@@ -107,7 +107,7 @@ fn draw_allowed(board: &Page, read: &Read, cx: &mut Context<Page>) -> AnyElement
         .iter()
         .map(|one| key(&one.connection, &one.model))
         .collect();
-    let limit = Switch::new("limit-models")
+    let limit = switch("limit-models", cx)
         .checked(limited)
         .disabled(!may || models.is_empty())
         .on_click(cx.listener(move |board, on: &bool, window, cx| {
@@ -143,7 +143,7 @@ fn draw_model(model: &Allowed, all: &[Allowed], may: bool, cx: &mut Context<Page
     let others = others.map(|one| key(&one.connection, &one.model));
     let others: Vec<_> = others.filter(|other| *other != id).collect();
     let this = id.clone();
-    let switch = Switch::new(SharedString::from(format!("allow {id}")))
+    let switch = switch(SharedString::from(format!("allow {id}")), cx)
         .checked(model.allowed)
         .disabled(!may)
         .on_click(cx.listener(move |board, on: &bool, window, cx| {

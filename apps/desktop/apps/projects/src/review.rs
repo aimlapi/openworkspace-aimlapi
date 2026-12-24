@@ -5,8 +5,8 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
+    Disableable, WindowExt,
+    button::ButtonVariants,
     input::{Textarea, TextareaState},
 };
 use ows_api::projects::{
@@ -14,7 +14,10 @@ use ows_api::projects::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Off, Route, Words, open, open_link,
-    parts::{Ask, card, column, failed, field, quiet, row, symbol, toast_problem, waiting_rows},
+    parts::{
+        Ask, button, card, column, failed, field, glyph, quiet, row, small_button, symbol,
+        toast_problem, waiting_rows,
+    },
 };
 use serde_json::json;
 
@@ -121,8 +124,8 @@ fn share(report: &Report2, window: &mut Window, cx: &mut App) {
                 .gap(px(12.))
                 .child(
                     row().child(
-                        Button::new("read-review")
-                            .icon(symbol("description").size(px(16.)))
+                        button("read-review")
+                            .icon(glyph("description").size(px(16.)))
                             .label(title.clone())
                             .on_click(move |_, window, cx| {
                                 window.close_dialog(cx);
@@ -213,7 +216,7 @@ impl Render for Review {
                     row()
                         .gap(px(12.))
                         .child(
-                            Button::new("write-review")
+                            button("write-review")
                                 .primary()
                                 .label(cx.text(label))
                                 .loading(self.busy)
@@ -239,8 +242,7 @@ impl Render for Review {
                 .child(symbol("check_circle").size(px(18.)))
                 .child(div().min_w_0().child(cx.text(words)))
                 .child(
-                    Button::new("open-draft")
-                        .small()
+                    small_button("open-draft")
                         .label(cx.text("projects.panel.openDraft"))
                         .on_click(move |_, window, cx| open_link(&link, window, cx)),
                 )
@@ -258,9 +260,8 @@ impl Render for Review {
                         let shares =
                             edits && report.format == "doc" && report.resource.r#type == FILE;
                         let share = shares.then(|| {
-                            Button::new(SharedString::from(format!("share {}", report.id)))
+                            small_button(SharedString::from(format!("share {}", report.id)))
                                 .ghost()
-                                .small()
                                 .label(cx.text("projects.review.share"))
                                 .on_click(move |_, window, cx| share(&one, window, cx))
                                 .named(format!("share {}", report.title))

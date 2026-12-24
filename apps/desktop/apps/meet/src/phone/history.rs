@@ -7,10 +7,9 @@ use super::{
 };
 use crate::page::names::Names;
 use gpui::{AnyElement, App, SharedString, Window, div, prelude::*, px};
-use gpui_component::{Sizable, button::Button};
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{column, quiet, row, symbol},
+    parts::{column, quiet, row, small_button, symbol},
     when::length,
 };
 
@@ -62,8 +61,7 @@ pub fn draw(
         div()
             .relative()
             .child(
-                Button::new("review")
-                    .small()
+                small_button("review")
                     .label(cx.text("meet.phone.review"))
                     .on_click(move |_, window, cx| again(window, cx))
                     .named(format!("review {}", call.id)),
