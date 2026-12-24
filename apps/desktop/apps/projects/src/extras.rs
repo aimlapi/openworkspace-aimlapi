@@ -96,6 +96,9 @@ impl Place {
     }
 }
 
+/// From how many milestones on they can be searched.
+const SEVERAL: usize = 8;
+
 pub struct Extras {
     task: String,
     plan: Plan,
@@ -105,6 +108,7 @@ pub struct Extras {
     first: Entity<DatePickerState>,
     last: Entity<DatePickerState>,
     find: Entity<InputState>,
+    find_mark: Entity<InputState>,
     title: Entity<InputState>,
     day: Entity<DatePickerState>,
     /// The parts that are unfolded: the plan, what comes before, the milestones.
@@ -136,12 +140,15 @@ impl Extras {
         let mark = day("", window, cx);
         let hint = cx.text("projects.plan.find");
         let find = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
+        let hint = cx.text("projects.plan.findMark");
+        let find_mark = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let title = cx.new(|cx| InputState::new(window, cx));
         let heard = vec![
             cx.subscribe(&first, |this, _, _: &DatePickerEvent, cx| this.take(cx)),
             cx.subscribe(&last, |this, _, _: &DatePickerEvent, cx| this.take(cx)),
             cx.subscribe(&mark, |this, _, _: &DatePickerEvent, cx| this.take(cx)),
             cx.subscribe(&find, |_, _, _: &InputEvent, cx| cx.notify()),
+            cx.subscribe(&find_mark, |_, _, _: &InputEvent, cx| cx.notify()),
             cx.subscribe(&title, |this, _, _: &InputEvent, cx| this.take(cx)),
         ];
         Self {
@@ -153,6 +160,7 @@ impl Extras {
             first,
             last,
             find,
+            find_mark,
             title,
             day: mark,
             shown: [false; 3],
@@ -257,6 +265,7 @@ impl Extras {
                     .id(SharedString::from(format!("after {id}")))
                     .relative()
                     .gap(px(6.))
+                    .flex_none()
                     .h(px(28.))
                     .px(px(6.))
                     .rounded(px(6.))
@@ -300,7 +309,17 @@ impl Extras {
             .children(none)
     }
     fn draw_marks(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let marks = self.plan.milestones.iter().map(|mark| {
+        let all = &self.plan.milestones;
+        let find = (all.len() > SEVERAL).then(|| {
+            let line = written(&self.find_mark, "find-mark", false, cx);
+            line.into_any_element()
+        });
+        let wanted = self.find_mark.read(cx).value().trim().to_lowercase();
+        // What is chosen stays in sight, whatever is looked for.
+        let shown = all.iter().filter(|mark| {
+            self.value.marks.contains(&mark.id) || mark.title.to_lowercase().contains(&wanted)
+        });
+        let marks = shown.map(|mark| {
             let on = self.value.marks.contains(&mark.id);
             let id = mark.id.clone();
             let day = mark.date.parse::<Date>();
@@ -365,6 +384,7 @@ impl Extras {
         });
         column()
             .gap(px(8.))
+            .children(find)
             .child(row().flex_wrap().gap(px(6.)).children(marks).child(make))
             .children(new)
     }
