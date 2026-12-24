@@ -1,5 +1,5 @@
 //! Apps, Setup help: Copilot is turned on for the organization here. The conversation itself, in which the assistant
-//! draws the choices of each step, is held in the browser.
+//! draws the choices of each step, is held in Copilot.
 
 use crate::{common::*, intelligence::usable_reason};
 use ows_api::models::{
@@ -42,11 +42,11 @@ impl Sheet for SetupHelp {
     fn draw(_: &Page, feature: &Option<Feature>, _: &mut Window, cx: &mut Context<Page>) -> Body {
         let part = match feature {
             Some(feature) if feature.enabled => {
-                let begin = first("begin", "admin.assistant.openHelp", cx, |_, _, cx| {
-                    open_in_browser(&Route::of(["admin", "p", "copilot.setup"]), cx);
+                let begin = first("begin", "admin.assistant.openHelp", cx, |_, window, cx| {
+                    open(Route::of(["copilot", "setup"]), window, cx);
                 });
                 let title = cx.text("admin.copilot.setup.help.intro");
-                let about = cx.text("admin.assistant.helpInBrowser");
+                let about = cx.text("admin.assistant.helpLead");
                 block(title, Some(about), vec![begin], cx)
             }
             Some(feature) => match proposed(feature) {
