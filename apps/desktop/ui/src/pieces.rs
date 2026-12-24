@@ -5,11 +5,11 @@
 use crate::{
     look::{Look, Paints, hsla, over},
     palette::AVATARS,
-    parts::{column, lifted, resting, row, small_input, symbol},
+    parts::{card, column, lifted, quiet, resting, row, small_input, symbol},
 };
 use gpui::{
-    App, Background, Div, ElementId, Entity, FontWeight, Hsla, Role, SharedString, Stateful, div,
-    linear_color_stop, linear_gradient, prelude::*, px,
+    AnyElement, App, Background, Div, ElementId, Entity, FontWeight, Hsla, Role, SharedString,
+    Stateful, div, linear_color_stop, linear_gradient, prelude::*, px,
 };
 use gpui_component::input::{Input, InputState};
 
@@ -53,7 +53,10 @@ pub fn tab(
             } else {
                 tab.border_color(gpui::transparent_black())
                     .text_color(paint.on_surface_variant)
-                    .hover(|tab| tab.border_color(paint.outline_variant).text_color(paint.on_surface))
+                    .hover(|tab| {
+                        tab.border_color(paint.outline_variant)
+                            .text_color(paint.on_surface)
+                    })
             }
         })
         .child(label.into())
@@ -181,7 +184,11 @@ pub fn ink_of(color: Hsla, cx: &App) -> Hsla {
 }
 /// A color as a quiet ground.
 pub fn tint_of(color: Hsla, cx: &App) -> Hsla {
-    over(color, if is_dark(cx) { 0.32 } else { 0.12 }, cx.paint().surface)
+    over(
+        color,
+        if is_dark(cx) { 0.32 } else { 0.12 },
+        cx.paint().surface,
+    )
 }
 /// A white icon on a full color: what stands for an app or a thing of its own.
 pub fn tile(icon: &str, color: Hsla, size: f32) -> Div {
@@ -300,4 +307,50 @@ pub fn open_card(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
         .rounded(px(8.))
         .cursor_pointer()
         .hover(|card| card.bg(paint.card_hover).shadow(lifted()))
+}
+
+/// Decisions that belong together: one card, a line for each, and over it what they are about.
+pub fn group(title: Option<SharedString>, lines: Vec<AnyElement>, cx: &App) -> Div {
+    let paint = cx.paint();
+    let lines = lines.into_iter().enumerate().map(|(at, line)| {
+        div()
+            .px(px(16.))
+            .when(at > 0, |line| {
+                line.border_t_1().border_color(paint.divider_soft)
+            })
+            .child(line)
+    });
+    let title = title.map(|title| {
+        div()
+            .px(px(2.))
+            .text_size(px(13.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(paint.on_surface_variant)
+            .child(title)
+    });
+    column()
+        .gap(px(8.))
+        .children(title)
+        .child(card(cx).children(lines.collect::<Vec<_>>()))
+}
+/// One of them: what it is, what it means, and at the right its control or what holds.
+pub fn choice(
+    label: impl Into<SharedString>,
+    lead: Option<SharedString>,
+    control: impl IntoElement,
+    cx: &App,
+) -> Div {
+    row()
+        .min_h(px(if lead.is_some() { 60. } else { 48. }))
+        .py(px(8.))
+        .gap(px(16.))
+        .child(
+            column()
+                .flex_1()
+                .min_w_0()
+                .gap(px(1.))
+                .child(div().font_weight(FontWeight::MEDIUM).child(label.into()))
+                .children(lead.map(|lead| quiet(lead, cx))),
+        )
+        .child(div().flex_none().child(control))
 }

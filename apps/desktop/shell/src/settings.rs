@@ -7,10 +7,10 @@ use crate::{
     shell::{Appearance, Ended, palettes},
 };
 use gpui::{
-    AnyElement, AnyView, Context, Div, Entity, EventEmitter, FontWeight, Render, Role,
+    AnyElement, AnyView, App, Context, Div, Entity, EventEmitter, FontWeight, Render, Role,
     SharedString, Window, div, prelude::*, px, rgba,
 };
-use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
+use gpui_component::scroll::ScrollableElement;
 use ows_api::{
     localization::{
         PreferencesGet, PreferencesGetInput, PreferencesGetOutput, PreferencesUpdate,
@@ -27,10 +27,11 @@ use ows_ui::{
     offer::leave,
     palette::PALETTES,
     parts::{
-        button, column, confirm, failed, field, glyph, quiet, row, side, side_head, side_row,
-        switch, symbol, toast_problem, waiting_rows,
+        Pressed, button, card, column, confirm, failed, glyph, heading, main_head, quiet, row,
+        side, side_head, side_row, switch, symbol, toast_problem, waiting_rows,
     },
     people::person,
+    pieces,
     texts::Language,
 };
 use std::collections::HashMap;
@@ -199,16 +200,14 @@ impl Settings {
         let modes: Vec<_> = modes
             .into_iter()
             .map(|(label, icon, dark)| {
-                let button = button(label)
-                    .icon(glyph(icon))
-                    .label(cx.text(label))
-                    .named(label);
-                if kept.dark == dark {
-                    button.primary()
-                } else {
-                    button
-                }
-                .on_click(cx.listener(move |this, _, _, cx| this.look(|look| look.dark = dark, cx)))
+                pieces::segment(label, "", kept.dark == dark, cx)
+                    .aria_label(cx.text(label))
+                    .child(symbol(icon).size(px(16.)))
+                    .child(cx.text(label))
+                    .named(label)
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.look(|look| look.dark = dark, cx)),
+                    )
             })
             .collect();
         let dark = cx.global::<ows_ui::Look>().dark;
@@ -224,23 +223,36 @@ impl Settings {
                     .aria_label(name.clone())
                     .aria_selected(chosen)
                     .relative()
-                    .w(px(132.))
+                    .w(px(124.))
+                    .p(px(3.))
                     .rounded(px(10.))
-                    .overflow_hidden()
                     .border_2()
                     .border_color(if chosen {
                         paint.primary
                     } else {
-                        paint.outline_variant
+                        gpui::transparent_black()
                     })
-                    .cursor_pointer()
+                    .pressed(paint.focus_ring)
+                    .when(!chosen, |swatch| {
+                        swatch.hover(|swatch| swatch.border_color(paint.outline_variant))
+                    })
                     .child(
                         div()
                             .flex()
                             .h(px(72.))
+                            .rounded(px(6.))
+                            .overflow_hidden()
+                            .border_1()
+                            .border_color(paint.outline_variant)
                             .bg(rgba(colors.surface))
-                            .child(div().w(px(22.)).h_full().bg(rgba(colors.chrome)))
-                            .child(div().w(px(40.)).h_full().bg(rgba(colors.chrome_container)))
+                            .child(
+                                div()
+                                    .w(px(18.))
+                                    .h_full()
+                                    .rounded_l(px(5.))
+                                    .bg(rgba(colors.chrome)),
+                            )
+                            .child(div().w(px(32.)).h_full().bg(rgba(colors.chrome_container)))
                             .child(
                                 column()
                                     .p(px(8.))
@@ -270,12 +282,14 @@ impl Settings {
                     )
                     .child(
                         row()
-                            .h(px(34.))
-                            .px(px(10.))
+                            .h(px(28.))
+                            .px(px(6.))
                             .justify_between()
+                            .text_size(px(13.))
+                            .when(chosen, |foot| foot.font_weight(FontWeight::MEDIUM))
                             .child(name)
                             .when(chosen, |foot| {
-                                foot.child(symbol("check").size(px(18.)).text_color(paint.primary))
+                                foot.child(symbol("check").size(px(16.)).text_color(paint.primary))
                             }),
                     )
                     .named(format!("palette {id}"))
@@ -284,17 +298,32 @@ impl Settings {
                     }))
             })
             .collect();
-        column()
-            .gap(px(20.))
-            .child(section(
-                cx.text("shell.look.mode"),
-                row().gap(px(8.)).children(modes),
-            ))
-            .child(section(
-                cx.text("shell.look.palette"),
-                div().flex().flex_wrap().gap(px(12.)).children(swatches),
-            ))
-            .child(quiet(cx.text("shell.look.here"), cx))
+        let modes = pieces::segments(cx).children(modes);
+        let palettes = column()
+            .py(px(12.))
+            .gap(px(10.))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(cx.text("shell.look.palette")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(8.))
+                    .mx(px(-5.))
+                    .children(swatches),
+            )
+            .child(quiet(cx.text("shell.look.here"), cx));
+        pieces::group(
+            None,
+            vec![
+                pieces::choice(cx.text("shell.look.mode"), None, modes, cx).into_any_element(),
+                palettes.into_any_element(),
+            ],
+            cx,
+        )
     }
 
     fn language_part(&self, cx: &mut Context<Self>) -> Div {
@@ -303,16 +332,14 @@ impl Settings {
         let languages: Vec<_> = Language::ALL
             .into_iter()
             .map(|language| {
-                let button = button(language.tag())
-                    .label(language.name())
-                    .disabled(locked)
-                    .named(format!("language {}", language.tag()));
-                if now == language {
-                    button.primary()
-                } else {
-                    button
-                }
-                .on_click(cx.listener(move |this, _, window, cx| this.speak(language, window, cx)))
+                pieces::segment(language.tag(), language.name(), now == language, cx)
+                    .when(locked, |one| one.opacity(0.6))
+                    .named(format!("language {}", language.tag()))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if !locked {
+                            this.speak(language, window, cx);
+                        }
+                    }))
             })
             .collect();
         let context = &self.preferences.context;
@@ -322,26 +349,25 @@ impl Settings {
             .iana_name()
             .unwrap_or("UTC")
             .to_owned();
-        column()
-            .gap(px(20.))
-            .child(section(
-                cx.text("shell.settings.language"),
-                row().gap(px(8.)).children(languages),
-            ))
-            .child(field(cx.text("shell.language.zone"), zone, cx))
-            .child(field(
-                cx.text("shell.language.format"),
-                context.format_locale.clone(),
-                cx,
-            ))
-            .child(quiet(
-                cx.text(if locked {
-                    "shell.language.locked"
-                } else {
-                    "shell.language.lead"
-                }),
-                cx,
-            ))
+        let lead = cx.text(if locked {
+            "shell.language.locked"
+        } else {
+            "shell.language.lead"
+        });
+        let languages = pieces::segments(cx).children(languages);
+        let language = cx.text("shell.settings.language");
+        let held = |id: &str, value: String, cx: &App| {
+            pieces::choice(cx.text(id), None, value, cx).into_any_element()
+        };
+        pieces::group(
+            None,
+            vec![
+                pieces::choice(language, Some(lead), languages, cx).into_any_element(),
+                held("shell.language.zone", zone, cx),
+                held("shell.language.format", context.format_locale.clone(), cx),
+            ],
+            cx,
+        )
     }
 
     fn notices_part(&self, cx: &mut Context<Self>) -> Div {
@@ -361,7 +387,7 @@ impl Settings {
             cx,
         );
         let apps: AnyElement = match &self.told {
-            Loaded::Waiting => waiting_rows(6).into_any_element(),
+            Loaded::Waiting => card(cx).child(waiting_rows(6)).into_any_element(),
             Loaded::Failed(error) => {
                 failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx).into_any_element()
             }
@@ -383,54 +409,62 @@ impl Settings {
                         .on_click(cx.listener(move |this, on: &bool, window, cx| {
                             this.tell(changed.clone(), *on, window, cx)
                         }));
-                    line(name, None, switch, format!("switch {app}"), cx)
+                    line(name, None, switch, format!("switch {app}"), cx).into_any_element()
                 });
-                column()
-                    .children(lines.collect::<Vec<_>>())
-                    .into_any_element()
+                let title = Some(cx.text("shell.notices.apps"));
+                pieces::group(title, lines.collect(), cx).into_any_element()
             }
         };
         column()
             .gap(px(20.))
-            .child(here)
-            .child(section(cx.text("shell.notices.apps"), apps))
+            .child(pieces::group(None, vec![here.into_any_element()], cx))
+            .child(apps)
     }
 
     fn account_part(&self, cx: &mut Context<Self>) -> Div {
         let workspace = Workspace::of(cx);
         let (me, address) = (workspace.me.clone(), workspace.api.address().clone());
         let page = address.to_string();
-        column()
-            .gap(px(20.))
+        let who = row()
+            .py(px(16.))
+            .gap(px(14.))
             .child(
-                row()
-                    .gap(px(14.))
-                    .child(person(
-                        &me.user.id,
-                        me.user.name.clone(),
-                        me.user.picture.clone(),
-                        56.,
-                        cx,
-                    ))
-                    .child(
-                        column()
-                            .child(
-                                div()
-                                    .text_size(px(17.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(me.user.name.clone()),
-                            )
-                            .children(me.user.email.clone().map(|email| quiet(email, cx))),
-                    ),
-            )
-            .children(me.workspace.as_ref().map(|organization| {
-                field(
-                    cx.text("shell.account.organization"),
-                    organization.name.clone(),
+                person(
+                    &me.user.id,
+                    me.user.name.clone(),
+                    me.user.picture.clone(),
+                    56.,
                     cx,
                 )
-            }))
-            .child(field(cx.text("shell.account.address"), address.name(), cx))
+                .square(),
+            )
+            .child(
+                column()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .text_size(px(18.))
+                            .line_height(px(26.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(me.user.name.clone()),
+                    )
+                    .children(me.user.email.clone().map(|email| quiet(email, cx))),
+            );
+        let held = |id: &str, value: SharedString, cx: &App| {
+            pieces::choice(cx.text(id), None, value, cx).into_any_element()
+        };
+        let mut lines = vec![who.into_any_element()];
+        lines.extend(me.workspace.as_ref().map(|organization| {
+            held(
+                "shell.account.organization",
+                organization.name.clone().into(),
+                cx,
+            )
+        }));
+        lines.push(held("shell.account.address", address.name().into(), cx));
+        column()
+            .gap(px(16.))
+            .child(pieces::group(None, lines, cx))
             .child(
                 row()
                     .gap(px(8.))
@@ -469,7 +503,7 @@ impl Settings {
 
 impl Settings {
     fn own_part(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let (_, id, _, title) = PARTS[self.part as usize];
+        let (_, id, ..) = PARTS[self.part as usize];
         let body = match self.part {
             Part::Look => self.look_part(cx),
             Part::Language => self.language_part(cx),
@@ -477,34 +511,15 @@ impl Settings {
             Part::Computer => div().child(self.computer.clone()),
             Part::Account => self.account_part(cx),
         };
-        column()
+        div()
             .id(id)
-            .flex_1()
-            .min_w_0()
-            .h_full()
+            .size_full()
             .overflow_y_scrollbar()
-            .child(
-                column()
-                    .max_w(px(760.))
-                    .p(px(28.))
-                    .gap(px(20.))
-                    .child(
-                        div()
-                            .text_size(px(22.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(cx.text(title)),
-                    )
-                    .child(body),
-            )
+            .child(pieces::page(WIDTH).child(body))
     }
 }
-
-fn section(title: SharedString, content: impl IntoElement) -> Div {
-    column()
-        .gap(px(10.))
-        .child(div().font_weight(FontWeight::MEDIUM).child(title))
-        .child(content)
-}
+/// How wide the lines of the settings grow, with the room around them.
+const WIDTH: f32 = 768.;
 
 impl Render for Settings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -536,15 +551,20 @@ impl Render for Settings {
             })
             .collect();
         let view = self.added.and_then(|id| self.views.get(id)).cloned();
-        let content = match view {
-            Some(view) => div()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .child(view)
-                .into_any_element(),
+        let title = SettingsPart::all(cx)
+            .into_iter()
+            .find(|part| self.added == Some(part.id))
+            .map_or(PARTS[self.part as usize].3, |part| part.name);
+        let body = match view {
+            Some(view) => view.into_any_element(),
             None => self.own_part(cx).into_any_element(),
         };
+        let content = column()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .child(main_head(cx).child(heading(cx.text(title))))
+            .child(pieces::ground(cx).child(div().flex_1().min_h_0().child(body)));
         div()
             .flex()
             .size_full()

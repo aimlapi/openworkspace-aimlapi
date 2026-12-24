@@ -3,6 +3,7 @@
 
 pub mod apart;
 pub mod assets;
+pub mod beside;
 pub mod board;
 pub mod cards;
 pub mod cells;
@@ -14,6 +15,7 @@ pub mod fields;
 pub mod files;
 pub mod form;
 pub mod formatted;
+pub mod inside;
 pub mod look;
 pub mod markdown;
 pub mod money;

@@ -119,15 +119,20 @@ pub fn tiny_button(id: impl Into<ElementId>) -> Button {
         .px(px(8.))
         .font_weight(FontWeight::MEDIUM)
 }
-/// A field of one line, in the same sizes.
+/// A field of one line, in the same sizes. `Input::h` is about fields of several lines, so the style's is named.
 pub fn input(state: &Entity<InputState>, cx: &App) -> Input {
     let line = cx.paint().line();
-    Input::new(state).h(px(36.)).px(px(12.)).border_color(line)
+    let field = Styled::h(Input::new(state), px(36.));
+    field.py_0().px(px(12.)).border_color(line)
 }
 pub fn small_input(state: &Entity<InputState>, cx: &App) -> Input {
     let line = cx.paint().line();
-    let field = Input::new(state).h(px(28.)).px(px(8.));
-    field.text_size(px(13.)).border_color(line)
+    let field = Styled::h(Input::new(state), px(28.));
+    field
+        .py_0()
+        .px(px(8.))
+        .text_size(px(13.))
+        .border_color(line)
 }
 /// On or off at once, without a button that saves it. On is green, as the pack has it.
 pub fn switch(id: impl Into<ElementId>, cx: &App) -> Switch {

@@ -18,10 +18,10 @@ use ows_api::notifications::{
 use ows_ui::{
     Calls, Loaded, Named, News, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
-        avatar, column, empty, failed, icon_button, quiet, row, small_button, toast_problem,
-        waiting_rows,
+        column, empty, failed, icon_button, quiet, row, small_button, toast_problem, waiting_rows,
     },
     people::person,
+    pieces,
     workspace::overs,
 };
 
@@ -226,21 +226,29 @@ impl Notices {
             .relative()
             .items_start()
             .gap(px(10.))
-            .px(px(14.))
+            .pl(px(12.))
+            .pr(px(16.))
             .py(px(10.))
+            .border_b_1()
+            .border_color(paint.divider_soft)
             .when(leads || new, |row| row.cursor_pointer())
-            .hover(|row| row.bg(paint.surface_hover))
+            .hover(|row| row.bg(paint.state_hover))
             .child(
                 div()
                     .flex_none()
-                    .mt(px(12.))
+                    .mt(px(14.))
                     .size(px(8.))
                     .rounded_full()
                     .when(new, |dot| dot.bg(paint.primary)),
             )
             .child(match actor {
-                Some(actor) => person(&actor.id, actor.name, actor.picture, 32., cx),
-                None => avatar(notice.app.clone(), None::<String>, 32.),
+                Some(actor) => person(&actor.id, actor.name, actor.picture, 36., cx)
+                    .square()
+                    .into_any_element(),
+                None => {
+                    let ink = pieces::app_color(&notice.app);
+                    pieces::soft_tile(icon_of(&notice.app), ink, 36., cx).into_any_element()
+                }
             })
             .child(
                 column()
@@ -306,6 +314,28 @@ impl Notices {
     }
 }
 
+/// The icon of the app that tells something no person did.
+fn icon_of(app: &str) -> &'static str {
+    match app {
+        "chat" => "chat",
+        "mail" => "mail",
+        "calendar" => "calendar_month",
+        "approvals" => "approval",
+        "forms" => "list_alt",
+        "drive" | "files" | "office" => "folder",
+        "sites" => "web",
+        "meet" => "videocam",
+        "automation" | "flows" => "account_tree",
+        "knowledge" => "menu_book",
+        "copilot" | "models" => "smart_toy",
+        "todos" | "tasks" => "task_alt",
+        "projects" => "checklist",
+        "identity" | "admin" => "admin_panel_settings",
+        "organization" | "groups" => "group",
+        _ => "notifications",
+    }
+}
+
 /// Shows a new notification: the system's own while the person is elsewhere, and a note in the window otherwise.
 fn show(notice: &Notification, has_cards: bool, window: &mut Window, cx: &mut gpui::App) {
     let link = notice.link.clone().unwrap_or_default();
@@ -343,18 +373,14 @@ impl Render for Notices {
         let paint = cx.paint();
         let filter =
             |id: &'static str, label: &str, unread: bool, this: &Self, cx: &mut Context<Self>| {
-                let button = small_button(id).label(cx.text(label)).named(id);
-                if this.only_unread == unread {
-                    button.primary()
-                } else {
-                    button.ghost()
-                }
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.only_unread = unread;
-                    this.list = Loaded::Waiting;
-                    this.read(cx);
-                    cx.notify();
-                }))
+                pieces::segment(id, cx.text(label), this.only_unread == unread, cx)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.only_unread = unread;
+                        this.list = Loaded::Waiting;
+                        this.read(cx);
+                        cx.notify();
+                    }))
+                    .named(id)
             };
         let all = filter("notices-all", "shell.notices.all", false, self, cx);
         let unread = filter("notices-unread", "shell.notices.onlyUnread", true, self, cx);
@@ -390,13 +416,15 @@ impl Render for Notices {
         };
         column()
             .w(px(420.))
-            .h(px(560.))
+            .h(px(600.))
+            .rounded(px(8.))
+            .overflow_hidden()
             .text_color(paint.on_surface)
             .child(
                 row()
                     .flex_none()
-                    .h(px(52.))
-                    .px(px(14.))
+                    .h(px(49.))
+                    .px(px(16.))
                     .gap(px(6.))
                     .border_b_1()
                     .border_color(paint.outline_variant)
@@ -407,8 +435,7 @@ impl Render for Notices {
                             .font_weight(FontWeight::BOLD)
                             .child(cx.text("shell.notices")),
                     )
-                    .child(all)
-                    .child(unread)
+                    .child(pieces::segments(cx).child(all).child(unread))
                     .child(
                         icon_button("read-all", "done_all", cx.text("shell.notices.readAll"))
                             .disabled(self.unread == 0)

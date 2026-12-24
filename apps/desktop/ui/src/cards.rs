@@ -3,7 +3,9 @@
 
 use crate::{
     look::Paints,
-    parts::{Named, Parts, button, chip, column, heading, icon_button, quiet, row, symbol, toast},
+    parts::{
+        Named, Parts, button, card, chip, column, heading, icon_button, quiet, row, symbol, toast,
+    },
     workspace::Words,
 };
 use gpui::{
@@ -59,7 +61,7 @@ pub fn block(
 /// is around it has an id for the thing.
 #[track_caller]
 pub fn lines(lines: Parts, cx: &App) -> Div {
-    let rule = cx.paint().outline_variant;
+    let rule = cx.paint().divider_soft;
     let here = ElementId::CodeLocation(*Location::caller());
     let lines = lines.into_iter().enumerate().map(|(at, line)| {
         div()
@@ -71,6 +73,16 @@ pub fn lines(lines: Parts, cx: &App) -> Div {
     column()
         .w_full()
         .child(column().id(here).w_full().children(lines))
+}
+
+/// The same as a card of their own, for a page whose ground they would lie on otherwise.
+#[track_caller]
+pub fn listed(rows: Parts, cx: &App) -> Div {
+    card(cx)
+        .w_full()
+        .px(px(16.))
+        .py(px(4.))
+        .child(lines(rows, cx))
 }
 
 /// A line: a picture or an icon, what it is, words under it, and what can be done with it.
@@ -248,6 +260,7 @@ pub fn figure(
         .child(
             div()
                 .text_size(px(22.))
+                .line_height(px(30.))
                 .font_weight(FontWeight::BOLD)
                 .child(value.into()),
         )

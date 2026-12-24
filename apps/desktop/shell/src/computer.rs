@@ -16,7 +16,8 @@ use ows_computer::{command_line, start_up};
 use ows_ui::{
     Named, Paints, Route, Words, Workspace,
     offer::leave,
-    parts::{button, column, glyph, quiet, row, switch, tiny_icon_button, toast},
+    parts::{column, glyph, quiet, row, small_button, switch, tiny_icon_button, toast},
+    pieces,
     texts::Given,
     work,
     workspace::open_in_browser,
@@ -38,26 +39,7 @@ pub(crate) fn line(
     name: impl Into<String>,
     cx: &gpui::App,
 ) -> Div {
-    let paint = cx.paint();
-    row()
-        .justify_between()
-        .gap(px(16.))
-        .py(px(10.))
-        .border_b_1()
-        .border_color(paint.outline_variant)
-        .child(
-            column()
-                .flex_1()
-                .min_w_0()
-                .child(label)
-                .children(lead.map(|lead| {
-                    div()
-                        .text_size(px(12.))
-                        .text_color(paint.on_surface_variant)
-                        .child(lead)
-                })),
-        )
-        .child(div().relative().flex_none().child(control).named(name))
+    pieces::choice(label, lead, div().relative().child(control).named(name), cx)
 }
 
 fn keep_text(cx: &gpui::App) -> SharedString {
@@ -164,7 +146,7 @@ impl Computer {
             let copied = line.clone();
             column()
                 .gap(px(6.))
-                .py(px(10.))
+                .pb(px(12.))
                 .child(quiet(cx.text("shell.computer.command.path"), cx))
                 .child(
                     row()
@@ -196,7 +178,7 @@ impl Computer {
         };
         let look = |updates: &Entity<Updates>| {
             let updates = updates.clone();
-            button("look")
+            small_button("look")
                 .label(cx.text("shell.update.look"))
                 .on_click(move |_, _, cx| updates.update(cx, |updates, cx| updates.look(cx)))
                 .named("update look")
@@ -217,7 +199,7 @@ impl Computer {
             State::ByHand { version } => (
                 with("shell.update.byHand", version, cx),
                 Some(
-                    button("page")
+                    small_button("page")
                         .icon(glyph("open_in_new"))
                         .label(cx.text("shell.update.page"))
                         .on_click(|_, _, cx| open_in_browser(&Route::of(["desktop"]), cx)),
@@ -260,7 +242,7 @@ pub(crate) fn refused(error: &io::Error, window: &mut Window, cx: &mut gpui::App
 
 pub(crate) fn restart_button(updates: &Entity<Updates>, cx: &gpui::App) -> Button {
     let updates = updates.clone();
-    button("restart")
+    small_button("restart")
         .primary()
         .label(cx.text("shell.update.restart"))
         .on_click(move |_, window, cx| {
@@ -292,16 +274,22 @@ impl Render for Computer {
                 store.choose(KEEP, on);
                 cx.notify();
             }));
-        column()
-            .child(self.update_part(cx))
-            .child(line(
+        let mut lines = vec![
+            line(
                 start,
                 Some(cx.text("shell.computer.start.lead")),
                 starts,
                 "switch start",
                 cx,
-            ))
-            .child(line(keep, Some(keep_text(cx)), keeps, "switch keep", cx))
-            .children(self.command_part(cx))
+            )
+            .into_any_element(),
+            line(keep, Some(keep_text(cx)), keeps, "switch keep", cx).into_any_element(),
+        ];
+        lines.extend(self.command_part(cx));
+        let version = self.update_part(cx).into_any_element();
+        column()
+            .gap(px(20.))
+            .child(pieces::group(None, vec![version], cx))
+            .child(pieces::group(None, lines, cx))
     }
 }

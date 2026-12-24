@@ -2,7 +2,7 @@
 
 use crate::{
     look::Paints,
-    parts::{Named, button, column, input, quiet, row, symbol, tiny_icon_button},
+    parts::{Named, button, column, input, quiet, row, small_button, symbol, tiny_icon_button},
     people::{Face, agent, person},
     texts::Language,
     when::When,
@@ -14,8 +14,9 @@ use gpui::{
     Subscription, Window, deferred, div, prelude::*, px,
 };
 use gpui_component::{
+    Disableable, Sizable,
     calendar::Date as Picked,
-    date_picker::DatePickerState,
+    date_picker::{DatePicker, DatePickerState},
     input::{Input, InputEvent, InputState},
     menu::{DropdownMenu, PopupMenuItem},
 };
@@ -48,6 +49,69 @@ pub fn date_field<V>(
         state.set_date(Picked::Single(date), window, cx);
         state
     })
+}
+
+/// The field of [`date_field`], in the sizes of the other controls: 36 high, or 28 with `small`.
+#[derive(IntoElement)]
+pub struct Day {
+    state: Entity<DatePickerState>,
+    small: bool,
+    picker: DatePicker,
+    disabled: bool,
+}
+impl Day {
+    pub fn new(state: &Entity<DatePickerState>) -> Self {
+        Self {
+            state: state.clone(),
+            small: false,
+            picker: DatePicker::new(state).appearance(false),
+            disabled: false,
+        }
+    }
+    /// For a head, a card or a line.
+    pub fn small(mut self) -> Self {
+        self.small = true;
+        self
+    }
+    pub fn cleanable(mut self, cleanable: bool) -> Self {
+        self.picker = self.picker.cleanable(cleanable);
+        self
+    }
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self.picker = self.picker.disabled(disabled);
+        self
+    }
+    pub fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
+        self.picker = self.picker.placeholder(text);
+        self
+    }
+    pub fn accessibility_label(mut self, text: impl Into<SharedString>) -> Self {
+        self.picker = self.picker.accessibility_label(text);
+        self
+    }
+}
+impl RenderOnce for Day {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let paint = cx.paint();
+        let focused = self.state.focus_handle(cx).contains_focused(window, cx);
+        let line = if focused {
+            paint.focus_ring
+        } else {
+            paint.line()
+        };
+        row()
+            .w_full()
+            .h(px(if self.small { 28. } else { 36. }))
+            .rounded(px(4.))
+            .border_1()
+            .border_color(line)
+            .map(|field| match self.disabled {
+                true => field.bg(paint.surface_container).opacity(0.6),
+                false => field.bg(paint.surface),
+            })
+            .child(self.picker.small())
+    }
 }
 
 /// Someone who was chosen.
@@ -636,7 +700,12 @@ impl Render for People {
                     .when(!chips.is_empty(), |field| {
                         field.child(row().flex_wrap().gap(px(6.)).children(chips))
                     })
-                    .child(div().relative().child(input(&self.input, cx)).children(found))
+                    .child(
+                        div()
+                            .relative()
+                            .child(input(&self.input, cx))
+                            .children(found),
+                    )
             })
     }
 }
@@ -692,12 +761,34 @@ pub fn choice_button<T: Clone + PartialEq + 'static>(
         .collect();
     let chosen =
         move |at: usize, window: &mut Window, cx: &mut App| chosen(choices[at].clone(), window, cx);
-    choice_of(id.into(), names, Rc::new(chosen))
+    choice_of(id.into(), false, names, Rc::new(chosen))
+}
+/// The same for a head, a card or a line.
+pub fn small_choice_button<T: Clone + PartialEq + 'static>(
+    id: impl Into<SharedString>,
+    value: &T,
+    choices: Vec<(T, SharedString)>,
+    chosen: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
+) -> Div {
+    let names = choices
+        .iter()
+        .map(|(one, name)| (one == value, name.clone()));
+    let names = names.collect();
+    let chosen = move |at: usize, window: &mut Window, cx: &mut App| {
+        chosen(choices[at].0.clone(), window, cx)
+    };
+    choice_of(id.into(), true, names, Rc::new(chosen))
 }
 type Chooses = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// The same for the names alone: it is there once, and not for every kind of choice.
-fn choice_of(id: SharedString, names: Vec<(bool, SharedString)>, chosen: Chooses) -> Div {
+fn choice_of(
+    id: SharedString,
+    small: bool,
+    names: Vec<(bool, SharedString)>,
+    chosen: Chooses,
+) -> Div {
+    let button = if small { small_button } else { button };
     let label = names.iter().find(|(is_chosen, _)| *is_chosen);
     let label = label.map(|(_, name)| name.clone()).unwrap_or_default();
     div().relative().named(id.clone()).child(

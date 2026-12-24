@@ -7,15 +7,15 @@ use crate::{
     look::Paints,
     parts::{
         Ask, Named, Parts, column, confirm, failed, heading, icon_button, main_head, quiet, row,
-        toast, toast_problem, waiting,
+        small_button, toast, toast_problem, waiting,
     },
+    pieces,
     route::Route,
     workspace::{Calls, Loaded, Page, Words},
 };
 use gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyDownEvent,
-    Render, Role, ScrollHandle, SharedString, Subscription, WeakEntity, Window, div, prelude::*,
-    px,
+    Render, ScrollHandle, SharedString, Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_client::{Api, api::Answer};
@@ -387,7 +387,6 @@ impl<S: Sheet> Board<S> {
         if tabs.len() < 2 {
             return None;
         }
-        let paint = cx.paint();
         let open = self.tab().to_owned();
         if self.strip.1 != open {
             let at = tabs.iter().position(|(tab, _)| *tab == open);
@@ -397,27 +396,7 @@ impl<S: Sheet> Board<S> {
         let tabs: Vec<_> = tabs
             .into_iter()
             .map(|(tab, name)| {
-                let is = tab == open;
-                row()
-                    .id(tab)
-                    .role(Role::Tab)
-                    .aria_selected(is)
-                    .relative()
-                    .flex_none()
-                    .h(px(40.))
-                    .px(px(12.))
-                    .cursor_pointer()
-                    .border_b_2()
-                    .map(|part| {
-                        if is {
-                            part.border_color(paint.primary).text_color(paint.primary)
-                        } else {
-                            part.border_color(gpui::transparent_black())
-                                .text_color(paint.on_surface_variant)
-                                .hover(|part| part.text_color(paint.on_surface))
-                        }
-                    })
-                    .child(cx.text(name))
+                pieces::tab(tab, cx.text(name), tab == open, cx)
                     .on_click(cx.listener(move |board, _, window, cx| {
                         board.turn_to(Route::of([tab]), window, cx);
                     }))
@@ -425,16 +404,10 @@ impl<S: Sheet> Board<S> {
             })
             .collect();
         Some(
-            row()
-                .id("tabs")
-                .role(Role::TabList)
-                .flex_none()
+            pieces::tabs(cx)
                 .w_full()
                 .track_scroll(&self.strip.0)
                 .overflow_x_scroll()
-                .px(px(8.))
-                .border_b_1()
-                .border_color(paint.outline_variant)
                 .children(tabs)
                 .into_any_element(),
         )
@@ -453,7 +426,10 @@ impl<S: Sheet> Board<S> {
                 return failed(error, retry, cx).into_any_element();
             }
         };
-        let lead = self.sheet.lead(cx).map(|lead| quiet(lead, cx));
+        let lead = self.sheet.lead(cx).map(|lead| {
+            let ink = cx.paint().on_surface_variant;
+            div().text_color(ink).child(lead)
+        });
         match S::draw(self, read, window, cx) {
             Body::Whole(whole) => column()
                 .size_full()
@@ -461,16 +437,20 @@ impl<S: Sheet> Board<S> {
                 .child(div().flex_1().min_h_0().child(whole))
                 .into_any_element(),
             Body::Parts(parts) => {
-                let parts = column()
-                    .w_full()
-                    .max_w(px(self.sheet.width()))
-                    .p(px(16.))
-                    .pb(px(40.))
-                    .gap(px(14.))
-                    .children(lead)
-                    .children(parts);
+                // Beside another page there is no room to give away, and the pane is one sheet with what is in it.
+                let pane = self.closed.is_some();
+                let page = match pane {
+                    true => column().w_full().p(px(16.)).gap(px(16.)),
+                    false => pieces::page(self.sheet.width() + 48.),
+                };
+                let parts = page.children(lead).children(parts);
                 let parts = div().size_full().overflow_y_scrollbar().child(parts);
-                let parts = div().relative().size_full().child(parts);
+                let ground = cx.paint().content;
+                let parts = div()
+                    .relative()
+                    .size_full()
+                    .when(!pane, |room| room.bg(ground))
+                    .child(parts);
                 parts.named("parts").into_any_element()
             }
         }
@@ -554,17 +534,12 @@ where
 
 /// A button of a page: its id, which the tour clicks, and the id of its name.
 pub fn press(id: &'static str, name: &str, cx: &App) -> gpui_component::button::Button {
-    gpui_component::button::Button::new(id)
-        .label(cx.text(name))
-        .named(id)
+    small_button(id).label(cx.text(name)).named(id)
 }
 /// The one that matters most.
 pub fn press_first(id: &'static str, name: &str, cx: &App) -> gpui_component::button::Button {
     use gpui_component::button::ButtonVariants;
-    gpui_component::button::Button::new(id)
-        .primary()
-        .label(cx.text(name))
-        .named(id)
+    press(id, name, cx).primary()
 }
 
 /// A list that takes the room under what stands above it.

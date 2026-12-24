@@ -3,8 +3,9 @@
 
 use crate::shell::{Appearance, palettes};
 use gpui::{
-    App, Context, ElementId, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle,
-    SharedString, Subscription, Task, Window, actions, div, prelude::*, px,
+    App, Context, ElementId, Entity, FontWeight, HighlightStyle, IntoElement, Render, Role,
+    ScrollHandle, SharedString, StyledText, Subscription, Task, Window, actions, div, prelude::*,
+    px,
 };
 use gpui_component::{
     WindowExt,
@@ -17,6 +18,7 @@ use ows_ui::{
     Calls, Entry, Named, Paints, Route, Words, Workspace, open,
     parts::{column, quiet, row, symbol},
     people::person as face,
+    pieces,
     texts::Language,
 };
 use std::{rc::Rc, time::Duration};
@@ -50,8 +52,17 @@ struct Found {
 }
 #[derive(Clone)]
 enum Face {
-    Icon(String),
+    /// An app, by its id and its icon.
+    App(&'static str, &'static str),
+    /// A thing of an app: the icon, and the app.
+    Icon(&'static str, &'static str),
     Person(String, Option<String>),
+}
+
+/// A message as one line: what it says, without the marks it is written with.
+fn one_line(text: &str) -> String {
+    let words: Vec<_> = text.split_whitespace().collect();
+    words.join(" ").replace(['*', '`', '~'], "")
 }
 
 pub struct Search {
@@ -155,7 +166,7 @@ impl Search {
                 group: "shell.find.apps",
                 title: cx.text(entry.name),
                 lead: SharedString::default(),
-                face: Face::Icon(entry.icon.to_owned()),
+                face: Face::App(entry.id, entry.icon),
                 act: Act::Go(Route::of([entry.routes[0]])),
             })
             .collect();
@@ -164,7 +175,7 @@ impl Search {
                 group: "shell.find.apps",
                 title: cx.text("shell.settings"),
                 lead: SharedString::default(),
-                face: Face::Icon("settings".into()),
+                face: Face::App("settings", "settings"),
                 act: Act::Go(Route::of(["settings"])),
             });
         }
@@ -193,12 +204,12 @@ impl Search {
         }
         found
     }
-    fn command(&self, title: SharedString, icon: &str, look: Appearance) -> Found {
+    fn command(&self, title: SharedString, icon: &'static str, look: Appearance) -> Found {
         Found {
             group: "shell.find.commands",
             title,
             lead: SharedString::default(),
-            face: Face::Icon(icon.to_owned()),
+            face: Face::Icon(icon, "settings"),
             act: Act::Look(look),
         }
     }
@@ -315,8 +326,8 @@ fn messages(api: &Api, query: String, clock: &ows_ui::when::Clock) -> Vec<Found>
         .map(|conversation| Found {
             group: "shell.find.messages",
             title: name_of(conversation).into(),
-            lead: conversation.description.clone().unwrap_or_default().into(),
-            face: Face::Icon("tag".into()),
+            lead: one_line(&conversation.description.clone().unwrap_or_default()).into(),
+            face: Face::Icon("tag", "chat"),
             act: Act::Go(Route::of(["chat", "c", conversation.id.as_str()])),
         });
     let mut found: Vec<Found> = named.collect();
@@ -334,7 +345,7 @@ fn messages(api: &Api, query: String, clock: &ows_ui::when::Clock) -> Vec<Found>
                 .unwrap_or_default();
             Found {
                 group: "shell.find.messages",
-                title: message.text.into(),
+                title: one_line(&message.text).into(),
                 lead: format!(
                     "{} · {place} · {}",
                     message.sender.name,
@@ -367,14 +378,12 @@ fn files(api: &Api, query: String, clock: &ows_ui::when::Clock) -> Vec<Found> {
     let found = answer.files.into_iter().map(|file| Found {
         group: "shell.find.files",
         lead: clock.long(file.modified_at as i64).into(),
-        face: Face::Icon(
-            if file.kind == "folder" {
-                "folder"
-            } else {
-                "description"
-            }
-            .into(),
-        ),
+        face: match file.kind.as_str() {
+            "folder" => Face::Icon("folder", ""),
+            "sheet" | "base" => Face::Icon("table", "projects"),
+            "slide" => Face::Icon("slideshow", "sites"),
+            _ => Face::Icon("description", "drive"),
+        },
         act: Act::Go(Route::of(["file", file.id.as_str()])),
         title: file.name.into(),
     });
@@ -401,7 +410,7 @@ fn mails(api: &Api, query: String, clock: &ows_ui::when::Clock) -> Vec<Found> {
             group: "shell.find.mail",
             title: message.subject.into(),
             lead: format!("{} · {}", message.from, clock.short(message.received_at)).into(),
-            face: Face::Icon("mail".into()),
+            face: Face::Icon("mail", "mail"),
             act: Act::Go(Route::of(["mail", "m", message.id.as_str()])),
         }));
     }
@@ -409,9 +418,27 @@ fn mails(api: &Api, query: String, clock: &ows_ui::when::Clock) -> Vec<Found> {
     found
 }
 
+/// A title with what was typed set off in it.
+fn lit(title: &SharedString, typed: &str, cx: &App) -> StyledText {
+    let style = HighlightStyle {
+        color: Some(cx.paint().primary),
+        font_weight: Some(FontWeight::BOLD),
+        ..Default::default()
+    };
+    // Letters may change their length when they are made small, and then the place is another one.
+    let lower = title.to_lowercase();
+    let at = (lower.len() == title.len() && !typed.is_empty())
+        .then(|| lower.find(typed))
+        .flatten()
+        .map(|at| at..at + typed.len())
+        .filter(|at| title.is_char_boundary(at.start) && title.is_char_boundary(at.end));
+    StyledText::new(title.clone()).with_highlights(at.map(|at| (at, style)))
+}
+
 impl Render for Search {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
+        let typed = self.input.read(cx).value().trim().to_lowercase();
         let mut group = "";
         let mut rows = vec![];
         for (at, found) in self
@@ -423,23 +450,24 @@ impl Render for Search {
         {
             let head = (found.group != group).then(|| {
                 quiet(cx.text(found.group), cx)
+                    .font_weight(FontWeight::MEDIUM)
                     .px(px(16.))
-                    .pt(px(10.))
+                    .pt(px(12.))
                     .pb(px(4.))
             });
             group = found.group;
             let face = match &found.face {
-                Face::Icon(icon) => row()
-                    .justify_center()
-                    .size(px(28.))
-                    .child(
-                        symbol(icon)
-                            .size(px(20.))
-                            .text_color(paint.on_surface_variant),
-                    )
-                    .into_any_element(),
+                Face::App(app, icon) => {
+                    pieces::tile(&format!("{icon}-fill"), pieces::app_color(app), 28.)
+                        .into_any_element()
+                }
+                Face::Icon(icon, app) => {
+                    pieces::soft_tile(icon, pieces::app_color(app), 28., cx).into_any_element()
+                }
                 Face::Person(id, picture) => {
-                    face(id, found.title.clone(), picture.clone(), 28., cx).into_any_element()
+                    face(id, found.title.clone(), picture.clone(), 28., cx)
+                        .square()
+                        .into_any_element()
                 }
             };
             let chosen = self.chosen == at;
@@ -457,22 +485,21 @@ impl Render for Search {
                         .gap(px(10.))
                         .rounded(px(6.))
                         .cursor_pointer()
-                        .when(chosen, |row| row.bg(paint.surface_container))
+                        .when(chosen, |row| row.bg(paint.state_hover))
                         .child(face)
                         .child(
                             column()
                                 .flex_1()
                                 .min_w_0()
-                                .child(
-                                    div()
-                                        .truncate()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .child(found.title.clone()),
-                                )
+                                .child(div().truncate().child(lit(&found.title, &typed, cx)))
                                 .when(!found.lead.is_empty(), |text| {
                                     text.child(quiet(found.lead.clone(), cx).truncate())
                                 }),
                         )
+                        .when(chosen, |row| {
+                            let enter = symbol("subdirectory_arrow_right").size(px(16.));
+                            row.child(enter.text_color(paint.on_surface_variant))
+                        })
                         .named(format!("found {}", found.title))
                         .on_mouse_move(cx.listener(move |this, _, _, cx| {
                             if this.chosen != at {
@@ -513,7 +540,7 @@ impl Render for Search {
                 column()
                     .id("results")
                     .role(Role::ListBox)
-                    .max_h(px(440.))
+                    .max_h(px(480.))
                     .pb(px(8.))
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
@@ -528,5 +555,16 @@ impl Render for Search {
                     }),
             )
             .named("search-all")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_message_is_found_as_one_line() {
+        let message = "*Decided:*\n1. freeze at 18:00\n\n2. ship `3.0`";
+        assert_eq!(one_line(message), "Decided: 1. freeze at 18:00 2. ship 3.0");
     }
 }

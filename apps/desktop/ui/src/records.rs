@@ -5,10 +5,11 @@ use crate::{
     files,
     look::Paints,
     parts::{
-        Named, Parts, column, empty, failed, glyph, icon_button, input, menu_item, quiet, row,
+        Named, Parts, column, empty, failed, glyph, icon_button, menu_item, quiet, row,
         small_button, symbol, waiting_rows,
     },
-    pick::choice_button,
+    pick::small_choice_button,
+    pieces,
     workspace::{Calls, Loaded, Words},
 };
 use gpui::{
@@ -532,12 +533,7 @@ impl<R: Send + Clone + 'static> Records<R> {
             parts.push(
                 div()
                     .relative()
-                    .w(px(280.))
-                    .child(
-                        input(search, cx)
-                            .cleanable(true)
-                            .prefix(symbol("search").size(px(16.))),
-                    )
+                    .child(pieces::finder(search, cx).cleanable(true))
                     .named("search")
                     .into_any_element(),
             );
@@ -547,7 +543,7 @@ impl<R: Send + Clone + 'static> Records<R> {
             let first = || filter.choices.first().map(|(value, _)| value.clone());
             let value = self.query.get(name).or_else(first).unwrap_or_default();
             let choice =
-                choice_button(name, &value, filter.choices.clone(), move |value, _, cx| {
+                small_choice_button(name, &value, filter.choices.clone(), move |value, _, cx| {
                     this.update(cx, |this, cx| this.filter(name, value, cx));
                 });
             parts.push(choice.into_any_element());
@@ -789,7 +785,7 @@ impl<R: Send + Clone + 'static> Records<R> {
                 .px(px(16.))
                 .gap(px(12.))
                 .border_b_1()
-                .border_color(paint.outline_variant)
+                .border_color(paint.divider_soft)
                 .when(self.open.is_some(), |row| row.cursor_pointer())
                 .map(|row| {
                     if open {
@@ -797,7 +793,7 @@ impl<R: Send + Clone + 'static> Records<R> {
                             .text_color(paint.on_primary_container)
                     } else {
                         row.when(self.at == Some(at), |row| row.bg(paint.surface_container))
-                            .hover(|row| row.bg(paint.surface_hover))
+                            .hover(|row| row.bg(paint.state_hover))
                     }
                 })
                 .children(tick)

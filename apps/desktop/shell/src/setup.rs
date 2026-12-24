@@ -11,7 +11,8 @@ use ows_client::Store;
 use ows_computer::{command_line, start_up};
 use ows_ui::{
     Named, Paints, Route, Words,
-    parts::{button, column, icon_button, quiet, row, switch, symbol},
+    parts::{button, column, icon_button, lifted, row, small_button, switch, symbol},
+    pieces,
     setup::{Place, SetupPart, Stands},
     work,
 };
@@ -109,9 +110,9 @@ impl Setup {
             line(label, Some(lead), switch, "setup command", cx)
         });
         let lead = cx.text("shell.computer.start.lead");
-        column()
-            .child(line(start, Some(lead), starts, "setup start", cx))
-            .children(command)
+        let mut lines = vec![line(start, Some(lead), starts, "setup start", cx).into_any_element()];
+        lines.extend(command.map(IntoElement::into_any_element));
+        pieces::group(None, lines, cx)
     }
 
     fn draw_part(&self, part: SetupPart, stands: Stands, cx: &mut Context<Self>) -> Div {
@@ -125,7 +126,7 @@ impl Setup {
                 .into_any_element()
         } else {
             let part = part.clone();
-            button(part.id)
+            small_button(part.id)
                 .label(cx.text("shell.setup.start"))
                 .accessibility_label(cx.text_with(
                     "shell.setup.startOf",
@@ -137,7 +138,12 @@ impl Setup {
         let (name, lead) = (cx.text(part.name), cx.text(part.lead));
         row()
             .gap(px(12.))
-            .child(symbol(part.icon).size(px(20.)).flex_none())
+            .child(pieces::soft_tile(
+                part.icon,
+                pieces::app_color(part.id),
+                36.,
+                cx,
+            ))
             .child(
                 line(name, Some(lead), control, format!("setup {}", part.id), cx)
                     .flex_1()
@@ -238,21 +244,20 @@ impl Render for Setup {
                 .w(px(560.))
                 .p(px(32.))
                 .gap(px(16.))
-                .rounded(px(16.))
+                .rounded(px(12.))
                 .border_1()
-                .border_color(paint.outline_variant)
+                .border_color(paint.card_outline)
                 .bg(paint.surface)
-                .child(
-                    div()
-                        .text_size(px(24.))
-                        .line_height(px(32.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(cx.text("shell.setup")),
-                )
-                .child(quiet(cx.text("shell.setup.lead"), cx))
+                .shadow(lifted())
+                .child(pieces::page_title(
+                    cx.text("shell.setup"),
+                    Some(cx.text("shell.setup.lead")),
+                    cx,
+                ))
                 .child(self.draw_computer(cx))
                 .when(!parts.is_empty(), |page| {
-                    page.child(column().children(parts))
+                    let parts = parts.into_iter().map(IntoElement::into_any_element);
+                    page.child(pieces::group(None, parts.collect(), cx))
                 })
                 .child(self.draw_foot(cx)),
         )

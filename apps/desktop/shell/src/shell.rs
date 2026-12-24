@@ -10,8 +10,9 @@ use crate::{
     updates::{State, Updates},
 };
 use gpui::{
-    AnyElement, AnyView, App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, FontWeight,
-    Hsla, Role, SharedString, Stateful, Subscription, Window, actions, div, prelude::*, px,
+    AnyElement, AnyView, App, ClickEvent, Context, DragMoveEvent, EmptyView, Entity, EventEmitter,
+    FocusHandle, FontWeight, Pixels, Role, SharedString, Stateful, Subscription, Window, actions,
+    div, prelude::*, px,
 };
 use gpui_component::{
     ActiveTheme, Disableable, TitleBar, popover::Popover, scroll::ScrollableElement,
@@ -27,6 +28,7 @@ use ows_api::{
 use ows_client::{Api, CallError, Store};
 use ows_ui::{
     Entry, Look, Named, News, Paints, Route, Words, Workspace,
+    beside::{self, Asked, Beside},
     offer::{Offer, asking},
     palette::PALETTES,
     parts::{
@@ -41,8 +43,9 @@ use ows_ui::{
 };
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 
-actions!(shell, [Find, OpenSettings, Back, Forward]);
+actions!(shell, [Find, OpenSettings, Back, Forward, CloseBeside]);
 const CONTEXT: &str = "Shell";
+const BESIDE: &str = "Beside";
 
 /// The keys of the shell, for the client's start.
 pub fn keys(cx: &mut App) {
@@ -51,6 +54,7 @@ pub fn keys(cx: &mut App) {
         gpui::KeyBinding::new(ows_ui::main_key!(","), OpenSettings, Some(CONTEXT)),
         gpui::KeyBinding::new(ows_ui::main_key!("["), Back, Some(CONTEXT)),
         gpui::KeyBinding::new(ows_ui::main_key!("]"), Forward, Some(CONTEXT)),
+        gpui::KeyBinding::new("escape", CloseBeside, Some(BESIDE)),
     ]);
 }
 
@@ -185,6 +189,11 @@ pub struct Shell {
     settings: Entity<Settings>,
     updates: Entity<Updates>,
     notices_open: bool,
+    /// The panels that stand beside an app, those of them that were opened, and how wide one is.
+    besides: Vec<Beside>,
+    panels: HashMap<&'static str, Box<dyn Opened>>,
+    beside: Option<&'static str>,
+    width: Pixels,
     /// What stands under every app, such as a call that goes on.
     over: Vec<AnyView>,
     /// What has the focus where nothing else has it: without one, no key of the client is heard.
@@ -279,6 +288,21 @@ impl Shell {
             cx.subscribe(&settings, |_, _, ended: &Ended, cx| cx.emit(*ended)),
             cx.observe(&notices, |_, _, cx| cx.notify()),
             cx.observe(&quiet, |_, _, cx| cx.notify()),
+            cx.observe_in(&Workspace::now(cx), window, |this, now, window, cx| {
+                let open = now.read(cx).beside;
+                this.put_beside(open, window, cx);
+            }),
+            cx.subscribe_in(
+                &Workspace::now(cx),
+                window,
+                |this, now, asked: &Asked, window, cx| {
+                    let open = now.read(cx).beside;
+                    this.put_beside(open, window, cx);
+                    if let Some(panel) = open.and_then(|open| this.panels.get(open)) {
+                        panel.go(&asked.0, window, cx);
+                    }
+                },
+            ),
             // The field that had it is gone with its page, and the page that came has none.
             cx.on_focus_lost(window, |this, window, cx| this.focus.focus(window, cx)),
         ];
@@ -297,6 +321,10 @@ impl Shell {
             settings,
             updates,
             notices_open: false,
+            besides: beside::all(cx),
+            panels: HashMap::new(),
+            beside: None,
+            width: beside::kept(cx),
             over: vec![],
             focus,
             _subscriptions,
@@ -380,6 +408,46 @@ impl Shell {
                 self.places.insert(entry, route);
             }
             page.shown(true, window, cx);
+        }
+        let place = match self.at {
+            At::App(entry) => self.places.get(&entry).cloned(),
+            At::All | At::Settings => None,
+        };
+        // The panel's own app shows the same, and more of it.
+        if place.as_ref().and_then(|place| place.part(0)) == self.beside && self.beside.is_some() {
+            Workspace::now(cx).update(cx, |now, cx| {
+                now.beside = None;
+                cx.notify();
+            });
+        }
+        Workspace::arrive(place, cx);
+        cx.notify();
+    }
+
+    /// Opens a panel beside the app that is open, or closes the one that stands there.
+    fn put_beside(
+        &mut self,
+        open: Option<&'static str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.beside == open {
+            return;
+        }
+        let before = std::mem::replace(&mut self.beside, open);
+        if let Some(panel) = before.and_then(|id| self.panels.get(id)) {
+            panel.shown(false, window, cx);
+            // Where the focus was is gone with it.
+            self.focus.focus(window, cx);
+        }
+        let brought = self.besides.iter().find(|one| Some(one.id) == open);
+        if let Some(Beside { id, page, .. }) = brought.copied() {
+            let new = !self.panels.contains_key(id);
+            let panel = self.panels.entry(id).or_insert_with(|| page(window, cx));
+            if new {
+                panel.go(&Route::of([id]), window, cx);
+            }
+            panel.shown(true, window, cx);
         }
         cx.notify();
     }
@@ -478,6 +546,7 @@ impl Shell {
                             .then(|| div().relative().child(restart_button(&self.updates, cx))),
                     )
                     .child(self.connection(online, cx))
+                    .children(self.beside_buttons(cx))
                     .child(
                         div()
                             .relative()
@@ -515,6 +584,36 @@ impl Shell {
                             ),
                     ),
             )
+    }
+
+    /// The buttons of the panels. The one whose app is open needs none.
+    fn beside_buttons(&self, cx: &mut Context<Self>) -> Vec<gpui::Div> {
+        let on = cx.paint().on_chrome;
+        let at = match self.at {
+            At::App(entry) => self.entries[entry].id,
+            At::All | At::Settings => "",
+        };
+        let there = self.besides.clone().into_iter();
+        there
+            .filter(|one| one.id != at)
+            .map(|one| {
+                let open = self.beside == Some(one.id);
+                let name = self.panels.get(one.id).and_then(|panel| panel.title(cx));
+                let name = name.unwrap_or_else(|| cx.text(one.name));
+                let turn = move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                    Workspace::now(cx).update(cx, |now, cx| {
+                        now.beside = (!open).then_some(one.id);
+                        cx.notify();
+                    });
+                };
+                div()
+                    .relative()
+                    .rounded(px(6.))
+                    .when(open, |button| button.bg(on.opacity(0.2)))
+                    .child(bar_button(one.id, one.icon, name, cx).on_click(turn))
+                    .named(format!("beside {}", one.id))
+            })
+            .collect()
     }
 
     /// Whether the workspace can be reached. It is worth a word only while it cannot.
@@ -757,9 +856,7 @@ impl Shell {
                     .p(px(14.))
                     .pressed(paint.focus_ring)
                     .hover(|card| card.bg(paint.card_hover).shadow(lifted()))
-                    .child(
-                        pieces::tile(&format!("{}-fill", entry.icon), ink, 40.),
-                    )
+                    .child(pieces::tile(&format!("{}-fill", entry.icon), ink, 40.))
                     .child(
                         column()
                             .flex_1()
@@ -800,6 +897,71 @@ impl Shell {
     }
 }
 
+impl Shell {
+    /// The room under the bar, which hears how the panel in it is drawn wider.
+    fn with_panel(&self, room: Pixels, cx: &mut Context<Self>) -> gpui::Div {
+        div()
+            .relative()
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .on_drag_move(cx.listener(move |this, drag: &DragMoveEvent<Grip>, _, cx| {
+                let wide = drag.bounds.right() - drag.event.position.x - px(RIM);
+                this.width = beside::fitting(wide, room);
+                cx.notify();
+            }))
+            .on_drop(cx.listener(|this, _: &Grip, _, cx| beside::keep(Some(this.width), cx)))
+    }
+
+    /// The panel that is open. It stands beside the page where there is room for both, and over it otherwise.
+    fn panel(&self, room: Pixels, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        let open = self.beside?;
+        let view = self.panels.get(open)?.view();
+        let width = beside::fitting(self.width, room);
+        let primary = cx.paint().primary;
+        let grip = div()
+            .id("beside-grip")
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(px(-RIM - 2.))
+            .w(px(8.))
+            .cursor_col_resize()
+            .hover(|grip| grip.bg(primary.opacity(0.6)))
+            .on_drag(Grip, |_, _, _, cx| cx.new(|_| EmptyView))
+            .on_click(cx.listener(|this, click: &ClickEvent, _, cx| {
+                if click.click_count() == 2 {
+                    beside::keep(None, cx);
+                    this.width = beside::kept(cx);
+                    cx.notify();
+                }
+            }))
+            .named("beside-grip");
+        let panel = div()
+            .key_context(BESIDE)
+            .on_action(cx.listener(|_, _: &CloseBeside, window, cx| beside::close(window, cx)))
+            .relative()
+            .flex()
+            .flex_none()
+            .w(width)
+            .h_full()
+            .child(sheet(view.into_any_element(), cx))
+            .child(grip);
+        let covers = room - width < px(APP);
+        Some(panel.when(covers, |panel| {
+            panel
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right_0()
+                .shadow(lifted())
+        }))
+    }
+}
+
+/// What is dragged to draw the panel wider.
+struct Grip;
+
 /// The page of an app: one sheet with round corners, in a rim of the frame's color. The renderer clips to rectangles
 /// alone, so the rim lies over the page and its inner corners round it off.
 fn sheet(page: AnyElement, cx: &App) -> impl IntoElement {
@@ -829,6 +991,8 @@ fn sheet(page: AnyElement, cx: &App) -> impl IntoElement {
 const BAR: f32 = 40.;
 const RAIL: f32 = 70.;
 const RIM: f32 = 4.;
+/// The least an app can be used in beside a panel.
+const APP: f32 = 560.;
 
 const FIND: &str = if cfg!(target_os = "macos") {
     "\u{2318}K"
@@ -837,8 +1001,9 @@ const FIND: &str = if cfg!(target_os = "macos") {
 };
 
 impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
+        let room = window.viewport_size().width - px(RAIL);
         let page: Option<AnyView> = match &self.at {
             At::App(entry) => self.pages.get(entry).map(|page| page.view()),
             At::Settings => Some(self.settings.clone().into()),
@@ -862,10 +1027,7 @@ impl Render for Shell {
             .child(div().absolute().track_focus(&self.focus))
             .child(self.bar(cx))
             .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
+                self.with_panel(room, cx)
                     .child(self.rail(cx))
                     .child(sheet(
                         match page {
@@ -873,7 +1035,8 @@ impl Render for Shell {
                             None => self.all(cx).into_any_element(),
                         },
                         cx,
-                    )),
+                    ))
+                    .children(self.panel(room, cx)),
             )
             .children(self.over.clone())
     }

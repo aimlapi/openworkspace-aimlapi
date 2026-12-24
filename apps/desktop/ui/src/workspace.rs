@@ -2,6 +2,7 @@
 //! language and clock, and the way to other places.
 
 use crate::{
+    beside::Now,
     route::Route,
     texts::{Given, Language},
     when::Clock,
@@ -109,6 +110,7 @@ pub struct Workspace {
     pub portraits: bool,
     /// Where the person was in the app they left last, for an app that can say something about it.
     pub left: Option<Route>,
+    now: Entity<Now>,
     hub: Entity<Hub>,
     open: Open,
     /// Which views have read what: only the first time does a kept answer come before the new one.
@@ -163,6 +165,7 @@ impl Workspace {
                 _channel: Some(channel),
             }
         });
+        let now = cx.new(|_| Now::default());
         cx.set_global(Self {
             api,
             store,
@@ -171,6 +174,7 @@ impl Workspace {
             modules,
             portraits,
             left: None,
+            now,
             hub,
             open: Rc::new(open),
             shown: HashSet::new(),
@@ -204,6 +208,23 @@ impl Workspace {
     /// Said by the shell when another app is opened.
     pub fn leave(route: Route, cx: &mut App) {
         cx.global_mut::<Self>().left = Some(route);
+    }
+    /// Said by the shell when another place is opened.
+    pub fn arrive(route: Option<Route>, cx: &mut App) {
+        Self::now(cx).update(cx, |now, cx| {
+            if now.at != route {
+                now.at = route;
+                cx.notify();
+            }
+        });
+    }
+    /// Where the person is, for what stands beside the app that is open: `cx.observe` it.
+    pub fn now(cx: &App) -> Entity<Now> {
+        Self::of(cx).now.clone()
+    }
+    /// The place that is open.
+    pub fn at(cx: &App) -> Option<Route> {
+        Self::now(cx).read(cx).at.clone()
     }
     pub fn hub(cx: &App) -> Entity<Hub> {
         Self::of(cx).hub.clone()
