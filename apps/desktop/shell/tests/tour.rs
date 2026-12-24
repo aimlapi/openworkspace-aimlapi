@@ -152,8 +152,8 @@ fn walk(look: &str, language: Language) {
     tour.click(&format!("account shell.look.{other}"));
     tour.shot("account-menu-other");
     tour.click(&format!("account shell.look.{now}"));
-    // The keys go on from where the pointer stands: the settings are below the looks.
-    tour.keys("down");
+    // The keys go on from where the pointer stands: the settings are above the looks.
+    tour.keys("up");
     tour.keys("enter");
     tour.wait("settings account");
     tour.shot("look");

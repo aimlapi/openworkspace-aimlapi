@@ -367,6 +367,11 @@ impl Activity {
         let thread = self.threads.get(&notice.id)?;
         let paint = cx.paint();
         let (asked, resolved) = (notice.id.clone(), notice.id.clone());
+        let file = self.drive.upgrade().and_then(|drive| {
+            let drive = drive.read(cx);
+            Some(drive.get(file_of(notice)?)?.name.clone())
+        });
+        let file = file.unwrap_or_default();
         let answering = self.answering.as_ref().filter(|(id, _)| *id == notice.id);
         let small = |name: &'static str, text: &str, cx: &Context<Self>| {
             small_button(name).label(cx.text(text)).disabled(self.busy)
@@ -374,7 +379,7 @@ impl Activity {
         let acts = if thread.resolved {
             Some(
                 quiet(cx.text("drive.feed.resolved"), cx)
-                    .named("resolved")
+                    .named(format!("resolved {file}"))
                     .into_any_element(),
             )
         } else if !thread.can_comment {
@@ -427,14 +432,14 @@ impl Activity {
                                 this.answering = Some((asked.clone(), text));
                                 cx.notify();
                             }))
-                            .named("reply"),
+                            .named(format!("reply {file}")),
                     )
                     .child(
                         small("resolve", "drive.feed.resolve", cx)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.resolve(resolved.clone(), cx);
                             }))
-                            .named("resolve"),
+                            .named(format!("resolve {file}")),
                     )
                     .into_any_element(),
             )

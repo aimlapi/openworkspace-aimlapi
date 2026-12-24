@@ -272,9 +272,9 @@ fn receiving(look: &str, language: Language) {
     });
     let comment = other.call("office.comment.add", comment);
     tour.click("place activity");
-    tour.wait("reply");
+    tour.wait(&format!("reply {mark}"));
     tour.shot("activity");
-    tour.click("reply");
+    tour.click(&format!("reply {mark}"));
     tour.wait("answer");
     tour.pass(Duration::from_millis(400));
     tour.write("Yes, it is.");
@@ -289,9 +289,9 @@ fn receiving(look: &str, language: Language) {
     tour.pass(Duration::from_millis(900));
     tour.shot("unread");
     tour.click("activity-all");
-    tour.wait("resolve");
-    tour.click("resolve");
-    tour.wait("resolved");
+    tour.wait(&format!("resolve {mark}"));
+    tour.click(&format!("resolve {mark}"));
+    tour.wait(&format!("resolved {mark}"));
     tour.shot("resolved");
     // Taken back, it is gone from here too.
     tour.click("place shared");

@@ -154,6 +154,8 @@ impl Drive {
             let title = match &self.place {
                 Place::Search(_) => cx.text("drive.searchResults"),
                 Place::Drives => cx.text("drive.page.projects"),
+                // The file has a head of its own as soon as it is known.
+                Place::Preview(_) => return vec![],
                 place => cx.text(&format!("drive.page.{}", place.name())),
             };
             return vec![heading(title).into_any_element()];
