@@ -149,6 +149,17 @@ fn permissions(look: &str, language: Language) {
     tour.shot("paused");
     tour.click("pause");
     until("the agent goes on", || own("active"));
+
+    // A rule nobody locked leads to where the person changes it. Without the app of the agent beside this one, the
+    // browser opens the place.
+    let rule = "rule agentMemory";
+    tour.bring(rule);
+    tour.pass(SOON);
+    tour.shot("rules");
+    tour.opened();
+    tour.click(rule);
+    let address = tour.opened().pop().expect("the settings of the agent open");
+    assert!(address.ends_with("#/agent/permissions"), "{address}");
 }
 
 /// An agent of the organization one looks after.

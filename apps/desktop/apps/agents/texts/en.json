@@ -3,6 +3,7 @@
   "agents.own.more": "More",
   "agents.own.learning": "My learning",
   "agents.own.connect": "Connect an assistant",
+  "agents.own.rulesDefault": "A rule that names nobody is the workspace's default.",
   "agents.own.settings": "Its settings",
   "agents.own.open": "Open",
   "agents.own.details": "Details",

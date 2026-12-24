@@ -6,7 +6,7 @@ use crate::{
     narrow, phrase,
 };
 use gpui::{
-    AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    AnyElement, App, Context, IntoElement, ParentElement, Role, SharedString, Styled, Window, div,
     prelude::*, px,
 };
 use gpui_component::{Disableable, button::ButtonVariants};
@@ -21,11 +21,11 @@ use ows_api::identity::{
 };
 use ows_client::Api;
 use ows_ui::{
-    Named, Paints, Route, When, Words, Workspace,
+    Language, Named, Paints, Route, When, Words, Workspace,
     board::{Board, Body, Reading, Sheet, press, reading},
     cards::{Tone, front, line, lines, listed, state},
     open,
-    parts::{Parts, card, column, confirm, glyph, heading, quiet, row, symbol},
+    parts::{Parts, Pressed, card, column, confirm, glyph, heading, quiet, row, symbol},
     people::{Face, agent as face},
 };
 use serde_json::Value;
@@ -110,7 +110,9 @@ impl Sheet for Access {
             parts.push(nothing("verified_user", none, cx).into_any_element());
         }
         parts.extend(appointed(board, &read.appointments, cx));
-        parts.push(ruled(&read.rules, cx));
+        // The rules are changed where the settings of the person's own agent are.
+        let own = |agent: &Agent| agent.kind == "inside" && is_here(agent, cx);
+        parts.push(ruled(&read.rules, read.agents.iter().any(own), cx));
         Body::Parts(parts)
     }
 }
@@ -418,6 +420,8 @@ fn actions(
         let to = Route::of(["agents", "activity", &agent.id]);
         let activity = press("activity", "agents.tab.activity", cx)
             .ghost()
+            // Its sign begins where the words above do.
+            .ml(px(-10.))
             .icon(glyph("history"))
             .on_click(move |_, window, cx| open(to.clone(), window, cx))
             .named(format!("activity {}", agent.name));
@@ -435,6 +439,8 @@ fn actions(
             .label(label)
             .disabled(board.busy)
             .on_click(cx.listener(move |board, _, window, cx| pause(board, paused, window, cx)));
+        // Beside the settings it is the lesser of the two. What brings a paused agent back is not.
+        let turn = if paused { turn } else { turn.ghost() };
         actions.push(turn.into_any_element());
     }
     if agent.kind == "inside" {
@@ -475,7 +481,7 @@ fn actions(
     let foot = row()
         .flex_wrap()
         .gap(px(8.))
-        .px(px(8.))
+        .px(px(16.))
         .py(px(8.))
         .border_t_1()
         .border_color(cx.paint().divider_soft)
@@ -581,11 +587,16 @@ fn appointed(
     Some(section(title, lead, vec![], rows, cx).into_any_element())
 }
 
-/// The rules that bound every agent and app here, each with who set it.
-fn ruled(rules: &[Rule], cx: &App) -> AnyElement {
+/// The rules that bound every agent and app here. That a rule is the workspace's default is said once for all of them,
+/// and only what somebody set names them. One that may be changed leads to where that is done.
+fn ruled(rules: &[Rule], changeable: bool, cx: &App) -> AnyElement {
+    const DEFAULT: &str = "default";
+    let paint = cx.paint();
     let language = Workspace::of(cx).clock.language;
     let rows = rules.iter().map(|rule| {
-        let label = match rule.key.strip_prefix(concat!("copilot", ".")) {
+        let own = rule.key.strip_prefix(concat!("copilot", "."));
+        let name = own.unwrap_or(&rule.key);
+        let label = match own {
             Some(key) => language.text_if(&format!("agents.policy.{key}")),
             None => language.text_if(&format!("agents.effect.{}", rule.key)),
         };
@@ -608,20 +619,34 @@ fn ruled(rules: &[Rule], cx: &App) -> AnyElement {
             }
             value => (value.to_string().into(), Tone::Plain),
         };
-        let level = language
-            .text_if(&format!("agents.level.{}", rule.level))
-            .unwrap_or_else(|| rule.level.clone().into());
+        let level = (rule.level != DEFAULT).then(|| {
+            let level = language.text_if(&format!("agents.level.{}", rule.level));
+            level.unwrap_or_else(|| rule.level.clone().into())
+        });
         let locked = rule.locked.as_ref().map(|locked| match &locked.reason {
             Some(reason) => cx.text_with("agents.lockedWhy", &[("reason", reason.into())]),
             None => cx.text("agents.locked"),
         });
-        let lock = locked.is_some().then(|| symbol("lock").size(px(16.)));
-        // What holds stands in one column at the right, and who set it in one before it.
-        row()
+        let opens = changeable && locked.is_none();
+        // The sign at the edge: that the rule is changed behind it, or that nobody here changes it.
+        let sign = match (opens, locked.is_some()) {
+            (true, _) => Some("chevron_right"),
+            (_, true) => Some("lock"),
+            _ => None,
+        };
+        let sign = sign.map(|sign| {
+            symbol(sign)
+                .size(px(18.))
+                .text_color(paint.on_surface_variant)
+        });
+        let said = format!("{label}. {value}");
+        let row = row()
+            .id(SharedString::from(&rule.key))
             .w_full()
             .min_h(px(44.))
+            .px(px(16.))
             .py(px(6.))
-            .gap(px(16.))
+            .gap(px(12.))
             .child(
                 column()
                     .flex_1()
@@ -629,30 +654,45 @@ fn ruled(rules: &[Rule], cx: &App) -> AnyElement {
                     .child(label)
                     .children(locked.map(|locked| quiet(locked, cx))),
             )
-            .child(
-                quiet(level, cx)
-                    .flex_none()
-                    .w(px(160.))
-                    .flex()
-                    .items_center()
-                    .justify_end()
-                    .gap(px(4.))
-                    .children(lock),
-            )
-            .child(
+            .children(level.map(|level| quiet(level, cx).flex_none()))
+            .child(row().flex_none().child(state(value, tone, cx)))
+            .children((changeable || sign.is_some()).then(|| {
+                // The states stand under each other whether a sign follows or not.
                 row()
                     .flex_none()
-                    .min_w(px(88.))
-                    .justify_end()
-                    .child(state(value, tone, cx)),
-            )
+                    .w(px(18.))
+                    .ml(px(-4.))
+                    .mr(px(-4.))
+                    .children(sign)
+            }));
+        if !opens {
+            return row.into_any_element();
+        }
+        row.role(Role::Link)
+            .aria_label(said)
+            .pressed(paint.focus_ring)
+            .hover(|row| row.bg(paint.state_hover))
+            .on_click(|_, window, cx| open(Route::of(["agent", "permissions"]), window, cx))
+            .relative()
+            .named(format!("rule {name}"))
             .into_any_element()
     });
-    let rows = listed(rows.collect(), cx);
+    let rows = card(cx)
+        .w_full()
+        .py(px(4.))
+        .overflow_hidden()
+        .child(lines(rows.collect(), cx));
     let workspace = Workspace::of(cx).me.workspace.as_ref();
     let name = workspace.map(|workspace| workspace.name.clone());
     let given = [("organization", name.unwrap_or_default().into())];
-    let lead = Some(cx.text_with("agents.rulesLead", &given));
+    let mut lead = cx.text_with("agents.rulesLead", &given).to_string();
+    if rules.iter().any(|rule| rule.level == DEFAULT) {
+        // Two sentences: Chinese ones follow each other without a space.
+        if cx.language() == Language::English {
+            lead.push(' ');
+        }
+        lead += &cx.text("agents.own.rulesDefault");
+    }
     let title = cx.text("agents.rules");
-    section(title, lead, vec![], rows, cx).into_any_element()
+    section(title, Some(lead.into()), vec![], rows, cx).into_any_element()
 }
