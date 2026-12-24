@@ -45,6 +45,13 @@ async fn leaving(stages: &Stages) {
     let offered = stage.update(|_, _| ows_ui::tour::Stands::place("card company").is_some());
     assert_eq!(offered, home["open"] == true);
 
+    // The agent's memory shows a card of another app, which has to read what it shows.
+    let known = api.call_value("knowledge.expertise.mine", &json!({}));
+    if known.is_ok_and(|known| known["enabled"] == true) {
+        stage.update(|window, cx| open(Route::of(["agent", "memory"]), window, cx));
+        stage.wait("contributions").await;
+    }
+
     let made = call(
         "office.document.create",
         json!({ "kind": "doc", "name": "Leaving" }),

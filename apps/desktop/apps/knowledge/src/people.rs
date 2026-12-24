@@ -203,6 +203,8 @@ impl People {
             .children(none)
             .child(lines(rows, cx))
             .children(more.map(|more| row().child(more)))
+            .relative()
+            .named("contributions")
             .into_any_element()
     }
 

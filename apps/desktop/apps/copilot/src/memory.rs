@@ -39,9 +39,11 @@ pub struct Memories {
 impl Memories {
     pub fn new(window: &mut Window, cx: &mut Context<Board<Self>>) -> Self {
         let page = inside::page("agent", "contributions");
-        Self {
-            learned: page.map(|page| page(window, cx)),
+        let learned = page.map(|page| page(window, cx));
+        if let Some(learned) = &learned {
+            learned.go(&Route::of(["agent", "contributions"]), window, cx);
         }
+        Self { learned }
     }
 }
 
