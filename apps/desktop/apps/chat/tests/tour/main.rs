@@ -178,6 +178,19 @@ impl Drop for Sample {
         }
     }
 }
+/// Tells the stand-in for a model, `tests/support/model-stub.mjs` at `OWS_TOUR_MODEL`, what a model answers next. False
+/// where there is none.
+fn script(model: &str, responses: Value) -> bool {
+    let Ok(stub) = std::env::var("OWS_TOUR_MODEL") else {
+        return false;
+    };
+    let address = Address::parse(&stub).expect("OWS_TOUR_MODEL is an address");
+    let stub = Api::with_cookie(&Client::default(), address.unencrypted(), "", "en-US");
+    let script = json!({ "model": model, "responses": responses });
+    stub.post::<Value>("/stub/script", &script)
+        .expect("the stand-in takes a script");
+    true
+}
 
 fn ask(who: &Api, capability: &str, input: Value) -> Value {
     loop {

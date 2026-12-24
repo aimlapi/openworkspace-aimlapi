@@ -1,7 +1,8 @@
 //! The agent of a space: appointed, asked to sum up and to find times for a meeting, and stopped again. A workspace
-//! without agents for spaces has nothing to walk through here.
+//! without agents for spaces has nothing to walk through here. The summary comes from a model; the walk tells the
+//! stand-in at `OWS_TOUR_MODEL` what to answer.
 
-use crate::{Sample, ask, open, tours};
+use crate::{Sample, ask, open, script, tours};
 use ows_ui::Language;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -103,16 +104,11 @@ fn agents(look: &str, language: Language, mark: &str) {
     };
     let long = "for everyone who loads the van on Sunday and drives it";
     let long = format!("{} {long}", sample.name);
-    let people = ask(
-        &sample.me,
-        "chat.recipient.search",
-        json!({ "query": "Bob" }),
-    );
-    let bob = &people["results"][0]["id"];
+    let back = || with(json!({ "people": [sample.grace], "history": { "mode": "all" } }));
     for (capability, input) in [
         ("chat.conversation.update", with(json!({ "name": long }))),
-        ("chat.member.add", with(json!({ "people": [bob] }))),
-        ("chat.member.remove", with(json!({ "user": bob }))),
+        ("chat.member.remove", with(json!({ "user": sample.grace }))),
+        ("chat.member.add", back()),
         (
             "chat.conversation.history.set",
             with(json!({ "historyEnabled": false })),
@@ -139,8 +135,7 @@ fn agents(look: &str, language: Language, mark: &str) {
     tour.resize(1280., 800.);
     tour.click("tool-members");
     tour.wait("about-agent");
-    let grace = with(json!({ "people": [sample.grace], "history": { "mode": "all" } }));
-    ask(&sample.me, "chat.member.add", grace);
+    ask(&sample.me, "chat.member.add", back());
     let named = with(json!({ "name": sample.name }));
     ask(&sample.me, "chat.conversation.update", named);
     tour.click("close-panel");
@@ -149,10 +144,19 @@ fn agents(look: &str, language: Language, mark: &str) {
     // What came while one was away, summed up where it begins.
     tour.click("go home");
     tour.wait_gone("room-title");
+    let points = json!({ "points": [{ "text": "The van comes at nine.", "messages": [1, 2] }] });
+    // As the summary asks it, so that the space's own agent, which reads the message too, does not take the answer.
+    let asked = r#""text":"The van comes at nine"},{"number":2"#;
+    script(
+        "gpt-4.1",
+        json!([{ "promptIncludes": asked, "text": points.to_string() }]),
+    );
     sample.say(&sample.other, "The van comes at nine");
     sample.say(&sample.other, "Bring the long straps");
     tour.click(&name);
     tour.wait("catch-up");
+    // It can be pressed once the server has said that it may be.
+    tour.pass(Duration::from_millis(600));
     tour.click("catch-up");
     tour.wait("catch-up-card");
     tour.wait("catch-up-source 1 1");

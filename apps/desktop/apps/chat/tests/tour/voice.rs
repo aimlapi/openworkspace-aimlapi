@@ -2,7 +2,7 @@
 //! The microphone and the speaker are pretended ones. Dictation needs a workspace with a speech model; where there is
 //! none the button only records, as in the page.
 
-use crate::{Sample, ask, open, tours};
+use crate::{Sample, ask, open, script, tours};
 use ows_ui::{Language, tour::Tour, voice::Clip};
 use serde_json::json;
 use std::time::Duration;
@@ -114,7 +114,8 @@ fn voice(look: &str, language: Language, mark: &str) {
     tour.shot("attached");
 }
 
-/// Words that are spoken into the field, read there, and sent like any others.
+/// Words that are spoken into the field, read there, and sent like any others. The stand-in for a model hears them only
+/// once all was said, so that none are seen before; another engine tells them as they come.
 fn dictates(sample: &Sample, tour: &mut Tour) {
     tour.click("voice-mode");
     tour.wait("mode-dictate");
@@ -124,8 +125,21 @@ fn dictates(sample: &Sample, tour: &mut Tour) {
     tour.click("field");
     tour.write("Good news:");
     tour.click("dictate");
-    tour.wait("dictate-words");
+    tour.wait("dictate-stop");
     tour.pass(Duration::from_secs(2));
+    let text = "The boat leaves at noon.";
+    let part = json!({
+        "id": 0, "seek": 0, "start": 0, "end": 2, "text": text, "tokens": [1], "temperature": 0,
+        "avg_logprob": -0.3, "compression_ratio": 1, "no_speech_prob": 0,
+    });
+    let heard = json!({ "text": text, "language": "en", "duration": 2, "segments": [part] });
+    let heard = json!([{ "transcript": heard }]);
+    let listening = if script("whisper-1", heard) {
+        "dictate-said"
+    } else {
+        "dictate-words"
+    };
+    tour.wait(listening);
     tour.shot("dictates");
     tour.click("dictate-stop");
     tour.wait("send");
@@ -138,7 +152,8 @@ fn dictates(sample: &Sample, tour: &mut Tour) {
     // By the keys: it begins, and what was said is forgotten.
     tour.click("field");
     tour.keys("secondary-shift-s");
-    tour.wait("dictate-words");
+    tour.wait("dictate-stop");
+    tour.wait(listening);
     tour.keys("escape");
     tour.wait("send");
     tour.write("Bring a coat.");
