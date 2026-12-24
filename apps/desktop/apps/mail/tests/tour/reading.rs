@@ -127,7 +127,7 @@ impl Walk {
         tour.keys("escape");
         tour.wait_gone("confirm");
         tour.click("open unread");
-        tour.wait_gone("back");
+        tour.wait_gone("to-list");
         assert_eq!(
             self.find("Your parcel is on its way", "all")[0]["unread"],
             true

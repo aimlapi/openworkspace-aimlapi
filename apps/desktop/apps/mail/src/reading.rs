@@ -296,7 +296,7 @@ impl Reading {
                             let _ = mail.update(cx, |mail, cx| mail.close_reading(window, cx));
                         });
                     }))
-                    .named("back"),
+                    .named("to-list"),
             )
             .children(buttons)
             .children(label)

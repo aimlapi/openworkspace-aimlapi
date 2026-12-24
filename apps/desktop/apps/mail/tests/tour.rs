@@ -128,12 +128,12 @@ impl Walk {
             let route = Route::of(["mail", "message", id.as_str()]).with("mailbox", MINE);
             self.tour.update(|window, cx| open(route, window, cx));
         }
-        self.tour.wait("back");
+        self.tour.wait("to-list");
         self.tour.pass(Duration::from_millis(500));
     }
     fn back(&mut self) {
-        self.tour.click("back");
-        self.tour.wait_gone("back");
+        self.tour.click("to-list");
+        self.tour.wait_gone("to-list");
         self.tour.pass(Duration::from_millis(200));
     }
 }
