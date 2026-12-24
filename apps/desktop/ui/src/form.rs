@@ -330,6 +330,8 @@ impl Making<'_, '_> {
                     if let Kind::Check(_, shown) = &mut form.fields[at].kind {
                         *shown = Some(said);
                     }
+                    // What it says stands below the button, which may be the last that is in sight.
+                    form.reveal(at, cx);
                 },
             );
         });
@@ -476,6 +478,13 @@ impl Form {
         })
     }
 
+    /// Brings a field into sight, with all that is said below it.
+    fn reveal(&self, at: usize, cx: &App) {
+        let before = self.fields[..at].iter();
+        let place = before.filter(|field| self.shown(field, cx)).count();
+        self.scroll.scroll_to_item(place);
+    }
+
     /// What was filled in, or none where something is lacking: then the field says so.
     pub fn given(&mut self, cx: &mut Context<Self>) -> Option<Given> {
         let mut given = Given::default();
@@ -509,13 +518,8 @@ impl Form {
         for field in &mut self.fields {
             field.lacking = !field.name.is_empty() && lacking.contains(&field.name);
         }
-        let first = self
-            .fields
-            .iter()
-            .filter(|field| self.shown(field, cx))
-            .position(|field| field.lacking);
-        if let Some(first) = first {
-            self.scroll.scroll_to_item(first);
+        if let Some(first) = self.fields.iter().position(|field| field.lacking) {
+            self.reveal(first, cx);
         }
         cx.notify();
         lacking.is_empty().then_some(given)
