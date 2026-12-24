@@ -134,6 +134,14 @@ pub fn quay(tour: &mut Tour) {
     ] });
     answers("harbor office", [json!({ "text": news.to_string() })]);
     project(tour, "Quay opening");
+    // What the overview asks for comes piece by piece, and each piece moves what stands below it.
+    for _ in 0..10 {
+        let before = tour.names();
+        tour.pass(Duration::from_secs(1));
+        if tour.names() == before {
+            break;
+        }
+    }
 }
 pub fn section(tour: &mut Tour, name: &str) {
     let wanted = format!("section {name}");
