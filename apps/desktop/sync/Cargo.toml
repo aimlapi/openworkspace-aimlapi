@@ -35,7 +35,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 [target.'cfg(windows)'.dependencies]
 # What a file is, whatever it is called: the standard library has no stable name for it on Windows.
 file-id = "0.2.3"
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_Shell"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_UI_Shell"] }
 
 [dev-dependencies]
 ows-sync = { path = ".", features = ["testing"] }

@@ -4,7 +4,6 @@
 //! else is work nobody has seen, which is kept.
 
 use crate::{
-    act::why_here,
     carry::sha256_at,
     engine::{Engine, Stop},
     files::{Kind, Seen, is_absent},
@@ -58,7 +57,8 @@ impl Engine {
             if name.ends_with(".part") {
                 let _ = self.files.remove(&path);
             } else {
-                self.recover(&path, &name, What::Recovered)?;
+                // Where it cannot leave yet, it is found here again.
+                let _ = self.recover(&path, &name, What::Recovered)?;
             }
         }
         Ok(())
@@ -76,8 +76,8 @@ impl Engine {
     }
 
     /// The note stays, and everything is looked at once more in a while.
-    fn mend_later(&mut self, id: &str, path: &str, error: &io::Error) {
-        self.wait(id, path, Some(id), why_here(error), None);
+    pub(crate) fn mend_later(&mut self, id: &str, path: &str, error: &io::Error) {
+        self.stays(id, path, error, None);
         self.unmended.insert(id.to_owned());
         let until = self.later[id].until;
         self.mend_at = Some(self.mend_at.map_or(until, |at| at.min(until)));
@@ -107,27 +107,33 @@ impl Engine {
         let mut empty = there.is_none();
         for (path, bytes) in [(&old, &old_bytes), (&waits, &waiting)] {
             let Some((_, hash)) = bytes else { continue };
-            if Some(hash) == new {
+            let done = if Some(hash) == new {
                 if arrived.is_some() || path == &old {
-                    let _ = self.files.remove(path);
+                    self.files.remove(path)
+                } else {
+                    Ok(())
                 }
             } else if Some(hash) == placing.before.as_ref() {
                 // Drive has these, so they go where there is no place for them any more.
                 match empty.then(|| self.files.place(path, &target)) {
-                    Some(Ok(())) => empty = false,
-                    Some(Err(error)) if !has_no_place(&error) => {
-                        self.mend_later(&coming.id, &placing.to, &error);
-                        return Ok(());
+                    Some(Ok(())) => {
+                        empty = false;
+                        Ok(())
                     }
-                    _ => {
-                        let _ = self.files.remove(path);
-                    }
+                    Some(Err(error)) if !has_no_place(&error) => Err(error),
+                    _ => self.files.remove(path),
                 }
             } else if empty && self.files.place(path, &target).is_ok() {
                 empty = false;
                 self.note(What::Recovered, &placing.to)?;
+                Ok(())
             } else {
-                self.recover(path, &placing.to, What::Conflict)?;
+                self.recover(path, &placing.to, What::Conflict)?
+            };
+            if let Err(error) = done {
+                // Without the note, nobody would know later whose bytes these are.
+                self.mend_later(&coming.id, &placing.to, &error);
+                return Ok(());
             }
         }
         // Only what is on the disk may be struck from the notes: the next break may be the power's.
@@ -154,9 +160,14 @@ impl Engine {
         Ok(())
     }
 
-    /// Puts a file with work nobody else has beside `to`, in the nearest folder that is there. Where that does not
-    /// go, it stays where it is and is found again at the next start.
-    pub(crate) fn recover(&mut self, from: &Path, to: &str, what: What) -> Result<(), Stop> {
+    /// Puts a file with work nobody else has beside `to`, in the nearest folder that is there. The inner answer is
+    /// why it could not go.
+    pub(crate) fn recover(
+        &mut self,
+        from: &Path,
+        to: &str,
+        what: What,
+    ) -> Result<io::Result<()>, Stop> {
         let (mut folder, name) = split(to);
         while !folder.is_empty() && self.files.look(&on_disk(&self.root, folder)).is_err() {
             folder = split(folder).0;
@@ -165,8 +176,14 @@ impl Engine {
         self.copy_beside(from, &beside, what)
     }
 
-    /// Gives the file at `from` a name beside `to` that says it is a copy. Whatever has that name stays.
-    pub(crate) fn copy_beside(&mut self, from: &Path, to: &str, what: What) -> Result<(), Stop> {
+    /// Gives the file at `from` a name beside `to` that says it is a copy. Whatever has that name stays. The inner
+    /// answer is why it could not go.
+    pub(crate) fn copy_beside(
+        &mut self,
+        from: &Path,
+        to: &str,
+        what: What,
+    ) -> Result<io::Result<()>, Stop> {
         let (folder, name) = split(to);
         let words = match what {
             What::CopyOfReadOnly => &self.words.copy,
@@ -192,11 +209,11 @@ impl Engine {
                     // It may have been one that can only be read. It is the person's own now.
                     let _ = self.files.set_read_only(&path, false);
                     let _ = self.keep_folder_of(&path);
-                    return Ok(self.note(what, &copy)?);
+                    self.note(what, &copy)?;
+                    return Ok(Ok(()));
                 }
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
-                // It stays where it is, and is met again.
-                Err(_) => return Ok(()),
+                Err(error) => return Ok(Err(error)),
             }
         }
     }

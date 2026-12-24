@@ -611,7 +611,7 @@ impl Engine {
             }
             let here = match found.node_of.get(key) {
                 Some(at) => Some(&nodes.all[*at].seen),
-                None => paths.get(key.as_str()).copied(),
+                None => paths.get(later.trouble.path.as_str()).copied(),
             };
             let still = here.is_some() || all.contains_key(key) || known.contains_key(key);
             still && here == later.here.as_ref() && all.get(key) == later.there.as_ref()

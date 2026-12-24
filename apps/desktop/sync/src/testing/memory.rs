@@ -7,7 +7,7 @@ use crate::{
     names::{self, System},
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     ffi::OsString,
     io::{self, Cursor, Write},
     path::{Component, Path, PathBuf},
@@ -33,6 +33,8 @@ struct World {
     free: Vec<u64>,
     next: u64,
     clock: i64,
+    /// Files that a program has open and that keep their names until it closes them, as on Windows.
+    open: BTreeSet<u64>,
 }
 
 const ROOT: u64 = 1;
@@ -68,6 +70,7 @@ impl Memory {
             free: vec![],
             next: ROOT,
             clock: 1_000,
+            open: BTreeSet::new(),
         };
         world.make(Kind::Folder);
         Self {
@@ -169,6 +172,21 @@ impl Memory {
     pub fn delete(&self, path: &Path) -> Done {
         self.person(|world| world.remove(self.system, path))
     }
+    /// A program opens a file and lets nobody rename or remove it.
+    pub fn open(&self, path: &Path) -> Done {
+        self.person(|world| {
+            let number = world.find(self.system, path)?;
+            world.open.insert(number);
+            Ok(())
+        })
+    }
+    /// All programs close what they have open.
+    pub fn close(&self) -> Done {
+        self.person(|world| {
+            world.open.clear();
+            Ok(())
+        })
+    }
     pub fn bytes(&self, path: &Path) -> Option<Vec<u8>> {
         let world = self.world();
         let number = world.find(self.system, path).ok()?;
@@ -211,6 +229,7 @@ impl Memory {
             }
         }
         before.clear();
+        world.open.clear();
         for node in world.nodes.values_mut() {
             if node.kept < node.bytes.len() {
                 let left = random.usize(node.kept..=node.bytes.len());
@@ -322,6 +341,26 @@ impl World {
         self.nodes.get_mut(&number).expect("it is there").changed = clock;
         Ok(())
     }
+    /// The open file that `path` is, or that is in the folder it is.
+    fn held(&self, system: System, path: &Path) -> Option<PathBuf> {
+        let mut waiting = vec![(path.to_owned(), self.find(system, path).ok()?)];
+        while let Some((path, number)) = waiting.pop() {
+            if self.open.contains(&number) {
+                return Some(path);
+            }
+            let names = self.nodes[&number].names.iter();
+            waiting.extend(names.map(|(name, number)| (path.join(name), *number)));
+        }
+        None
+    }
+    /// How Windows refuses to let a file go, and a folder with an open file in it.
+    fn is_free(&self, system: System, path: &Path) -> Done {
+        match self.held(system, path) {
+            Some(held) if held == path => Err(io::ErrorKind::ResourceBusy.into()),
+            Some(_) => Err(io::ErrorKind::PermissionDenied.into()),
+            None => Ok(()),
+        }
+    }
     fn remove(&mut self, system: System, path: &Path) -> Done {
         let number = self.find(system, path)?;
         let (folder, name) = self.split(system, path)?;
@@ -333,6 +372,7 @@ impl World {
         while let Some(at) = waiting.pop() {
             waiting.extend(self.nodes[&at].names.values());
             self.nodes.remove(&at);
+            self.open.remove(&at);
             // The next file gets the number, as on many disks.
             self.free.push(at);
         }
@@ -467,7 +507,10 @@ impl Files for Shared {
     fn place(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.0.allowed(from)?;
         self.0.allowed(to)?;
-        self.0.change(|world| world.rename(self.0.system, from, to))
+        self.0.change(|world| {
+            world.is_free(self.0.system, from)?;
+            world.rename(self.0.system, from, to)
+        })
     }
     fn replace(&self, new: &Path, target: &Path, old: &Path) -> io::Result<()> {
         self.0.allowed(target)?;
@@ -481,6 +524,7 @@ impl Files for Shared {
         self.0.change(|world| {
             let middle = new.with_extension("exchange");
             world.find(system, target)?;
+            world.is_free(system, target)?;
             world.rename(system, new, &middle)?;
             world.rename(system, target, new)?;
             world.rename(system, &middle, target)
@@ -488,7 +532,10 @@ impl Files for Shared {
         self.place(new, old)
     }
     fn remove(&self, path: &Path) -> io::Result<()> {
-        self.0.change(|world| world.remove(self.0.system, path))
+        self.0.change(|world| {
+            world.is_free(self.0.system, path)?;
+            world.remove(self.0.system, path)
+        })
     }
     fn remove_empty_folder(&self, path: &Path) -> io::Result<()> {
         self.0.change(|world| {
@@ -502,6 +549,7 @@ impl Files for Shared {
     fn trash(&self, path: &Path) -> io::Result<()> {
         self.0.allowed(path)?;
         self.0.change(|world| {
+            world.is_free(self.0.system, path)?;
             if world.find(self.0.system, &trash()).is_err() {
                 world.add(self.0.system, &trash(), Kind::Folder)?;
             }
@@ -526,5 +574,8 @@ impl Files for Shared {
     }
     fn room(&self, _: &Path) -> Option<u64> {
         None
+    }
+    fn held(&self, path: &Path) -> Option<PathBuf> {
+        self.0.world().held(self.0.system, path)
     }
 }

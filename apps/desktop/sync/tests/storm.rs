@@ -15,7 +15,7 @@ use ows_sync::{
     },
 };
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -350,6 +350,10 @@ fn compare(desk: &mut Desk) -> Result<(), String> {
     Ok(())
 }
 
+/// From this seed on programs also have files open that keep their names meanwhile, as on Windows. The storms before
+/// are the ones they always were.
+const OPEN: u64 = 1_000_000;
+
 fn storm(seed: u64) -> Result<(), String> {
     let system = [System::Mac, System::Windows, System::Linux][seed as usize % 3];
     let mut desk = Desk::new(system, seed);
@@ -371,6 +375,28 @@ fn storm(seed: u64) -> Result<(), String> {
     run(&mut desk);
     let calm = random.bool();
     for _ in 0..30 {
+        if seed >= OPEN {
+            match random.usize(0..6) {
+                0 | 1 => {
+                    let files = desk.here().into_iter();
+                    let files: Vec<String> = files
+                        .filter_map(|line| Some(line.split_once('=')?.0.to_owned()))
+                        .collect();
+                    if !files.is_empty() {
+                        let file = &files[random.usize(0..files.len())];
+                        desk.memory.open(&desk.path(file)).unwrap();
+                        let line = format!("a program has {file} open");
+                        storm.lock().unwrap().log.push(line);
+                    }
+                }
+                2 => {
+                    desk.memory.close().unwrap();
+                    let line = "nothing is open any more".into();
+                    storm.lock().unwrap().log.push(line);
+                }
+                _ => {}
+            }
+        }
         match random.usize(0..12) {
             0..=3 => {
                 let paths = storm.lock().unwrap().ada(&desk.memory);
@@ -428,6 +454,7 @@ fn storm(seed: u64) -> Result<(), String> {
     }
     desk.cloud.options.lock().unwrap().lost = 0;
     run(&mut desk);
+    desk.memory.close().unwrap();
     // Whatever was missed on the way is found by looking at everything, as every start and every hour do.
     desk.engine().try_again();
     run(&mut desk);
@@ -460,6 +487,29 @@ fn storm(seed: u64) -> Result<(), String> {
             return Err(told(format!("<{number}> is lost")));
         }
     }
+    // Nobody here copies anything. A new file that got another name while the answer about its upload was lost comes
+    // back once under the first one. More than that is the engine's doing. Counted in Drive: what a person takes out of
+    // what is synced comes back too, where Drive keeps it.
+    let mut words: HashMap<Vec<u8>, usize> = HashMap::new();
+    for item in desk
+        .cloud
+        .items()
+        .into_values()
+        .filter(|item| !item.trashed)
+    {
+        if let Some(last) = item.versions.last().filter(|last| !last.bytes.is_empty()) {
+            *words.entry(last.bytes.to_vec()).or_default() += 1;
+        }
+    }
+    if let Some((token, times)) = words.iter().find(|(_, times)| **times > 2) {
+        let token = String::from_utf8_lossy(token);
+        return Err(told(format!("{token} is in Drive {times} times")));
+    }
+    if std::env::var_os("TWICE").is_some()
+        && let Some((token, _)) = words.iter().find(|(_, times)| **times > 1)
+    {
+        println!("TWICE {seed} {}", String::from_utf8_lossy(token));
+    }
     let (status, here) = (desk.status(), desk.here());
     let known: Vec<_> = desk
         .engine()
@@ -488,7 +538,8 @@ fn nothing_is_lost_and_both_sides_agree() {
     let (first, count) = (number("STORM", 0), number("STORMS", 300));
     let mut bad = vec![];
     let found = FOUND.into_iter().filter(|_| count > 1);
-    for seed in found.chain(first..first + count) {
+    let open = (OPEN..OPEN + count).filter(|_| first == 0 && count > 1);
+    for seed in found.chain(first..first + count).chain(open) {
         // The last line before a panic says which one to run again.
         println!("STORM={seed} STORMS=1");
         if let Err(told) = storm(seed) {

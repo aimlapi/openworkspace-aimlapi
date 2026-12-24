@@ -1,5 +1,7 @@
 //! What a person sees happen, one scene at a time, against a Drive and a disk in memory.
 
+mod open;
+
 use ows_sync::{
     files::Kind,
     known::What,

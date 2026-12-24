@@ -308,6 +308,7 @@ fn the_disk_does_what_the_engine_counts_on() {
         use std::os::unix::fs::{MetadataExt, symlink};
         // A link is a link, wherever it leads, and only the person reads what comes.
         symlink("/etc", place.at("link")).unwrap();
+        assert!(disk.held(&place.at("old")).is_none());
         assert_eq!(
             disk.look(&place.at("link")).unwrap().kind,
             ows_sync::files::Kind::Link
@@ -319,4 +320,99 @@ fn the_disk_does_what_the_engine_counts_on() {
             0o700
         );
     }
+}
+
+/// Programs on Windows open a file so that nobody can rename or remove it, unless they say otherwise.
+#[cfg(windows)]
+#[test]
+fn an_open_file_stays_where_it_is() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let place = Place::new("open");
+    let disk = Disk::with_trash(place.at("trash"));
+    let open = |path: &Path, share: u32| {
+        let mut how = fs::OpenOptions::new();
+        how.read(true).share_mode(share).open(path).unwrap()
+    };
+    fs::create_dir(place.at("Team")).unwrap();
+    for name in ["a.log", "new", "Team/b.log"] {
+        fs::write(place.at(name), name).unwrap();
+    }
+    let names = || {
+        let names = fs::read_dir(&place.0).unwrap();
+        let mut names: Vec<String> = names
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    let before = names();
+    // Alone, or with others who read and write.
+    for share in [0, 3] {
+        let file = open(&place.at("a.log"), share);
+        assert!(disk.place(&place.at("a.log"), &place.at("b.log")).is_err());
+        assert!(disk.trash(&place.at("a.log")).is_err());
+        let replaced = disk.replace(&place.at("new"), &place.at("a.log"), &place.at("old"));
+        assert!(replaced.is_err());
+        assert_eq!(disk.held(&place.at("a.log")), Some(place.at("a.log")));
+        let mut now = names();
+        now.retain(|name| name != "trash");
+        assert_eq!(now, before);
+        drop(file);
+        assert_eq!(disk.held(&place.at("a.log")), None);
+    }
+    let file = open(&place.at("Team/b.log"), 0);
+    assert!(disk.place(&place.at("Team"), &place.at("Crew")).is_err());
+    let held = disk.held(&place.at("Team"));
+    assert_eq!(held, Some(place.at("Team/b.log")));
+    drop(file);
+    disk.place(&place.at("Team"), &place.at("Crew")).unwrap();
+    // A path longer than the system takes from those who do not ask for it.
+    let long = place.at(&["x".repeat(100), "y".repeat(100), "z".repeat(100)].join("/"));
+    fs::create_dir_all(&long).unwrap();
+    disk.place(&place.at("a.log"), &long.join("a.log")).unwrap();
+    assert_eq!(read(&long.join("a.log")), "a.log");
+}
+
+/// The same for the whole engine: a name given in Drive, and a conflict, while a program has the files open.
+#[cfg(windows)]
+#[test]
+fn an_open_file_is_told_of_and_multiplies_nothing() {
+    use ows_sync::report::Why;
+    use std::os::windows::fs::OpenOptionsExt;
+    let place = Place::new("waits");
+    let cloud = Arc::new(Cloud::new(Arc::new(Fuse::new()), 1));
+    let a = cloud.file(MINE, "a.log", b"a");
+    let c = cloud.file(MINE, "c.log", b"c");
+    let sync = begin(&place, &cloud, || {});
+    let mine = place.at("Open Workspace/My files");
+    wait("the files", || {
+        read(&mine.join("a.log")) == "a" && read(&mine.join("c.log")) == "c"
+    });
+    wait("rest", || sync.shown().status.state == State::Even);
+    fs::write(mine.join("c.log"), "from the computer").unwrap();
+    cloud.save(&c, b"from Grace");
+    let open = ["a.log", "c.log"].map(|name| {
+        let mut how = fs::OpenOptions::new();
+        how.read(true).share_mode(1).open(mine.join(name)).unwrap()
+    });
+    cloud.change(&a, |item| item.name = "b.log".into());
+    sync.changed_there(None);
+    let count = || fs::read_dir(&mine).unwrap().count();
+    wait("what is told", || {
+        let told = sync.shown().status.troubles;
+        told.len() == 2 && told.iter().all(|told| told.why == Why::InUse)
+    });
+    for _ in 0..3 {
+        sync.try_again();
+        std::thread::sleep(Duration::from_secs(2));
+        assert_eq!((count(), cloud.items().len()), (2, 2));
+    }
+    drop(open);
+    sync.try_again();
+    wait("the new name", || read(&mine.join("b.log")) == "a");
+    wait("one copy", || {
+        count() == 3 && cloud.items().len() == 3 && sync.shown().status.state == State::Even
+    });
+    assert_eq!(sync.shown().status.troubles, []);
+    assert_eq!(read(&mine.join("c.log")), "from Grace");
 }

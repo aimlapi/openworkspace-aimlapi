@@ -12,7 +12,7 @@ use crate::{
     plan::{Act, name_here},
     remote::{Entry, Id, MINE, Sort, To},
     report::{Trouble, Why},
-    tree::{Found, Inner, Nodes, on_disk, split, within},
+    tree::{Found, Inner, Nodes, inner, on_disk, split, within},
 };
 use ows_client::CallError;
 use std::{io, path::PathBuf};
@@ -177,8 +177,9 @@ impl Engine {
             }
             Act::StepAside { id } => {
                 let node = node(&id).expect("it was seen here");
-                self.known.forget(&[id])?;
-                self.step_aside(&node.path, What::CopyOfReadOnly)?;
+                if !self.step_aside(&id, &node.path, node.seen, What::CopyOfReadOnly)? {
+                    return Ok(Next::Waits);
+                }
                 Next::Again
             }
             Act::Examine { node } => {
@@ -254,13 +255,7 @@ impl Engine {
                 let gone = self.files.trash(&path);
                 if let Err(error) = gone.and_then(|()| self.keep_folder_of(&path)) {
                     self.touched(&node.path);
-                    self.wait(
-                        &id,
-                        &node.path,
-                        Some(&id),
-                        why_here(&error),
-                        Some(node.seen),
-                    );
+                    self.stays(&id, &node.path, &error, Some(node.seen));
                     return Ok(Next::Waits);
                 }
                 let place = self.known.entries()[&id].parent == TOP && self.places.contains(&id);
@@ -310,6 +305,17 @@ impl Engine {
             there: self.all.get(key).cloned(),
         };
         self.later.insert(key.to_owned(), later);
+    }
+
+    /// The same for something that did not get another name or go away here. Where that is because a program has a
+    /// file open, that file is the one the person is told of.
+    pub(crate) fn stays(&mut self, id: &str, path: &str, error: &io::Error, here: Option<Seen>) {
+        let held = self.files.held(&on_disk(&self.root, path));
+        let held = held.and_then(|held| inner(&self.root, &held));
+        match held {
+            Some(held) => self.wait(id, &held, Some(id), Why::InUse, here),
+            None => self.wait(id, path, Some(id), why_here(error), here),
+        }
     }
 
     /// The names in the folder an entry is in are on the disk when this returns. Asked before both agree on what was
@@ -397,6 +403,7 @@ impl Engine {
         true
     }
 
+    /// The name under which a file waits until it is whole. An id comes from outside and is no name.
     pub(crate) fn waits_as(id: &str) -> String {
         format!("{}.part", &sha256_of(id.as_bytes())[..32])
     }
@@ -495,13 +502,15 @@ impl Engine {
                 .is_some_and(|there| there.file == link.file && there.address == link.address)
     }
 
-    /// Whether Office or LibreOffice says that it has a document open.
+    /// Whether a program has a file open: Office and LibreOffice say so about documents, and the system where it lets
+    /// no such file go.
     pub(crate) fn is_open(&self, path: &str) -> bool {
         let (folder, name) = split(path);
         let marks = names::open_marks(name).into_iter();
         marks
             .map(|mark| on_disk(&self.root, &within(folder, &mark)))
             .any(|mark| self.files.look(&mark).is_ok())
+            || self.files.held(&on_disk(&self.root, path)).is_some()
     }
 
     fn give(&mut self, key: &str, path: &str, seen: Seen, to: To, agreed: Option<i64>) -> Next {

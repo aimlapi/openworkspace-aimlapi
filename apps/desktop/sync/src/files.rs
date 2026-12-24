@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     ffi::OsString,
     io::{self, Read, Seek, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -80,7 +80,8 @@ pub trait Files: Send + Sync {
     ) -> io::Result<()>;
     fn set_read_only(&self, path: &Path, read_only: bool) -> io::Result<()>;
     fn make_folder(&self, path: &Path) -> io::Result<()>;
-    /// Renames, and fails with `AlreadyExists` where something is at `to`: it never replaces.
+    /// Renames, and fails with `AlreadyExists` where something is at `to`: it never replaces. Where it fails, the file
+    /// has the one name it had.
     fn place(&self, from: &Path, to: &Path) -> io::Result<()>;
     /// Puts `new` where `target` is. What was there is afterwards at `old`, whoever wrote it and whenever. A break in
     /// between leaves both, under two of the three names.
@@ -94,4 +95,7 @@ pub trait Files: Send + Sync {
     fn keep_names(&self, folder: &Path) -> io::Result<()>;
     /// How many bytes this person can still write there, where the system says it.
     fn room(&self, path: &Path) -> Option<u64>;
+    /// Which file a program has open, so that `path` could not be moved or removed: `path` itself, or one in the
+    /// folder it is. Some systems let no open file go.
+    fn held(&self, path: &Path) -> Option<PathBuf>;
 }

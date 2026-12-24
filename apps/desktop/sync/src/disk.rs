@@ -1,6 +1,9 @@
 //! The computer's own disk.
 
-use crate::files::{Files, Identity, Kind, Seen, Sink, Source};
+use crate::{
+    files::{Files, Identity, Kind, Seen, Sink, Source},
+    names::{self, System},
+};
 use std::{
     ffi::OsString,
     fs::{self, File, Metadata, OpenOptions},
@@ -66,6 +69,40 @@ fn seen(path: &Path, about: &Metadata, disk: Option<u64>) -> Seen {
         identity: system::number(path, about).map(|number| Identity { number, born }),
         read_only: system::read_only(about),
     }
+}
+
+/// Renames on a disk that has no way to do it without replacing, such as a memory card or a network folder. A second
+/// name of the file fails where something is there. Without second names too, the gap between looking and renaming is
+/// a moment.
+fn place_in_steps(from: &Path, to: &Path) -> io::Result<()> {
+    if fs::hard_link(from, to).is_ok() {
+        return match fs::remove_file(from) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                // What cannot leave its place gets no other: a file with two names would be two files.
+                let _ = fs::remove_file(to);
+                Err(error)
+            }
+            // Where the old name went by itself, the new one may be the last.
+            _ => Ok(()),
+        };
+    }
+    match fs::symlink_metadata(to) {
+        Ok(there) if !is_itself(from, to, &there) => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => fs::rename(from, to),
+    }
+}
+
+/// Whether `to` is another way to write the name that a file has already.
+fn is_itself(from: &Path, to: &Path, there: &Metadata) -> bool {
+    let name = |path: &Path| {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        names::key(&name, System::HERE)
+    };
+    let number = || system::number(from, &fs::symlink_metadata(from).ok()?);
+    from.parent() == to.parent()
+        && name(from) == name(to)
+        && number().is_some_and(|number| system::number(to, there) == Some(number))
 }
 
 impl Files for Disk {
@@ -141,16 +178,7 @@ impl Files for Disk {
         if let Some(done) = system::rename_new(from, to) {
             return done;
         }
-        // A disk that cannot rename so, such as a memory card or a network folder. A second name of the file fails
-        // where something is there; without second names too, the gap between looking and renaming is a moment.
-        if fs::hard_link(from, to).is_ok() {
-            return fs::remove_file(from);
-        }
-        match fs::symlink_metadata(to) {
-            Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => fs::rename(from, to),
-            Err(error) => Err(error),
-        }
+        place_in_steps(from, to)
     }
 
     fn replace(&self, new: &Path, target: &Path, old: &Path) -> io::Result<()> {
@@ -197,6 +225,10 @@ impl Files for Disk {
 
     fn room(&self, path: &Path) -> Option<u64> {
         system::room(path)
+    }
+
+    fn held(&self, path: &Path) -> Option<PathBuf> {
+        system::held(path)
     }
 }
 
@@ -256,6 +288,10 @@ mod system {
     pub fn room(path: &Path) -> Option<u64> {
         let disk = statvfs(path).ok()?;
         Some(disk.f_bavail.saturating_mul(disk.f_frsize))
+    }
+    /// An open file keeps its name from nobody.
+    pub fn held(_: &Path) -> Option<PathBuf> {
+        None
     }
 
     #[cfg(target_os = "macos")]
@@ -337,11 +373,25 @@ mod system {
 #[cfg(windows)]
 mod system {
     use super::*;
-    use std::{fs::Permissions, os::windows::ffi::OsStrExt};
-    use windows_sys::Win32::UI::Shell::{
-        FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
-        FOF_WANTNUKEWARNING, SHFILEOPSTRUCTW, SHFileOperationW,
+    use std::{
+        fs::Permissions,
+        os::windows::{ffi::OsStrExt, fs::OpenOptionsExt},
+        path::{Component, Prefix},
     };
+    use windows_sys::Win32::{
+        Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION},
+        Storage::FileSystem::{
+            DELETE, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+            MOVEFILE_WRITE_THROUGH, MoveFileExW,
+        },
+        UI::Shell::{
+            FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
+            FOF_WANTNUKEWARNING, SHFILEOPSTRUCTW, SHFileOperationW,
+        },
+    };
+
+    /// How much of a folder is looked through for a file that is open.
+    const LOOKS: usize = 5_000;
 
     /// A folder of another disk is a reparse point, which the standard library calls no folder.
     pub fn disk_of(_: &Metadata) -> u64 {
@@ -379,10 +429,65 @@ mod system {
     pub fn make_own_folder(path: &Path) -> io::Result<()> {
         fs::create_dir(path)
     }
-    pub fn rename_new(_: &Path, _: &Path) -> Option<io::Result<()>> {
-        None
+    /// The path as the system's own calls take it, however long it is. With the prefix that allows this they take
+    /// nothing but `\` between the names.
+    fn whole(path: &Path) -> Vec<u16> {
+        let plain: PathBuf = path.components().collect();
+        let plain = plain.as_os_str().encode_wide();
+        let (prefix, skip) = match path.components().next() {
+            Some(Component::Prefix(prefix)) => match prefix.kind() {
+                Prefix::Disk(_) => (r"\\?\", 0),
+                Prefix::UNC(..) => (r"\\?\UNC", 1),
+                _ => ("", 0),
+            },
+            _ => ("", 0),
+        };
+        let prefix = prefix.encode_utf16();
+        prefix.chain(plain.skip(skip)).chain([0]).collect()
+    }
+    /// One step, which happens whole or not at all: a file that a program holds keeps its name and gets no second one.
+    pub fn rename_new(from: &Path, to: &Path) -> Option<io::Result<()>> {
+        let (from, to) = (whole(from), whole(to));
+        // SAFETY: both names end with a zero and live until the call returns.
+        let moved = unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), MOVEFILE_WRITE_THROUGH) };
+        Some(if moved == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        })
     }
     pub fn exchange(_: &Path, _: &Path) -> Option<io::Result<()>> {
+        None
+    }
+    /// Asks for a file as one who moves it. A folder does not move while anything in it is open, so what is in it is
+    /// asked for as its only user.
+    pub fn held(path: &Path) -> Option<PathBuf> {
+        let is_free = |path: &Path, share: FILE_SHARE_MODE| {
+            let mut asked = OpenOptions::new();
+            let asked = asked.access_mode(DELETE).share_mode(share).open(path);
+            let code = asked.err().and_then(|error| error.raw_os_error());
+            code.is_none_or(|code| {
+                ![ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION].contains(&(code as u32))
+            })
+        };
+        let whole = fs::symlink_metadata(path).ok()?;
+        if whole.is_file() {
+            let shared = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+            return (!is_free(path, shared)).then(|| path.to_owned());
+        }
+        let mut waiting = vec![path.to_owned()];
+        for _ in 0..LOOKS {
+            let path = waiting.pop()?;
+            let Ok(about) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if about.is_dir() {
+                let inside = fs::read_dir(&path).into_iter().flatten().flatten();
+                waiting.extend(inside.map(|entry| entry.path()));
+            } else if about.is_file() && !is_free(&path, 0) {
+                return Some(path);
+            }
+        }
         None
     }
     /// NTFS keeps names in its journal; a folder cannot be flushed.
@@ -412,5 +517,40 @@ mod system {
             )));
         }
         Ok(())
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// As on a disk that knows no renaming that replaces nothing.
+    #[test]
+    fn a_file_that_cannot_leave_its_place_gets_no_second_name() {
+        let place = std::env::temp_dir().join(format!("ows-sync-steps-{}", std::process::id()));
+        let (from, to) = (place.join("from"), place.join("to"));
+        fs::create_dir_all(&from).unwrap();
+        fs::create_dir_all(&to).unwrap();
+        let (old, new) = (from.join("a.log"), to.join("b.log"));
+        fs::write(&old, "work").unwrap();
+        // Nothing leaves a folder that cannot be written to.
+        fs::set_permissions(&from, fs::Permissions::from_mode(0o500)).unwrap();
+        let refused = place_in_steps(&old, &new).unwrap_err();
+        assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+        assert!(old.exists() && !new.exists());
+        fs::set_permissions(&from, fs::Permissions::from_mode(0o700)).unwrap();
+        place_in_steps(&old, &new).unwrap();
+        assert!(!old.exists());
+
+        // What is in the place of another stays, and a name can change its case alone.
+        fs::write(&old, "other").unwrap();
+        let refused = place_in_steps(&old, &new).unwrap_err();
+        assert_eq!(refused.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&new).unwrap(), b"work");
+        place_in_steps(&new, &to.join("B.log")).unwrap();
+        let name = fs::read_dir(&to).unwrap().next().unwrap().unwrap();
+        assert_eq!(name.file_name(), "B.log");
+        fs::remove_dir_all(&place).unwrap();
     }
 }

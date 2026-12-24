@@ -229,15 +229,14 @@ impl Engine {
             if job.is_ours(&sha256) {
                 return self.equal(job, revision, sha256);
             }
-            // Both sides wrote. The one here keeps its bytes under another name, and is a new file from now on.
-            called = self
-                .known
-                .entries()
-                .get(&entry.id)
-                .map(|known| known.name.clone());
-            self.known.forget(std::slice::from_ref(&entry.id))?;
-            self.step_aside(to, What::Conflict)?;
-            replaces = None;
+            // Both sides wrote. The one here keeps its bytes under another name.
+            let known = self.known.entries().get(&entry.id);
+            called = known.map(|known| known.name.clone());
+            if let Some(seen) = replaces.take()
+                && !self.step_aside(&entry.id, to, seen, What::Conflict)?
+            {
+                return Ok(());
+            }
         }
         let waits = self.carrier.hold(name);
         let known = self.known.entries().get(&entry.id);
@@ -287,15 +286,19 @@ impl Engine {
         self.touched(&to);
         match self.put_in_place(&waits, &target, &old, replaces) {
             Ok(None) => {}
-            Ok(Some(())) => self.recover(&old, &to, What::Conflict)?,
+            Ok(Some(())) => {
+                if let Err(error) = self.recover(&old, &to, What::Conflict)? {
+                    self.mend_later(&entry.id, &to, &error);
+                    return Ok(());
+                }
+            }
             Err(error) => {
                 // Whatever is where now, the note about it stands and is read before anything else happens.
                 self.mend_at = Some(0);
                 if error.kind() == io::ErrorKind::AlreadyExists {
                     self.overtaken(job);
                 } else {
-                    let id = Some(entry.id.as_str());
-                    self.wait(&entry.id, &to, id, why_here(&error), replaces);
+                    self.stays(&entry.id, &to, &error, replaces);
                 }
                 return Ok(());
             }

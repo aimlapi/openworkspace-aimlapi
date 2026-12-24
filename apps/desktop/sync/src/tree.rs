@@ -34,6 +34,12 @@ pub fn on_disk(root: &Path, inner: &str) -> PathBuf {
     path.extend(inner.split('/').filter(|name| !name.is_empty()));
     path
 }
+/// The other way round. None for a path that is elsewhere, or that is no text.
+pub fn inner(root: &Path, path: &Path) -> Option<Inner> {
+    let names = path.strip_prefix(root).ok()?.iter();
+    let names: Option<Vec<&str>> = names.map(|name| name.to_str()).collect();
+    Some(names?.join("/"))
+}
 
 #[derive(Default)]
 struct Listing {

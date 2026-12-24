@@ -182,19 +182,35 @@ impl Engine {
             }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(Next::Again),
             Err(error) => {
-                self.wait(id, from, Some(id), why_here(&error), Some(*seen));
+                self.stays(id, from, &error, Some(*seen));
                 Ok(Next::Waits)
             }
         }
     }
 
-    /// Gives a changed file another name, so that Drive's version can have its place.
-    pub(crate) fn step_aside(&mut self, path: &str, what: What) -> Result<(), Stop> {
+    /// Gives a changed file another name, so that Drive's version can have its place. It is a new file from then on.
+    /// Answers false where it could not go: then everything is as it was, and it is tried again later.
+    pub(crate) fn step_aside(
+        &mut self,
+        id: &str,
+        path: &str,
+        seen: Seen,
+        what: What,
+    ) -> Result<bool, Stop> {
         self.touched(path);
-        self.copy_beside(&on_disk(&self.root, path), path, what)
+        let agreed = self.known.entries().get(id).cloned();
+        // Forgotten first: after a break the file under its new name would pass for the entry, renamed by the person.
+        self.known.forget(&[id.to_owned()])?;
+        let Err(error) = self.copy_beside(&on_disk(&self.root, path), path, what)? else {
+            return Ok(true);
+        };
+        if let Some(agreed) = agreed {
+            self.agree(agreed)?;
+        }
+        self.stays(id, path, &error, Some(seen));
+        Ok(false)
     }
 
-    /// The name under which a file waits until it is whole. An id comes from outside and is no name.
     /// Takes a file away whose bytes Drive has, and that may be on no disk. So not to the trash. It steps out of the
     /// folder first, so that what somebody writes in the last moment is not removed with it.
     pub(crate) fn remove_protected(
@@ -224,7 +240,7 @@ impl Engine {
         })?;
         if let Err(error) = self.files.place(&target, &old) {
             self.mend_at = Some(0);
-            self.wait(id, path, Some(id), why_here(&error), Some(seen));
+            self.stays(id, path, &error, Some(seen));
             return Ok(Next::Waits);
         }
         let removed = self.keep_folder_of(&target).and_then(|()| {
@@ -237,7 +253,12 @@ impl Engine {
         });
         match removed {
             Ok(true) => {}
-            Ok(false) => self.recover(&old, path, What::Conflict)?,
+            Ok(false) => {
+                if let Err(error) = self.recover(&old, path, What::Conflict)? {
+                    self.mend_later(id, path, &error);
+                    return Ok(Next::Waits);
+                }
+            }
             Err(error) => {
                 self.mend_at = Some(0);
                 self.wait(id, path, Some(id), why_here(&error), None);
