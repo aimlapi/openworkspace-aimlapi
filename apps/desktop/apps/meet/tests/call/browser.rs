@@ -195,6 +195,15 @@ fn loudest(tour: &mut Tour) -> f32 {
     }
     most
 }
+/// Ends the call. Whether the client is the only one left in it, and is not asked, is a matter of who was faster.
+fn leaves(tour: &mut Tour) {
+    tour.click("leave");
+    tour.pass(Duration::from_millis(600));
+    if tour.sees("end-for-all") {
+        tour.click("end-for-all");
+    }
+    tour.wait_gone("leave");
+}
 fn both_hear(tour: &mut Tour, page: &mut Page) {
     let began = Instant::now();
     loop {
@@ -256,6 +265,7 @@ fn with_the_page(h264: bool) {
     page.does(&mut tour, json!({ "act": "stopSharing" }));
     tour.pass(Duration::from_millis(1000));
     tour.click("share");
+    tour.click("share screen");
     tour.wait("confirm");
     tour.click("confirm");
     tour.wait("presenting");
@@ -299,8 +309,7 @@ fn with_the_page(h264: bool) {
     page.shot(&mut tour, "back");
 
     page.does(&mut tour, json!({ "act": "leave" }));
-    end_for_all(&mut tour);
-    tour.wait("over meet.ended.ended");
+    leaves(&mut tour);
 }
 
 #[test]
@@ -348,8 +357,7 @@ fn the_page_without_its_network() {
         page.shot(&mut tour, &format!("away-{seconds}"));
         page.does(&mut tour, json!({ "act": "leave" }));
     }
-    end_for_all(&mut tour);
-    tour.wait("over meet.ended.ended");
+    leaves(&mut tour);
 }
 /// The server has to know what every device can receive, and the camera is sent anew in what all of them can.
 #[test]

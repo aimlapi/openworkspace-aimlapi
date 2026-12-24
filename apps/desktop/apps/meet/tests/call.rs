@@ -441,10 +441,12 @@ fn a_link_joins_nothing() {
         let started = grace.call_value(capability, &input).unwrap();
         started["call"]["id"].as_str().unwrap().to_owned()
     };
-    // Whether Ada is in the call, as Grace is told.
+    // Only who is in a call is told who else is: Ada herself is asked.
+    let own = place.api("ada");
     let is_in = |call: &str| {
-        let input = json!({ "call": call });
-        let call = grace.call_value("rtc.call.get", &input).unwrap();
+        let Ok(call) = own.call_value("rtc.call.get", &json!({ "call": call })) else {
+            return false;
+        };
         let mut people = call["participants"].as_array().unwrap().iter();
         people.any(|it| it["user"]["id"] == *ada && it["admission"] == "admitted")
     };
