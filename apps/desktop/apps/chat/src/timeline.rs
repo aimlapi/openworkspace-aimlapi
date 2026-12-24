@@ -20,14 +20,14 @@ use crate::{
     wire::{ListPosts, Post, Posts, Room},
 };
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, FollowMode, IntoElement, ListAlignment,
-    ListOffset, ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div,
-    list, px,
+    AnyElement, App, AppContext, Context, Entity, FollowMode, FontWeight, IntoElement,
+    ListAlignment, ListOffset, ListState, ParentElement, Render, SharedString, Styled,
+    Subscription, Window, div, list, px,
 };
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace,
-    parts::{column, empty, failed, icon_button, row, toast, toast_problem, waiting_rows},
+    parts::{column, empty, failed, icon_button, lifted, row, toast, toast_problem, waiting_rows},
     voice::Player,
 };
 use std::collections::{HashMap, HashSet};
@@ -519,12 +519,15 @@ impl Timeline {
                 .w_full()
                 .gap(px(12.))
                 .px(px(20.))
-                .py(px(8.))
+                .pt(px(16.))
+                .pb(px(8.))
                 .text_size(px(12.))
+                .line_height(px(16.))
+                .font_weight(FontWeight::MEDIUM)
                 .text_color(paint.on_surface_variant)
-                .child(line(paint.outline_variant))
+                .child(line(paint.divider_soft))
                 .child(day.clone())
-                .child(line(paint.outline_variant))
+                .child(line(paint.divider_soft))
                 .into_any_element(),
             Some(Row::New) => {
                 let line = row()
@@ -532,11 +535,15 @@ impl Timeline {
                     .relative()
                     .gap(px(12.))
                     .px(px(20.))
-                    .py(px(4.))
+                    .pt(px(12.))
+                    .pb(px(4.))
                     .text_size(px(12.))
-                    .text_color(paint.error)
-                    .child(line(paint.error))
+                    .line_height(px(16.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(paint.primary)
+                    .child(line(paint.primary))
                     .child(cx.text("chat.unread"))
+                    .child(line(paint.primary))
                     .named("new-line");
                 let catchup = self.catchup.as_ref().map(|(catchup, _)| catchup.clone());
                 column()
@@ -550,7 +557,7 @@ impl Timeline {
                 None => div().into_any_element(),
             },
             Some(Row::Unsent(id)) => match self.unsent.iter().find(|unsent| unsent.id == *id) {
-                Some(unsent) => message::draw_unsent(unsent, cx),
+                Some(unsent) => message::draw_unsent(unsent, self.room.people(), window, cx),
                 None => div().into_any_element(),
             },
             None => div().into_any_element(),
@@ -590,13 +597,12 @@ impl Render for Timeline {
             let paint = cx.paint();
             div()
                 .absolute()
-                .right(px(24.))
+                .right(px(20.))
                 .bottom(px(12.))
-                .rounded(px(8.))
-                .border_1()
-                .border_color(paint.outline_variant)
+                .p(px(2.))
+                .rounded_full()
                 .bg(paint.surface)
-                .shadow_sm()
+                .shadow(lifted())
                 .child(latest.named("latest"))
         });
         let draft = self.draft_waits(cx).map(|draft| {

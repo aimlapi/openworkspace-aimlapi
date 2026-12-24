@@ -6,6 +6,7 @@ use crate::{
     apps::question_title,
     arrange::{arranges, ask_meeting},
     faces::room_face,
+    marks,
     menus::item,
     panel::Tool,
     place::{Place, RoomPlace, Terms},
@@ -19,15 +20,12 @@ use gpui_component::Selectable;
 use ows_api::chat;
 use ows_ui::{
     Named, Paints, Words, Workspace, open,
-    parts::{
-        chip, column, heading, icon_button, main_head, quiet, row, small_button, symbol, toast,
-    },
+    parts::{column, heading, icon_button, main_head, quiet, row, small_button, symbol, toast},
 };
 
 impl Chat {
     /// `narrow` puts the tools behind one button, so that the name of the conversation stays to be read.
     pub fn head(&self, room: &Room, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
-        let paint = cx.paint();
         let members = room.member_count.unwrap_or(0);
         let lead = match room.kind() {
             "space" => Some(cx.text_with("chat.memberCount", &[("count", members.into())])),
@@ -35,13 +33,7 @@ impl Chat {
             "self" => Some(cx.text("chat.self.subtitle")),
             _ => None,
         };
-        let mark = |words: &str| {
-            chip(
-                cx.text(words),
-                paint.surface_container_high,
-                paint.on_surface_variant,
-            )
-        };
+        let mark = |words: &str| marks::note(cx.text(words), cx);
         let history = (!matches!(room.kind(), "self" | "ephemeral")).then(|| {
             let on = room.history_enabled != Some(false);
             mark(if on {
@@ -66,13 +58,8 @@ impl Chat {
                 "chat.formerMember"
             })
         });
-        let external = (room.external == Some(true)).then(|| {
-            chip(
-                cx.text("chat.external"),
-                paint.warning_container,
-                paint.on_warning_container,
-            )
-        });
+        let external =
+            (room.external == Some(true)).then(|| marks::outside(cx.text("chat.external"), cx));
         let agent = agent_entry(room, cx);
         let id = room.id.clone();
         let title = row()
@@ -81,19 +68,23 @@ impl Chat {
             .max_w_full()
             .min_w_0()
             .gap(px(2.))
-            .px(px(8.))
-            .py(px(2.))
+            .px(px(6.))
             .rounded(px(6.))
             .cursor_pointer()
-            .hover(|title| title.bg(paint.surface_hover))
+            .hover(|title| title.bg(cx.paint().state_hover))
             .child(heading(room.name(cx)).min_w_0().truncate())
-            .child(symbol("keyboard_arrow_down").flex_none().size(px(16.)))
+            .child(
+                symbol("keyboard_arrow_down")
+                    .flex_none()
+                    .size(px(16.))
+                    .text_color(cx.paint().on_surface_variant),
+            )
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 this.head_menu(&id, event.position(), window, cx);
             }))
             .named("room-title");
         let under = row()
-            .pl(px(8.))
+            .pl(px(6.))
             .max_w_full()
             .overflow_hidden()
             .gap(px(6.))
@@ -105,6 +96,9 @@ impl Chat {
             .children(agent);
         main_head(cx)
             .h(px(60.))
+            // The picture stands over those of the messages.
+            .pl(px(20.))
+            .gap(px(4.))
             .child(room_face(room, 36., cx))
             .child(
                 column()

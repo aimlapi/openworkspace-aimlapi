@@ -3,12 +3,14 @@
 
 use crate::{
     card::route_of,
+    kinds,
+    resource::{self, is_file},
     timeline::Timeline,
     wire::{Post, Room},
 };
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, ObjectFit, ParentElement, Pixels, Point,
-    SharedString, Styled, Window, div, prelude::*, px,
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, Pixels, Point, SharedString,
+    Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
@@ -19,7 +21,7 @@ use ows_ui::{
     Calls, Named, Paints, Words, open, open_link,
     parts::{
         Parts, column, glyph, menu_item, quiet, row, small_button, symbol, tiny_button,
-        tiny_icon_button, toast, toast_problem,
+        toast_problem,
     },
     picture::picture,
 };
@@ -28,24 +30,6 @@ use serde_json::json;
 /// Where the workspace keeps the pictures of pages outside. Nothing is ever read from the page itself.
 const PREVIEWS: &str = "/workspace-api/chat/link-previews/";
 const ROLES: [&str; 3] = ["viewer", "commenter", "editor"];
-
-/// Whether a card stands for something in Drive.
-fn is_file(card: &chat::message_get::Card) -> bool {
-    card.r#ref.r#type.starts_with("drive.")
-}
-fn icon_of(card: &chat::message_get::Card) -> &'static str {
-    match card.kind.as_deref().unwrap_or_default() {
-        "folder" => "folder",
-        "meeting" | "call" => "videocam",
-        "message" | "conversation" | "thread" => "chat",
-        "task" | "todo" => "task_alt",
-        "event" => "event",
-        "image" => "image",
-        "video" => "videocam",
-        _ if is_file(card) => "description",
-        _ => "link",
-    }
-}
 
 /// What the chip on a file's card says: who of this conversation may open the file.
 fn told(card: &chat::message_get::Card, room: &Room, cx: &App) -> SharedString {
@@ -77,33 +61,50 @@ fn told(card: &chat::message_get::Card, room: &Room, cx: &App) -> SharedString {
     }
 }
 
+/// Whether a link leads into a meeting of the workspace, and not to one that is planned.
+fn is_meeting(card: &chat::message_get::Card, link: &str) -> bool {
+    card.kind.as_deref() == Some("meeting") && link.contains("#/meet/")
+}
+/// Opens what a card stands for: a file in the app that shows it, anything else where its address leads.
+pub fn follow(card: &chat::message_get::Card, window: &mut Window, cx: &mut App) {
+    if is_file(card) {
+        let kind = card.kind.as_deref().unwrap_or_default();
+        open(route_of(&card.r#ref.id, kind), window, cx);
+    } else if let Some(url) = &card.url {
+        open_link(url, window, cx);
+    }
+}
+
 impl Timeline {
     /// The cards of the links in a message.
     pub fn links(&self, post: &Post, window: &mut Window, cx: &mut Context<Self>) -> Parts {
         if let Some(task) = self.task_of(post) {
             return vec![self.task_card(post, task, cx)];
         }
-        // Under a message that is set as a whole, what the person may not see is a count and no card of its own.
-        let set = post.presented().is_some();
+        // A message that is set as a whole has its links in it.
         let links = post.links.iter().flatten();
-        let (shut, links): (Vec<_>, Vec<_>) =
-            links.partition(|card| set && card.state == "restricted");
-        let links = links.into_iter();
-        let mut cards: Parts = links
+        let links = links.filter(|_| post.presented().is_none());
+        let (files, links): (Vec<_>, Vec<_>) = links.partition(|card| is_file(card));
+        let files: Parts = files
+            .into_iter()
             .map(|card| self.link(post, card, window, cx))
             .collect();
-        if !shut.is_empty() {
-            let count = [("count", shut.len().into())];
-            let words = quiet(cx.text_with("chat.post.restricted", &count), cx);
-            let line = row().relative().gap(px(6.));
-            let line = line.child(symbol("lock").size(px(16.))).child(words);
-            cards.push(line.named("restricted").into_any_element());
+        let mut cards: Parts = vec![];
+        if !files.is_empty() {
+            cards.push(resource::side_by_side(files).into_any_element());
         }
-        let outside = post
-            .link_preview
-            .as_ref()
-            .filter(|_| post.meeting.is_none());
-        cards.extend(outside.map(|page| preview(page, window, cx)));
+        cards.extend(
+            links
+                .into_iter()
+                .map(|card| self.link(post, card, window, cx)),
+        );
+        if post.meeting.is_none() {
+            let secret = self.room.encrypted == Some(true) || self.room.kind() == "ephemeral";
+            let meeting = kinds::pasted(&post.text).filter(|_| !secret);
+            let page = post.link_preview.as_ref().filter(|_| meeting.is_none());
+            cards.extend(meeting.map(|link| kinds::invitation(&post.id, link, cx)));
+            cards.extend(page.map(|page| preview(page, window, cx)));
+        }
         cards
     }
 
@@ -114,129 +115,65 @@ impl Timeline {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let paint = cx.paint();
         let id = SharedString::from(format!("link {} {}", post.id, card.r#ref.id));
-        let frame = column()
-            .id(id)
-            .relative()
-            .w(px(340.))
-            .rounded(px(8.))
-            .border_1()
-            .border_color(paint.outline_variant)
-            .overflow_hidden();
         if card.state != "ok" {
-            return frame
-                .child(self.closed(card, cx))
-                .named("link closed")
-                .into_any_element();
+            let ask = self.ask_for_access(card, cx);
+            return resource::shut(card, id, ask, cx);
+        }
+        if let Some(link) = card.url.clone().filter(|link| is_meeting(card, link)) {
+            return kinds::invitation(&post.id, link, cx);
         }
         let name = card.name.clone().unwrap_or_default();
-        let cover = card.cover.as_ref().and_then(|cover| cover.image.clone());
-        let cover = cover
-            .and_then(|cover| picture(&cover, window, cx))
-            .map(|cover| {
-                let cover = cover.w_full().object_fit(ObjectFit::Cover);
-                div().h(px(130.)).w_full().overflow_hidden().child(cover)
-            });
-        let owner = card
-            .owner
-            .as_ref()
-            .filter(|owner| owner.is_caller || !owner.name.is_empty());
-        let owner = owner.map(|owner| {
-            if owner.is_caller {
-                cx.text("chat.card.ownerYou")
-            } else {
-                cx.text_with("chat.card.ownerOther", &[("name", (&owner.name).into())])
-            }
-        });
-        let kind = card.kind.as_deref().unwrap_or_default();
-        let kind = cx.language().text_if(&format!("chat.kind.{kind}"));
-        let about = owner.or(kind).map(|about| quiet(about, cx));
-        let (url, route) = (
-            card.url.clone(),
-            is_file(card)
-                .then(|| route_of(&card.r#ref.id, card.kind.as_deref().unwrap_or_default())),
-        );
-        let access = self.access(card, post, cx);
-        frame
-            .cursor_pointer()
-            .hover(|card| card.bg(paint.surface_hover))
-            .on_click(move |_, window, cx| match (&route, &url) {
-                (Some(route), _) => open(route.clone(), window, cx),
-                (None, Some(url)) => open_link(url, window, cx),
-                _ => {}
-            })
-            .children(cover)
-            .child(
-                row()
-                    .items_start()
-                    .gap(px(10.))
-                    .p(px(10.))
-                    .child(symbol(icon_of(card)).size(px(22.)))
-                    .child(
-                        column()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .truncate()
-                                    .child(name.clone()),
-                            )
-                            .children(about)
-                            .children(access),
-                    ),
-            )
-            .named(format!("link {name}"))
-            .into_any_element()
+        let more = resource::Beside {
+            among: is_file(card) && resource::are_among(post),
+            access: self.access(card, post, cx),
+            ..Default::default()
+        };
+        let opened = card.clone();
+        let opens = move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+            follow(&opened, window, cx);
+        };
+        resource::draw(card, id, format!("link {name}"), more, opens, window, cx)
     }
 
-    /// The card of something the person cannot open. The one who owns it may be asked for access.
-    fn closed(&self, card: &chat::message_get::Card, cx: &mut Context<Self>) -> AnyElement {
-        let words = match (card.state.as_str(), &card.name) {
-            ("restricted", _) => cx.text("chat.card.restricted"),
-            ("trashed", Some(name)) => cx.text_with("chat.card.trashed", &[("name", name.into())]),
-            ("trashed", None) => cx.text("chat.card.trashedUnnamed"),
-            _ => cx.text("chat.card.deleted"),
-        };
-        let asks = card.state == "restricted" && card.can_request_access == Some(true);
-        let ask = asks.then(|| {
-            let id = card.r#ref.id.clone();
-            let asked = self.busy.contains(&id);
-            let label = cx.text(if asked {
-                "chat.card.accessRequested"
-            } else {
-                "chat.card.requestAccess"
-            });
-            small_button(SharedString::from(format!("ask {id}")))
-                .label(label)
-                .disabled(asked)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.busy.insert(id.clone());
-                    let input = json!({ "id": id, "role": "viewer" });
-                    let id = id.clone();
-                    cx.work_in(
-                        window,
-                        move |api| api.call_value("drive.access.request", &input),
-                        move |this, answer, window, cx| {
-                            if let Err(error) = answer {
-                                this.busy.remove(&id);
-                                toast_problem(&error, window, cx);
-                            }
-                            cx.notify();
-                        },
-                    );
-                    cx.notify();
-                }))
-                .named("request-access")
+    /// The one who owns what the person cannot open may be asked for it.
+    fn ask_for_access(
+        &self,
+        card: &chat::message_get::Card,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if card.state != "restricted" || card.can_request_access != Some(true) {
+            return None;
+        }
+        let id = card.r#ref.id.clone();
+        let asked = self.busy.contains(&id);
+        let label = cx.text(if asked {
+            "chat.card.accessRequested"
+        } else {
+            "chat.card.requestAccess"
         });
-        row()
-            .gap(px(8.))
-            .p(px(10.))
-            .child(symbol("lock").size(px(18.)))
-            .child(div().flex_1().min_w_0().child(words))
-            .children(ask)
-            .into_any_element()
+        let ask = small_button(SharedString::from(format!("ask {id}")))
+            .label(label)
+            .disabled(asked)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.busy.insert(id.clone());
+                let input = json!({ "id": id, "role": "viewer" });
+                let id = id.clone();
+                cx.work_in(
+                    window,
+                    move |api| api.call_value("drive.access.request", &input),
+                    move |this, answer, window, cx| {
+                        if let Err(error) = answer {
+                            this.busy.remove(&id);
+                            toast_problem(&error, window, cx);
+                        }
+                        cx.notify();
+                    },
+                );
+                cx.notify();
+            }))
+            .named("request-access");
+        Some(ask.into_any_element())
     }
 
     /// Who of the conversation may open a file, for those who may change it.
@@ -269,7 +206,7 @@ impl Timeline {
                 }),
             )
             .named("card-access");
-        Some(row().pt(px(4.)).child(button).into_any_element())
+        Some(button.into_any_element())
     }
     fn access_menu(
         &mut self,
@@ -375,47 +312,50 @@ fn preview(
     let cover = cover
         .and_then(|cover| picture(&cover, window, cx))
         .map(|cover| {
-            let cover = cover.w_full().object_fit(ObjectFit::Cover);
-            div().h(px(150.)).w_full().overflow_hidden().child(cover)
+            div()
+                .w_full()
+                .max_h(px(200.))
+                .rounded(px(8.))
+                .overflow_hidden()
+                .child(cover.w_full().flex_none())
         });
     let icon = page
         .favicon_url
         .as_ref()
         .and_then(|icon| picture(icon, window, cx));
     let icon = match icon {
-        Some(icon) => icon.size(px(18.)).into_any_element(),
-        None => symbol("language").size(px(18.)).into_any_element(),
+        Some(icon) => icon.size(px(16.)).flex_none().into_any_element(),
+        None => symbol("language").size(px(16.)).into_any_element(),
     };
-    let (url, copied) = (page.url.clone(), page.url.clone());
-    let copy = tiny_icon_button(
-        SharedString::from(format!("copy {}", page.url)),
-        "content_copy",
-        cx.text("chat.copyLink"),
-    )
-    .on_click(move |_, window, cx| {
-        cx.stop_propagation();
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(copied.clone()));
-        toast(cx.text("chat.linkCopied"), window, cx);
-    });
+    let url = page.url.clone();
+    let copy = div()
+        .flex_none()
+        .opacity(0.)
+        .group_hover("page", |copy| copy.opacity(1.))
+        .child(resource::copy_link(&url, cx));
     let about = page
         .description
         .clone()
-        .map(|about| quiet(about, cx).line_clamp(3));
+        .map(|about| quiet(about, cx).line_clamp(2));
     column()
         .id(SharedString::from(format!("page {}", page.url)))
+        .group("page")
         .relative()
-        .w(px(360.))
-        .rounded(px(8.))
+        .w(px(400.))
+        .max_w_full()
+        .gap(px(8.))
+        .px(px(12.))
+        .py(px(10.))
+        .rounded(px(12.))
+        .bg(paint.surface)
         .border_1()
         .border_color(paint.outline_variant)
-        .overflow_hidden()
         .cursor_pointer()
-        .hover(|card| card.bg(paint.surface_hover))
+        .hover(|card| card.border_color(paint.outline))
         .on_click(move |_, window, cx| open_link(&url, window, cx))
         .child(
             row()
                 .gap(px(8.))
-                .p(px(10.))
                 .child(icon)
                 .child(
                     div()
@@ -428,7 +368,8 @@ fn preview(
                 .child(copy),
         )
         .children(cover)
-        .child(column().p(px(10.)).children(about).child(quiet(site, cx)))
+        .children(about)
+        .child(quiet(site, cx))
         .named(format!("page {}", page.title))
         .into_any_element()
 }

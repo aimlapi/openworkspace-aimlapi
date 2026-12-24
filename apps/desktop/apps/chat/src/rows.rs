@@ -3,6 +3,7 @@
 use crate::{
     Chat,
     faces::room_face,
+    marks,
     place::RoomPlace,
     secretary,
     wire::{ListThreads, Post, Room},
@@ -16,11 +17,16 @@ use gpui_component::tooltip::Tooltip;
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, enter, open,
-    parts::{
-        Parts, chip, count, quiet, side_button, side_row, side_row_button, symbol, waiting_rows,
-    },
+    parts::{Parts, quiet, side_row, side_row_button, symbol, waiting_rows},
 };
 use std::collections::HashMap;
+
+/// How high a conversation is in the list: its picture has air above and below.
+pub const LINE: f32 = 32.;
+/// What belongs to a section stands under its name, with the arrow that unfolds it in the margin: where its picture
+/// begins in the row, and its name.
+pub const FACES: f32 = 20.;
+pub const NAMES: f32 = FACES + 24. + 8.;
 
 /// How many threads unfold. All of them are a click further.
 const FEW: i64 = 5;
@@ -96,7 +102,7 @@ impl Chat {
         };
         let note = |words: SharedString, cx: &Context<Self>| {
             let words = quiet(words, cx).text_size(px(12.));
-            words.pl(px(44.)).py(px(4.)).into_any_element()
+            words.pl(px(NAMES + 8.)).py(px(4.)).into_any_element()
         };
         match threads {
             Loaded::Waiting => out.push(waiting_rows(1).into_any_element()),
@@ -110,9 +116,9 @@ impl Chat {
         }
         let all = room.id.clone();
         let all = side_row(SharedString::from(format!("threads of {all}")), false, cx)
-            .pl(px(44.))
+            .pl(px(NAMES))
             .text_size(px(12.))
-            .child(cx.text("chat.thread.viewAll"))
+            .child(div().opacity(0.86).child(cx.text("chat.thread.viewAll")))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.browse_threads(&all, window, cx);
             }))
@@ -139,11 +145,14 @@ impl Chat {
             root.line(cx)
         };
         let icon = if followed { "star" } else { "chat_bubble" };
+        // Its icon stands under the middle of the conversation's face, and its words under the name.
         side_row(SharedString::from(format!("thread {}", root.id)), here, cx)
-            .pl(px(44.))
+            .pl(px(NAMES - 24.))
+            .gap(px(10.))
+            .text_size(px(13.))
             .child(symbol(icon).size(px(14.)))
             .child(div().flex_1().min_w_0().truncate().child(title.clone()))
-            .children(count(usize::try_from(unread).unwrap_or(0), cx))
+            .children(marks::new_in_side(unread, here, cx))
             .on_click(move |_, window, cx| {
                 open(crate::place::Place::Room(place.clone()).route(), window, cx);
             })
@@ -156,21 +165,26 @@ impl Chat {
         let unfolded = self.branches.read(cx).open.contains_key(&room.id);
         let label = cx.text_with("chat.thread.inRoom", &[("name", name.into())]);
         let icon = if unfolded {
-            "keyboard_arrow_up"
-        } else {
             "keyboard_arrow_down"
+        } else {
+            "chevron_right"
         };
         let id = room.id.clone();
         has.then(|| {
-            side_button(SharedString::from(format!("unfold {id}")), icon, label, cx)
+            let button = SharedString::from(format!("unfold {id}"));
+            let button = side_row_button(button, icon, label, self.is_open(&room.id), cx)
+                .size(px(18.))
+                .icon(symbol(icon).min_size(px(14.)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     let id = id.clone();
                     this.branches
                         .update(cx, |branches, cx| branches.toggle(&id, cx));
                 }))
-                .named(format!("unfold {name}"))
-                .into_any_element()
+                .named(format!("unfold {name}"));
+            // In the margin before the face, as the arrow of a section stands before its name.
+            let place = div().absolute().left(px(1.)).top(px((LINE - 18.) / 2.));
+            place.child(button).into_any_element()
         })
     }
 
@@ -180,6 +194,7 @@ impl Chat {
         let bold = !room.muted() && room.is_unread();
         let route = RoomPlace::of(&room.id).route();
         let waiting = if room.muted() { 0 } else { room.unread };
+        let is_open = self.is_open(&room.id);
         let id = SharedString::from(room.id.clone());
         let small = |icon: &str, why: &str| {
             let why = cx.text(why);
@@ -207,9 +222,14 @@ impl Chat {
                 .id(SharedString::from(format!("dot {id}")))
                 .relative()
                 .flex_none()
-                .size(px(10.))
+                .size(px(8.))
+                .mr(px(4.))
                 .rounded_full()
-                .bg(paint.error)
+                .bg(if is_open {
+                    paint.on_chrome_selected
+                } else {
+                    paint.on_chrome_container
+                })
                 .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
@@ -226,7 +246,7 @@ impl Chat {
             };
             small("timer", why)
         });
-        let mention = (room.mentions > 0).then(|| chip("@", paint.error, paint.surface));
+        let mention = (room.mentions > 0).then(|| marks::named(cx));
         let draft = (!self.is_open(&room.id)).then_some(&self.book.read(cx).prepared);
         let draft = draft.and_then(|drafts| secretary::marker(room, drafts, cx));
         let huddle = room.huddle.clone().map(|call| {
@@ -277,8 +297,53 @@ impl Chat {
             }),
         )
         .named(format!("room-menu {name}"));
-        side_row(id.clone(), self.is_open(&room.id), cx)
+        let hidden = |more: AnyElement| {
+            let more = div().flex_none().invisible().child(more);
+            more.group_hover("room", |more| more.visible())
+        };
+        // What is new and what is quiet stands in one column at the right edge, and gives its place to the menu while
+        // the mouse is on the row. Only the dot, which leads somewhere itself, keeps its place beside the menu.
+        let (before, over) = if threads.is_some() {
+            (Some(hidden(more.into_any_element())), None)
+        } else {
+            let more = hidden(more.into_any_element());
+            let over = more.absolute().right(px(2.)).top(px((LINE - 28.) / 2.));
+            (None, Some(over))
+        };
+        let states = ows_ui::parts::row()
+            .flex_none()
+            .gap(px(4.))
+            .when(over.is_some(), |states| {
+                states
+                    .justify_end()
+                    .min_w(px(20.))
+                    .group_hover("room", |states| states.invisible())
+            })
+            .children(gone.map(|gone| {
+                let words = div().text_size(px(11.)).line_height(px(16.));
+                words.opacity(0.8).child(cx.text(gone))
+            }))
+            .children(
+                room.pinned_at
+                    .is_some()
+                    .then(|| small("keep", "chat.pinned")),
+            )
+            .children(ends)
+            .children(
+                room.muted()
+                    .then(|| small("notifications_off", "chat.notify.ignored")),
+            )
+            .children(
+                (room.paused_until(cx).is_some() && !room.muted())
+                    .then(|| small("notifications_paused", "chat.pauseNotifications")),
+            )
+            .children(mention)
+            .children(marks::new_in_side(waiting, is_open, cx));
+        side_row(id.clone(), is_open, cx)
             .group("room")
+            .min_h(px(LINE))
+            .pl(px(FACES))
+            .children(self.unfold(room, &name, cx))
             .child(room_face(room, 24., cx))
             .child(
                 div()
@@ -289,29 +354,12 @@ impl Chat {
                     .when(room.muted(), |name| name.opacity(0.7))
                     .child(name.clone()),
             )
-            .children(gone.map(|gone| div().text_size(px(11.)).opacity(0.7).child(cx.text(gone))))
-            .when(room.pinned_at.is_some(), |row| {
-                row.child(small("keep", "chat.pinned"))
-            })
-            .children(ends)
-            .when(room.muted(), |row| {
-                row.child(small("notifications_off", "chat.notify.ignored"))
-            })
-            .when(room.paused_until(cx).is_some() && !room.muted(), |row| {
-                row.child(small("notifications_paused", "chat.pauseNotifications"))
-            })
             .children(huddle)
             .children(draft)
-            .children(mention)
+            .children(before)
+            .child(states)
             .children(threads)
-            .children(self.unfold(room, &name, cx))
-            .children(count(usize::try_from(waiting).unwrap_or(0), cx))
-            .child(
-                div()
-                    .invisible()
-                    .group_hover("room", |more| more.visible())
-                    .child(more),
-            )
+            .children(over)
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
             .on_mouse_down(
                 MouseButton::Right,

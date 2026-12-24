@@ -2,16 +2,15 @@
 //! asked for it, until they send it or discard it. Everyone sees that the secretary was asked.
 
 use crate::{
-    mention,
+    links, mention,
     place::RoomPlace,
-    rich,
-    text::{self, Block, Inline, Mark},
+    rich, text,
     timeline::Timeline,
     wire::{Post, Presentation, Room},
 };
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled,
-    Window, div, prelude::*, px,
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
+    div, prelude::*, px,
 };
 use gpui_component::{Disableable, button::ButtonVariants, tooltip::Tooltip};
 use ows_api::chat;
@@ -224,15 +223,20 @@ impl Timeline {
             .collect();
         let only_links = !links.is_empty() && draft.text.split_whitespace().eq(links);
         let words = if let Some(shown) = presentation {
-            Some(shown.draw(&draft.request, cx).into_any_element())
+            let opens = |card: &chat::message_get::Card, window: &mut Window, cx: &mut App| {
+                links::follow(card, window, cx);
+            };
+            Some(shown.draw(&draft.request, &draft.cards, opens, window, cx))
         } else if only_links {
             None
         } else {
             let blocks = text::blocks(&draft.text, &[], false);
-            Some(rich::blocks(&draft.request, &blocks, cx).into_any_element())
+            let people = self.room.people();
+            Some(rich::blocks(&draft.request, &blocks, people, window, cx).into_any_element())
         };
         let mut lines: Parts = words.into_iter().collect();
-        for card in &draft.cards {
+        // One that is set as a whole has its links in it.
+        for card in draft.cards.iter().filter(|_| presentation.is_none()) {
             lines.push(self.link(post, card, window, cx));
         }
         lines.extend(self.closed_files(&draft, cx));
@@ -420,37 +424,4 @@ pub fn marker(room: &Room, drafts: &[Prepared], cx: &App) -> Option<AnyElement> 
         mark.named(format!("draft-in {}", room.name(cx)))
             .into_any_element(),
     )
-}
-
-impl Presentation {
-    /// Whether it says all that the message says, with every link in its order. Else the text is shown.
-    pub fn matches(&self, text: &str, cards: &[chat::message_get::Card]) -> bool {
-        let points = self.points.iter();
-        let points = points.map(|point| format!("- {} \u{b7} {}", point.label, point.detail));
-        let mut lines = vec![self.title.clone(), self.lead.clone()];
-        lines.extend(points);
-        for card in cards {
-            let Some(url) = &card.url else { return false };
-            lines.push(url.clone());
-        }
-        lines.join("\n") == text
-    }
-    /// A title, a lead and the points under it.
-    pub fn draw(&self, id: &str, cx: &App) -> Div {
-        let points = self.points.iter().map(|point| {
-            let label = Inline::Text(point.label.clone());
-            let label = Inline::Marked(Mark::Bold, vec![label]);
-            vec![label, Inline::Text(format!(" {}", point.detail))]
-        });
-        let points = Block::List {
-            ordered: false,
-            items: points.collect(),
-        };
-        let lead = Block::Paragraph(vec![Inline::Text(self.lead.clone())]);
-        let title = div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD);
-        column()
-            .gap(px(6.))
-            .child(title.child(self.title.clone()))
-            .child(rich::blocks(id, &[lead, points], cx))
-    }
 }

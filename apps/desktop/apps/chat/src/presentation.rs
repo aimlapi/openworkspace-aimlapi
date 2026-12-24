@@ -53,7 +53,10 @@ impl Presentation {
         let shut = cards.len() - shown.len();
         let pictured = |card: &&&Card| {
             let draft = card.reader.as_ref().is_some_and(|by| by.role == "viewer")
-                && card.details.as_ref().is_some_and(|it| it["published"] == false);
+                && card
+                    .details
+                    .as_ref()
+                    .is_some_and(|it| it["published"] == false);
             card.state == "ok" && card.url.is_some() && card.cover.is_some() && !draft
         };
         let pictures: Vec<_> = shown.iter().filter(pictured).copied().collect();
@@ -152,7 +155,7 @@ impl Presentation {
                     .text_color(paint.on_primary_container)
                     .text_size(px(16.))
                     .line_height(px(24.))
-                    .font_weight(FontWeight::MEDIUM)
+                    .font_weight(FontWeight::SEMIBOLD)
                     .child(self.title.clone()),
             )
             .child(
@@ -184,7 +187,7 @@ fn action(
         .aria_label(name.clone())
         .tab_index(0)
         .relative()
-        .flex_grow()
+        .flex_grow(1.)
         .flex_basis(px(184.))
         .min_h(px(32.))
         .px(px(12.))

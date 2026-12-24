@@ -19,7 +19,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, Selectable, Sizable,
-    button::Button,
+    button::{Button, ButtonVariants},
     input::{Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState},
     menu::DropdownMenu,
 };
@@ -417,7 +417,11 @@ impl Composer {
             .gap(px(8.))
             .pl(px(8.))
             .pb(px(4.))
-            .child(symbol(icon).size(px(16.)))
+            .child(
+                symbol(icon)
+                    .size(px(16.))
+                    .text_color(cx.paint().on_surface_variant),
+            )
             .child(quiet(words, cx).flex_1().min_w_0().truncate())
             .child(cancel.named("give-up"));
         Some(strip.named("above-field").into_any_element())
@@ -567,8 +571,11 @@ impl Composer {
             let count = div().text_size(px(12.)).child(left.to_string());
             count.when(left < 0, |count| count.text_color(paint.error))
         });
+        // It takes its color only once there is something to send.
+        let can_send = self.can_send(cx);
         let send = icon_button("send", icon, cx.text(label))
-            .disabled(!self.can_send(cx))
+            .when(can_send, |send| send.primary())
+            .disabled(!can_send)
             .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)));
         row()
             .w_full()
@@ -631,8 +638,9 @@ impl Render for Composer {
             .p(px(6.))
             .gap(px(2.))
             .border_1()
-            .border_color(paint.outline)
-            .rounded(px(8.))
+            .border_color(paint.outline_variant)
+            .rounded(px(12.))
+            .bg(paint.surface)
             .when(takes, |frame| {
                 frame
                     .drag_over::<ExternalPaths>(move |frame, _, _, _| frame.bg(ground))

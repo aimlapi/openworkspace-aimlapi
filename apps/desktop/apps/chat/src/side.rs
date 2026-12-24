@@ -2,20 +2,23 @@
 //! themselves.
 
 use crate::{
-    Chat,
+    Chat, marks,
     place::{Place, RoomPlace, Terms},
-    rows::Dragged,
+    rows::{Dragged, FACES, LINE, NAMES},
     wire::Room,
 };
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent,
     MouseMoveEvent, ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{Sizable, button::ButtonVariants, scroll::ScrollableElement};
+use gpui_component::{button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open,
-    parts::{Parts, count, failed, side, side_button, side_head, side_row, symbol, waiting_rows},
+    parts::{
+        Parts, count, failed, side, side_button, side_head, side_row, small_button, symbol,
+        waiting_rows,
+    },
     people::agent,
 };
 use serde::{Deserialize, Serialize};
@@ -36,8 +39,6 @@ pub struct Shown {
 pub const ALL: usize = usize::MAX;
 /// How many direct messages are shown where nobody said how many.
 const FEW: usize = 5;
-/// How high a line is, for making a section higher or lower.
-const LINE: f32 = 32.;
 
 impl Shown {
     fn name(section: &str) -> String {
@@ -89,7 +90,7 @@ impl Chat {
             side_row(label, open_now, cx)
                 .child(symbol(icon).size(px(20.)))
                 .child(div().flex_1().child(cx.text(label)))
-                .children(count(waiting, cx))
+                .children(count(waiting, cx).map(|count| count.mr(px(2.))))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named(format!("go {icon}"))
                 .into_any_element()
@@ -177,9 +178,8 @@ impl Chat {
             let answer = |accept: bool, label: &str, cx: &mut Context<Self>| {
                 let (id, room) = (invitation.id.clone(), invitation.conversation.clone());
                 let word = if accept { "accept" } else { "decline" };
-                let button =
-                    gpui_component::button::Button::new(SharedString::from(format!("{word} {id}")));
-                let button = button.small().label(cx.text(label));
+                let button = small_button(SharedString::from(format!("{word} {id}")));
+                let button = button.label(cx.text(label));
                 let button = if accept { button.primary() } else { button };
                 button
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -188,12 +188,13 @@ impl Chat {
                     .named(format!("{word} {name}"))
             };
             let buttons = ows_ui::parts::row()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(answer(true, "chat.invitations.accept", cx))
                 .child(answer(false, "chat.invitations.decline", cx));
             let line = ows_ui::parts::column()
-                .px(px(16.))
-                .py(px(6.))
+                .pl(px(FACES + 8.))
+                .pr(px(16.))
+                .py(px(8.))
                 .gap(px(4.))
                 .child(
                     div()
@@ -253,6 +254,8 @@ impl Chat {
             let route = place.route();
             let id = SharedString::from(format!("{} {}", one.address, one.conversation));
             let row = side_row(id, here, cx)
+                .min_h(px(LINE))
+                .pl(px(FACES))
                 .child(agent(
                     &one.address,
                     one.name.clone(),
@@ -339,7 +342,13 @@ impl Chat {
                 } else {
                     nothing
                 };
-                let words = div().px(px(16.)).text_size(px(12.)).opacity(0.8);
+                let words = div()
+                    .pl(px(FACES + 8.))
+                    .pr(px(16.))
+                    .py(px(4.))
+                    .text_size(px(12.))
+                    .line_height(px(18.))
+                    .opacity(0.8);
                 out.push(words.child(cx.text(nothing)).into_any_element());
             }
             let whole = self.whole.contains(&id);
@@ -394,12 +403,16 @@ impl Chat {
             .filter(|room| !room.muted())
             .map(|room| room.unread)
             .sum();
-        let unread = usize::try_from(unread).unwrap_or(0);
         let section = id.to_owned();
         side_row(SharedString::from(format!("more rows {id}")), false, cx)
+            .pl(px(NAMES))
             .text_size(px(12.))
             .child(div().flex_1().opacity(0.85).child(words))
-            .children((!whole).then(|| count(unread, cx)).flatten())
+            .children(
+                (!whole)
+                    .then(|| marks::new_in_side(unread, false, cx))
+                    .flatten(),
+            )
             .on_click(cx.listener(move |this, _, _, cx| {
                 if !this.whole.remove(&section) {
                     this.whole.insert(section.clone());
@@ -415,8 +428,9 @@ impl Chat {
         div()
             .id(SharedString::from(format!("height {id}")))
             .relative()
-            .h(px(5.))
-            .mx(px(12.))
+            .h(px(4.))
+            .mx(px(16.))
+            .rounded_full()
             .cursor_row_resize()
             .hover(|edge| edge.bg(cx.paint().chrome_hover))
             .on_mouse_down(
@@ -501,14 +515,17 @@ impl Chat {
         });
         ows_ui::parts::row()
             .id(SharedString::from(format!("section {id}")))
+            .group("section")
             .relative()
             .mx(px(8.))
-            .px(px(4.))
-            .mt(px(8.))
+            .pl(px(8.))
+            .pr(px(2.))
+            .mt(px(12.))
             .h(px(28.))
-            .gap(px(2.))
+            .gap(px(4.))
             .rounded(px(6.))
             .text_size(px(12.))
+            .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
             .hover(|line| line.bg(paint.chrome_hover))
             .drag_over::<Dragged>(|line, _, _, cx| line.bg(cx.paint().chrome_selected))
@@ -536,8 +553,12 @@ impl Chat {
                 ))
             })
             .child(symbol(icon).size(px(16.)))
-            .child(div().flex_1().truncate().opacity(0.85).child(title))
-            .children(more)
+            .child(div().flex_1().truncate().opacity(0.86).child(title))
+            .children(more.map(|more| {
+                // Quiet until the mouse or the keyboard is on the section.
+                let more = div().opacity(0.).child(more);
+                more.group_hover("section", |more| more.opacity(1.))
+            }))
             .on_click(cx.listener(move |this, _, window, cx| {
                 let Some(section) = own.clone() else {
                     return Shown::change(&toggled, cx, |shown| shown.closed = !shown.closed);

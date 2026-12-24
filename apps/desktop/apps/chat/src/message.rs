@@ -1,8 +1,8 @@
 //! One message as it stands in a timeline: who wrote it and when, what it says and carries, and what people did with it.
 
 use crate::{
-    actions::who, agent::agent_mark, card, kinds, place::RoomPlace, profile::open_person, rich,
-    sending::Unsent, stickers, timeline::Timeline, wire::Post,
+    actions::who, agent::agent_mark, card, kinds, links, place::RoomPlace, profile::open_person,
+    rich, sending::Unsent, stickers, timeline::Timeline, wire::Post,
 };
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled,
@@ -12,7 +12,7 @@ use gpui_component::button::{Button, ButtonVariants};
 use ows_api::chat;
 use ows_ui::{
     Named, Paints, When, Words, Workspace, open,
-    parts::{chip, column, quiet, row, symbol},
+    parts::{column, quiet, row, symbol},
     people::{Face, agent, person},
 };
 
@@ -63,15 +63,7 @@ fn sender_name(sender: &chat::message_get::Sender, cx: &App) -> AnyElement {
 
 /// What stands beside a sender who is not simply a member: an app, an agent and whose it is, someone who left.
 fn marks(sender: &chat::message_get::Sender, cx: &App) -> Vec<AnyElement> {
-    let paint = cx.paint();
-    let plain = |id| {
-        chip(
-            cx.text(id),
-            paint.surface_container,
-            paint.on_surface_variant,
-        )
-        .into_any_element()
-    };
+    let plain = |id| crate::marks::note(cx.text(id), cx).into_any_element();
     if sender.kind == "person" {
         let left = sender.state.as_deref() == Some("departed");
         return left
@@ -97,17 +89,22 @@ fn marks(sender: &chat::message_get::Sender, cx: &App) -> Vec<AnyElement> {
     }
 }
 
-/// The frame of a message: the picture's place on the left, the content beside it.
-fn frame(gutter: impl IntoElement) -> Div {
+/// The frame of a message: the picture's place on the left, the content beside it. One that begins with a picture
+/// stands a little apart from what was said before.
+fn frame(headed: bool, gutter: impl IntoElement) -> Div {
     row()
+        .group(MESSAGE)
         .w_full()
         .items_start()
         .relative()
         .gap(px(10.))
         .px(px(20.))
-        .py(px(4.))
+        .pt(px(if headed { 8. } else { 6. }))
+        .pb(px(6.))
         .child(div().w(px(36.)).flex_none().child(gutter))
 }
+/// What of a message is seen only while the pointer is on it listens to this.
+const MESSAGE: &str = "message";
 
 pub fn draw(
     timeline: &Timeline,
@@ -134,40 +131,47 @@ pub fn draw(
             .named(format!("told {}", notice.kind))
             .into_any_element();
     }
-    let gutter = headed.then(|| sender_face(&post.sender, 36., cx));
+    // One that follows another of the same person says its time only when it is looked at.
+    let gutter = if headed {
+        sender_face(&post.sender, 36., cx)
+    } else {
+        quiet(cx.clock().time(post.sent_at), cx)
+            .text_size(px(11.))
+            .line_height(px(20.))
+            .text_center()
+            .opacity(0.)
+            .group_hover(MESSAGE, |time| time.opacity(1.))
+            .into_any_element()
+    };
     let head = headed.then(|| {
         row()
             .gap(px(8.))
             .child(sender_name(&post.sender, cx))
             .children(marks(&post.sender, cx))
             .when(post.sender.external == Some(true), |head| {
-                let label = cx.text("chat.external");
-                head.child(chip(
-                    label,
-                    paint.warning_container,
-                    paint.on_warning_container,
-                ))
+                head.child(crate::marks::outside(cx.text("chat.external"), cx))
             })
             .child(quiet(cx.clock().time(post.sent_at), cx))
     });
     let voice = timeline.voice(post, cx);
     let words = if !post.is_whole() {
-        Some(gone(timeline, post, cx))
+        Some(gone(timeline, post, cx).into_any_element())
     } else if let Some(shown) = post.presented() {
-        Some(shown.draw(&post.id, cx))
+        let cards = post.links.as_deref().unwrap_or_default();
+        Some(shown.draw(&post.id, cards, links::follow, window, cx))
     } else if voice.is_some() || post.text.is_empty() || timeline.task_of(post).is_some() {
         None
     } else {
         let blocks = timeline.shown_blocks(post);
-        let sticker = stickers::is_one(&post.text);
-        let large = (sticker || is_one_emoji(&post.text))
+        let large = (stickers::is_one(&post.text) || is_one_emoji(&post.text))
             && post.quote.is_none()
             && post.forwarded.is_none();
-        let words = rich::blocks(&post.id, &blocks, cx);
-        Some(words.when(large, |words| {
-            let (size, line) = if sticker { (64., 80.) } else { (34., 44.) };
-            words.text_size(px(size)).line_height(px(line))
-        }))
+        let words = rich::blocks(&post.id, &blocks, timeline.room.people(), window, cx);
+        Some(
+            words
+                .when(large, |words| words.text_size(px(36.)).line_height(px(48.)))
+                .into_any_element(),
+        )
     };
     let state = row()
         .gap(px(6.))
@@ -176,10 +180,25 @@ pub fn draw(
     let id = post.id.clone();
     let lit = timeline.target.as_deref() == Some(&post.id);
     let name = format!("message {}", post.line(cx));
-    frame(div().children(gutter))
+    let bar = lit.then(|| {
+        div()
+            .absolute()
+            .left(px(8.))
+            .top(px(6.))
+            .bottom(px(6.))
+            .w(px(2.))
+            .rounded_full()
+            .bg(paint.tertiary)
+    });
+    frame(headed, gutter)
         .id(SharedString::from(format!("row {id}")))
-        .when(lit, |row| row.bg(paint.warning_container.opacity(0.5)))
-        .hover(|row| row.bg(paint.surface_hover))
+        .map(|row| {
+            let lit = lit.then(|| paint.tertiary.opacity(0.08));
+            let hover = lit.unwrap_or(paint.state_hover);
+            row.when_some(lit, |row, lit| row.bg(lit))
+                .hover(move |row| row.bg(hover))
+        })
+        .children(bar)
         .on_hover(cx.listener({
             let id = id.clone();
             move |this, over: &bool, _, cx| {
@@ -234,6 +253,7 @@ fn files(
     cx: &mut Context<Timeline>,
 ) -> Option<Div> {
     (post.is_whole() && !post.files.is_empty()).then(|| {
+        let among = crate::resource::are_among(post);
         let files = post.files.iter().map(|file| {
             let access = file
                 .card
@@ -241,16 +261,13 @@ fn files(
                 .and_then(|card| timeline.access(card, post, cx));
             let player = timeline.players.get(&file.id);
             let player = player.map(|(player, _)| player.clone());
-            let drawn = card::draw(file, access, window, cx);
-            column().gap(px(4.)).child(drawn).children(player)
+            let drawn = card::draw(file, access, among, window, cx);
+            let Some(player) = player else { return drawn };
+            let both = column().gap(px(4.)).child(drawn).child(player);
+            both.into_any_element()
         });
         let files: Vec<_> = files.collect();
-        row()
-            .flex_wrap()
-            .items_start()
-            .gap(px(8.))
-            .pt(px(4.))
-            .children(files)
+        crate::resource::side_by_side(files).pt(px(4.))
     })
 }
 
@@ -266,7 +283,7 @@ fn hidden(post: &Post, cx: &mut Context<Timeline>) -> AnyElement {
             this.measure(&id, cx);
         }))
         .named("show-blocked");
-    frame(div())
+    frame(false, div())
         .child(
             row()
                 .gap(px(6.))
@@ -345,15 +362,26 @@ fn quote(post: &Post, cx: &App) -> Option<Div> {
         .id(SharedString::from(format!("quote {}", post.id)))
         .relative()
         .my(px(2.))
-        .pl(px(10.))
-        .border_l_3()
-        .border_color(paint.outline_variant)
-        .text_color(paint.on_surface_variant)
-        .children(sender.map(|name| div().font_weight(FontWeight::MEDIUM).child(name)))
-        .child(div().truncate().child(words))
+        .pl(px(30.))
+        .pr(px(10.))
+        .py(px(4.))
+        .child(
+            div()
+                .absolute()
+                .left(px(10.))
+                .top(px(4.))
+                .text_size(px(22.))
+                .line_height(px(28.))
+                .text_color(paint.primary)
+                .child("\u{201c}"),
+        )
+        .children(sender.map(|name| div().font_weight(FontWeight::BOLD).child(name)))
+        .child(div().line_clamp(3).child(words))
         .when_some(place, |quote, place| {
             quote
+                .rounded(px(8.))
                 .cursor_pointer()
+                .hover(|quote| quote.bg(paint.state_hover))
                 .on_click(move |_, window, cx| open(place.clone(), window, cx))
         });
     Some(div().child(body.named(name)))
@@ -387,14 +415,19 @@ fn reactions(
             .border_1()
             .rounded(px(12.))
             .text_size(px(12.))
+            .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
-            .border_color(if mine {
-                paint.primary
-            } else {
-                paint.outline_variant
+            .map(|chip| match mine {
+                true => chip
+                    .border_color(paint.primary)
+                    .bg(paint.primary_container)
+                    .text_color(paint.on_primary_container),
+                false => chip
+                    .border_color(paint.outline_variant)
+                    .bg(paint.surface)
+                    .hover(|chip| chip.bg(paint.surface_hover)),
             })
-            .when(mine, |chip| chip.bg(paint.primary_container))
-            .child(stickers::emoji(&emoji, 13., window, cx))
+            .child(stickers::emoji(&emoji, 14., window, cx))
             .child(given.count.unwrap_or(0).to_string())
             .tooltip(move |window, cx| {
                 gpui_component::tooltip::Tooltip::new(names.clone()).build(window, cx)
@@ -424,13 +457,28 @@ fn replies(timeline: &Timeline, post: &Post, cx: &App) -> Option<Div> {
     let faces = faces.map(|one| person(&one.id, one.name.clone(), one.picture.clone(), 20., cx));
     let unread = usize::try_from(state.unread.unwrap_or(0)).unwrap_or(0);
     let last = state.last_at.map(|at| quiet(cx.short(at), cx));
+    let faces = faces.enumerate().map(|(at, face)| {
+        div()
+            .p(px(1.))
+            .rounded(px(5.))
+            .bg(paint.surface)
+            .when(at > 0, |face| face.ml(px(-6.)))
+            .child(face.square())
+    });
     let line = row()
         .id(SharedString::from(format!("replies {}", post.id)))
         .relative()
+        .h(px(28.))
+        .ml(px(-5.))
+        .pl(px(4.))
+        .pr(px(10.))
         .gap(px(6.))
-        .py(px(4.))
+        .rounded(px(6.))
+        .border_1()
+        .border_color(gpui::transparent_black())
         .cursor_pointer()
-        .children(faces.map(|face| face.square()).collect::<Vec<_>>())
+        .hover(|line| line.bg(paint.surface).border_color(paint.outline_variant))
+        .child(row().children(faces.collect::<Vec<_>>()))
         .child(
             div()
                 .text_color(paint.primary)
@@ -441,11 +489,16 @@ fn replies(timeline: &Timeline, post: &Post, cx: &App) -> Option<Div> {
         .children(last)
         .on_click(move |_, window, cx| open(place.clone(), window, cx))
         .named(format!("replies {count}"));
-    Some(row().child(line))
+    Some(row().pt(px(4.)).child(line))
 }
 
 /// A message that has not arrived yet, or could not.
-pub fn draw_unsent(unsent: &Unsent, cx: &mut Context<Timeline>) -> AnyElement {
+pub fn draw_unsent(
+    unsent: &Unsent,
+    people: &[crate::wire::Person],
+    window: &mut Window,
+    cx: &mut Context<Timeline>,
+) -> AnyElement {
     let paint = cx.paint();
     let state = match &unsent.problem {
         None => quiet(cx.text("chat.sending"), cx).into_any_element(),
@@ -496,12 +549,12 @@ pub fn draw_unsent(unsent: &Unsent, cx: &mut Context<Timeline>) -> AnyElement {
         row().gap(px(6.)).child(icon).child(file.name.clone())
     });
     let files: Vec<_> = files.collect();
-    frame(div())
+    frame(false, div())
         .child(
             column()
                 .flex_1()
                 .min_w_0()
-                .child(rich::blocks(&unsent.id, &blocks, cx).opacity(0.6))
+                .child(rich::blocks(&unsent.id, &blocks, people, window, cx).opacity(0.6))
                 .children(files)
                 .child(state),
         )

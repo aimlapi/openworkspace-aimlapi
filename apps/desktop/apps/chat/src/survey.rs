@@ -1,7 +1,8 @@
 //! Surveys: asking several questions, answering them in private, and the card in the conversation with what came of it.
 
 use crate::{
-    poll::{card, percent, share},
+    frame::{card_of, foot, percent, quiet_action, share},
+    marks,
     timeline::Timeline,
     wire::Room,
 };
@@ -10,7 +11,7 @@ use gpui::{
     Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable, WindowExt,
+    WindowExt,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
     input::{InputState, Textarea, TextareaState},
@@ -19,7 +20,7 @@ use gpui_component::{
 use ows_api::chat;
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace,
-    parts::{Ask, chip, column, field, icon_button, input, quiet, row, small_button},
+    parts::{Ask, column, field, icon_button, input, quiet, row, small_button, symbol},
     pick::choice_button,
 };
 use std::collections::BTreeMap;
@@ -496,16 +497,10 @@ impl Timeline {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let me = &Workspace::of(cx).me.user.id;
-        let paint = cx.paint();
         let open = survey.state == "open";
         let manages = survey.created_by == *me || self.room.role.as_deref() == Some("manager");
         let count = i64::try_from(survey.questions.len()).unwrap_or(0);
-        let mut about = vec![cx.text_with("chat.survey.questionCount", &[("count", count.into())])];
-        about.extend(
-            survey
-                .anonymous
-                .then(|| cx.text("chat.survey.anonymousBadge")),
-        );
+        let about = cx.text_with("chat.survey.questionCount", &[("count", count.into())]);
         let state = cx.text(&format!("chat.poll.state.{}", survey.state));
         let results = survey.compiled.iter().flatten().filter(|_| !open);
         let results: Vec<_> = results.map(|item| compiled(item, cx)).collect();
@@ -513,12 +508,7 @@ impl Timeline {
         let answer = open.then(|| {
             if survey.has_answered {
                 let words = cx.text("chat.survey.answered");
-                return chip(
-                    words,
-                    paint.surface_container_high,
-                    paint.on_surface_variant,
-                )
-                .into_any_element();
+                return marks::state(words, cx).into_any_element();
             }
             let survey = survey.clone();
             small_button(SharedString::from(format!("answer {}", survey.id)))
@@ -532,10 +522,8 @@ impl Timeline {
         });
         let close = (open && manages).then(|| {
             let survey = survey.clone();
-            Button::new(SharedString::from(format!("close {}", survey.id)))
-                .link()
-                .small()
-                .label(cx.text("chat.survey.closeAndCompile"))
+            let label = cx.text("chat.survey.closeAndCompile");
+            quiet_action(format!("close {}", survey.id), label, cx)
                 .on_click(cx.listener(move |_, _, window, cx| {
                     let input = chat::SurveyCloseInput {
                         conversation: survey.conversation.clone(),
@@ -556,26 +544,32 @@ impl Timeline {
             "chat.survey.responseCount",
             &[("count", survey.response_count.into())],
         );
-        card(
-            "checklist",
-            &survey.title,
-            about.join(" \u{b7} "),
-            Some(state),
-            cx,
-        )
-        .children(survey.description.clone().map(|about| quiet(about, cx)))
-        .children(overview.map(|overview| div().child(overview)))
-        .children(results)
-        .child(
-            row()
-                .flex_wrap()
-                .justify_between()
-                .gap(px(8.))
-                .child(quiet(responses, cx))
-                .child(row().gap(px(4.)).children(close).children(answer)),
-        )
-        .named(format!("survey {}", survey.title))
-        .into_any_element()
+        let about = row()
+            .gap(px(4.))
+            .child(quiet(about, cx))
+            .children(survey.anonymous.then(|| {
+                let lock = symbol("lock").size(px(14.));
+                let word = quiet(cx.text("chat.survey.anonymousBadge"), cx);
+                let ink = cx.paint().on_surface_variant;
+                row()
+                    .gap(px(4.))
+                    .child(quiet("\u{b7}", cx))
+                    .child(lock.text_color(ink))
+                    .child(word)
+            }));
+        let sign = ("checklist", cx.paint().on_surface_variant);
+        let about = Some(about.into_any_element());
+        card_of(sign, &survey.title, about, Some(state), cx)
+            .children(survey.description.clone().map(|about| quiet(about, cx)))
+            .children(overview.map(|overview| div().child(overview)))
+            .children(results)
+            .child(foot(
+                quiet(responses, cx),
+                row().children(answer).children(close),
+                cx,
+            ))
+            .named(format!("survey {}", survey.title))
+            .into_any_element()
     }
 }
 
@@ -583,13 +577,8 @@ impl Timeline {
 fn compiled(item: &chat::survey_get::CompiledItem, cx: &App) -> AnyElement {
     let choices = item.choices.iter().flatten().map(|choice| {
         let words = div().child(choice.text.clone()).into_any_element();
-        share(
-            words,
-            choice.count,
-            percent(choice.count, item.response_count),
-            false,
-            cx,
-        )
+        let told = (choice.count, percent(choice.count, item.response_count));
+        share(words, told, false, None, cx)
     });
     let texts = item.text_answers.iter().flatten();
     let texts: Vec<_> = texts

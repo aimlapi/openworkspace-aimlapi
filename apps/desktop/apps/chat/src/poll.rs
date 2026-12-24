@@ -1,20 +1,20 @@
 //! Polls: asking one, and its card in the conversation, where people vote and see how the others did.
 
-use crate::{form::Form, timeline::Timeline, wire::Room};
+use crate::{
+    form::Form,
+    frame::{card, foot, percent, quiet_action, share},
+    timeline::Timeline,
+    wire::Room,
+};
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
-    div, px, relative,
+    AnyElement, App, Context, IntoElement, ParentElement, Role, SharedString, Styled, Window, div,
+    prelude::*, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    checkbox::Checkbox,
-    radio::Radio,
-};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::chat;
 use ows_ui::{
     Answer, Calls, Named, Paints, When, Words, Workspace,
-    parts::{chip, column, quiet, row, small_button, symbol, toast, toast_problem},
+    parts::{column, quiet, row, small_button, symbol, toast, toast_problem},
 };
 
 /// What a poll or a question may be answered with: at most ten, each a line of its own.
@@ -101,98 +101,6 @@ pub fn ask_poll(room: &Room, thread: Option<String>, window: &mut Window, cx: &m
     );
 }
 
-/// The frame of a card in a conversation: what it is, a state where it has one, and what stands below.
-pub fn card(
-    icon: &str,
-    title: &str,
-    about: String,
-    state: Option<SharedString>,
-    cx: &App,
-) -> gpui::Div {
-    let paint = cx.paint();
-    column()
-        .relative()
-        .w(px(420.))
-        .max_w_full()
-        .gap(px(8.))
-        .p(px(12.))
-        .my(px(4.))
-        .border_1()
-        .border_color(paint.outline_variant)
-        .rounded(px(10.))
-        .bg(paint.surface)
-        .child(
-            row()
-                .items_start()
-                .gap(px(8.))
-                .child(symbol(icon).size(px(20.)))
-                .child(
-                    column()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(title.to_owned()),
-                        )
-                        .children((!about.is_empty()).then(|| quiet(about, cx))),
-                )
-                .children(state.map(|state| {
-                    chip(
-                        state,
-                        paint.surface_container_high,
-                        paint.on_surface_variant,
-                    )
-                })),
-        )
-}
-
-/// An answer with how many gave it, drawn as a bar behind its words.
-pub fn share(words: AnyElement, count: i64, percent: i64, own: bool, cx: &App) -> gpui::Div {
-    let paint = cx.paint();
-    let told = cx.text_with(
-        "chat.poll.voteCount",
-        &[("count", count.into()), ("pct", percent.into())],
-    );
-    let part = percent.clamp(0, 100) as f32 / 100.;
-    let fill = if own {
-        paint.primary_container
-    } else {
-        paint.surface_container_high
-    };
-    div()
-        .relative()
-        .w_full()
-        .rounded(px(6.))
-        .overflow_hidden()
-        .bg(paint.surface_container)
-        .child(
-            div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .h_full()
-                .w(relative(part))
-                .bg(fill),
-        )
-        .child(
-            row()
-                .relative()
-                .min_h(px(32.))
-                .px(px(8.))
-                .gap(px(8.))
-                .child(div().flex_1().min_w_0().child(words))
-                .child(quiet(told, cx).flex_none()),
-        )
-}
-pub fn percent(part: i64, of: i64) -> i64 {
-    if of <= 0 {
-        0
-    } else {
-        (part as f64 * 100. / of as f64).round() as i64
-    }
-}
-
 impl Timeline {
     /// What came of voting, closing or answering: the message as it is now.
     pub fn acted(
@@ -270,7 +178,7 @@ impl Timeline {
             let (poll_now, picked) = (poll.clone(), picked.clone());
             let id = SharedString::from(format!("{} {at}", poll.id));
             let words = SharedString::from(option.text.clone());
-            let pick = cx.listener(move |this, _: &bool, window, cx| {
+            let pick = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
                 if !gathers {
                     let options = if own { vec![] } else { vec![at] };
                     return this.vote(&poll_now, options, window, cx);
@@ -286,45 +194,44 @@ impl Timeline {
                 }
                 this.picked.insert(poll_now.id.clone(), picked);
                 cx.notify();
-            });
-            let words = if !open || sealed {
-                row()
-                    .gap(px(6.))
-                    .children(own.then(|| symbol("check").size(px(16.))))
-                    .child(words)
-                    .into_any_element()
-            } else if poll.multiple {
-                Checkbox::new(id)
-                    .label(words)
-                    .checked(own)
-                    .disabled(busy)
-                    .on_click(pick)
-                    .into_any_element()
-            } else {
-                Radio::new(id)
-                    .label(words)
-                    .checked(own)
-                    .disabled(busy)
-                    .on_click(pick)
-                    .into_any_element()
             };
+            let takes = open && !sealed;
+            let sign = own.then(|| symbol("check").size(px(16.)).flex_none());
+            let empty = (!own && takes && poll.multiple).then(|| {
+                let edge = cx.paint().outline;
+                let sign = div().size(px(14.)).m(px(1.)).flex_none().rounded(px(4.));
+                sign.border_1().border_color(edge)
+            });
+            let shown = row()
+                .gap(px(6.))
+                .children(sign)
+                .children(empty)
+                .child(div().min_w_0().child(words.clone()));
             let voters = option
                 .voters
                 .iter()
                 .flatten()
                 .map(|id| self.room.name_of(id, cx));
             let voters: Vec<SharedString> = voters.collect();
-            let voters = (!poll.anonymous && !voters.is_empty())
-                .then(|| quiet(voters.join(", "), cx).px(px(8.)));
-            column()
-                .child(share(
-                    words,
-                    option.count,
-                    percent(option.count, of),
-                    own,
-                    cx,
-                ))
-                .children(voters)
+            let voters = (!poll.anonymous && !voters.is_empty()).then(|| voters.join(", ").into());
+            let told = (option.count, percent(option.count, of));
+            let role = if poll.multiple {
+                Role::CheckBox
+            } else {
+                Role::RadioButton
+            };
+            share(shown.into_any_element(), told, own, voters, cx)
+                .id(id)
+                .role(role)
+                .aria_label(words)
+                .aria_selected(own)
+                .when(takes && !busy, |choice| {
+                    choice
+                        .tab_index(0)
+                        .cursor_pointer()
+                        .hover(|choice| choice.border_color(cx.paint().primary))
+                        .on_click(cx.listener(move |this, _, window, cx| pick(this, window, cx)))
+                })
                 .named(format!("vote {}", option.text))
                 .into_any_element()
         });
@@ -343,10 +250,12 @@ impl Timeline {
         });
         let manage = (open && manages).then(|| {
             let (remind, close) = (poll.clone(), poll.clone());
-            let remind = Button::new(SharedString::from(format!("remind {}", poll.id)))
-                .link()
-                .small()
-                .label(cx.text("chat.poll.remind"))
+            let remind =
+                quiet_action(
+                    format!("remind {}", poll.id),
+                    cx.text("chat.poll.remind"),
+                    cx,
+                )
                 .on_click(cx.listener(move |_, _, window, cx| {
                     let input = chat::PollRemindInput {
                         conversation: remind.conversation.clone(),
@@ -364,10 +273,7 @@ impl Timeline {
                     });
                 }))
                 .named("remind-poll");
-            let close = Button::new(SharedString::from(format!("close {}", poll.id)))
-                .link()
-                .small()
-                .label(cx.text("chat.poll.close"))
+            let close = quiet_action(format!("close {}", poll.id), cx.text("chat.poll.close"), cx)
                 .on_click(cx.listener(move |_, _, window, cx| {
                     let input = chat::PollCloseInput {
                         conversation: close.conversation.clone(),
@@ -383,41 +289,25 @@ impl Timeline {
                     );
                 }))
                 .named("close-poll");
-            row().gap(px(4.)).child(remind).child(close)
+            row().gap(px(2.)).child(remind).child(close)
         });
         let said = (sealed && open).then(|| quiet(cx.text("chat.poll.anonVoted"), cx));
         let total = cx.text_with(
             "chat.poll.votersTotal",
             &[("count", poll.total_voters.into())],
         );
+        let actions = row().children(manage).children(cast);
         card(
-            "ballot",
+            "checklist",
             &poll.question,
             about.join(" \u{b7} "),
             Some(state),
             cx,
         )
-        .children(options)
+        .child(column().gap(px(6.)).children(options))
         .children(said)
-        .child(
-            row()
-                .flex_wrap()
-                .justify_between()
-                .gap(px(8.))
-                .child(quiet(total, cx))
-                .child(row().gap(px(4.)).children(manage).children(cast)),
-        )
+        .child(foot(quiet(total, cx), actions, cx))
         .named(format!("poll {}", poll.question))
         .into_any_element()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::percent;
-
-    #[test]
-    fn a_share_of_nothing_is_nothing() {
-        assert_eq!((percent(1, 3), percent(2, 3), percent(0, 0)), (33, 67, 0));
     }
 }

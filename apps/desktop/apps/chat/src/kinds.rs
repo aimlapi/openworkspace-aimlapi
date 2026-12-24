@@ -4,8 +4,8 @@
 use crate::{
     actions::now,
     card::is_sound,
+    frame, marks,
     place::RoomPlace,
-    poll::card,
     timeline::Timeline,
     wire::{Approval, Notice, Post},
 };
@@ -17,12 +17,15 @@ use gpui::{
 use gpui_component::{
     Disableable, Selectable, Sizable,
     button::{Button, ButtonVariants},
+    tooltip::Tooltip,
 };
 use ows_api::{chat, todos};
 use ows_client::{Api, transfer};
 use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace, enter, open, open_link,
-    parts::{Parts, chip, column, glyph, quiet, row, small_button, symbol},
+    parts::{Parts, column, quiet, row, small_button, symbol, tiny_button},
+    people,
+    pieces::{app_color, ink_of, soft_tile, wash},
     voice::Player,
     when,
 };
@@ -52,11 +55,15 @@ pub fn from_to(start: Option<&str>, end: Option<&str>, cx: &App) -> Option<Strin
 }
 /// Where a link to a meeting leads: into Meet of the workspace, whichever address the workspace gave it, or to the
 /// address itself.
-pub fn join(id: String, link: String, cx: &App) -> AnyElement {
-    let link = match link.split_once("#/") {
+fn within(link: String) -> String {
+    match link.split_once("#/") {
         Some((_, route)) => format!("#/{route}"),
         None => link,
-    };
+    }
+}
+/// The button that leads there.
+pub fn join(id: String, link: String, cx: &App) -> AnyElement {
+    let link = within(link);
     join_by(id, move |window, cx| open_link(&link, window, cx), cx)
 }
 
@@ -64,8 +71,8 @@ pub fn join(id: String, link: String, cx: &App) -> AnyElement {
 fn join_by(id: String, go: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> AnyElement {
     let meets = Workspace::of(cx).has("meet");
     small_button(SharedString::from(id))
-        .primary()
-        .icon(glyph("videocam"))
+        .outline()
+        .text_color(cx.paint().primary)
         .label(cx.text("chat.join"))
         .disabled(!meets)
         .when(!meets, |join| join.tooltip(cx.text("chat.meetingWaits")))
@@ -116,14 +123,23 @@ pub fn call(post: &Post, notice: &Notice, cx: &App) -> AnyElement {
     });
     let body = row()
         .relative()
-        .gap(px(10.))
-        .px(px(12.))
-        .py(px(8.))
-        .border_1()
-        .border_color(paint.outline_variant)
-        .rounded(px(10.))
-        .when(missed, |card| card.text_color(paint.error))
-        .child(symbol(if huddle { "headphones" } else { "videocam" }).size(px(20.)))
+        .gap(px(12.))
+        .px(px(16.))
+        .py(px(10.))
+        .min_h(px(48.))
+        .border_2()
+        .border_color(paint.primary_container)
+        .rounded(px(20.))
+        .bg(paint.surface)
+        .child(
+            symbol(if huddle { "headphones" } else { "videocam" })
+                .size(px(20.))
+                .text_color(if missed {
+                    paint.error
+                } else {
+                    paint.on_surface_variant
+                }),
+        )
         .child(div().font_weight(FontWeight::MEDIUM).child(words))
         .children(lasted.map(|lasted| quiet(lasted, cx)))
         .children(link);
@@ -131,11 +147,14 @@ pub fn call(post: &Post, notice: &Notice, cx: &App) -> AnyElement {
         .gap(px(8.))
         .child(quiet(post.sender.name.clone(), cx))
         .child(quiet(cx.clock().time(post.sent_at), cx));
+    // It stands where the messages stand, though nobody wrote it.
     column()
         .w_full()
-        .items_center()
-        .gap(px(2.))
-        .py(px(6.))
+        .items_start()
+        .gap(px(4.))
+        .pl(px(66.))
+        .pr(px(20.))
+        .py(px(8.))
         .child(head)
         .child(body.named(format!("call {state}")))
         .into_any_element()
@@ -176,6 +195,138 @@ pub fn origin(post: &Post, cx: &App) -> Option<Div> {
     Some(div().child(line.named("forwarded")))
 }
 
+/// Whose something is, and a word about it.
+fn said_of(id: &str, name: &str, words: String, cx: &App) -> Div {
+    let face = (!name.is_empty()).then(|| people::person(id, name.to_owned(), None, 20., cx));
+    let parts = [name.to_owned(), words].into_iter();
+    let words: Vec<_> = parts.filter(|part| !part.is_empty()).collect();
+    let words = quiet(words.join(" \u{b7} "), cx);
+    row()
+        .items_start()
+        .gap(px(6.))
+        .children(face)
+        .child(words.min_w_0().line_clamp(2))
+}
+
+/// A meeting: when it is and what it is about, or, where only its address was sent, an invitation to it.
+fn meeting_card(id: &str, meeting: &chat::message_get::Meeting, cx: &App) -> AnyElement {
+    let paint = cx.paint();
+    let time = from_to(meeting.start.as_deref(), meeting.end.as_deref(), cx);
+    let link = meeting.link.clone();
+    if let Some(link) = link
+        .clone()
+        .filter(|_| time.is_none() && meeting.agenda.is_none())
+    {
+        return invitation(id, link, cx);
+    }
+    let title = meeting.title.clone();
+    let title = title.unwrap_or_else(|| cx.text("chat.meeting").to_string());
+    // The code is for whoever has no link to press.
+    let code = meeting.code.clone().filter(|_| link.is_none());
+    let link = link.map(|link| join(format!("join {id}"), link, cx));
+    let agenda = meeting.agenda.clone();
+    column()
+        .relative()
+        .w(px(400.))
+        .max_w_full()
+        .mt(px(4.))
+        .p(px(12.))
+        .gap(px(8.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(paint.outline_variant)
+        .bg(paint.surface)
+        .child(
+            row()
+                .gap(px(12.))
+                .child(
+                    symbol("videocam")
+                        .size(px(20.))
+                        .flex_none()
+                        .text_color(paint.on_surface_variant),
+                )
+                .child(
+                    column()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                        .children(time.map(|time| quiet(time, cx)))
+                        .children(code.map(|code| quiet(code, cx))),
+                )
+                .children(link),
+        )
+        .children(agenda.map(|agenda| quiet(agenda, cx)))
+        .named("meeting-card")
+        .into_any_element()
+}
+/// The address of a meeting at Google that someone wrote in a message.
+pub fn pasted(text: &str) -> Option<String> {
+    const AT: &str = "https://meet.google.com/";
+    let link = &text[text.find(AT)?..];
+    let end = link.find(|letter: char| letter.is_whitespace() || "()<>\"'".contains(letter));
+    let link = &link[..end.unwrap_or(link.len())];
+    let code = link[AT.len()..].split(['/', '?', '#']).next()?;
+    let parts: Vec<_> = code.split('-').map(str::len).collect();
+    let plain = code
+        .chars()
+        .all(|letter| letter == '-' || letter.is_ascii_lowercase());
+    (plain && parts == [3, 4, 3]).then(|| link.to_owned())
+}
+/// The address of a meeting: a picture of one, and the way in.
+pub fn invitation(id: &str, link: String, cx: &App) -> AnyElement {
+    let paint = cx.paint();
+    let color = app_color("meet");
+    let label = cx.text("chat.meeting.joinVideo");
+    let link = within(link);
+    let meets = Workspace::of(cx).has("meet") || !link.starts_with("#/");
+    column()
+        .id(SharedString::from(format!("invitation {id}")))
+        .role(gpui::Role::Button)
+        .aria_label(label.clone())
+        .relative()
+        .w(px(320.))
+        .max_w_full()
+        .mt(px(4.))
+        .overflow_hidden()
+        .rounded(px(20.))
+        .border_2()
+        .border_color(paint.outline_variant)
+        .bg(paint.surface)
+        .map(|card| match meets {
+            true => card
+                .tab_index(0)
+                .cursor_pointer()
+                .hover(|card| card.bg(paint.surface_hover))
+                .on_click(move |_, window, cx| open_link(&link, window, cx)),
+            false => {
+                let waits = cx.text("chat.meetingWaits");
+                card.tooltip(move |window, cx| Tooltip::new(waits.clone()).build(window, cx))
+            }
+        })
+        .child(
+            row()
+                .h(px(120.))
+                .justify_center()
+                .bg(wash(color, paint.surface))
+                .child(soft_tile("videocam-fill", color, 56., cx)),
+        )
+        .child(
+            row()
+                .min_h(px(44.))
+                .px(px(12.))
+                .gap(px(8.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(
+                    symbol("videocam-fill")
+                        .size(px(20.))
+                        .text_color(ink_of(color, cx)),
+                )
+                .child(label),
+        )
+        .named("join-meeting")
+        .into_any_element()
+}
+
 impl Timeline {
     /// Everything a message carries that is drawn as a card.
     pub fn cards(&self, post: &Post, window: &mut Window, cx: &mut Context<Self>) -> Parts {
@@ -211,19 +362,8 @@ impl Timeline {
                 .as_ref()
                 .map(|survey| self.survey_card(survey, cx)),
         );
-        cards.extend(post.meeting.as_ref().map(|meeting| {
-            let title = meeting.title.clone();
-            let title = title.unwrap_or_else(|| cx.text("chat.meeting").to_string());
-            let time = from_to(meeting.start.as_deref(), meeting.end.as_deref(), cx);
-            let link = meeting.link.clone();
-            let link = link.map(|link| join(format!("join {}", post.id), link, cx));
-            card("videocam", &title, time.unwrap_or_default(), None, cx)
-                .children(meeting.agenda.clone().map(|agenda| quiet(agenda, cx)))
-                .children(meeting.code.clone().map(|code| quiet(code, cx)))
-                .child(row().children(link))
-                .named("meeting-card")
-                .into_any_element()
-        }));
+        let meeting = post.meeting.as_ref();
+        cards.extend(meeting.map(|meeting| meeting_card(&post.id, meeting, cx)));
         cards
     }
 
@@ -289,9 +429,9 @@ impl Timeline {
                 } else {
                     "chat.voice.viewTranscript"
                 };
-                let button = Button::new(SharedString::from(format!("transcript {id}")))
-                    .link()
-                    .small()
+                let button = tiny_button(SharedString::from(format!("transcript {id}")))
+                    .ghost()
+                    .text_color(paint.primary)
                     .label(cx.text(label))
                     .on_click(cx.listener(move |this, _, _, cx| this.unfold(&id, cx)))
                     .named("transcript");
@@ -303,10 +443,11 @@ impl Timeline {
         };
         let line = row()
             .relative()
+            .min_h(px(44.))
             .pl(px(4.))
-            .pr(px(12.))
+            .pr(px(14.))
             .py(px(4.))
-            .rounded(px(20.))
+            .rounded_full()
             .bg(paint.surface_container)
             .child(player.clone());
         let said = shows.then(|| div().child(post.text.clone()));
@@ -334,7 +475,6 @@ impl Timeline {
         answer: &chat::message_get::AgentAnswer,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let paint = cx.paint();
         let disputed = answer.disputed == Some(true);
         let mine = answer.mine.as_deref();
         let busy = self.busy.contains(&post.id);
@@ -367,13 +507,7 @@ impl Timeline {
         let corrects = disputed && self.room.manages();
         row()
             .gap(px(4.))
-            .children(disputed.then(|| {
-                chip(
-                    cx.text("chat.answer.disputed"),
-                    paint.warning_container,
-                    paint.on_warning_container,
-                )
-            }))
+            .children(disputed.then(|| marks::outside(cx.text("chat.answer.disputed"), cx)))
             .child(say("helpful", "chat.answer.helpful", cx))
             .child(say("wrong", "chat.answer.wrong", cx))
             .children(corrects.then(|| say("corrected", "chat.answer.corrected", cx)))
@@ -387,20 +521,13 @@ impl Timeline {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let done = reminder.state == "done";
-        let owner = reminder.owner.name.clone().unwrap_or_default();
         let due = reminder.due.as_deref().and_then(|day| {
             let day = day.get(..10)?.parse().ok()?;
             Some(cx.clock().date_of(day))
         });
-        let about: Vec<_> = [Some(owner), due]
-            .into_iter()
-            .flatten()
-            .filter(|part| !part.is_empty())
-            .collect();
         let complete = (reminder.can_complete && !done).then(|| {
             let (id, item) = (post.id.clone(), reminder.todo.clone());
-            small_button(SharedString::from(format!("complete {id}")))
-                .label(cx.text("chat.tasks.markDone"))
+            frame::quiet_action(format!("complete {id}"), cx.text("chat.tasks.markDone"), cx)
                 .on_click(cx.listener(move |_, _, window, cx| {
                     let (id, item) = (id.clone(), item.clone());
                     let input = todos::ItemCompleteInput {
@@ -417,17 +544,15 @@ impl Timeline {
                 }))
                 .named("complete-reminder")
         });
-        let state = done.then(|| cx.text("chat.task.completed"));
-        card(
-            "task_alt",
-            &reminder.title,
-            about.join(" \u{b7} "),
-            state,
-            cx,
-        )
-        .children(complete.map(|button| row().child(button)))
-        .named(format!("reminder {}", reminder.title))
-        .into_any_element()
+        let state = done.then(|| marks::state(cx.text("chat.task.completed"), cx));
+        let end = state.map(IntoElement::into_any_element);
+        let end = end.into_iter();
+        let end = end.chain(complete.map(IntoElement::into_any_element));
+        let owner = reminder.owner.name.clone().unwrap_or_default();
+        let about = said_of(&reminder.owner.id, &owner, due.unwrap_or_default(), cx);
+        frame::line(&reminder.title, about, end.collect(), cx)
+            .named(format!("reminder {}", reminder.title))
+            .into_any_element()
     }
 
     /// A request that waits for a decision. Whoever may decide does it here.
@@ -441,10 +566,7 @@ impl Timeline {
             } else {
                 ("declined", "chat.approvalCard.decline")
             };
-            let button =
-                small_button(SharedString::from(format!("{decision} {id}"))).label(cx.text(label));
-            let button = if yes { button.primary() } else { button };
-            button
+            frame::quiet_action(format!("{decision} {id}"), cx.text(label), cx)
                 .disabled(busy)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let input = chat::ApprovalCardDecideInput {
@@ -467,29 +589,28 @@ impl Timeline {
                 .named(decision)
         };
         let link = request.link.clone();
-        let there = Button::new(SharedString::from(format!("request {}", post.id)))
-            .link()
-            .small()
-            .label(cx.text("chat.approvalCard.open"))
+        let there = frame::quiet_action(
+            format!("request {}", post.id),
+            cx.text("chat.approvalCard.open"),
+            cx,
+        );
+        let there = there
             .on_click(move |_, window, cx| open_link(&link, window, cx))
             .named("open-request");
-        let state = cx.text(&format!("chat.approvalCard.status.{}", request.status));
-        let decisions: Vec<_> = if waits {
-            vec![decide(true, cx), decide(false, cx)]
+        let mut end: Parts = if waits {
+            vec![
+                decide(true, cx).into_any_element(),
+                decide(false, cx).into_any_element(),
+            ]
         } else {
-            vec![]
+            let state = cx.text(&format!("chat.approvalCard.status.{}", request.status));
+            vec![marks::state(state, cx).into_any_element()]
         };
-        card(
-            "approval",
-            &request.title,
-            request.requester_name.clone(),
-            Some(state),
-            cx,
-        )
-        .children((!request.summary.is_empty()).then(|| quiet(request.summary.clone(), cx)))
-        .child(row().gap(px(6.)).children(decisions).child(there))
-        .named(format!("approval {}", request.title))
-        .into_any_element()
+        end.push(there.into_any_element());
+        let about = said_of("", &request.requester_name, request.summary.clone(), cx);
+        frame::line(&request.title, about, end, cx)
+            .named(format!("approval {}", request.title))
+            .into_any_element()
     }
 
     /// Whether a message will be gone soon, and when.
@@ -507,5 +628,24 @@ impl Timeline {
                 .child(symbol("timer").size(px(14.)))
                 .child(words),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pasted;
+
+    #[test]
+    fn a_meeting_that_was_pasted() {
+        let link = "https://meet.google.com/abc-defg-hij";
+        for text in [
+            link.to_owned(),
+            format!("Join at 10: {link}"),
+            format!("({link})"),
+        ] {
+            assert_eq!(pasted(&text).as_deref(), Some(link), "{text}");
+        }
+        assert_eq!(pasted("https://meet.google.com/landing"), None);
+        assert_eq!(pasted("see you at 10"), None);
     }
 }

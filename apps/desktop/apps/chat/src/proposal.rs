@@ -1,12 +1,15 @@
 //! Times an agent found for a meeting, as a card in the conversation.
 
 use crate::{
+    frame::card,
     kinds::{from_to, join},
-    poll::card,
     timeline::Timeline,
     wire::Post,
 };
-use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, div, px};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*, px,
+};
 use gpui_component::{Disableable, Selectable, button::ButtonVariants, checkbox::Checkbox};
 use ows_api::chat;
 use ows_ui::{
@@ -175,12 +178,29 @@ impl Timeline {
                 )
             });
             row()
+                .flex_wrap()
                 .gap(px(8.))
+                .px(px(10.))
+                .py(px(8.))
+                .rounded(px(8.))
+                .border_1()
+                .map(|slot| match chosen {
+                    true => slot.border_color(paint.primary).bg(paint.primary_container),
+                    false => slot
+                        .border_color(paint.outline_variant)
+                        .bg(paint.surface_container),
+                })
                 .child(
                     column()
                         .flex_1()
-                        .min_w_0()
-                        .child(time)
+                        .min_w(px(160.))
+                        .gap(px(2.))
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(time),
+                        )
                         .child(quiet(votes, cx)),
                 )
                 .children(vote)
@@ -198,7 +218,7 @@ impl Timeline {
         let link = link.map(|link| row().child(join(format!("join {}", post.id), link, cx)));
         card("event", &meeting.title, about.to_string(), Some(state), cx)
             .children((!meeting.agenda.is_empty()).then(|| quiet(meeting.agenda.clone(), cx)))
-            .children(slots)
+            .child(column().gap(px(6.)).children(slots))
             .children(choice)
             .children(link)
             .named(format!("proposal {}", meeting.title))

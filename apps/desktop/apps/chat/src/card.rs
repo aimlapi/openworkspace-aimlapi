@@ -1,16 +1,16 @@
 //! Files in messages and lists: pictures as they are, everything else as a card, and what can be done with them.
 
-use crate::{viewer, wire::Attachment};
+use crate::{marks, resource, viewer, wire::Attachment};
 use gpui::{
-    AnyElement, App, ClickEvent, Div, IntoElement, ObjectFit, ParentElement, SharedString,
-    Stateful, Styled, Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, Div, Img, IntoElement, ParentElement, SharedString, Stateful,
+    Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{button::ButtonVariants, tooltip::Tooltip};
+use gpui_component::tooltip::Tooltip;
 use ows_api::chat;
 use ows_client::transfer;
 use ows_ui::{
     Named, Paints, Route, Words, Workspace, files, open,
-    parts::{chip, column, icon_button, quiet, row, symbol, toast, toast_problem},
+    parts::{column, lifted, quiet, row, symbol, tiny_icon_button, toast, toast_problem},
     picture::picture,
     when, work,
 };
@@ -142,12 +142,11 @@ pub fn line(file: &chat::message_get::File, lead: SharedString, cx: &App) -> Sta
 fn save_button(file: &chat::message_get::File, cx: &App) -> AnyElement {
     let (saved, name) = (file.id.clone(), name_of(file, cx));
     let named = format!("save {name}");
-    icon_button(
+    tiny_icon_button(
         SharedString::from(format!("save {}", file.id)),
         "download",
         cx.text("chat.media.download"),
     )
-    .ghost()
     .on_click(move |_, window, cx| {
         cx.stop_propagation();
         save(&saved, &name, window, cx);
@@ -158,27 +157,44 @@ fn save_button(file: &chat::message_get::File, cx: &App) -> AnyElement {
 
 /// Says of a file that a model made something in it.
 fn machine_mark(file: &Attachment, cx: &App) -> Option<AnyElement> {
-    let paint = cx.paint();
     let means = cx.text("chat.aiDisclosure.fileMeans");
     file.machine_made().then(|| {
-        let words = cx.text("chat.aiDisclosure.containsAi");
-        chip(
-            words,
-            paint.surface_container_high,
-            paint.on_surface_variant,
-        )
-        .id("machine-made")
-        .relative()
-        .tooltip(move |window, cx| Tooltip::new(means.clone()).build(window, cx))
-        .named("machine-made")
-        .into_any_element()
+        let mark = marks::note(cx.text("chat.aiDisclosure.containsAi"), cx)
+            .id("machine-made")
+            .relative()
+            .tooltip(move |window, cx| Tooltip::new(means.clone()).build(window, cx))
+            .named("machine-made");
+        row().child(mark).into_any_element()
     })
 }
 
-/// A file as it stands in a message.
+/// A picture in its own proportions, as large as it is and no larger than `most`.
+fn fitted(path: &str, most: (f32, f32), window: &mut Window, cx: &mut App) -> Option<Img> {
+    let (wide, high) = resource::size_of(path, window, cx)?;
+    let share = (most.0 / wide).min(most.1 / high).min(1.);
+    let shown = picture(path, window, cx)?;
+    Some(shown.w(px(wide * share)).h(px(high * share)))
+}
+
+/// What the card says of a file that has none of its own.
+fn card_of(file: &Attachment) -> chat::message_get::Card {
+    if let Some(card) = &file.card {
+        return card.clone();
+    }
+    let mut card = chat::message_get::Card::default();
+    card.r#ref.r#type = "drive.file".into();
+    card.r#ref.id = file.id.clone();
+    card.state = file.state.clone();
+    card.name = file.name.clone();
+    card.kind = file.kind.clone();
+    card
+}
+
+/// A file as it stands in a message, alone or among others.
 pub fn draw(
     file: &Attachment,
     access: Option<AnyElement>,
+    among: bool,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
@@ -186,98 +202,79 @@ pub fn draw(
     let name = name_of(file, cx);
     let opened = file.clone();
     if let Some(path) = picture_of(file) {
-        let shown = picture(&path, window, cx).map(|picture| {
-            picture
-                .max_w(px(360.))
-                .max_h(px(280.))
-                .object_fit(ObjectFit::Contain)
-                .rounded(px(8.))
-        });
-        let waits = shown.is_none().then(|| {
-            div()
+        let shown = fitted(&path, (400., 240.), window, cx);
+        let shown = match shown {
+            Some(picture) => div().child(picture.rounded(px(12.))),
+            None => div()
                 .w(px(240.))
                 .h(px(160.))
-                .rounded(px(8.))
-                .bg(paint.surface_container)
-        });
+                .rounded(px(12.))
+                .bg(paint.surface_container),
+        };
+        // What can be done with it lies on it, and is seen while the pointer is there.
+        let tools = row()
+            .absolute()
+            .top(px(8.))
+            .right(px(8.))
+            .rounded(px(6.))
+            .bg(paint.surface)
+            .shadow(lifted())
+            .opacity(0.)
+            .group_hover("picture", |tools| tools.opacity(1.))
+            .child(save_button(file, cx));
+        let notes = machine_mark(file, cx);
         return column()
             .id(SharedString::from(format!("picture {}", file.id)))
             .relative()
             .items_start()
-            .gap(px(2.))
+            .gap(px(4.))
             .child(
                 div()
                     .id("grow")
+                    .group("picture")
+                    .relative()
                     .cursor_pointer()
-                    .children(shown)
-                    .children(waits)
+                    .child(shown)
+                    .child(tools)
+                    .tooltip({
+                        let name = name.clone();
+                        move |window, cx| Tooltip::new(name.clone()).build(window, cx)
+                    })
                     .on_click(move |_, window, cx| open_file(&opened, window, cx)),
             )
-            .child(
-                row()
-                    .gap(px(6.))
-                    .child(quiet(name.clone(), cx))
-                    .child(save_button(file, cx))
-                    .children(machine_mark(file, cx)),
-            )
+            .children(notes)
             .children(access)
             .named(format!("picture {name}"))
             .into_any_element();
     }
-    let there = has(file);
-    let saves = (there && is_upload(file)).then(|| save_button(file, cx));
-    // The cover of a document, where Drive has drawn one.
-    let cover = file
-        .card
-        .as_ref()
-        .and_then(|card| card.cover.as_ref()?.image.clone());
-    let cover = cover
-        .and_then(|cover| picture(&cover, window, cx))
-        .map(|cover| {
-            div()
-                .h(px(120.))
-                .w_full()
-                .overflow_hidden()
-                .child(cover.w_full().object_fit(ObjectFit::Cover))
-        });
-    let shared = (file.shared.is_some() && access.is_none()).then(|| {
-        chip(
-            cx.text("chat.file.shared"),
-            paint.surface_container_high,
-            paint.on_surface_variant,
-        )
-    });
-    column()
-        .id(SharedString::from(format!("file {}", file.id)))
-        .relative()
-        .w(px(320.))
-        .rounded(px(8.))
-        .border_1()
-        .border_color(paint.outline_variant)
-        .overflow_hidden()
-        .when(there, |card| {
-            card.cursor_pointer()
-                .hover(|card| card.bg(paint.surface_hover))
-                .on_click(move |_, window, cx| open_file(&opened, window, cx))
-        })
-        .children(cover)
-        .child(
-            row()
-                .gap(px(10.))
-                .p(px(10.))
-                .child(symbol(crate::attach::icon_of(&name)).size(px(24.)))
-                .child(
-                    column()
-                        .flex_1()
-                        .min_w_0()
-                        .child(div().truncate().child(name.clone()))
-                        .child(quiet(about(file, cx), cx))
-                        .children(machine_mark(file, cx).map(|mark| row().child(mark)))
-                        .children(access),
-                )
-                .children(shared)
-                .children(saves),
-        )
-        .named(format!("file {name}"))
-        .into_any_element()
+    let card = card_of(file);
+    let id = SharedString::from(format!("file {}", file.id));
+    let named = format!("file {name}");
+    if !has(file) {
+        return div()
+            .relative()
+            .child(resource::shut(&card, id, None, cx))
+            .named(named)
+            .into_any_element();
+    }
+    let size = file.size.filter(|_| is_upload(file));
+    let more = resource::Beside {
+        among,
+        access,
+        notes: machine_mark(file, cx).into_iter().collect(),
+        tools: is_upload(file)
+            .then(|| save_button(file, cx))
+            .into_iter()
+            .collect(),
+        size: size.map(|size| when::size(size as i64).into()),
+    };
+    resource::draw(
+        &card,
+        id,
+        named,
+        more,
+        move |_, window, cx| open_file(&opened, window, cx),
+        window,
+        cx,
+    )
 }

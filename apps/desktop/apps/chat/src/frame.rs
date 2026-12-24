@@ -4,8 +4,8 @@
 
 use crate::marks;
 use gpui::{
-    AnyElement, App, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
-    prelude::*, px, relative,
+    AnyElement, App, Div, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div,
+    px, relative,
 };
 use gpui_component::button::{Button, ButtonVariants};
 use ows_ui::{
@@ -14,26 +14,22 @@ use ows_ui::{
 };
 
 /// The frame of a card in a conversation: what it is, a state where it has one, and what stands below.
-pub fn card(
-    icon: &str,
-    title: &str,
-    about: String,
-    state: Option<SharedString>,
-    cx: &App,
-) -> Div {
+pub fn card(icon: &str, title: &str, about: String, state: Option<SharedString>, cx: &App) -> Div {
     let about = (!about.is_empty()).then(|| quiet(about, cx).into_any_element());
-    card_of(icon, title, about, state, cx)
+    let ink = cx.paint().on_surface_variant;
+    card_of((icon, ink), title, about, state, cx)
 }
 /// The same with something else than words under its title.
 pub fn card_of(
-    icon: &str,
+    (icon, ink): (&str, Hsla),
     title: &str,
     about: Option<AnyElement>,
     state: Option<SharedString>,
     cx: &App,
 ) -> Div {
     let paint = cx.paint();
-    let name = div().font_weight(FontWeight::MEDIUM);
+    // Chinese letters have no weight of their own between the usual one and this.
+    let name = div().font_weight(FontWeight::SEMIBOLD);
     column()
         .relative()
         .w(px(460.))
@@ -49,12 +45,7 @@ pub fn card_of(
             row()
                 .items_start()
                 .gap(px(10.))
-                .child(
-                    symbol(icon)
-                        .size(px(20.))
-                        .flex_none()
-                        .text_color(paint.on_surface_variant),
-                )
+                .child(symbol(icon).size(px(20.)).flex_none().text_color(ink))
                 .child(
                     column()
                         .flex_1()
@@ -113,7 +104,7 @@ pub fn line(title: &str, about: impl IntoElement, end: Vec<AnyElement>, cx: &App
                 .gap(px(2.))
                 .child(
                     div()
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(FontWeight::SEMIBOLD)
                         .child(title.to_owned()),
                 )
                 .child(about),

@@ -9,10 +9,11 @@ use crate::{
 };
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, CursorStyle, DispatchPhase, Div, Edges, Element,
-    ElementId, FontFeatures, FontStyle, FontWeight, GlobalElementId, HighlightStyle, Hitbox, HitboxBehavior, Hsla,
-    InspectorElementId, IntoElement, LayoutId, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Point, SharedString, StrikethroughStyle, Styled, StyledText,
-    Subscription, TextLayout, UnderlineStyle, Window, div, fill, prelude::*, px,
+    ElementId, FontFeatures, FontStyle, FontWeight, GlobalElementId, HighlightStyle, Hitbox,
+    HitboxBehavior, Hsla, InspectorElementId, IntoElement, LayoutId, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, SharedString, StrikethroughStyle,
+    Styled, StyledText, Subscription, TextLayout, UnderlineStyle, Window, div, fill, prelude::*,
+    px,
 };
 use gpui_base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
 use gpui_component::ActiveTheme;
@@ -96,7 +97,8 @@ impl Laid<'_> {
         let paint = cx.paint();
         let named = HighlightStyle {
             color: Some(paint.primary),
-            font_weight: Some(FontWeight::MEDIUM),
+            // Chinese letters have no weight of their own between the usual one and this.
+            font_weight: Some(FontWeight::SEMIBOLD),
             ..style
         };
         for node in nodes {
@@ -238,7 +240,7 @@ pub fn blocks(id: &str, blocks: &[Block], people: &[Person], window: &Window, cx
                 // A line of code is never broken: a long one is scrolled.
                 let scrolled = div()
                     .id(SharedString::from(format!("{id} {at} code")))
-                    .w_full()
+                    .max_w_full()
                     .px(px(12.))
                     .py(px(8.))
                     .rounded(px(8.))
@@ -248,7 +250,7 @@ pub fn blocks(id: &str, blocks: &[Block], people: &[Person], window: &Window, cx
                     .whitespace_nowrap()
                     .text_size(px(13.))
                     .child(div().flex().child(div().flex_none().child(words)));
-                div().mt(px(4.)).min_w_0().max_w_full().child(scrolled)
+                div().flex().mt(px(4.)).min_w_0().child(scrolled)
             }
             Block::List { ordered, items } => {
                 let items = items.iter().enumerate().map(|(number, nodes)| {

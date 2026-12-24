@@ -69,3 +69,8 @@ pub fn outside(words: impl Into<SharedString>, cx: &App) -> Div {
         .px(px(6.))
         .text_size(px(11.))
 }
+/// How something stands: a poll that runs, a task that is done.
+pub fn state(words: impl Into<SharedString>, cx: &App) -> Div {
+    let paint = cx.paint();
+    chip(words, paint.surface_container, paint.on_surface_variant)
+}

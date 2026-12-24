@@ -3,6 +3,7 @@
 use crate::{
     book::Book,
     faces::room_face,
+    marks,
     place::RoomPlace,
     wire::{ListThreads, Post, Room},
 };
@@ -14,10 +15,10 @@ use gpui::{
 use gpui_component::{Selectable, Sizable};
 use ows_api::chat;
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
+    Calls, Loaded, Named, Paints, Route, When, Words, Workspace, beside, open,
     parts::{
-        chip, column, count, empty, failed, glyph, heading, icon_button, main_head, quiet, row,
-        small_button, switch, symbol, waiting,
+        column, empty, failed, glyph, heading, icon_button, main_head, quiet, row, small_button,
+        switch, symbol, waiting,
     },
 };
 use std::collections::HashMap;
@@ -186,9 +187,9 @@ impl Home {
             None => div().into_any_element(),
             Some(Line::Heading(words)) => quiet(words.clone(), cx)
                 .px(px(16.))
-                .pt(px(14.))
+                .pt(px(12.))
                 .pb(px(4.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::MEDIUM)
                 .into_any_element(),
             Some(Line::Entry(entry)) => self.entry(entry, cx),
         }
@@ -268,13 +269,7 @@ impl Home {
             .then(|| ask_unread(room, entry.at, cx))
             .flatten();
         let (route, asked) = (place.route(), room.id.clone());
-        let mark = |words: &str| {
-            chip(
-                cx.text(words),
-                paint.surface_container_high,
-                paint.on_surface_variant,
-            )
-        };
+        let mark = |words: &str| marks::note(cx.text(words), cx);
         let face = div()
             .relative()
             .child(room_face(room, 40., cx))
@@ -318,58 +313,74 @@ impl Home {
                     "chat.formerMember"
                 })
             }))
-            .children((room.external == Some(true)).then(|| {
-                chip(
-                    cx.text("chat.external"),
-                    paint.warning_container,
-                    paint.on_warning_container,
-                )
-            }));
-        let words = words.into_iter().map(|words| quiet(words, cx).truncate());
+            .children(
+                (room.external == Some(true)).then(|| marks::outside(cx.text("chat.external"), cx)),
+            );
+        let words = words.into_iter().map(|words| {
+            quiet(words, cx)
+                .truncate()
+                .when(bold, |words| words.text_color(paint.on_surface))
+        });
+        // The time is on the line of the name and what is new under it, so that both make one column in all rows.
         let end = column()
             .flex_none()
+            .min_w(px(56.))
             .items_end()
-            .gap(px(4.))
-            .child(quiet(cx.clock().short(entry.at), cx))
+            .group_hover("line", |end| end.opacity(0.))
+            .child(quiet(cx.clock().short(entry.at), cx).line_height(px(20.)))
             .child(
                 row()
+                    .h(px(18.))
                     .gap(px(4.))
-                    .children((mentions > 0).then(|| chip("@", paint.error, paint.surface)))
-                    .children(count(usize::try_from(unread).unwrap_or(0), cx)),
+                    .children((mentions > 0).then(|| marks::named(cx)))
+                    .children(marks::new(unread, cx)),
             );
         let named = if thread.is_some() {
             "home-thread"
         } else {
             "home"
         };
-        row()
+        let line = row()
             .id(id)
             .group("line")
             .relative()
             .w_full()
+            .items_start()
             .gap(px(12.))
-            .px(px(16.))
+            .px(px(8.))
             .py(px(8.))
+            .rounded(px(6.))
             .cursor_pointer()
-            .when(is_open, |line| line.bg(paint.primary_container))
-            .hover(|line| line.bg(paint.surface_hover))
+            .map(|line| {
+                if is_open {
+                    line.bg(paint.primary_container)
+                } else {
+                    line.hover(|line| line.bg(paint.state_hover))
+                }
+            })
             .child(face)
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(1.))
+                    .min_h(px(40.))
+                    .justify_center()
                     .child(head)
                     .children(words),
             )
+            .child(end)
             .child(
                 row()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .right(px(8.))
+                    .gap(px(4.))
                     .invisible()
                     .group_hover("line", |more| more.visible())
                     .children(ask)
                     .children(toggle),
             )
-            .child(end)
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
             .on_mouse_down(
                 MouseButton::Right,
@@ -378,12 +389,11 @@ impl Home {
                     cx.emit(Asked { room, at });
                 }),
             )
-            .named(format!("{named} {name}"))
-            .into_any_element()
+            .named(format!("{named} {name}"));
+        div().w_full().px(px(8.)).child(line).into_any_element()
     }
 }
 
-/// Who said something, in front of what it was.
 /// Brings a question about what is new in a conversation to the assistant. The person sends it there.
 fn ask_unread(room: &Room, at: i64, cx: &App) -> Option<AnyElement> {
     let closed = room.muted() || room.encrypted == Some(true) || room.kind() == "ephemeral";
@@ -403,11 +413,12 @@ fn ask_unread(room: &Room, at: i64, cx: &App) -> Option<AnyElement> {
     );
     let ask = ask.small().on_click(move |_, window, cx| {
         cx.stop_propagation();
-        open(route.clone(), window, cx);
+        beside::ask(route.clone(), window, cx);
     });
     Some(ask.named(format!("ask {name}")).into_any_element())
 }
 
+/// Who said something, in front of what it was.
 fn said_by(sender: &chat::message_get::Sender, words: SharedString, cx: &App) -> SharedString {
     let me = &Workspace::of(cx).me.user.id;
     let name = if sender.kind == "person" && sender.id == *me {
@@ -428,6 +439,16 @@ fn kind_words(kind: Option<&str>, cx: &App) -> SharedString {
         Some("meeting") => "chat.meeting",
         _ => "chat.attachment",
     })
+}
+/// What an app wrote without the address at its end, such as `Open in Approvals: /#/approvals/4c1d`. The message has a
+/// button for it, and in a preview it only takes the place of the words.
+fn without_address(words: &str) -> &str {
+    let Some(at) = words.rfind(": /#/") else {
+        return words;
+    };
+    let is_last = !words[at + 2..].contains(' ');
+    let lead = words[..at].rfind(" Open in ").filter(|_| is_last);
+    lead.map_or(words, |lead| words[..lead].trim_end())
 }
 /// What was said last in a conversation.
 fn last_words(room: &Room, cx: &App) -> Option<SharedString> {
@@ -453,7 +474,7 @@ fn last_words(room: &Room, cx: &App) -> Option<SharedString> {
             )
         }
         (Some(_), _) => cx.text("chat.preview.sharedFile"),
-        (None, Some(words)) if !words.is_empty() => words.clone().into(),
+        (None, Some(words)) if !words.is_empty() => without_address(words).to_owned().into(),
         _ => kind_words((last.voice == Some(true)).then_some("voice"), cx),
     };
     Some(said_by(last.sender.as_ref()?, words, cx))
@@ -463,6 +484,7 @@ impl Render for Home {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let unread = switch("only-unread", cx)
             .checked(self.unread)
+            .small()
             .label(cx.text("chat.unreadOnly"))
             .on_click(cx.listener(|this, on: &bool, _, cx| {
                 this.unread = *on;
@@ -512,5 +534,26 @@ impl Render for Home {
             .child(head)
             .child(div().flex_1().min_h_0().child(body))
             .named("home-list")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_address;
+
+    #[test]
+    fn a_preview_ends_before_the_address_an_app_wrote() {
+        let told = "Approval requested: Trip Travel - 6800 Open in Approvals: /#/approvals/5d70";
+        assert_eq!(
+            without_address(told),
+            "Approval requested: Trip Travel - 6800"
+        );
+        for whole in [
+            "See: /#/chat",
+            "Open in Drive: /#/drive now",
+            "Good morning",
+        ] {
+            assert_eq!(without_address(whole), whole);
+        }
     }
 }

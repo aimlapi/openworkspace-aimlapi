@@ -74,6 +74,11 @@ impl Room {
     pub fn other(&self, me: &str) -> Option<&Person> {
         self.people().iter().find(|person| person.id != me)
     }
+    /// How everyone calls someone here.
+    pub fn name_of_all(&self, id: &str, cx: &App) -> SharedString {
+        let known = self.people().iter().find(|person| person.id == id);
+        known.map_or_else(|| self.name_of(id, cx), |person| person.name.clone().into())
+    }
     /// How someone here is called, `You` for oneself.
     pub fn name_of(&self, id: &str, cx: &App) -> SharedString {
         if id == Workspace::of(cx).me.user.id {

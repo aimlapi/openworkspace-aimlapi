@@ -5,7 +5,9 @@ use crate::{
     Chat,
     answers::{self, Answers},
     found::sieve_button,
+    marks,
     place::Place,
+    rows::FACES,
     side::Shown,
 };
 use gpui::{
@@ -22,7 +24,7 @@ use ows_api::notifications::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
     parts::{
-        Parts, button, column, count, empty, failed, heading, icon_button, main_head, quiet, row,
+        Parts, button, column, empty, failed, heading, icon_button, main_head, quiet, row,
         side_row, symbol, toast_problem, waiting,
     },
 };
@@ -176,9 +178,15 @@ impl Chat {
         for teller in tellers(cx) {
             let route = Place::App(teller.id.into()).route();
             let here = matches!(&self.place, Place::App(app) if app == teller.id);
-            let waiting = usize::try_from(self.counts.read(cx).of(teller)).unwrap_or(0);
+            let waiting = self.counts.read(cx).of(teller);
+            let icon = row()
+                .flex_none()
+                .size(px(24.))
+                .justify_center()
+                .child(symbol(teller.icon).size(px(18.)));
             let line = side_row(teller.name, here, cx)
-                .child(symbol(teller.icon).size(px(20.)))
+                .pl(px(FACES))
+                .child(icon)
                 .child(
                     div()
                         .flex_1()
@@ -186,7 +194,7 @@ impl Chat {
                         .when(waiting > 0, |name| name.font_weight(FontWeight::BOLD))
                         .child(cx.text(teller.name)),
                 )
-                .children(count(waiting, cx))
+                .children(marks::new_in_side(waiting, here, cx))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .named(format!("feed {}", teller.id));
             out.push(line.into_any_element());

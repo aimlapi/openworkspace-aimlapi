@@ -4,13 +4,14 @@
 
 use crate::wire::Post;
 use gpui::{
-    AnyElement, App, ClickEvent, Div, FontWeight, Hsla, IntoElement, ObjectFit, ParentElement,
-    SharedString, Styled, Window, div, prelude::*, px,
+    AnyElement, App, AvailableSpace, ClickEvent, Div, FontWeight, Hsla, IntoElement, ObjectFit,
+    ParentElement, SharedString, Styled, Window, div, prelude::*, px,
 };
 use ows_api::chat::message_get::Card;
 use ows_ui::{
     Named, Paints, Route, Words, Workspace, beside,
-    look::{AVATARS, hsla},
+    look::hsla,
+    palette::AVATARS,
     parts::{Parts, column, quiet, row, symbol, tiny_icon_button, toast},
     people,
     picture::picture,
@@ -84,9 +85,7 @@ fn uploaded(name: &str, cx: &App) -> (&'static str, Hsla) {
             ("image-fill", paint.file_icon_media)
         }
         "mp4" | "mov" | "webm" | "m4v" => ("movie-fill", paint.file_icon_media),
-        "zip" | "gz" | "tgz" | "tar" | "rar" | "7z" => {
-            ("folder_zip-fill", paint.file_icon_archive)
-        }
+        "zip" | "gz" | "tgz" | "tar" | "rar" | "7z" => ("folder_zip-fill", paint.file_icon_archive),
         _ => ("draft-fill", hsla(AVATARS[7])),
     }
 }
@@ -100,7 +99,7 @@ pub fn frame(id: SharedString, among: bool, cx: &App) -> gpui::Stateful<Div> {
         .relative()
         .map(|card| match among {
             true => card
-                .flex_grow()
+                .flex_grow(1.)
                 .flex_basis(px(NARROW))
                 .min_w(px(NARROW))
                 .max_w(px(WIDE)),
@@ -137,12 +136,13 @@ pub fn draw(
     let paint = cx.paint();
     let name = SharedString::from(card.name.clone().unwrap_or_default());
     let (icon, color) = look(card, &name, cx);
+    let well = well(card, (icon, color), more.among, window, cx);
+    let bare = well.is_none();
     let title = div()
         .flex_1()
         .min_w_0()
         .truncate()
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(paint.primary)
+        .font_weight(FontWeight::SEMIBOLD)
         .group_hover(CARD, |title| title.underline())
         .child(name);
     let copy = card.url.clone().map(|url| copy_link(&url, cx));
@@ -168,10 +168,13 @@ pub fn draw(
                 .text_color(ink_of(color, cx)),
         )
         .child(title)
-        .children(more.size.map(|size| quiet(size, cx).flex_none()))
+        // What has a picture shows how much there is by it.
+        .children(
+            more.size
+                .filter(|_| bare)
+                .map(|size| quiet(size, cx).flex_none()),
+        )
         .children(tools);
-    let well = well(card, (icon, color), more.among, window, cx);
-    let bare = well.is_none();
     let mut lines: Parts = owner(card, more.access, cx).into_iter().collect();
     lines.extend(activity(card, cx));
     lines.extend(more.notes);
@@ -232,12 +235,7 @@ fn well(
 pub fn cover(card: &Card, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     drawn_cover(card, false, window, cx)
 }
-fn drawn_cover(
-    card: &Card,
-    whole: bool,
-    window: &mut Window,
-    cx: &mut App,
-) -> Option<AnyElement> {
+fn drawn_cover(card: &Card, whole: bool, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let cover = card.cover.as_ref()?;
     let id = route::encode(&card.r#ref.id);
     let saved = cover.saved_at.unwrap_or_default();
@@ -251,8 +249,22 @@ fn drawn_cover(
             .size_full()
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
-        false => shown.w_full().flex_none().into_any_element(),
+        false => {
+            let (wide, high) = size_of(&path, window, cx)?;
+            let place = div().w_full().flex_none().aspect_ratio(wide / high);
+            // The frame around it cuts its corners off straight.
+            let shown = shown.size_full().rounded_t(px(7.));
+            place.child(shown).into_any_element()
+        }
     })
+}
+/// How large a picture is by itself. Only the drawn one knows: a frame that is given a largest size alone keeps empty
+/// bands beside it.
+pub fn size_of(path: &str, window: &mut Window, cx: &mut App) -> Option<(f32, f32)> {
+    let mut drawn = picture(path, window, cx)?.into_any_element();
+    let size = drawn.layout_as_root(AvailableSpace::min_size(), window, cx);
+    let (wide, high) = (f32::from(size.width), f32::from(size.height));
+    (wide >= 1. && high >= 1.).then_some((wide, high))
 }
 /// The icon of what a card stands for, in its color.
 pub fn icon(card: &Card, size: f32, cx: &App) -> AnyElement {

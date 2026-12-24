@@ -1,19 +1,21 @@
 //! A task of the space, sent as a card to whom it concerns: they take it on, or keep it among their own tasks.
 
 use crate::{
+    frame::{card_of, foot},
     timeline::Timeline,
     wire::{self, Post},
 };
 use gpui::{
     AnyElement, App, ClickEvent, Context, FontWeight, IntoElement, ParentElement, SharedString,
-    Styled, Window, div, px,
+    Styled, Window, prelude::*, px,
 };
 use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::{chat, todos};
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{chip, column, icon_button, quiet, row, small_button, symbol},
+    parts::{icon_button, quiet, row, small_button, symbol},
+    people,
 };
 
 /// The message that asks someone to look at a task: their name and the task's address, and nothing else.
@@ -148,9 +150,27 @@ impl Timeline {
                 self.room.name_of(id, cx)
             }
         };
+        let person = |id: &str| {
+            let known = self.room.people().iter().find(|person| person.id == id);
+            let picture = known.and_then(|person| person.picture.clone());
+            people::person(id, name_of(id), picture, 16., cx).square()
+        };
+        // Who it was given to, named as in any message: with the face, and marked where that is oneself.
+        let named = row()
+            .gap(px(2.))
+            .px(px(2.))
+            .rounded(px(4.))
+            .text_color(paint.primary)
+            .font_weight(FontWeight::MEDIUM)
+            .when(*asked == me, |named| named.bg(paint.secondary_container))
+            .child(person(asked))
+            .child(format!("@{}", self.room.name_of_all(asked, cx)));
         let other = (assignee != asked).then(|| {
-            let words = format!("{} {}", cx.text("chat.tasks.assignee"), name_of(assignee));
-            quiet(words, cx)
+            row()
+                .gap(px(4.))
+                .child(quiet(cx.text("chat.tasks.assignee"), cx))
+                .child(person(assignee))
+                .child(quiet(name_of(assignee), cx))
         });
         let due = details["due"]["date"]
             .as_str()
@@ -159,8 +179,16 @@ impl Timeline {
             let time = details["due"]["time"].as_str().unwrap_or_default();
             let words = format!("{} {time}", cx.clock().date_of(day));
             row()
+                .h(px(20.))
+                .px(px(6.))
                 .gap(px(4.))
-                .child(symbol("schedule").size(px(16.)))
+                .rounded(px(4.))
+                .bg(paint.surface_container)
+                .child(
+                    symbol("schedule")
+                        .size(px(14.))
+                        .text_color(paint.on_surface_variant),
+                )
                 .child(quiet(words.trim_end().to_owned(), cx))
         });
         let state = cx.text(if waiting {
@@ -179,6 +207,8 @@ impl Timeline {
             follow: !holds("following"),
         };
         let show = small_button(SharedString::from(format!("open-task {}", post.id)))
+            .ghost()
+            .ml(px(-10.))
             .label(cx.text("chat.task.open"));
         let route = address(&id);
         let show = show.on_click(move |_, window, cx| open(route.clone(), window, cx));
@@ -201,59 +231,32 @@ impl Timeline {
             });
             row()
                 .gap(px(4.))
-                .child(symbol("check").size(px(16.)))
-                .child(cx.text("chat.tasks.inMine"))
+                .child(symbol("check").size(px(16.)).text_color(paint.success))
+                .child(quiet(cx.text("chat.tasks.inMine"), cx))
                 .children(leave)
         });
         let hint = may_accept.then(|| quiet(cx.text("chat.tasks.acceptHint"), cx));
-        column()
-            .relative()
-            .w(px(380.))
-            .max_w_full()
+        let about = row()
+            .flex_wrap()
             .gap(px(8.))
-            .p(px(12.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(paint.outline_variant)
-            .child(
-                row()
-                    .items_start()
-                    .gap(px(8.))
-                    .child(symbol("check_circle").size(px(20.)))
-                    .child(
-                        column()
-                            .flex_1()
-                            .min_w_0()
-                            .gap(px(2.))
-                            .child(div().font_weight(FontWeight::MEDIUM).child(title.clone()))
-                            .child(
-                                div()
-                                    .text_color(paint.primary)
-                                    .child(format!("@{}", name_of(asked))),
-                            )
-                            .children(other)
-                            .children(due),
-                    )
-                    .child(
-                        chip(
-                            state,
-                            paint.surface_container_high,
-                            paint.on_surface_variant,
-                        )
-                        .flex_none(),
-                    ),
-            )
-            .children(hint)
-            .child(
-                row()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(show.named(format!("open {title}")))
-                    .children(add)
-                    .children(kept),
-            )
-            .named(format!("task-card {title}"))
-            .into_any_element()
+            .mt(px(2.))
+            .child(named)
+            .children(other)
+            .children(due);
+        let show = show.named(format!("open {title}"));
+        let actions = row().children(add).children(kept);
+        let about = Some(about.into_any_element());
+        card_of(
+            ("check_circle", paint.primary),
+            &title,
+            about,
+            Some(state),
+            cx,
+        )
+        .children(hint)
+        .child(foot(show, actions, cx))
+        .named(format!("task-card {title}"))
+        .into_any_element()
     }
 
     /// A task changed: its cards say so.
