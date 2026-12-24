@@ -1333,3 +1333,40 @@ test("Business categories across Admin, the Approval Center, reports and Drive",
     await server.stop();
   }
 });
+
+test("What waits for a person says when there is more than a page, and goes on to the oldest", async ({ browser, page }) => {
+  test.setTimeout(120_000);
+  const server = await freshServer(`${CORE},files,drive,office,exchange,automation,notifications,approvals`, "embedded");
+  const { origin } = server;
+  let requester: Awaited<ReturnType<typeof joinMember>> | undefined;
+  try {
+    await page.goto(server.link);
+    await makeAdministrator(page);
+    await skipStarterPack(page);
+    await page.getByRole("button", { name: "Open the workspace", exact: true }).click();
+    const { principal: { user: ada } } = await page.request.get(origin + "/workspace-api/session").then(r => r.json());
+    const invite = await postCap<{ link: string }>(page, origin, "organization.invitation.create", { email: "grace@example.com", role: "member", link: true });
+    requester = await joinMember(browser, origin, invite.link, "Grace Hopper");
+    const template = await postCap<{ id: string }>(page, origin, "approvals.template.create", {
+      name: "Purchase", category: "finance", publish: true,
+      formSchema: { fields: [{ id: "what", label: "What", type: "short_text" }] },
+      chainSpec: { nodes: [{ id: "review", kind: "step", label: "Review", mode: "any_one", target: { kind: "users", userIds: [ada.id] } }] },
+    });
+    // One more than a page holds. The first is the one a reader reaches last.
+    for (let i = 0; i <= 100; i++) await postCap(requester.page, origin, "approvals.request.create", { templateId: template.id, title: `Chair ${i}`, formValues: { what: "Chair" } });
+
+    await page.goto(origin + "/#/approvals");
+    const badge = page.locator(".ap-nav .ap-badge-count");
+    await expect(badge).toHaveText("100+");
+    await captureApproval(page, "more-than-a-page", page.locator(".ap-nav"));
+    await expect(page.getByText("Chair 100", { exact: true })).toBeVisible();
+    await expect(page.getByText("Chair 0", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByText("Chair 0", { exact: true })).toBeVisible();
+    // The second page has one, and the badge still counts all.
+    await expect(badge).toHaveText("100+");
+  } finally {
+    await requester?.ctx.close();
+    await server.stop();
+  }
+});
