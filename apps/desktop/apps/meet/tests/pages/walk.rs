@@ -137,11 +137,13 @@ async fn leads(walk: &Walk, stages: &Stages) {
         })
         .await;
     stage.click("slide-notes").await;
-    stage.click("slide-list").await;
     stage.wait("speaker-notes").await;
-    stage.wait("slide 3").await;
-    stage.pass(Duration::from_secs(2)).await;
+    stage.pass(Duration::from_secs(1)).await;
     stage.shot("leads-notes").await;
+    stage.click("slide-list").await;
+    stage.wait("slide 3").await;
+    stage.pass(Duration::from_secs(1)).await;
+    stage.shot("leads-slides").await;
     stage.click("slide 3").await;
     stage.wait("at-slide 3").await;
     stage.click("previous-slide").await;
@@ -186,12 +188,24 @@ async fn follows(walk: &Walk, stages: &Stages) {
         input
     };
     call(&host, "meet.present.start", of(json!({ "file": file })));
+    let session: Value = ada.get("/workspace-api/session").unwrap();
+    // Whoever may take over is a host.
+    let cohost = json!({
+        "meeting": call(&host, "meet.meeting.get", json!({ "code": code }))["meeting"]["id"],
+        "user": session["principal"]["user"]["id"],
+        "role": "cohost",
+    });
+    call(&host, "meet.host.delegate", cohost);
     let stage = walk.begins(stages, &link).await;
     stage.wait("presented").await;
     let page = stage.page().await;
     page.wait("document.querySelector('canvas')").await;
     stage.pass(Duration::from_secs(3)).await;
     stage.shot("follows").await;
+    // The notes are for the presenter alone.
+    let notes = "document.querySelector('[data-u-comp=slide-speaker-notes-display]')";
+    let drawn = format!("const it = {notes}; return it ? getComputedStyle(it).display : 'none'");
+    assert_eq!(page.run(&drawn).await, "none");
     // The presenter turns a slide, and the others see it turned.
     let slides = call(&host, "office.slide.read", json!({ "id": file }));
     let third = slides["slides"][2]["id"].as_str().unwrap();
