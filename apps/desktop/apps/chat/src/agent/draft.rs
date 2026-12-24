@@ -11,7 +11,7 @@ use gpui::{
 };
 use gpui_component::{
     button::ButtonVariants,
-    input::{InputState, Textarea, TextareaState},
+    input::{InputState, TextareaState},
 };
 use ows_api::chat;
 use ows_ui::{
@@ -332,7 +332,7 @@ impl Draft {
             let choice = div().flex().child(choice);
             field(cx.text("chat.spaceAgent.skillChoose"), choice, cx)
         });
-        let more = Textarea::new(&self.more).off(!may, cx);
+        let more = ows_ui::parts::area(&self.more, cx).off(!may, cx);
         let more = div().relative().child(more).named("agent-instructions");
         let tone = input(&self.tone, cx).off(!may, cx);
         let tone = div().relative().child(tone).named("agent-tone");
@@ -381,7 +381,7 @@ impl Draft {
         });
         let welcome = input(&self.welcome, cx).off(!may, cx);
         let welcome = div().relative().child(welcome).named("agent-welcome");
-        let start = Textarea::new(&self.start).off(!may, cx);
+        let start = ows_ui::parts::area(&self.start, cx).off(!may, cx);
         let start = div().relative().child(start).named("agent-start");
         column()
             .gap(px(12.))

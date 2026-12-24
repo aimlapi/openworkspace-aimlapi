@@ -8,7 +8,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    input::{InputEvent, Textarea, TextareaState},
+    input::{InputEvent, TextareaState},
 };
 use ows_api::{
     meet::{MessageList, MessageListInput, MessagePost, MessagePostInput, message_list::Message},
@@ -263,7 +263,7 @@ impl Render for Chat {
             }
         };
         let chat = cx.entity();
-        let field = Textarea::new(&self.input).on_paste(move |item, window, cx| {
+        let field = ows_ui::parts::area(&self.input, cx).on_paste(move |item, window, cx| {
             chat.update(cx, |chat, cx| chat.paste(item, window, cx))
         });
         let attaches = icon_button("attach", "attach_file", cx.text("meet.attach"))

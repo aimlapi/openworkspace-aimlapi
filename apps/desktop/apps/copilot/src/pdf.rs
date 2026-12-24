@@ -5,10 +5,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
     Window, div, px,
 };
-use gpui_component::{
-    Disableable,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, input::TextareaState};
 use ows_api::drive::{
     PdfAsk, PdfAskInput, PdfAskOutput, PdfSpoken, PdfSpokenInput, PdfSpokenOutput,
 };
@@ -180,7 +177,7 @@ impl Sheet for Pdf {
 fn asked(board: &Board<Pdf>, cx: &mut Context<Board<Pdf>>) -> AnyElement {
     let sheet = &board.sheet;
     let does = |what| board.busy && sheet.does == what;
-    let field = Textarea::new(&sheet.question)
+    let field = ows_ui::parts::area(&sheet.question, cx)
         .aria_label(cx.text("copilot.drivePdf.questionLabel"))
         .off(board.busy, cx);
     let send = press_first("ask-pdf", "copilot.drivePdf.askSubmit", cx)

@@ -193,7 +193,7 @@ impl SyncFolder {
                 .line_height(px(18.))
                 .text_color(paint.on_surface_variant)
                 .child(symbol("draft").size(px(16.)).flex_none())
-                .child(div().min_w_0().truncate().child(path.clone()))
+                .child(div().min_w_0().truncate().child(ows_ui::cut::cut(path.clone())))
         });
         let some: Vec<_> = some.collect();
         card(cx)
@@ -270,7 +270,7 @@ impl SyncFolder {
                         row()
                             .gap(px(8.))
                             .child(icon.text_color(cx.paint().on_surface_variant))
-                            .child(div().flex_1().min_w_0().truncate().child(label.clone()))
+                            .child(div().flex_1().min_w_0().truncate().child(ows_ui::cut::cut(label.clone())))
                             .child(quiet(cx.text_with("sync.moving.of", &of), cx).flex_none()),
                     )
                     .child(
@@ -419,7 +419,7 @@ impl SyncFolder {
                         .min_w_0()
                         .truncate()
                         .font_weight(FontWeight::MEDIUM)
-                        .child(place.name.clone()),
+                        .child(ows_ui::cut::cut(place.name.clone())),
                 )
                 .named(format!("kept {}", place.name))
                 .into_any_element()
@@ -461,7 +461,7 @@ fn line(
                                 .min_w_0()
                                 .truncate()
                                 .font_weight(FontWeight::MEDIUM)
-                                .child(title.to_owned()),
+                                .child(ows_ui::cut::cut(title.to_owned())),
                         )
                         // Where it is gives way before what it is called.
                         .child(

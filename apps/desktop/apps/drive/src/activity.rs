@@ -7,10 +7,7 @@ use gpui::{
     Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable,
-    button::ButtonVariants,
-    input::{Textarea, TextareaState},
-    scroll::ScrollableElement,
+    Disableable, button::ButtonVariants, input::TextareaState, scroll::ScrollableElement,
 };
 use jiff::ToSpan;
 use ows_api::{
@@ -391,7 +388,7 @@ impl Activity {
                         div()
                             .relative()
                             .h(px(90.))
-                            .child(Textarea::new(text).h_full())
+                            .child(ows_ui::parts::area(text, cx).h_full())
                             .named("answer"),
                     )
                     .child(

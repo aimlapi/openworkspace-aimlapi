@@ -5,11 +5,7 @@
 use super::Detail;
 use crate::rules::{MEETING, PLAN};
 use gpui::{Context, Div, FontWeight, Window, div, prelude::*, px};
-use gpui_component::{
-    Disableable,
-    button::ButtonVariants,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, button::ButtonVariants, input::TextareaState};
 use jiff::Timestamp;
 use ows_api::{
     Capability,
@@ -148,7 +144,7 @@ impl Detail {
         });
         let (shown, this) = (words.clone(), cx.entity());
         Ask::new(cx.text(title), cx.text(action)).open(
-            move |_, _| Textarea::new(&shown).into_any_element(),
+            move |_, cx| ows_ui::parts::area(&shown, cx).into_any_element(),
             move |window, cx| {
                 let words = words.read(cx).value().trim().to_owned();
                 if revise && words.is_empty() {

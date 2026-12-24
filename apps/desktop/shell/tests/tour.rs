@@ -129,7 +129,7 @@ fn walk(look: &str, language: Language) {
         "{gone:?}"
     );
     tour.click("find");
-    tour.wait("search");
+    tour.wait("search-all");
     tour.write("globex");
     tour.wait("found Globex renewal · Demo");
     tour.shot("search");
@@ -152,10 +152,8 @@ fn walk(look: &str, language: Language) {
     tour.click(&format!("account shell.look.{other}"));
     tour.shot("account-menu-other");
     tour.click(&format!("account shell.look.{now}"));
-    // The keys reach it too: signing out, help, the looks and the settings, from the last to the first.
-    for _ in 0..4 {
-        tour.keys("up");
-    }
+    // The keys go on from where the pointer stands: the settings are below the looks.
+    tour.keys("down");
     tour.keys("enter");
     tour.wait("settings account");
     tour.shot("look");

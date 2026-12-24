@@ -15,7 +15,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    input::{InlineToken, InputContent, InputEvent, Textarea, TextareaState},
+    input::{InlineToken, InputContent, InputEvent, TextareaState},
 };
 use ows_ui::{
     Named, Paints, Words,
@@ -196,7 +196,7 @@ impl Editor {
             }
         };
         let paint = cx.paint();
-        let written = Textarea::new(&state)
+        let written = ows_ui::parts::area(&state, cx)
             .readonly(!self.is_editable())
             .when(matches!(kind, Kind::Json), |field| {
                 field.font_family("Menlo").text_size(px(12.))

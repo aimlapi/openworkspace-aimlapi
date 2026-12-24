@@ -167,7 +167,7 @@ impl Sites {
                 div()
                     .flex_1()
                     .truncate()
-                    .child(cx.text(&format!("sites.view.{view}"))),
+                    .child(ows_ui::cut::cut(cx.text(&format!("sites.view.{view}")))),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.view = view;
@@ -417,7 +417,7 @@ impl Sites {
                 div()
                     .truncate()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(site.name.clone()),
+                    .child(ows_ui::cut::cut(site.name.clone())),
             )
             .child(
                 row()

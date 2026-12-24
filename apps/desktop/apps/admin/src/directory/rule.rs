@@ -8,7 +8,7 @@ use gpui::{Role, Subscription};
 use gpui_component::WindowExt as _;
 use gpui_component::{
     checkbox::Checkbox,
-    input::{InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, TextareaState},
     spinner::Spinner,
 };
 use grammar::*;
@@ -493,7 +493,7 @@ impl Render for RuleEditor {
                 .child(
                     div()
                         .relative()
-                        .child(Textarea::new(&self.expression))
+                        .child(ows_ui::parts::area(&self.expression, cx))
                         .named("expression"),
                 )
                 .child(quiet(cx.text("admin.organization.dynamic.celHint"), cx))

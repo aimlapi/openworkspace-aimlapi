@@ -8,7 +8,7 @@ use crate::{
 use gpui::{
     AppContext, Context, Entity, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
-use gpui_component::input::{InputState, Textarea, TextareaState};
+use gpui_component::input::{InputState, TextareaState};
 use ows_api::contacts::{
     BatchCreate, BatchCreateInput, ContactCombine, ContactCombineInput, ContactTrash,
     ContactTrashInput, ContactUpdate, ContactUpdateInput, LabelAssign, LabelAssignInput,
@@ -387,7 +387,12 @@ impl Contacts {
         let (shown, this) = (input.clone(), cx.entity());
         Ask::new(cx.text("contacts.createMany"), cx.text("contacts.save")).open(
             move |_, cx| {
-                field(cx.text("contacts.enterNames"), Textarea::new(&shown), cx).into_any_element()
+                field(
+                    cx.text("contacts.enterNames"),
+                    ows_ui::parts::area(&shown, cx),
+                    cx,
+                )
+                .into_any_element()
             },
             move |window, cx| {
                 let contacts = facts::written_down(&input.read(cx).value());

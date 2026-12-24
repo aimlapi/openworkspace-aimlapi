@@ -4,7 +4,7 @@ use crate::{draw::typed, flow::Plain};
 use gpui::{App, Context, Entity, Render, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
     WindowExt,
-    input::{InputState, Textarea, TextareaState},
+    input::{InputState, TextareaState},
 };
 use ows_api::automation::FlowImport;
 use ows_ui::{
@@ -49,7 +49,7 @@ impl Render for Import {
                 cx.text("flows.import.content"),
                 div()
                     .relative()
-                    .child(Textarea::new(&self.content))
+                    .child(ows_ui::parts::area(&self.content, cx))
                     .named("import-content"),
                 cx,
             ))

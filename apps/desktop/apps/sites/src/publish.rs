@@ -293,7 +293,7 @@ impl Publish {
             row()
                 .gap(px(10.))
                 .child(face)
-                .child(div().truncate().child(name))
+                .child(div().truncate().child(ows_ui::cut::cut(name)))
         });
         let nobody = publication.audience.is_empty();
         let media = publication

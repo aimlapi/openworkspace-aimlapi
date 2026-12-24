@@ -9,7 +9,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    input::{InputEvent, Textarea, TextareaState},
+    input::{InputEvent, TextareaState},
 };
 use ows_api::models::{
     KeyAsk, KeyAskInput, KeyGet, KeyGetInput, KeyGetOutput, key_ask::HistoryItem,
@@ -258,7 +258,7 @@ impl Render for TextChat {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let turns = (0..self.turns.len()).map(|at| self.turn(at, cx));
         let turns: Vec<_> = turns.collect();
-        let field = Textarea::new(&self.field)
+        let field = ows_ui::parts::area(&self.field, cx)
             .aria_label(cx.text("copilot.keys.write"))
             .off(self.busy, cx);
         let send = press_first("ask-own", "copilot.keys.send", cx)

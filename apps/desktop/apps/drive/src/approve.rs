@@ -17,7 +17,7 @@ use gpui_component::{
     Disableable, WindowExt,
     button::ButtonVariants,
     date_picker::DatePickerState,
-    input::{InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, TextareaState},
 };
 use jiff::ToSpan;
 use ows_api::{
@@ -587,7 +587,7 @@ impl Render for Approving {
                 cx.text("drive.approvals.message"),
                 div()
                     .relative()
-                    .child(Textarea::new(&self.message))
+                    .child(ows_ui::parts::area(&self.message, cx))
                     .named("message"),
                 cx,
             ))

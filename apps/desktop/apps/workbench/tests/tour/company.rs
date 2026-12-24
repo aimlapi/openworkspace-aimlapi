@@ -73,6 +73,7 @@ fn others(look: (&str, Language)) {
     tour.shot("approval");
     tour.click(&waits);
     assert!(led(tour).contains("#/approvals"));
+    tour.scroll("overview", -3000.);
     tour.click("only");
     tour.keys("down");
     tour.keys("down");
@@ -85,7 +86,7 @@ fn others(look: (&str, Language)) {
     tour.click(&told);
     assert!(led(tour).contains(&space));
     tour.scroll("overview", 1400.);
-    tour.wait(&format!("group {group}"));
+    reach(tour, &format!("group {group}"));
     tour.shot("group");
 
     // Seen elsewhere, decided elsewhere: it no longer waits here.

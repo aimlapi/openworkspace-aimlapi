@@ -2,9 +2,10 @@
 //! workspace took what was sent, and says why where it did not.
 
 use crate::{
+    cut::cut,
     look::Paints,
-    parts::{Ask, Named, button, column, glyph, input, quiet, row, switch, symbol},
-    pick::{Day, People, Someone, choice_button},
+    parts::{Ask, Named, area, button, column, glyph, input, quiet, row, switch, symbol},
+    pick::{Day, People, Someone, choice_field},
     work::{self, Found, found},
     workspace::{Calls, Words, Workspace},
 };
@@ -17,7 +18,7 @@ use gpui_component::{
     calendar::Date as Chosen,
     checkbox::Checkbox,
     date_picker::DatePickerState,
-    input::{InputState, Textarea, TextareaState},
+    input::{InputState, TextareaState},
     radio::Radio,
     scroll::ScrollableElement,
     spinner::Spinner,
@@ -32,6 +33,8 @@ use std::{
 
 /// From how many choices on a list of ticks can be searched.
 const MANY: usize = 12;
+/// From how many choices on one of them stands folded into a field, which opens the list.
+const LONG: usize = 5;
 
 /// Something that can be chosen: its value, its name, and a word on it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -86,6 +89,8 @@ struct Ticks {
     search: Entity<InputState>,
     /// Only one of them can be chosen.
     one: bool,
+    /// Whether a list that folds into a field is open.
+    open: bool,
 }
 type Check = Rc<dyn Fn(Given, usize, &mut Context<Form>)>;
 struct Field {
@@ -282,6 +287,7 @@ impl Making<'_, '_> {
                 choices,
                 search,
                 one: false,
+                open: false,
             }),
         )
     }
@@ -600,28 +606,22 @@ impl Form {
             }
             Kind::Lines(state) => div()
                 .relative()
-                .child(Textarea::new(state).aria_label(label.clone()))
+                .child(area(state, cx).aria_label(label.clone()))
                 .named(name)
                 .into_any_element(),
             Kind::One(value, choices) => {
                 let form = cx.entity();
                 let named = choices.iter();
                 let named = named.map(|choice| (choice.value.clone(), choice.name.clone()));
-                row()
-                    .child(choice_button(
-                        name,
-                        value,
-                        named.collect(),
-                        move |chosen, _, cx| {
-                            form.update(cx, |form, cx| {
-                                if let Kind::One(value, _) = &mut form.fields[at].kind {
-                                    *value = chosen;
-                                }
-                                cx.notify();
-                            });
-                        },
-                    ))
-                    .into_any_element()
+                choice_field(name, value, named.collect(), move |chosen, _, cx| {
+                    form.update(cx, |form, cx| {
+                        if let Kind::One(value, _) = &mut form.fields[at].kind {
+                            *value = chosen;
+                        }
+                        cx.notify();
+                    });
+                })
+                .into_any_element()
             }
             Kind::Open(value, choices) => self.draw_open(at, value, choices, cx),
             Kind::Ticks(ticks) => self.draw_ticks(at, ticks, cx),
@@ -746,7 +746,66 @@ impl Form {
             .into_any_element()
     }
 
+    /// The one that is chosen, in a field that opens the list and closes it.
+    fn draw_folded(&self, at: usize, ticks: &Ticks, cx: &mut Context<Self>) -> Div {
+        let paint = cx.paint();
+        let field = &self.fields[at];
+        let chosen = ticks.choices.iter();
+        let chosen = chosen
+            .clone()
+            .find(|choice| ticks.chosen.contains(&choice.value));
+        let (said, ink) = match chosen {
+            Some(choice) => (choice.name.clone(), paint.on_surface),
+            None => (cx.text("ui.choose"), paint.on_surface_variant),
+        };
+        let line = row()
+            .id(SharedString::from(format!("fold-{}", field.name)))
+            .role(Role::ComboBox)
+            .aria_label(field.label.clone())
+            .aria_expanded(ticks.open)
+            .tab_index(0)
+            .h(px(36.))
+            .pl(px(12.))
+            .pr(px(8.))
+            .gap(px(8.))
+            .border_1()
+            .border_color(if ticks.open {
+                paint.primary
+            } else {
+                paint.line()
+            })
+            .rounded(px(6.))
+            .cursor_pointer()
+            .hover(|line| line.bg(paint.state_hover))
+            .focus_visible(|line| line.border_color(paint.primary))
+            .child(div().flex_1().min_w_0().text_color(ink).child(cut(&said)))
+            .child(
+                symbol("keyboard_arrow_down")
+                    .size(px(20.))
+                    .flex_none()
+                    .text_color(paint.on_surface_variant),
+            )
+            .on_click(cx.listener(move |form, _, _, cx| {
+                if let Kind::Ticks(ticks) = &mut form.fields[at].kind {
+                    ticks.open = !ticks.open;
+                    if ticks.open {
+                        form.reveal(at, cx);
+                    }
+                }
+                cx.notify();
+            }));
+        div()
+            .relative()
+            .child(line)
+            .named(format!("open {}", field.name))
+    }
+
     fn draw_ticks(&self, at: usize, ticks: &Ticks, cx: &mut Context<Self>) -> AnyElement {
+        let folds = ticks.one && ticks.choices.len() > LONG;
+        let mut folded = folds.then(|| self.draw_folded(at, ticks, cx));
+        if let Some(folded) = folded.take_if(|_| !ticks.open) {
+            return folded.into_any_element();
+        }
         let paint = cx.paint();
         let name = self.fields[at].name;
         let words = ticks.search.read(cx).value().trim().to_lowercase();
@@ -767,6 +826,7 @@ impl Form {
                     if let Kind::Ticks(ticks) = &mut form.fields[at].kind {
                         if ticks.one {
                             ticks.chosen = BTreeSet::from([value.clone()]);
+                            ticks.open = false;
                         } else if *on {
                             ticks.chosen.insert(value.clone());
                         } else {
@@ -798,6 +858,7 @@ impl Form {
         let none = rows.is_empty();
         column()
             .gap(px(6.))
+            .children(folded)
             .children((ticks.choices.len() > MANY).then(|| {
                 row()
                     .gap(px(10.))
@@ -848,9 +909,10 @@ impl Render for Form {
         let fields = column().w_full().gap(px(14.)).children(fields);
         let fields = match self.most {
             Some(most) => {
-                let fields = fields.id("fields").pb(px(2.)).pr(px(2.)).max_h(most);
+                // The bar has its own place beside the fields.
+                let fields = fields.id("fields").pb(px(2.)).pr(px(14.)).max_h(most);
                 let fields = fields.track_scroll(&self.scroll).overflow_y_scroll();
-                let shown = div().relative().w_full().child(fields);
+                let shown = div().relative().mr(px(-14.)).child(fields);
                 shown.vertical_scrollbar(&self.scroll).into_any_element()
             }
             None => fields.into_any_element(),

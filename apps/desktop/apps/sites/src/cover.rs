@@ -52,7 +52,7 @@ pub fn drawn(id: &str, name: &str, width: f32) -> Div {
                         .text_size(at(22.))
                         .line_height(at(30.))
                         .font_weight(FontWeight::BOLD)
-                        .child(SharedString::from(name.to_owned())),
+                        .child(ows_ui::cut::cut(SharedString::from(name.to_owned()))),
                 )
                 .child(bar(0.55)),
         )

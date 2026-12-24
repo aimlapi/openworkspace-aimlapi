@@ -9,7 +9,7 @@ use gpui::{
 use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
-    input::{InputState, Textarea},
+    input::InputState,
     scroll::ScrollableElement,
     select::Select,
 };
@@ -201,7 +201,7 @@ impl Editor {
                 )
                 .child(div().relative().named(format!("lines {at}")).child(field(
                     cx.text("contacts.addressLines"),
-                    Textarea::new(&form.lines),
+                    ows_ui::parts::area(&form.lines, cx),
                     cx,
                 )))
                 .child(
@@ -402,7 +402,7 @@ impl Render for Editor {
             );
         let notes = div().relative().named("notes").child(field(
             cx.text("contacts.notes"),
-            Textarea::new(&self.notes),
+            ows_ui::parts::area(&self.notes, cx),
             cx,
         ));
         let form = column()

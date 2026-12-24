@@ -9,7 +9,7 @@ use gpui::{
 use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
-    input::{Textarea, TextareaState},
+    input::TextareaState,
 };
 use ows_api::{
     calendar::{EventGet, EventGetInput, EventRespond, EventRespondInput},
@@ -396,7 +396,7 @@ impl Answers {
                 this.reply = None;
                 cx.notify();
             }));
-        let field = Textarea::new(&field)
+        let field = ows_ui::parts::area(&field, cx)
             .aria_label(cx.text("chat.feed.reply"))
             .disabled(self.busy);
         column()

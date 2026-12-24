@@ -63,6 +63,7 @@ fn tasks(look: (&str, Language)) {
         ..Default::default()
     };
     ask::<ows_api::todos::ItemUpdate>(tour, &due);
+    reach(tour, "state pending");
     tour.click("state pending");
     tour.wait(&name);
     tour.shot("due-today");

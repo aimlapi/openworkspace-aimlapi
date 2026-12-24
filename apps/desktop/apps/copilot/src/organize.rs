@@ -7,11 +7,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
     Window, div, px,
 };
-use gpui_component::{
-    Disableable,
-    checkbox::Checkbox,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, checkbox::Checkbox, input::TextareaState};
 use ows_api::drive::{
     AiOrganizeApply, AiOrganizeApplyInput, AiOrganizeApplyOutput, AiOrganizePreview,
     AiOrganizePreviewInput, AiOrganizePreviewOutput, ai_organize_preview::Action,
@@ -164,7 +160,7 @@ impl Sheet for Organize {
                 cx.text_with("copilot.driveOrganize.scopeFiles", &given)
             }
         };
-        let field = Textarea::new(&sheet.wishes)
+        let field = ows_ui::parts::area(&sheet.wishes, cx)
             .aria_label(cx.text("copilot.driveOrganize.instructionsLabel"))
             .off(board.busy, cx);
         let planned = sheet.plan.is_some();

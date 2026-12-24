@@ -16,7 +16,7 @@ use gpui::{
 use gpui_component::{
     Disableable, Icon, Sizable, WindowExt,
     button::{Button, ButtonCustomVariant, ButtonVariants},
-    input::{Input, InputState, Textarea},
+    input::{Input, InputState, Textarea, TextareaState},
     menu::PopupMenuItem,
     notification::Notification,
     scroll::ScrollableElement,
@@ -133,6 +133,10 @@ pub fn small_input(state: &Entity<InputState>, cx: &App) -> Input {
         .px(px(8.))
         .text_size(px(13.))
         .border_color(line)
+}
+/// A field of several lines.
+pub fn area(state: &Entity<TextareaState>, cx: &App) -> Textarea {
+    Textarea::new(state).border_color(cx.paint().line())
 }
 /// On or off at once, without a button that saves it. On is green, as the pack has it.
 pub fn switch(id: impl Into<ElementId>, cx: &App) -> Switch {

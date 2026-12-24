@@ -14,7 +14,7 @@ use gpui_component::{
     ActiveTheme, Disableable,
     button::ButtonVariants,
     chart::PieChart,
-    input::{InputState, Textarea, TextareaState},
+    input::{InputState, TextareaState},
     progress::Progress,
 };
 use ows_ui::{
@@ -560,7 +560,10 @@ impl Render for Draft {
             .child(
                 div()
                     .relative()
-                    .child(Textarea::new(&self.text).aria_label(cx.text("copilot.answer.draft")))
+                    .child(
+                        ows_ui::parts::area(&self.text, cx)
+                            .aria_label(cx.text("copilot.answer.draft")),
+                    )
                     .named("draft"),
             )
     }

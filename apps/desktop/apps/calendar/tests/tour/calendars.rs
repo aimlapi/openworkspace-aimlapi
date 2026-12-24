@@ -144,6 +144,8 @@ fn beside(how: (&str, Language), days: i32) {
     let list = ask::<WorklocationList>(&mut tour, &input);
     assert!(list.people.iter().all(|one| one.locations.is_empty()));
 
+    // What was said last stands over the end of the side for a while.
+    tour.pass(std::time::Duration::from_secs(6));
     tour.click("discover");
     tour.wait("discover-search");
     tour.shot("discover");

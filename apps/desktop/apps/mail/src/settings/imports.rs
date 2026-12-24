@@ -10,7 +10,7 @@ use gpui::{
 use gpui_component::{
     Disableable,
     button::ButtonVariants,
-    input::{InputState, Textarea, TextareaState},
+    input::{InputState, TextareaState},
     scroll::ScrollableElement,
 };
 use ows_api::mail::{
@@ -260,7 +260,9 @@ impl Render for Imports {
             .child(input(&self.folder, cx).off(off, cx))
             .named("import-folder");
         let pasted = self.file.is_none().then(|| {
-            let area = Textarea::new(&self.pasted).h(px(90.)).off(off, cx);
+            let area = ows_ui::parts::area(&self.pasted, cx)
+                .h(px(90.))
+                .off(off, cx);
             let area = div().relative().child(area).named("import-content");
             field(cx.text("mail.import.personal.archiveContent"), area, cx)
         });

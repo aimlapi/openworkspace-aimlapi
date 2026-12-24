@@ -1,6 +1,7 @@
 //! Fields that choose something out of the workspace or the day: people, and a time.
 
 use crate::{
+    cut::cut,
     look::Paints,
     parts::{Named, button, column, input, quiet, row, small_button, symbol, tiny_icon_button},
     people::{Face, agent, person},
@@ -766,7 +767,23 @@ pub fn choice_button<T: Clone + PartialEq + 'static>(
         .collect();
     let chosen =
         move |at: usize, window: &mut Window, cx: &mut App| chosen(choices[at].clone(), window, cx);
-    choice_of(id.into(), false, names, Rc::new(chosen))
+    choice_of(id.into(), Shape::Button, names, Rc::new(chosen))
+}
+/// The same as wide as its room, among the fields of a form.
+pub fn choice_field<T: Clone + PartialEq + 'static>(
+    id: impl Into<SharedString>,
+    value: &T,
+    choices: Vec<(T, SharedString)>,
+    chosen: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
+) -> Div {
+    let names = choices
+        .iter()
+        .map(|(one, name)| (one == value, name.clone()));
+    let names = names.collect();
+    let chosen = move |at: usize, window: &mut Window, cx: &mut App| {
+        chosen(choices[at].0.clone(), window, cx)
+    };
+    choice_of(id.into(), Shape::Field, names, Rc::new(chosen)).w_full()
 }
 /// The same for a head, a card or a line.
 pub fn small_choice_button<T: Clone + PartialEq + 'static>(
@@ -782,24 +799,42 @@ pub fn small_choice_button<T: Clone + PartialEq + 'static>(
     let chosen = move |at: usize, window: &mut Window, cx: &mut App| {
         chosen(choices[at].0.clone(), window, cx)
     };
-    choice_of(id.into(), true, names, Rc::new(chosen))
+    choice_of(id.into(), Shape::Small, names, Rc::new(chosen))
 }
 type Chooses = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+#[derive(Clone, Copy, PartialEq)]
+enum Shape {
+    Button,
+    Small,
+    Field,
+}
 
 /// The same for the names alone: it is there once, and not for every kind of choice.
 fn choice_of(
     id: SharedString,
-    small: bool,
+    shape: Shape,
     names: Vec<(bool, SharedString)>,
     chosen: Chooses,
 ) -> Div {
-    let button = if small { small_button } else { button };
+    let button = if shape == Shape::Small {
+        small_button
+    } else {
+        button
+    };
     let label = names.iter().find(|(is_chosen, _)| *is_chosen);
     let label = label.map(|(_, name)| name.clone()).unwrap_or_default();
     div().relative().named(id.clone()).child(
         button(id)
-            .label(label)
-            .dropdown_caret(true)
+            .map(|button| match shape {
+                Shape::Field => button.w_full().accessibility_label(label.clone()).child(
+                    row()
+                        .w_full()
+                        .gap(px(8.))
+                        .child(div().flex_1().min_w_0().child(cut(&label)))
+                        .child(symbol("keyboard_arrow_down").size(px(20.)).flex_none()),
+                ),
+                _ => button.label(label).dropdown_caret(true),
+            })
             .dropdown_menu(move |menu, _, _| {
                 let menu = menu.scrollable(true).max_h(px(320.));
                 let choices = names.iter().enumerate();

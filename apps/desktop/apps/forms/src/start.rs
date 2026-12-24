@@ -194,7 +194,7 @@ impl Forms {
                     .min_w_0()
                     .truncate()
                     .font_weight(FontWeight::BOLD)
-                    .child(cx.text(title)),
+                    .child(ows_ui::cut::cut(cx.text(title))),
             )
             .children(draft.map(|draft| {
                 draft
@@ -309,7 +309,7 @@ fn card(
                         .text_size(px(13.))
                         .line_height(px(20.))
                         .font_weight(FontWeight::MEDIUM)
-                        .child(name),
+                        .child(ows_ui::cut::cut(name)),
                 )
                 .child(quiet(about, cx).truncate()),
         )

@@ -5,11 +5,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
     Styled, Window, div, px,
 };
-use gpui_component::{
-    checkbox::Checkbox,
-    input::{Textarea, TextareaState},
-    scroll::ScrollableElement,
-};
+use gpui_component::{checkbox::Checkbox, input::TextareaState, scroll::ScrollableElement};
 use ows_api::forms::{AiDraft, AiDraftInput, FormCreateInput};
 use ows_ui::{
     Calls, Loaded, Named, Words,
@@ -158,7 +154,7 @@ impl Render for Draft {
         };
         column()
             .gap(px(12.))
-            .child(place("prompt", Textarea::new(&self.prompt)))
+            .child(place("prompt", ows_ui::parts::area(&self.prompt, cx)))
             .child(
                 row()
                     .justify_between()

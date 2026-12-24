@@ -14,7 +14,7 @@ use gpui_component::{
     WindowExt,
     button::ButtonVariants,
     checkbox::Checkbox,
-    input::{InputState, Textarea, TextareaState},
+    input::{InputState, TextareaState},
     radio::Radio,
 };
 use ows_api::chat;
@@ -408,7 +408,7 @@ impl Render for Answers {
         let questions = survey.questions.iter().map(|question| {
             let body = match self.written.get(&question.id) {
                 Some(text) => {
-                    let text = div().relative().child(Textarea::new(text));
+                    let text = div().relative().child(ows_ui::parts::area(text, cx));
                     text.named(format!("write {}", question.prompt))
                         .into_any_element()
                 }

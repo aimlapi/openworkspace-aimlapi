@@ -122,7 +122,7 @@ impl Cover {
                         .text_size(at(17.))
                         .line_height(at(24.))
                         .font_weight(FontWeight::BOLD)
-                        .child(self.title.clone()),
+                        .child(ows_ui::cut::cut(self.title.clone())),
                 ),
             );
         let asks = self.asks.iter().take(2).map(|asked| {
@@ -136,7 +136,7 @@ impl Cover {
                         .gap(at(4.))
                         .text_size(at(13.))
                         .line_height(at(18.))
-                        .child(div().min_w_0().truncate().child(asked.title.clone()))
+                        .child(div().min_w_0().truncate().child(ows_ui::cut::cut(asked.title.clone())))
                         .children(asked.required.then(|| {
                             div()
                                 .flex_none()
@@ -226,7 +226,7 @@ impl Cover {
                             .truncate()
                             .text_size(at(12.))
                             .line_height(at(16.))
-                            .child(choice.clone()),
+                            .child(ows_ui::cut::cut(choice.clone())),
                     )
                 }))
                 .into_any_element(),

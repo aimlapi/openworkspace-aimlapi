@@ -6,11 +6,7 @@ use gpui::{
     AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable, WindowExt,
-    button::ButtonVariants,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants, input::TextareaState};
 use ows_api::chat;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words, Workspace,
@@ -245,7 +241,7 @@ impl Render for Run {
                     .child(
                         div()
                             .relative()
-                            .child(Textarea::new(&self.line))
+                            .child(ows_ui::parts::area(&self.line, cx))
                             .named("task-reply"),
                     )
                     .child(row().justify_end().child(send))

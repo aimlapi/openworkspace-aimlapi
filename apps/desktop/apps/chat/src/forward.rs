@@ -13,10 +13,7 @@ use gpui::{
     Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, WindowExt,
-    button::ButtonVariants,
-    checkbox::Checkbox,
-    input::{Textarea, TextareaState},
+    Disableable, WindowExt, button::ButtonVariants, checkbox::Checkbox, input::TextareaState,
 };
 use ows_api::chat;
 use ows_ui::{
@@ -257,7 +254,7 @@ impl Forward {
         let copies: Vec<_> = copies.collect();
         let note = div()
             .relative()
-            .child(Textarea::new(&self.note))
+            .child(ows_ui::parts::area(&self.note, cx))
             .named("forward-note");
         column()
             .gap(px(12.))

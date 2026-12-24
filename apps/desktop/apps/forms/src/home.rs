@@ -181,7 +181,7 @@ impl Forms {
                 div()
                     .flex_1()
                     .truncate()
-                    .child(cx.text(&format!("forms.view.{view}"))),
+                    .child(ows_ui::cut::cut(cx.text(&format!("forms.view.{view}")))),
             )
             .children(count(waits, cx))
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -397,7 +397,7 @@ impl Forms {
                                 div()
                                     .truncate()
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(form.title.clone()),
+                                    .child(ows_ui::cut::cut(form.title.clone())),
                             )
                             .child(
                                 row()
@@ -467,7 +467,7 @@ impl Forms {
                                     .min_w_0()
                                     .truncate()
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(form.title.clone()),
+                                    .child(ows_ui::cut::cut(form.title.clone())),
                             )
                             .children(form.quiz_enabled.then(|| {
                                 let words = cx.text("forms.quiz");

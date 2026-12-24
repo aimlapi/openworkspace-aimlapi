@@ -10,7 +10,7 @@ use gpui::{
 use gpui_component::{
     Disableable, Selectable,
     button::{Button, ButtonVariants},
-    input::{InputEvent, Textarea, TextareaState},
+    input::{InputEvent, TextareaState},
     scroll::ScrollableElement,
 };
 use ows_api::mail::{
@@ -291,7 +291,7 @@ impl Composer {
                         div()
                             .relative()
                             .flex_1()
-                            .child(Textarea::new(prompt).h(px(56.)))
+                            .child(ows_ui::parts::area(prompt, cx).h(px(56.)))
                             .named("writing-prompt"),
                     )
                     .child(close),

@@ -108,7 +108,7 @@ impl Files {
                     .size(px(18.))
                     .text_color(ink_of(color, cx)),
             )
-            .child(div().min_w_0().truncate().child(name.clone()))
+            .child(div().min_w_0().truncate().child(ows_ui::cut::cut(name.clone())))
             .child(
                 tiny_icon_button(
                     ("close", at),

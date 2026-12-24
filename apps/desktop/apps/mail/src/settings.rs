@@ -12,11 +12,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, IntoElement, Render, SharedString, Window,
     div, prelude::*, px,
 };
-use gpui_component::{
-    WindowExt,
-    input::{Textarea, TextareaState},
-    menu::DropdownMenu,
-};
+use gpui_component::{WindowExt, input::TextareaState, menu::DropdownMenu};
 use ows_api::mail::{
     SignatureGet, SignatureGetInput, SignatureUpdate, SignatureUpdateInput, UndoPreferenceGet,
     UndoPreferenceGetInput, UndoPreferenceGetOutput, UndoPreferenceUpdate,
@@ -383,7 +379,7 @@ impl Render for Signature {
                 failed(error, again, cx).into_any_element()
             }
             Loaded::Ready(_) => {
-                let text = Textarea::new(&self.text).h(px(110.));
+                let text = ows_ui::parts::area(&self.text, cx).h(px(110.));
                 let text = div().relative().child(text).named("signature");
                 field(cx.text("mail.signature.text"), text, cx).into_any_element()
             }

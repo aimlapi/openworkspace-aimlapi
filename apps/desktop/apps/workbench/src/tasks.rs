@@ -462,7 +462,9 @@ impl Overview {
             .tooltip(move |window, cx| {
                 gpui_component::tooltip::Tooltip::new(hint.clone()).build(window, cx)
             });
+        // Beside a long list it stays as high as what it shows.
         let face = card("states", cx)
+            .max_h(px(340.))
             .border_color(ink.opacity(0.08))
             .bg(linear_gradient(
                 160.,

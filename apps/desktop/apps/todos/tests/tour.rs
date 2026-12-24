@@ -62,7 +62,9 @@ fn walk(look: &str, language: Language, mark: &str) {
     tour.wait("only-this");
     tour.shot("steps");
     tour.click("confirm");
+    // The line of the finished ones moves up when the to-do leaves its place.
     tour.wait("done");
+    tour.pass(std::time::Duration::from_millis(400));
     tour.click("done");
     tour.wait("tick Book the venue");
     tour.shot("completed");

@@ -341,7 +341,7 @@ impl Publish {
                 .rounded_full()
                 .bg(paint.surface_container_high)
                 .child(symbol(which.icon).flex_none().size(px(16.)))
-                .child(div().min_w_0().truncate().child(name.clone()))
+                .child(div().min_w_0().truncate().child(ows_ui::cut::cut(name.clone())))
                 .child(
                     tiny_icon_button(
                         SharedString::from(format!("without {id}")),
@@ -404,7 +404,7 @@ impl Publish {
             .gap(px(8.))
             .rounded(px(6.))
             .bg(paint.surface_container)
-            .child(div().flex_1().min_w_0().truncate().child(link))
+            .child(div().flex_1().min_w_0().truncate().child(ows_ui::cut::cut(link)))
             .child(
                 small_button("copy")
                     .ghost()

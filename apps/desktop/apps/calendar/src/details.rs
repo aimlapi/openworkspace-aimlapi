@@ -11,7 +11,7 @@ use gpui::{
     AppContext, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, ScrollHandle,
     SharedString, Subscription, Window, prelude::*, px,
 };
-use gpui_component::input::{InputState, Textarea, TextareaState};
+use gpui_component::input::{InputState, TextareaState};
 use jiff::Timestamp;
 use ows_api::{
     calendar::{
@@ -574,7 +574,7 @@ impl Details {
                                 cx.text("calendar.addDescription"),
                                 gpui::div()
                                     .relative()
-                                    .child(Textarea::new(words))
+                                    .child(ows_ui::parts::area(words, cx))
                                     .named("guest-words"),
                                 cx,
                             ))

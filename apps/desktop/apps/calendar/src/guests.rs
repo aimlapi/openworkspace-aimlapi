@@ -6,7 +6,7 @@ use crate::{
     times::line,
 };
 use gpui::{Context, Div, Window, div, prelude::*, px};
-use gpui_component::{Disableable, Selectable, button::ButtonVariants, input::Textarea};
+use gpui_component::{Disableable, Selectable, button::ButtonVariants};
 use ows_api::{
     calendar::event_get::Event,
     contacts::{
@@ -307,7 +307,7 @@ impl Details {
                 .child(
                     div()
                         .relative()
-                        .child(Textarea::new(&self.update))
+                        .child(ows_ui::parts::area(&self.update, cx))
                         .named("agent-update"),
                 )
                 .child(quiet(cx.text("calendar.agent.updateHint"), cx))

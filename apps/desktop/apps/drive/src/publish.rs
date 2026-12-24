@@ -6,11 +6,7 @@ use gpui::{
     AppContext, Context, Div, Entity, IntoElement, Render, SharedString, Window, div, prelude::*,
     px,
 };
-use gpui_component::{
-    Disableable, WindowExt,
-    button::ButtonVariants,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, WindowExt, button::ButtonVariants, input::TextareaState};
 use ows_api::drive::{
     DriveList, DriveListInput, LabelDefinitionList, LabelDefinitionListInput, PublishRequest,
     PublishRequestInput, drive_get::Drive as Target, label_definition_list::Definition,
@@ -277,7 +273,7 @@ impl Render for Publishing {
                 cx.text("drive.publish.note"),
                 div()
                     .relative()
-                    .child(Textarea::new(&self.note))
+                    .child(ows_ui::parts::area(&self.note, cx))
                     .named("note"),
                 cx,
             ))

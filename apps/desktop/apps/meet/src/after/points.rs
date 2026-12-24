@@ -16,7 +16,7 @@ use gpui_component::{
     Disableable,
     button::ButtonVariants,
     date_picker::{DatePickerEvent, DatePickerState},
-    input::{Textarea, TextareaState},
+    input::TextareaState,
 };
 use jiff::civil::Date;
 use ows_api::minutes::{
@@ -388,7 +388,7 @@ impl Minutes {
             .child(
                 div()
                     .relative()
-                    .child(Textarea::new(&draft.text))
+                    .child(ows_ui::parts::area(&draft.text, cx))
                     .named("point-text"),
             )
             .children(doing)

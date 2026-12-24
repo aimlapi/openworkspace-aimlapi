@@ -10,7 +10,7 @@ use gpui_component::{
     Disableable,
     button::ButtonVariants,
     checkbox::Checkbox,
-    input::{InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, TextareaState},
 };
 use ows_api::meet::{
     QuestionAnswer, QuestionAnswerInput, QuestionHide, QuestionHideInput, QuestionList,
@@ -275,7 +275,7 @@ impl Questions {
             .child(
                 div()
                     .relative()
-                    .child(Textarea::new(&self.field))
+                    .child(ows_ui::parts::area(&self.field, cx))
                     .named("the-question"),
             )
             .child(

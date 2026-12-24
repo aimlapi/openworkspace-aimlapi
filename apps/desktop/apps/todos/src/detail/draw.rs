@@ -11,7 +11,7 @@ use gpui_component::{
     Disableable, Sizable,
     button::{Button, ButtonVariants},
     date_picker::{DatePicker, DatePickerState},
-    input::{Input, Textarea},
+    input::Input,
     menu::{DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
 };
@@ -580,7 +580,7 @@ impl Detail {
             .text_size(px(18.))
             .line_height(px(26.))
             .font_weight(FontWeight::BOLD);
-        let notes = Textarea::new(&self.notes)
+        let notes = ows_ui::parts::area(&self.notes, cx)
             .off(!edit, cx)
             .bg(clear)
             .border_color(clear);

@@ -386,7 +386,7 @@ impl Access {
             .h(px(36.))
             .gap(px(10.))
             .child(face)
-            .child(div().flex_1().truncate().child(name))
+            .child(div().flex_1().truncate().child(ows_ui::cut::cut(name)))
             .child(quiet(cx.text("sites.role.owner"), cx));
         let people: Vec<_> = list
             .grants
@@ -399,7 +399,7 @@ impl Access {
                     .h(px(36.))
                     .gap(px(10.))
                     .child(face)
-                    .child(div().flex_1().truncate().child(name.clone()))
+                    .child(div().flex_1().truncate().child(ows_ui::cut::cut(name.clone())))
                     .child(self.draw_role(part, subject, role, &name, cx))
             })
             .collect();

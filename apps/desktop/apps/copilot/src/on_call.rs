@@ -13,11 +13,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, Global, IntoElement, ParentElement, Render, Role,
     SharedString, Styled, Subscription, Task, WeakEntity, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::ButtonVariants,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, button::ButtonVariants, input::TextareaState};
 use ows_api::{
     copilot::{
         AgentCallSpeak, AgentCallSpeakInput, RunSpeak, RunSpeakInput, RunStart, RunStartInput,
@@ -577,7 +573,7 @@ impl Live {
             .relative()
             .gap(px(6.))
             .child(quiet(label.clone(), cx))
-            .child(Textarea::new(&field).aria_label(label))
+            .child(ows_ui::parts::area(&field, cx).aria_label(label))
             .child(row().justify_end().child(send.named("send-heard")));
         Some(draft.named("heard-draft").into_any_element())
     }

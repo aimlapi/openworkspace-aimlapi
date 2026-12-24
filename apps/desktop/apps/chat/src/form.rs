@@ -9,7 +9,7 @@ use gpui_component::{
     Disableable, WindowExt, calendar,
     checkbox::Checkbox,
     date_picker::DatePickerState,
-    input::{InputState, Textarea, TextareaState},
+    input::{InputState, TextareaState},
 };
 use jiff::civil::Date;
 use ows_api::Capability;
@@ -333,7 +333,7 @@ impl Form {
                 field(label, line, cx).into_any_element()
             }
             Kind::Lines(state) => {
-                let lines = Textarea::new(state).min_h(px(56.));
+                let lines = ows_ui::parts::area(state, cx).min_h(px(56.));
                 let lines = div().relative().child(lines).named(name);
                 field(label, lines, cx).into_any_element()
             }

@@ -10,7 +10,7 @@ use gpui::{
 use gpui_component::{
     Disableable, Selectable,
     button::ButtonVariants,
-    input::{InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, TextareaState},
     scroll::ScrollableElement,
 };
 use ows_api::mail::{
@@ -328,7 +328,7 @@ impl Render for Panel {
             .child(
                 div()
                     .relative()
-                    .child(Textarea::new(&self.question).h(px(72.)))
+                    .child(ows_ui::parts::area(&self.question, cx).h(px(72.)))
                     .named("question"),
             )
             .child(row().justify_end().child(submit))

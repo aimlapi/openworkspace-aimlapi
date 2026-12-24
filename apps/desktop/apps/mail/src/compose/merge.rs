@@ -6,7 +6,7 @@ use crate::told;
 use gpui::{App, Context, Div, Entity, Window, div, prelude::*, px};
 use gpui_component::{
     button::ButtonVariants,
-    input::{InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, TextareaState},
 };
 use ows_ui::{
     Named, Paints, Words, Workspace,
@@ -238,7 +238,7 @@ impl Composer {
                 .child(
                     div()
                         .relative()
-                        .child(Textarea::new(&merge.csv).h(px(72.)))
+                        .child(ows_ui::parts::area(&merge.csv, cx).h(px(72.)))
                         .named("rows"),
                 )
                 .child(row().child(load))

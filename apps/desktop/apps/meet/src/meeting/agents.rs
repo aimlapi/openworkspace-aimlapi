@@ -5,10 +5,7 @@ use gpui::{
     AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, Window, div, px,
 };
-use gpui_component::{
-    Disableable,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, input::TextareaState};
 use ows_api::meet::{
     AgentAppoint, AgentAppointInput, AgentGet, AgentGetInput, AgentGetOutput, AgentStop,
     AgentStopInput, AttendeeAgentSet, AttendeeAgentSetInput, meeting_get::Meeting,
@@ -249,7 +246,7 @@ impl Agents {
                     cx.text("meet.attend.updateLabel"),
                     div()
                         .relative()
-                        .child(Textarea::new(&self.update))
+                        .child(ows_ui::parts::area(&self.update, cx))
                         .named("agent-update"),
                     cx,
                 ))

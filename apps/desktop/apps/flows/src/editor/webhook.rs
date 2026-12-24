@@ -14,7 +14,7 @@ use gpui_component::{
     Disableable,
     button::ButtonVariants,
     checkbox::Checkbox,
-    input::{InputEvent, InputState, Textarea, TextareaState},
+    input::{InputEvent, InputState, TextareaState},
 };
 use ows_api::Capability;
 use ows_api::automation::{
@@ -607,7 +607,7 @@ impl Render for Webhook {
             .relative()
             .font_family("Menlo")
             .text_size(px(12.))
-            .child(Textarea::new(&self.schema).off(!self.editable, cx))
+            .child(ows_ui::parts::area(&self.schema, cx).off(!self.editable, cx))
             .named("payload-schema");
         let mut run_as = vec![("owner".to_owned(), cx.text("flows.webhook.runAs.owner"))];
         if Workspace::of(cx).me.administers() || self.run_as == SERVICE {

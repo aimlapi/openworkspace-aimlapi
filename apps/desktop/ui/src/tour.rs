@@ -312,8 +312,23 @@ impl Tour {
             click_count,
         }));
     }
+    /// Opens the field of a form that a choice such as `persona calm` is folded into.
+    fn unfold(&mut self, name: &str) {
+        let Some((field, _)) = name.split_once(' ') else {
+            return;
+        };
+        let (field, until) = (format!("open {field}"), Instant::now() + PATIENCE);
+        while !self.sees(name) && Instant::now() < until {
+            if let Some(place) = self.place(&field) {
+                self.press(place.center(), MouseButton::Left);
+                return;
+            }
+            self.pass(Duration::from_millis(60));
+        }
+    }
     /// Where something stands once it no longer moves: a dialog slides into its place, and a click would miss it.
     fn steady(&mut self, name: &str) -> Bounds<Pixels> {
+        self.unfold(name);
         let mut at = self.wait(name);
         for _ in 0..20 {
             self.pass(Duration::from_millis(30));

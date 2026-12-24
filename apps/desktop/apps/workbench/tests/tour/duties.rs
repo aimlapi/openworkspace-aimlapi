@@ -19,14 +19,13 @@ fn walk(look: (&str, Language)) {
     let tour = &mut tour;
     tour.click("duties");
     tour.wait("resources");
-    tour.wait("duty Globex renewal · Demo");
     tour.wait("admin");
     tour.shot("resources");
     tour.click("duty-filter");
     tour.wait("app projects");
     tour.shot("apps");
     tour.click("app projects");
-    tour.pass(Duration::from_millis(200));
+    tour.wait("duty Globex renewal · Demo");
     tour.shot("projects");
     tour.click("duty Globex renewal · Demo");
     assert!(led(tour).contains("#/projects/p/"));
@@ -35,7 +34,7 @@ fn walk(look: (&str, Language)) {
     tour.wait("clear-filters");
     tour.shot("nothing");
     tour.click("clear-filters");
-    tour.wait("duty Globex renewal · Demo");
+    tour.wait_gone("clear-filters");
     tour.click("admin");
     assert!(led(tour).contains("#/admin"));
     tour.click("resources");

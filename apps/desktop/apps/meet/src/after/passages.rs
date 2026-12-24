@@ -6,11 +6,7 @@ use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FontWeight, IntoElement, ParentElement,
     Role, SharedString, Styled, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Disableable,
-    button::ButtonVariants,
-    input::{Textarea, TextareaState},
-};
+use gpui_component::{Disableable, button::ButtonVariants, input::TextareaState};
 use ows_api::transcription::{TranscriptEdit, TranscriptEditInput, transcript_get::Segment};
 use ows_ui::{
     Calls, Named, Paints, Words,
@@ -316,7 +312,7 @@ impl Speech {
             .child(
                 div()
                     .relative()
-                    .child(Textarea::new(&correcting.text))
+                    .child(ows_ui::parts::area(&correcting.text, cx))
                     .named("words"),
             )
             .child(field(

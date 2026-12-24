@@ -349,7 +349,7 @@ impl Detail {
         let pages = visits.top_pages.iter().take(5).map(|page| {
             row()
                 .gap(px(8.))
-                .child(div().flex_1().min_w_0().truncate().child(page.path.clone()))
+                .child(div().flex_1().min_w_0().truncate().child(ows_ui::cut::cut(page.path.clone())))
                 .child(quiet(page.views.to_string(), cx))
         });
         let chart = row().items_end().h(px(44.)).gap(px(2.)).children(bars);
@@ -378,7 +378,7 @@ impl Detail {
                 .child(
                     div()
                         .truncate()
-                        .child(cx.text(&format!("sites.proposal.{}", proposal.kind))),
+                        .child(ows_ui::cut::cut(cx.text(&format!("sites.proposal.{}", proposal.kind)))),
                 )
                 .children(described(proposal).map(|said| quiet(said, cx).truncate()))
                 .child(quiet(
@@ -430,7 +430,7 @@ impl Detail {
                 let head = column()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().child(cx.text_with("sites.release", of)))
+                    .child(div().truncate().child(ows_ui::cut::cut(cx.text_with("sites.release", of))))
                     .child(quiet(
                         by(release.published_at, &release.published_by.name, cx),
                         cx,

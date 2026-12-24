@@ -13,7 +13,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    input::{InputEvent, Textarea, TextareaState},
+    input::{InputEvent, TextareaState},
 };
 use ows_api::meet::{
     AgentAppoint, AgentAppointInput, AgentGetOutput, AgentHold, AgentHoldInput, AgentResume,
@@ -395,7 +395,7 @@ impl Agent {
                     cx.text("meet.hosting.instructionsLabel"),
                     div()
                         .relative()
-                        .child(Textarea::new(&self.instructions))
+                        .child(ows_ui::parts::area(&self.instructions, cx))
                         .named("agent-instructions"),
                     cx,
                 ))

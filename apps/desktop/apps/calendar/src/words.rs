@@ -7,7 +7,7 @@ use gpui::{
 };
 use gpui_component::{
     button::Button,
-    input::{InputState, Textarea, TextareaState},
+    input::{InputState, TextareaState},
     menu::{DropdownMenu, PopupMenuItem},
 };
 use ows_api::calendar::event_create::DescriptionLine as Line;
@@ -250,7 +250,7 @@ impl Render for Words {
             .child(
                 div()
                     .relative()
-                    .child(Textarea::new(&self.text))
+                    .child(ows_ui::parts::area(&self.text, cx))
                     .named("description"),
             )
     }

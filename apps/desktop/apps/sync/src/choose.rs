@@ -273,7 +273,7 @@ impl Choose {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .child(branch.name.clone()),
+                        .child(ows_ui::cut::cut(branch.name.clone())),
                 )
                 .child(quiet(brings, cx).flex_none())
                 .into_any_element(),
