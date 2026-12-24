@@ -123,12 +123,29 @@ impl Page {
                 let shown = find(&now).unwrap_or_default();
                 let frames = |it: &Value| it["frames"].as_u64().unwrap_or_default();
                 if frames(&shown) > frames(&before) + 3 {
+                    // It begins with few pictures: how many there are is counted once it goes on.
+                    tour.pass(Duration::from_secs(4));
+                    let count = |state: Value| {
+                        let received = state["received"].as_array().unwrap().iter();
+                        let arrived = received.filter_map(|it| it["arrived"].as_u64()).sum();
+                        let shown = find(&state).unwrap_or_default();
+                        (frames(&shown), arrived)
+                    };
+                    let early: (u64, u64) = count(self.state(tour));
+                    let began = Instant::now();
+                    tour.pass(Duration::from_secs(2));
+                    let late = count(self.state(tour));
+                    let rate = |late: u64, early| {
+                        let more = late.saturating_sub(early) as f64;
+                        (more / began.elapsed().as_secs_f64()).round()
+                    };
                     let size = &shown["width"];
                     let received = now["received"].as_array().unwrap().iter();
                     let mut received = received.filter(|it| it["kind"] == "video");
                     let wire = received.find(|it| &it["width"] == size).cloned();
                     return json!({
-                        "frames in a second": frames(&shown) - frames(&before),
+                        "shown in a second": rate(late.0, early.0),
+                        "arrived in a second": rate(late.1, early.1),
                         "width": size, "height": shown["height"],
                         "codec": wire.unwrap_or_default()["codec"],
                     });

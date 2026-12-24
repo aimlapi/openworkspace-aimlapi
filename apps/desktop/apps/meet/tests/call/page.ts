@@ -96,7 +96,7 @@ const state = (of: Page) => of.evaluate(async () => {
     for (const entry of report.values()) {
       const codec = report.get(entry.codecId)?.mimeType;
       if (entry.type === "inbound-rtp") {
-        received.push({ kind: entry.kind, codec, frames: entry.framesDecoded, width: entry.frameWidth, height: entry.frameHeight, packets: entry.packetsReceived, energy: entry.totalAudioEnergy });
+        received.push({ kind: entry.kind, codec, frames: entry.framesDecoded, arrived: entry.framesReceived, width: entry.frameWidth, height: entry.frameHeight, packets: entry.packetsReceived, energy: entry.totalAudioEnergy });
       } else if (entry.type === "outbound-rtp") {
         sent.push({ kind: entry.kind, codec, rid: entry.rid, frames: entry.framesEncoded, width: entry.frameWidth, height: entry.frameHeight, packets: entry.packetsSent });
       }
