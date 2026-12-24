@@ -2,6 +2,7 @@
 
 use crate::{
     Chat,
+    calls::call_route,
     faces::room_face,
     place::RoomPlace,
     secretary,
@@ -16,7 +17,9 @@ use gpui_component::{Sizable, tooltip::Tooltip};
 use ows_api::chat;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace, open,
-    parts::{Parts, chip, count, quiet, side_button, side_row, symbol, waiting_rows},
+    parts::{
+        Parts, chip, count, quiet, side_button, side_row, side_row_button, symbol, waiting_rows,
+    },
 };
 use std::collections::HashMap;
 
@@ -233,16 +236,17 @@ impl Chat {
                 "chat.huddle.joinIn",
                 &[("name", (&name.to_string()).into())],
             );
-            side_button(
+            side_row_button(
                 SharedString::from(format!("huddle {id}")),
                 "headphones",
                 join,
+                self.is_open(&room.id),
                 cx,
             )
             .small()
-            .on_click(move |_, _, cx| {
+            .on_click(move |_, window, cx| {
                 cx.stop_propagation();
-                ows_ui::workspace::open_in_browser(&crate::head::call_route(&call), cx);
+                open(call_route(&call), window, cx);
             })
             .named(format!("huddle {name}"))
         });
@@ -262,10 +266,11 @@ impl Chat {
             "chat.sections.conversationActions",
             &[("name", (&name.to_string()).into())],
         );
-        let more = side_button(
+        let more = side_row_button(
             SharedString::from(format!("more {id}")),
             "more_vert",
             more,
+            self.is_open(&room.id),
             cx,
         )
         .small()

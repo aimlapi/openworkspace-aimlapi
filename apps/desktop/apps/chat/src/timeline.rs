@@ -11,6 +11,7 @@ use crate::{
     composer::{Composer, Extra},
     draft::{Draft, Quoted},
     message, poll,
+    proposal::Minutes,
     receipts::Receipts,
     sending::Unsent,
     survey,
@@ -79,6 +80,8 @@ pub struct Timeline {
     pub target: Option<String>,
     /// What is picked of the polls that are answered with a button, by the poll.
     pub picked: HashMap<String, Vec<i64>>,
+    /// What was chosen for the minutes of meetings that wait to be confirmed, by the meeting.
+    pub minutes: HashMap<String, Minutes>,
     /// The messages whose cards are doing something.
     pub busy: HashSet<String>,
     /// The recordings whose words are shown.
@@ -161,6 +164,7 @@ impl Timeline {
             kept_unread: false,
             target: message.clone(),
             picked: HashMap::new(),
+            minutes: HashMap::new(),
             busy: HashSet::new(),
             unfolded: HashSet::new(),
             revealed: HashSet::new(),

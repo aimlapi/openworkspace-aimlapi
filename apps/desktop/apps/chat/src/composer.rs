@@ -220,6 +220,13 @@ impl Composer {
         self.keep(cx);
         cx.notify();
     }
+    /// Has the message bring a new meeting with it.
+    pub fn add_meeting(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_editing(window, cx);
+        self.meeting = true;
+        self.field.update(cx, |field, cx| field.focus(window, cx));
+        cx.notify();
+    }
     pub fn edit(&mut self, post: &Post, window: &mut Window, cx: &mut Context<Self>) {
         self.stop_editing(window, cx);
         let before = self.draft(cx);
@@ -484,11 +491,8 @@ impl Composer {
                 let menu = if meets {
                     let view = view.clone();
                     let item = menu_item("add-meeting", "videocam", cx.text("chat.meeting"));
-                    menu.item(item.on_click(move |_, _, cx| {
-                        view.update(cx, |this, cx| {
-                            this.meeting = true;
-                            cx.notify();
-                        });
+                    menu.item(item.on_click(move |_, window, cx| {
+                        view.update(cx, |this, cx| this.add_meeting(window, cx));
                     }))
                 } else {
                     menu

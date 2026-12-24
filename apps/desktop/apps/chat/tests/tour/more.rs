@@ -110,13 +110,4 @@ fn more(look: &str, language: Language, mark: &str) {
     ask(&sample.me, "chat.conversation.history.set", input);
     tour.wait("banner-history");
     tour.shot("no-history");
-
-    // A call is held in the browser.
-    tour.opened();
-    tour.click("call");
-    let opened = tour.opened();
-    assert!(
-        opened.iter().any(|link| link.contains(&sample.room)),
-        "{opened:?}"
-    );
 }

@@ -15,18 +15,12 @@ use gpui::{
     AnyElement, ClickEvent, Context, IntoElement, ParentElement, Pixels, Point, Styled, Window,
     prelude::*, px,
 };
-use gpui_component::{Disableable, Selectable, Sizable, button::Button};
+use gpui_component::{Selectable, Sizable, button::Button};
 use ows_api::chat;
 use ows_ui::{
-    Named, Paints, Route, Words, Workspace, open,
+    Named, Paints, Words, Workspace, open,
     parts::{chip, column, heading, icon_button, main_head, quiet, row, symbol, toast},
-    workspace::open_in_browser,
 };
-
-/// Where a call is held. The desktop has no calls of its own yet, so the browser opens it.
-pub fn call_route(call: &str) -> Route {
-    Route::of(["meet", "call", call])
-}
 
 impl Chat {
     /// `narrow` puts the tools behind one button, so that the name of the conversation stays to be read.
@@ -123,43 +117,10 @@ impl Chat {
                     .flex_none()
                     .gap(px(4.))
                     .children(self.ephemeral_tools(room, cx))
-                    .children(self.call_button(room, cx))
+                    .children(self.call_buttons(room, cx))
                     .children(self.tools(room, narrow, cx)),
             )
             .into_any_element()
-    }
-
-    fn call_button(&self, room: &Room, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if matches!(room.kind(), "self" | "ephemeral") {
-            return None;
-        }
-        let refused = room.may("call", cx).err();
-        let huddle = room.huddle.clone();
-        let label = cx.text(if huddle.is_some() {
-            "chat.huddle.join"
-        } else {
-            "chat.call.start"
-        });
-        let label = match &refused {
-            Some(why) => format!("{label} \u{b7} {why}").into(),
-            None => label,
-        };
-        let route = match &huddle {
-            Some(call) => call_route(call),
-            None => RoomPlace::of(&room.id).route(),
-        };
-        let icon = if huddle.is_some() {
-            "headphones"
-        } else {
-            "call"
-        };
-        let button = icon_button("call", icon, label)
-            .disabled(refused.is_some())
-            .on_click(move |_, window, cx| {
-                open_in_browser(&route, cx);
-                toast(cx.text("chat.callInBrowser"), window, cx);
-            });
-        Some(button.named("call").into_any_element())
     }
 
     fn ephemeral_tools(&self, room: &Room, cx: &mut Context<Self>) -> Vec<AnyElement> {

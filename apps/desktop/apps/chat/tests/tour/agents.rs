@@ -172,13 +172,33 @@ fn agents(look: &str, language: Language, mark: &str) {
     tour.click("confirm");
     tour.wait_gone("meeting-title");
     let proposed = |message: &Value| message["meetingProposal"]["title"] == "Loading plan";
-    tour.until("the times", |_| {
+    let meeting = || {
         let found = read("chat.message.list");
         let messages = found["messages"].as_array().cloned().unwrap_or_default();
-        messages.iter().any(proposed).then_some(())
-    });
+        let message = messages.into_iter().find(proposed)?;
+        Some(message["meetingProposal"].clone())
+    };
+    let asked = tour.until("the times", |_| meeting());
     tour.pass(Duration::from_millis(600));
     tour.shot("times");
+
+    // One is taken, and what becomes of the minutes is settled with it.
+    tour.click("review-minutes");
+    let access = format!("minutes-access {}", asked["id"].as_str().unwrap());
+    tour.click(&access);
+    let editor = format!("choose {}", language.text("chat.shared.editor"));
+    tour.wait(&editor);
+    tour.click(&editor);
+    tour.pass(Duration::from_millis(400));
+    tour.shot("minutes");
+    tour.click("confirm-slot 0");
+    let taken = tour.until("the meeting", |_| {
+        meeting().filter(|meeting| meeting["state"] == "confirmed")
+    });
+    assert_eq!(taken["minutesShare"], "editor", "{taken}");
+    assert_eq!(taken["reviewMinutesFirst"], false, "{taken}");
+    tour.pass(Duration::from_millis(600));
+    tour.shot("confirmed");
 
     // And it is stopped.
     tour.click("space-agent");

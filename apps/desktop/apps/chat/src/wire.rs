@@ -146,6 +146,11 @@ impl Room {
         let said = cx.language().text_if(&format!("chat.why.{why}"));
         Err(said.unwrap_or_else(|| answer.reason.clone().unwrap_or_default().into()))
     }
+    /// The word the workspace has for why the person may not do something here.
+    pub fn why_not(&self, what: &str) -> Option<&str> {
+        let answer = self.0.may.as_ref()?.get(what)?;
+        answer.why.as_deref().filter(|_| !answer.allowed)
+    }
     pub fn allows(&self, what: &str) -> bool {
         let may = self.0.may.as_ref().and_then(|may| may.get(what));
         may.is_none_or(|may| may.allowed)

@@ -18,7 +18,7 @@ use gpui_component::{
 };
 use ows_api::{chat, todos};
 use ows_ui::{
-    Calls, Named, Paints, Route, When, Words, Workspace, open, open_link,
+    Calls, Named, Paints, When, Words, Workspace, open, open_link,
     parts::{Parts, chip, column, icon_button, quiet, row, symbol},
     when,
     workspace::open_in_browser,
@@ -30,7 +30,7 @@ fn moment(time: &str) -> Option<i64> {
     Some(time.as_millisecond())
 }
 /// `24 Dec 2026, 09:00 – 09:30`
-fn from_to(start: Option<&str>, end: Option<&str>, cx: &App) -> Option<String> {
+pub fn from_to(start: Option<&str>, end: Option<&str>, cx: &App) -> Option<String> {
     let start = moment(start?)?;
     let Some(end) = end.and_then(moment) else {
         return Some(cx.clock().long(start));
@@ -43,26 +43,22 @@ fn from_to(start: Option<&str>, end: Option<&str>, cx: &App) -> Option<String> {
     };
     Some(format!("{} \u{2013} {end}", cx.clock().long(start)))
 }
-/// Where a link to a meeting leads: into Meet of the workspace, or to the address itself.
-fn join(id: String, link: String, cx: &App) -> AnyElement {
+/// Where a link to a meeting leads: into Meet of the workspace, whichever address the workspace gave it, or to the
+/// address itself.
+pub fn join(id: String, link: String, cx: &App) -> AnyElement {
+    let meets = Workspace::of(cx).has("meet");
+    let link = match link.split_once("#/") {
+        Some((_, route)) => format!("#/{route}"),
+        None => link,
+    };
     Button::new(SharedString::from(id))
         .primary()
         .small()
         .icon(symbol("videocam"))
         .label(cx.text("chat.join"))
-        .on_click(move |_, window, cx| {
-            // Calls run in the browser for now.
-            match link.split_once("#/") {
-                Some((_, route)) => {
-                    let link = format!("#/{route}");
-                    let address = Workspace::of(cx).api.address().to_string();
-                    if let Some(route) = Route::parse(&link, &address) {
-                        open_in_browser(&route, cx);
-                    }
-                }
-                None => open_link(&link, window, cx),
-            }
-        })
+        .disabled(!meets)
+        .when(!meets, |join| join.tooltip(cx.text("chat.meetingWaits")))
+        .on_click(move |_, window, cx| open_link(&link, window, cx))
         .named("join-meeting")
         .into_any_element()
 }
@@ -460,128 +456,6 @@ impl Timeline {
         .child(row().gap(px(6.)).children(decisions).child(there))
         .named(format!("approval {}", request.title))
         .into_any_element()
-    }
-
-    /// Times an agent found for a meeting: everybody says which suit, and the one who asked takes one.
-    fn proposal(
-        &self,
-        post: &Post,
-        meeting: &chat::message_get::MeetingProposal,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let paint = cx.paint();
-        let me = &Workspace::of(cx).me.user.id;
-        let runs = meeting.state == "proposed";
-        let asker = meeting.asked_by == *me;
-        let busy = self.busy.contains(&post.id);
-        let slots = meeting.slots.iter().map(|slot| {
-            let voted = slot.votes.contains(me);
-            let chosen = meeting.chosen_slot == Some(slot.index);
-            let names: Vec<_> = slot
-                .votes
-                .iter()
-                .map(|id| self.room.name_of(id, cx))
-                .collect();
-            let count = i64::try_from(names.len()).unwrap_or(0);
-            let mut votes = cx
-                .text_with("chat.meeting.votes", &[("count", count.into())])
-                .to_string();
-            if !names.is_empty() {
-                votes = format!("{votes} \u{b7} {}", names.join(", "));
-            }
-            let time = from_to(Some(&slot.start), Some(&slot.end), cx).unwrap_or_default();
-            let (id, slot_now, meeting_now) = (post.id.clone(), slot.index, meeting.id.clone());
-            let vote = runs.then(|| {
-                let label = if voted {
-                    "chat.meeting.voted"
-                } else {
-                    "chat.meeting.vote"
-                };
-                let (id, meeting) = (id.clone(), meeting_now.clone());
-                Button::new(SharedString::from(format!("vote {id} {slot_now}")))
-                    .ghost()
-                    .small()
-                    .label(cx.text(label))
-                    .selected(voted)
-                    .disabled(busy)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let input = chat::MeetingVoteInput {
-                            conversation: this.room.id.clone(),
-                            meeting: meeting.clone(),
-                            slot: slot_now,
-                            vote: Some(!voted),
-                        };
-                        let id = id.clone();
-                        cx.call_in::<chat::MeetingVote>(
-                            window,
-                            input,
-                            move |this, answer, window, cx| {
-                                this.acted(&id, answer.map(|_| ()), window, cx);
-                            },
-                        );
-                    }))
-                    .named(format!("vote-slot {slot_now}"))
-            });
-            let confirm = (runs && asker).then(|| {
-                Button::new(SharedString::from(format!("confirm {id} {slot_now}")))
-                    .primary()
-                    .small()
-                    .label(cx.text("chat.meeting.confirm"))
-                    .disabled(busy)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let input = chat::MeetingConfirmInput {
-                            conversation: this.room.id.clone(),
-                            meeting: meeting_now.clone(),
-                            slot: slot_now,
-                            minutes_share: Some("viewer".into()),
-                            review_minutes_first: Some(true),
-                            ..Default::default()
-                        };
-                        let id = id.clone();
-                        cx.call_in::<chat::MeetingConfirm>(
-                            window,
-                            input,
-                            move |this, answer, window, cx| {
-                                this.acted(&id, answer.map(|_| ()), window, cx);
-                            },
-                        );
-                    }))
-                    .named(format!("confirm-slot {slot_now}"))
-            });
-            let taken = chosen.then(|| {
-                chip(
-                    cx.text("chat.meeting.chosen"),
-                    paint.primary_container,
-                    paint.on_primary_container,
-                )
-            });
-            row()
-                .gap(px(8.))
-                .child(
-                    column()
-                        .flex_1()
-                        .min_w_0()
-                        .child(time)
-                        .child(quiet(votes, cx)),
-                )
-                .children(vote)
-                .children(confirm)
-                .children(taken)
-        });
-        let slots: Vec<_> = slots.collect();
-        let about = cx.text_with(
-            "chat.meeting.durationOption",
-            &[("minutes", meeting.duration_minutes.into())],
-        );
-        let state = cx.text(&format!("chat.meeting.state.{}", meeting.state));
-        let link = meeting.meet_link.clone().filter(|_| !runs);
-        let link = link.map(|link| row().child(join(format!("join {}", post.id), link, cx)));
-        card("event", &meeting.title, about.to_string(), Some(state), cx)
-            .children((!meeting.agenda.is_empty()).then(|| quiet(meeting.agenda.clone(), cx)))
-            .children(slots)
-            .children(link)
-            .named(format!("proposal {}", meeting.title))
-            .into_any_element()
     }
 
     /// Whether a message will be gone soon, and when.

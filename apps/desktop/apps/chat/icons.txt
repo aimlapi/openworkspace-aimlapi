@@ -1,9 +1,9 @@
 # The chat's own icons.
 add_reaction
-ballot
 block
 chat_bubble
 cleaning_services
+close_fullscreen
 code
 code_blocks
 create_new_folder
@@ -11,13 +11,8 @@ edit_square
 expand_content
 fit_screen
 folder_open
-format_bold
 format_color_text
-format_italic
-format_list_bulleted
-format_list_numbered
 format_quote
-format_underlined
 forward
 group_add
 headphones
@@ -33,7 +28,9 @@ mark_chat_unread
 move_to_inbox
 notifications_active
 notifications_paused
+open_in_full
 person_search
+pip
 public
 rule
 sort_by_alpha

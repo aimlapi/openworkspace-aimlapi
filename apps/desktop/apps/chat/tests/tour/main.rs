@@ -8,6 +8,7 @@ mod answered;
 mod apart;
 mod asked;
 mod bare;
+mod calls;
 mod cards;
 mod direct;
 mod emoji;
