@@ -206,8 +206,6 @@
   "mail.files.chosen": "{count} selected",
   "mail.files.clear": "Clear selection",
   "mail.files.dontShare": "Send without sharing",
-  "mail.files.hint": "Select messages to archive, move or label them together",
-  "mail.files.hintShort": "Select messages",
   "mail.files.inDrive": "{name} was saved to Drive.",
   "mail.files.markRead": "Mark as read",
   "mail.files.mayNotOpen": "{name}: it is not known whether {people} can open it.",

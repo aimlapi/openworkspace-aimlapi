@@ -12,13 +12,14 @@ use crate::{
     told,
 };
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, FontWeight, IntoElement, Role, SharedString, div,
-    prelude::*, px, uniform_list,
+    AnyElement, App, ClickEvent, Context, Div, FontWeight, Hsla, IntoElement, Role, SharedString,
+    div, linear_color_stop, linear_gradient, prelude::*, px, relative, uniform_list,
 };
 use gpui_component::{checkbox::Checkbox, scroll::ScrollableElement, skeleton::Skeleton};
 use ows_ui::{
     Named, Paints, When, Words,
     cut::{self, Said},
+    look::over,
     parts::{
         avatar, chip, column, empty, failed, icon_button, row, small_button, symbol, waiting_rows,
     },
@@ -126,15 +127,23 @@ impl Mail {
         let held = self.view == View::Drafts && self.held.contains(&message.id);
         let subject = subject(&message.subject, cx);
         let label = format!("{} {subject}", self.who(message, cx));
+        // What is read stands back a little behind what is not.
+        let read = if message.unread {
+            paint.surface
+        } else {
+            over(paint.surface_container, 0.6, paint.surface)
+        };
+        let under_mouse = if chosen || open {
+            over(paint.primary_container, 0.7, read)
+        } else {
+            over(paint.state_hover, 1., read)
+        };
         let line = line
             .group("message")
             .role(Role::Button)
             .aria_label(SharedString::from(label))
             .cursor_pointer()
-            // What is read stands back a little behind what is not.
-            .when(!message.unread, |line| {
-                line.bg(paint.surface_container.opacity(0.45))
-            })
+            .bg(read)
             .when(held, |line| line.opacity(0.5))
             .on_click(cx.listener({
                 let key = key.clone();
@@ -153,7 +162,7 @@ impl Mail {
         let inner = if narrow {
             self.draw_narrow(&key, message, chosen, cx)
         } else {
-            self.draw_wide(&key, message, chosen, cx)
+            self.draw_wide(&key, message, chosen, under_mouse, cx)
         };
         let ground = div()
             .size_full()
@@ -166,9 +175,9 @@ impl Mail {
             })
             .map(|ground| {
                 if chosen || open {
-                    ground.bg(paint.primary_container.opacity(0.7))
+                    ground.bg(under_mouse)
                 } else {
-                    ground.group_hover("message", |ground| ground.bg(paint.state_hover))
+                    ground.group_hover("message", |ground| ground.bg(under_mouse))
                 }
             });
         line.child(
@@ -239,7 +248,14 @@ impl Mail {
         )
     }
 
-    fn draw_wide(&self, key: &Key, message: &Listed, chosen: bool, cx: &mut Context<Self>) -> Div {
+    fn draw_wide(
+        &self,
+        key: &Key,
+        message: &Listed,
+        chosen: bool,
+        ground: Hsla,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let paint = cx.paint();
         let weight = if message.unread {
             FontWeight::BOLD
@@ -270,7 +286,24 @@ impl Mail {
             View::Sent | View::Drafts => message.to.first().unwrap_or(&message.from),
             _ => &message.from,
         };
+        // The words run up to the time. What can be done with the message lies over both while the mouse is on it.
+        let clear = linear_color_stop(ground.opacity(0.), 0.);
+        let quick = row()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right(px(2.))
+            .opacity(0.)
+            .group_hover("message", |quick| quick.opacity(1.))
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(div().h_full().w(px(32.)).bg(linear_gradient(
+                90.,
+                clear,
+                linear_color_stop(ground, 1.),
+            )))
+            .child(row().h_full().bg(ground).children(quick));
         row()
+            .relative()
             .size_full()
             .px(px(7.))
             .gap(px(8.))
@@ -279,7 +312,10 @@ impl Mail {
             .child(avatar(told::who(shown).0, None::<String>, 24.))
             .child(
                 div()
-                    .w(px(176.))
+                    // Room for an address, where there is some.
+                    .w(relative(0.21))
+                    .min_w(px(160.))
+                    .max_w(px(232.))
                     .mr(px(8.))
                     .flex_none()
                     .truncate()
@@ -298,36 +334,18 @@ impl Mail {
             ]))
             .children(files)
             .child(
-                div()
-                    .relative()
+                row()
                     .flex_none()
-                    .w(px(104.))
-                    .h_full()
-                    .child(
-                        row()
-                            .absolute()
-                            .size_full()
-                            .justify_end()
-                            .text_size(px(12.))
-                            .font_weight(weight)
-                            .group_hover("message", |time| time.opacity(0.))
-                            .child(cx.short(message.received_at)),
-                    )
-                    .child(
-                        row()
-                            .absolute()
-                            .size_full()
-                            .justify_end()
-                            // The signs end where the times do.
-                            .left(px(5.))
-                            .opacity(0.)
-                            .group_hover("message", |quick| quick.opacity(1.))
-                            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
-                                cx.stop_propagation();
-                            })
-                            .children(quick),
-                    ),
+                    .min_w(px(64.))
+                    .justify_end()
+                    .text_size(px(12.))
+                    .font_weight(weight)
+                    .when(!message.unread, |time| {
+                        time.text_color(paint.on_surface_variant)
+                    })
+                    .child(cx.short(message.received_at)),
             )
+            .child(quick)
     }
 
     fn draw_narrow(

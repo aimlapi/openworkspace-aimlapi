@@ -206,8 +206,6 @@
   "mail.files.chosen": "已选择 {count} 项",
   "mail.files.clear": "取消选择",
   "mail.files.dontShare": "不共享，直接发送",
-  "mail.files.hint": "选择多封邮件后，可一并归档、移动或添加标签",
-  "mail.files.hintShort": "选择邮件",
   "mail.files.inDrive": "{name} 已保存到云端硬盘。",
   "mail.files.markRead": "标为已读",
   "mail.files.mayNotOpen": "{name}：无法确定 {people} 能否打开。",

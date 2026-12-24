@@ -65,7 +65,6 @@ impl Mail {
                 .when(beside, |list| {
                     list.border_r_1().border_color(cx.paint().outline_variant)
                 })
-                .children(self.draw_bar(beside, cx))
                 .children(self.draw_notes(cx))
                 .child(self.draw_rows(narrow, cx))
         });
@@ -157,15 +156,27 @@ impl Mail {
             .ready()
             .and_then(|status| status.assistant.as_ref());
         let helps = assistant.is_some_and(|assistant| assistant.state == "ready");
-        main_head(cx)
-            .child(
+        let many = self.chosen.len();
+        let head = main_head(cx).children(self.draw_choose_all(cx));
+        // What is chosen takes the place of the list's name, and what can be done with it stands beside it: the rows
+        // stay where they are when the first is ticked.
+        let head = if many > 0 {
+            head.bg(cx.paint().primary_container.opacity(0.4))
+                .child(
+                    heading(cx.text_with("mail.files.chosen", &[("count", many.into())]))
+                        .flex_none(),
+                )
+                .child(self.draw_acts(cx))
+        } else {
+            head.child(
                 div()
                     .max_w(px(260.))
                     .min_w_0()
                     .child(heading(self.title(cx))),
             )
             .children((self.pages.is_known()).then(|| quiet(self.pages.total().to_string(), cx)))
-            .child(div().flex_1())
+        };
+        head.child(div().flex_1())
             .child(self.draw_search(cx))
             .children(helps.then(|| {
                 icon_button(
@@ -184,12 +195,11 @@ impl Mail {
             )
     }
 
-    /// The bar over the rows: what is done with those that are chosen.
-    fn draw_bar(&self, beside: bool, cx: &mut Context<Self>) -> Option<Div> {
+    /// The box over those of the rows, which chooses all that are here or none.
+    fn draw_choose_all(&self, cx: &mut Context<Self>) -> Option<Div> {
         if self.pages.len() == 0 {
             return None;
         }
-        let paint = cx.paint();
         let many = self.chosen.len();
         let here = self.pages.here().count();
         let all = Checkbox::new("choose-all")
@@ -205,23 +215,11 @@ impl Mail {
                 }
                 cx.notify();
             }));
-        let bar = row()
-            .flex_none()
-            .h(px(40.))
-            .pl(px(16.))
-            .pr(px(11.))
-            .gap(px(4.))
-            .border_b_1()
-            .border_color(paint.divider_soft)
-            .child(div().relative().mr(px(8.)).child(all).named("choose-all"));
-        if many == 0 {
-            let hint = if beside {
-                "mail.files.hintShort"
-            } else {
-                "mail.files.hint"
-            };
-            return Some(bar.child(quiet(cx.text(hint), cx).truncate()));
-        }
+        Some(div().relative().flex_none().child(all).named("choose-all"))
+    }
+
+    /// What is done with those that are chosen.
+    fn draw_acts(&self, cx: &mut Context<Self>) -> Div {
         let unread = self.pages.here().any(|(mailbox, message)| {
             message.unread
                 && self
@@ -261,27 +259,19 @@ impl Mail {
                 ),
             )
         });
-        Some(
-            bar.bg(paint.primary_container.opacity(0.4))
-                .child(
-                    div()
-                        .pr(px(8.))
-                        .flex_none()
-                        .font_weight(gpui::FontWeight::MEDIUM)
-                        .child(cx.text_with("mail.files.chosen", &[("count", many.into())])),
-                )
-                .children(buttons)
-                .children(label)
-                .child(div().flex_1())
-                .child(
-                    icon_button("clear", "close", cx.text("mail.files.clear"))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.chosen.clear();
-                            cx.notify();
-                        }))
-                        .named("clear"),
-                ),
-        )
+        row()
+            .flex_none()
+            .gap(px(4.))
+            .children(buttons)
+            .children(label)
+            .child(
+                icon_button("clear", "close", cx.text("mail.files.clear"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.chosen.clear();
+                        cx.notify();
+                    }))
+                    .named("clear"),
+            )
     }
 
     fn draw_notes(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
