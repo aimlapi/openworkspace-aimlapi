@@ -94,6 +94,12 @@ fn units((look, language): (&str, Language)) {
     tour.step("assign", "confirm", "assign");
     tour.click("cancel");
     tour.step("record Marcus Chen · Demo", "close-details", "member");
+    // The form holds where they stand now: whoever gets a manager stays in the department.
+    tour.step("place", "confirm", "place");
+    tour.find("manager", "Elena");
+    tour.agree();
+    tour.later("placed");
+    assert!(tour.sees("record Marcus Chen · Demo"), "still in Sales");
     tour.click("close-details");
     tour.click("tab policies");
     tour.later("policies");

@@ -56,15 +56,19 @@ impl Sheet for Person {
             cx.text("admin.organization.grants.unavailable"),
         );
         reading(move |api| {
-            let everyone = api.call::<MemberList>(&MemberListInput {
+            let found = api.call::<MemberList>(&MemberListInput {
+                ids: Some(vec![id.clone()]),
+                ..Default::default()
+            })?;
+            let found = found.into_iter().find(|person| person.user_id == id);
+            let mut person = found.ok_or_else(|| gone(lost))?;
+            // What someone looks after comes without their departments, and not everyone may see it.
+            let duties = api.call::<MemberList>(&MemberListInput {
                 responsibilities_for: Some(id.clone()),
                 ..Default::default()
             });
-            // Who may not see what someone looks after still sees them.
-            let everyone =
-                everyone.or_else(|_| api.call::<MemberList>(&MemberListInput::default()))?;
-            let person = everyone.into_iter().find(|person| person.user_id == id);
-            let person = person.ok_or_else(|| gone(lost))?;
+            let duties = duties.unwrap_or_default().into_iter().next();
+            person.responsibilities = duties.and_then(|person| person.responsibilities);
             let user = id.clone();
             let report = api.call::<PasswordReport>(&PasswordReportInput::default());
             let accounts = report.map(|report| report.accounts).unwrap_or_default();
