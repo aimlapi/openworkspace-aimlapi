@@ -12,6 +12,7 @@ fn urgency(how: How) {
     };
     let tour = &mut tour;
     let (ada, mut made) = (api(tour), Made::default());
+    nothing_waits(tour, &ada);
     let id = tell(&ada, &mut made, urgent(&own("export"), "P0"));
     tour.wait("card P0");
     tour.shot("urgent");
@@ -58,6 +59,7 @@ fn ordinary(how: How) {
     };
     let tour = &mut tour;
     let (ada, mut made) = (api(tour), Made::default());
+    nothing_waits(tour, &ada);
     let id = tell(&ada, &mut made, urgent(&own("export"), "P1"));
     tour.wait("card P1");
     tour.click("card-later");
@@ -124,6 +126,7 @@ fn a_card_left_alone_goes() {
     };
     let tour = &mut tour;
     let (ada, mut made) = (api(tour), Made::default());
+    nothing_waits(tour, &ada);
     let wanted = ask(&ada, "notifications.attention.preferences.get", json!({}));
     let set = |seconds: &Value| json!({ "cardCollapseSeconds": seconds });
     let update = "notifications.attention.preferences.update";

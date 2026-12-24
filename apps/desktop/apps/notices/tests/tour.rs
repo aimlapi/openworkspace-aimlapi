@@ -155,6 +155,32 @@ fn put_away(tour: &mut Tour) {
     }
 }
 
+/// Puts whatever else waits for a card back into the list: a card is known by its level alone, so one that another app
+/// or an earlier walk left would be taken for the walk's own.
+fn nothing_waits(tour: &mut Tour, api: &Api) {
+    for _ in 0..100 {
+        let next = ask(api, "notifications.attention.nextcard", json!({}));
+        let item = &next["item"];
+        let Some(id) = item["id"].as_str() else {
+            for level in ["P0", "P1", "P2"] {
+                tour.wait_gone(&format!("card {level}"));
+            }
+            return;
+        };
+        // What is urgent cannot be put back into the list, only off.
+        if item["level"] == "P0" {
+            let until = Timestamp::now().as_millisecond() + 3_600_000;
+            let input = json!({ "id": id, "until": until });
+            ask(api, "notifications.attention.snooze", input);
+        } else {
+            // One that was put off and is due again goes back only once it was shown.
+            ask(api, "notifications.attention.present", json!({ "id": id }));
+            ask(api, "notifications.attention.collapse", json!({ "id": id }));
+        }
+    }
+    panic!("cards keep coming");
+}
+
 /// The workspace learns from what a person puts off and dismisses, and lowers its kind. This lets it begin anew.
 fn hear(api: &Api, kind: &str) {
     let wanted = ask(api, "notifications.attention.preferences.get", json!({}));

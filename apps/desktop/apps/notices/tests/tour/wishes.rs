@@ -172,9 +172,13 @@ fn settings(how: How) {
     tour.scroll("attention-settings", 2000.);
     tour.pass(Duration::from_millis(300));
     tour.shot("kinds");
+    // The kinds may be more than the window has room for.
+    tour.scroll("attention-settings", -4000.);
+    tour.pass(Duration::from_millis(300));
+    reach(tour, "find-kind");
     tour.click("find-kind");
     tour.write("zzz");
-    tour.wait("no-kinds");
+    reach(tour, "no-kinds");
     let list = ask(
         &ada,
         "notifications.attention.list",

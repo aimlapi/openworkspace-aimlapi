@@ -1,10 +1,12 @@
 //! One's own secretary, asked in a conversation: what it prepares is seen by nobody else until it is sent.
 //!
-//! It needs a workspace with the assistant, where a model answers `When do we sail` and `Thank them`.
+//! It needs a workspace with the assistant, where a model answers `When do we sail` and `Thank them`. Where that is
+//! `tests/support/model-stub.mjs`, at `OWS_TOUR_MODEL`, the walk tells it the answers.
 
 use crate::{Sample, ask, open, tours};
+use ows_client::{Address, Api, Client};
 use ows_ui::{Language, tour::Tour};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::time::Duration;
 
 tours!(secretary);
@@ -18,6 +20,17 @@ fn secretary(look: &str, language: Language, mark: &str) {
     let (Some(name), Some(own_id)) = (own["name"].as_str(), own["id"].as_str()) else {
         return;
     };
+    if let Ok(model) = std::env::var("OWS_TOUR_MODEL") {
+        let address = Address::parse(&model).expect("OWS_TOUR_MODEL is an address");
+        let stub = Api::with_cookie(&Client::default(), address.unencrypted(), "", "en-US");
+        let responses = json!([
+            { "promptIncludes": "When do we sail", "text": "We sail on Thursday at 14:00." },
+            { "promptIncludes": "Thank them", "text": "Thank you all for coming." },
+        ]);
+        let script = json!({ "model": "gpt-4.1", "responses": responses });
+        let told = stub.post::<Value>("/stub/script", &script);
+        told.expect("the stand-in takes a script");
+    }
     let allow = json!({ "conversation": sample.room, "settings": { "personalSecretaries": true } });
     ask(&sample.me, "chat.conversation.update", allow);
     let mut tour = open("chat-secretary", look, language).unwrap();

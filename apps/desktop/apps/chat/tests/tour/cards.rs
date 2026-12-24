@@ -31,6 +31,8 @@ fn cards(look: &str, language: Language, mark: &str) {
     tour.shot("new-poll");
     tour.click("confirm");
     tour.wait("poll Lunch");
+    // The word of a new poll comes before the answer to who asked it, so the dialog may still lie over it.
+    tour.wait_gone("confirm");
     tour.click("vote Soup");
     let poll = tour.until("the vote on the server", |_| {
         let poll = sample.last()["poll"].clone();
@@ -67,6 +69,7 @@ fn cards(look: &str, language: Language, mark: &str) {
     tour.shot("new-survey");
     tour.click("confirm");
     tour.wait("survey After the trip");
+    tour.wait_gone("confirm");
     tour.click("answer-survey");
     tour.wait("say Good");
     tour.click("say Good");

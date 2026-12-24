@@ -19,8 +19,7 @@ fn access(how: How) {
     for id in &wanted {
         forget(&ada, &mut made, id);
     }
-    put_away(tour);
-    put_away(tour);
+    nothing_waits(tour, &ada);
 
     go(tour, "#/requests");
     let row = format!("request {}", wanted[0]);
