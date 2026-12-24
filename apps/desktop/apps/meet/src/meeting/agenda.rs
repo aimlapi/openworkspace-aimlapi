@@ -8,7 +8,7 @@ use crate::page::{
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, Styled,
-    Subscription, Window, div, prelude::*, px,
+    Subscription, Task, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
@@ -29,6 +29,7 @@ use ows_ui::{
     pick::{People, Someone},
     when::length,
 };
+use std::time::{Duration, Instant};
 
 /// What a new item gets when nothing is said, as on the page.
 const MINUTES: i64 = 10;
@@ -42,6 +43,8 @@ pub struct AgendaPane {
     names: Entity<Names>,
     pub(super) agenda: Loaded<Agenda>,
     time: Timekeeping,
+    /// When the workspace said how much time is left.
+    told: Instant,
     missing: Vec<User>,
     goal: Entity<InputState>,
     title: Entity<InputState>,
@@ -50,6 +53,16 @@ pub struct AgendaPane {
     park: Entity<InputState>,
     busy: bool,
     _subscriptions: Vec<Subscription>,
+    _ticks: Task<()>,
+}
+
+/// The item a meeting is at, for whoever does not look at the agenda.
+pub struct Now {
+    /// Its place among the items, counted from one, and how many there are. There is none in the closing.
+    pub at: Option<(usize, usize)>,
+    pub title: Option<String>,
+    /// The seconds left, or how many it is over, below zero.
+    pub left: Option<i64>,
 }
 
 impl AgendaPane {
@@ -98,6 +111,19 @@ impl AgendaPane {
             cx.observe(&names, |_, _, cx| cx.notify()),
             cx.follow(&["meet.agenda."], |this, cx| this.read_soon(cx)),
         ];
+        let ticks = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let ticks = this.update(cx, |this: &mut Self, cx| {
+                    if this.runs && this.left().is_some() {
+                        cx.notify();
+                    }
+                });
+                if ticks.is_err() {
+                    break;
+                }
+            }
+        });
         let mut this = Self {
             of,
             host,
@@ -105,6 +131,7 @@ impl AgendaPane {
             names,
             agenda: Loaded::Waiting,
             time: Timekeeping::default(),
+            told: Instant::now(),
             missing: vec![],
             goal,
             title,
@@ -113,9 +140,41 @@ impl AgendaPane {
             park,
             busy: false,
             _subscriptions: subscriptions,
+            _ticks: ticks,
         };
         this.read(window, cx);
         this
+    }
+
+    pub fn is_led(&self) -> bool {
+        self.host
+    }
+
+    /// The time the current item still has, by now.
+    fn left(&self) -> Option<i64> {
+        self.time.current_item_id.as_ref()?;
+        let since = self.told.elapsed().as_secs() as i64;
+        self.time.remaining_seconds.map(|left| left - since)
+    }
+
+    /// Where the meeting is, while it goes by its agenda.
+    pub fn now(&self) -> Option<Now> {
+        let agenda = self.agenda.ready()?;
+        let current = agenda.current_item_id.as_ref();
+        let at = current.and_then(|id| agenda.items.iter().position(|item| item.id == *id));
+        if at.is_none() && agenda.phase != "closing" {
+            return None;
+        }
+        Some(Now {
+            at: at.map(|at| (at + 1, agenda.items.len())),
+            title: at.map(|at| agenda.items[at].title.clone()),
+            left: self.left(),
+        })
+    }
+
+    /// What the workspace says of the time, and who is not there.
+    fn keep_time(&mut self, time: Timekeeping, missing: Vec<User>) {
+        (self.time, self.missing, self.told) = (time, missing, Instant::now());
     }
 
     /// Whether the meeting runs, and who leads it.
@@ -131,7 +190,7 @@ impl AgendaPane {
                 let goal = answer.agenda.goal.clone().unwrap_or_default();
                 this.goal
                     .update(cx, |input, cx| input.set_value(goal, window, cx));
-                (this.time, this.missing) = (answer.timekeeping, answer.missing);
+                this.keep_time(answer.timekeeping, answer.missing);
                 this.take(answer.agenda, cx);
             }
             Err(error) => this.agenda.take(Err(error)),
@@ -143,7 +202,7 @@ impl AgendaPane {
         let input = self.of.clone();
         cx.call::<AgendaGet>(input, |this, answer, cx| {
             if let Ok(answer) = answer {
-                (this.time, this.missing) = (answer.timekeeping, answer.missing);
+                this.keep_time(answer.timekeeping, answer.missing);
                 this.take(answer.agenda, cx);
             }
         });
@@ -176,7 +235,7 @@ impl AgendaPane {
             this.busy = false;
             match answer {
                 Ok(answer) => {
-                    (this.time, this.missing) = (answer.timekeeping, answer.missing);
+                    this.keep_time(answer.timekeeping, answer.missing);
                     this.take(answer.agenda, cx);
                 }
                 Err(error) => {
@@ -285,7 +344,7 @@ impl AgendaPane {
         };
         cx.call_in::<AgendaAdvance>(window, input, |this, answer, window, cx| match answer {
             Ok(answer) => {
-                (this.time, this.missing) = (answer.timekeeping, answer.missing);
+                this.keep_time(answer.timekeeping, answer.missing);
                 this.take(answer.agenda, cx);
             }
             Err(error) => toast_problem(&error, window, cx),
@@ -359,7 +418,7 @@ impl AgendaPane {
             let given = [("current", at.into()), ("total", total.into())];
             quiet(cx.text_with("meet.agenda.progress", &given), cx)
         });
-        let left = self.time.remaining_seconds.filter(|_| current.is_some());
+        let left = self.left().filter(|_| current.is_some());
         let left = left.map(|left| {
             let id = if left < 0 {
                 "meet.agenda.timeOver"

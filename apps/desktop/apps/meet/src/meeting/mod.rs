@@ -1,6 +1,7 @@
 //! One meeting, beside the list: what it is, what its host decides, its agenda, and the times it was held.
 
 mod about;
+pub mod after;
 mod agenda;
 mod agents;
 mod controls;
@@ -17,21 +18,20 @@ use crate::page::{
     names::Names,
     parts::{is_narrow, tab},
 };
+use after::After;
 pub use agenda::AgendaPane;
-use agents::Agents;
+pub use agents::Agents;
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render,
     Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
-use guests::{External, GuestLink};
+pub use guests::External;
+use guests::GuestLink;
 use history::History;
-use ows_api::{
-    chat::{ConversationList, ConversationListInput, conversation_list::Conversation},
-    meet::{
-        AgendaGetInput, MeetingGet, MeetingGetInput, MeetingUpdate, MeetingUpdateInput,
-        meeting_get::Meeting,
-    },
+use ows_api::meet::{
+    AgendaGetInput, MeetingGet, MeetingGetInput, MeetingUpdate, MeetingUpdateInput,
+    meeting_get::Meeting,
 };
 use ows_ui::{
     CallError, Calls, Loaded, Named, Paints, Words, Workspace,
@@ -58,8 +58,7 @@ pub struct Detail {
     agenda: Option<Entity<AgendaPane>>,
     history: Option<(Entity<History>, Subscription)>,
     files: Entity<FileCards>,
-    /// The conversations minutes can be posted to, read once the host sees the choice.
-    conversations: Loaded<Vec<Conversation>>,
+    after: Entity<After>,
     _subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Go> for Detail {}
@@ -74,8 +73,17 @@ impl Detail {
         let search = cx.text("meet.people.add");
         let me = Workspace::of(cx).me.user.id.clone();
         let invites = cx.new(|cx| People::new(search, window, cx).without([me]));
+        let after = cx.new(After::new);
         let subscriptions = vec![
             cx.observe(&names, |_, _, cx| cx.notify()),
+            cx.subscribe_in(
+                &after,
+                window,
+                |this, _, chosen: &after::Chosen, window, cx| {
+                    let chosen = chosen.clone();
+                    this.change(|input| chosen.write(input), window, cx);
+                },
+            ),
             cx.subscribe_in(&invites, window, |this, _, _: &Chosen, window, cx| {
                 this.invite(window, cx);
             }),
@@ -101,7 +109,7 @@ impl Detail {
             agenda: None,
             history: None,
             files: cx.new(|_| FileCards::new("meet.files.title")),
-            conversations: Loaded::Waiting,
+            after,
             _subscriptions: subscriptions,
         };
         this.read(cx);
@@ -146,16 +154,7 @@ impl Detail {
                 agenda.runs(meeting.call.is_some(), hosts(&meeting), cx);
             });
         }
-        if hosts(&meeting) && Workspace::of(cx).has("chat") && self.conversations.ready().is_none()
-        {
-            let input = ConversationListInput::default();
-            cx.read::<ConversationList>("", input, |this, answer, _| {
-                this.conversations.take(answer.map(|answer| {
-                    let whole = answer.into_iter().filter_map(ows_api::OrId::whole);
-                    whole.filter(|one| one.encrypted != Some(true)).collect()
-                }));
-            });
-        }
+        self.after.update(cx, |after, cx| after.show(&meeting, cx));
         cx.notify();
     }
 

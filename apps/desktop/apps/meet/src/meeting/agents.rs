@@ -162,7 +162,7 @@ impl Agents {
                             .child(self.mark(cx))
                             .child(div().flex_1().min_w_0().child(text)),
                     )
-                    .children(stops),
+                    .children(stops.map(|stops| row().child(stops))),
             );
         }
         if !mine {

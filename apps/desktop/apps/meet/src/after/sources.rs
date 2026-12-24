@@ -1,16 +1,19 @@
 //! What was asked in a call and what the answers rest on, with the questions that stayed open.
 
-use crate::page::parts::{link, section};
+use crate::page::{
+    cited::Cited,
+    parts::{link, section},
+};
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, Window, div, px,
+    Styled, Subscription, Window, px,
 };
 use ows_api::meet::{
     OpenquestionAdd, OpenquestionAddInput, SourcesList, SourcesListInput, SourcesListOutput,
-    sources_list::{Answer, Citation},
+    sources_list::Answer,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Words, open_link,
+    Calls, Loaded, Named, Paints, Words,
     parts::{card, chip, column, quiet, row, symbol, toast_problem},
 };
 
@@ -31,13 +34,14 @@ impl Sources {
         this
     }
 
-    fn read(&mut self, cx: &mut Context<Self>) {
+    pub fn read(&mut self, cx: &mut Context<Self>) {
         let input = SourcesListInput {
             call: self.call.clone(),
             include_private: Some(true),
         };
-        cx.read::<SourcesList>(&self.call.clone(), input, |this, answer, _| {
-            this.found.take(answer)
+        cx.read::<SourcesList>(&self.call.clone(), input, |this, answer, cx| {
+            this.found.take(answer);
+            cx.notify();
         });
     }
 
@@ -56,45 +60,10 @@ impl Sources {
         });
     }
 
-    fn draw_citation(&self, citation: &Citation, cx: &mut Context<Self>) -> AnyElement {
-        let kind = cx.text(&format!("meet.sources.kind.{}", citation.kind));
-        if citation.restricted == Some(true) {
-            return row()
-                .gap(px(6.))
-                .child(symbol("lock").size(px(16.)))
-                .child(quiet(cx.text("meet.sources.restricted"), cx))
-                .into_any_element();
-        }
-        let title: SharedString = citation.title.clone().into();
-        let title = match citation.href.clone() {
-            Some(href) => link(
-                SharedString::from(citation.id.clone()),
-                title.clone(),
-                move |_, window, cx| open_link(&href, window, cx),
-                cx,
-            )
-            .named(format!("source {title}"))
-            .into_any_element(),
-            None => div().child(title).into_any_element(),
-        };
-        let at = citation.at.map(|at| quiet(super::clock_of(at), cx));
-        column()
-            .gap(px(2.))
-            .child(
-                row()
-                    .gap(px(8.))
-                    .child(quiet(kind, cx))
-                    .child(title)
-                    .children(at),
-            )
-            .child(quiet(citation.excerpt.clone(), cx))
-            .into_any_element()
-    }
-
     fn draw_answer(&self, answer: &Answer, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let citations = answer.citations.iter();
-        let citations: Vec<_> = citations.map(|it| self.draw_citation(it, cx)).collect();
+        let citations: Vec<_> = citations.map(|it| Cited::from(it).draw(cx)).collect();
         let offers = answer.visibility == "public"
             && answer.status == "unknown"
             && answer.offered_open_question == Some(true)

@@ -16,6 +16,7 @@ use gpui::{Context, EventEmitter, KeyDownEvent, SharedString, Task, Window};
 use std::time::Duration;
 
 pub use ows_api::recording::recording_get::Recording;
+pub use sources::Sources;
 
 /// Does something in a while. Dropping what it answers calls it off, so that there is one look ahead at a time.
 fn later<V: 'static>(

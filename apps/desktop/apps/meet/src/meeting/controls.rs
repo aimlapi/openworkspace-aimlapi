@@ -1,47 +1,17 @@
-//! What the host decides beforehand: who comes in without asking, what is kept of the meeting, and where its minutes
-//! go.
+//! What the host decides beforehand: who comes in without asking, and what is kept of the meeting.
 
 use super::Detail;
-use crate::page::parts::{link, note, section, switch_line, trouble};
-use gpui::{
-    AnyElement, App, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, px,
-};
-use ows_api::{
-    chat::conversation_list::Conversation,
-    meet::{
-        meeting_get::Meeting,
-        meeting_update::{AutoCapture, Conversation as Destination, PostMinutes},
-    },
-};
+use crate::page::parts::{link, note, section, switch_line};
+use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, div, px};
+use ows_api::meet::{meeting_get::Meeting, meeting_update::AutoCapture};
 use ows_ui::{
-    Loaded, Words, Workspace,
+    Words, Workspace,
     parts::{column, field},
     pick::choice_button,
 };
 
 const ACCESS: [&str; 3] = ["open", "trusted", "restricted"];
 const QUALITIES: [&str; 3] = ["standard", "high", "screen_hd"];
-const SHARES: [(&str, &str); 2] = [
-    ("viewer", "meet.afterMeeting.shareViewer"),
-    ("editor", "meet.afterMeeting.shareEditor"),
-];
-
-/// What a conversation is called. A direct one has the names of its people.
-fn name_of(conversation: &Conversation, cx: &App) -> SharedString {
-    if let Some(name) = conversation.name.as_ref().filter(|name| !name.is_empty()) {
-        return name.clone().into();
-    }
-    let me = &Workspace::of(cx).me.user.id;
-    let people = conversation.people.as_ref();
-    let people = people.or(conversation.avatar_people.as_ref());
-    let others = people.into_iter().flatten().filter(|one| one.id != *me);
-    let names: Vec<_> = others.map(|one| one.name.clone()).collect();
-    if names.is_empty() {
-        return cx.text("meet.detail.conversation");
-    }
-    names.join(&cx.text("meet.detail.comma")).into()
-}
-
 impl Detail {
     pub(super) fn draw_controls(&self, meeting: &Meeting, cx: &mut Context<Self>) -> Div {
         let this = cx.entity();
@@ -212,92 +182,6 @@ impl Detail {
             ..Default::default()
         };
         self.change(|input| set_capture(input, kept), window, cx);
-    }
-
-    /// Where the minutes go once they are written. The host decides it alone.
-    pub(super) fn draw_after(&self, meeting: &Meeting, cx: &mut Context<Self>) -> Div {
-        let mut after = column().gap(px(12.));
-        if !Workspace::of(cx).has("chat") || !Workspace::of(cx).has("minutes") {
-            return after;
-        }
-        let post = meeting.post_minutes.clone().unwrap_or_default();
-        let review = post.review_before_post.unwrap_or(true);
-        let share = post.share.clone().unwrap_or("viewer".into());
-        let linked = meeting.conversation.as_ref().map(|one| one.id.clone());
-        let mut choices = vec![(None, cx.text("meet.afterMeeting.noConversation"))];
-        let known = self.conversations.ready().into_iter().flatten();
-        choices.extend(known.map(|one| (Some(one.id.clone()), name_of(one, cx))));
-        if linked.is_some() && !choices.iter().any(|(id, _)| *id == linked) {
-            choices.push((linked.clone(), cx.text("meet.detail.conversation")));
-        }
-        let this = cx.entity();
-        after = after
-            .child(section(cx.text("meet.afterMeeting.title")))
-            .child(field(
-                cx.text("meet.afterMeeting.conversation"),
-                div().flex().child(choice_button(
-                    "post-to",
-                    &linked,
-                    choices,
-                    move |choice: Option<String>, window, cx| {
-                        this.update(cx, |this, cx| {
-                            this.change(
-                                |input| match choice {
-                                    Some(id) => {
-                                        input.conversation = Some(Destination { id, thread: None });
-                                    }
-                                    None => input.clear_conversation = Some(true),
-                                },
-                                window,
-                                cx,
-                            );
-                        });
-                    },
-                )),
-                cx,
-            ));
-        if let Loaded::Failed(error) = &self.conversations {
-            after = after.child(trouble(cx.problem(error), cx));
-        }
-        if linked.is_none() {
-            return after;
-        }
-        let kept = share.clone();
-        let shares = SHARES.map(|(choice, label)| (choice.to_owned(), cx.text(label)));
-        let that = cx.entity();
-        after
-            .child(switch_line(
-                "review",
-                cx.text("meet.afterMeeting.reviewBeforePost"),
-                Some(cx.text("meet.afterMeeting.reviewHint")),
-                review,
-                cx.listener(move |this, on: &bool, window, cx| {
-                    let post = PostMinutes {
-                        review_before_post: Some(*on),
-                        share: Some(kept.clone()),
-                    };
-                    this.change(|input| input.post_minutes = Some(post), window, cx);
-                }),
-                cx,
-            ))
-            .child(field(
-                cx.text("meet.afterMeeting.shareAccess"),
-                div().flex().child(choice_button(
-                    "share-access",
-                    &share,
-                    shares.into(),
-                    move |choice, window, cx| {
-                        that.update(cx, |this, cx| {
-                            let post = PostMinutes {
-                                review_before_post: Some(review),
-                                share: Some(choice),
-                            };
-                            this.change(|input| input.post_minutes = Some(post), window, cx);
-                        });
-                    },
-                )),
-                cx,
-            ))
     }
 }
 

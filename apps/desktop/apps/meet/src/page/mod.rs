@@ -1,6 +1,7 @@
 //! The page of the app: where it can go on the left, and where it is on the right.
 
 mod at_call;
+pub mod cited;
 pub mod files;
 pub mod meetings;
 pub mod names;
@@ -317,6 +318,7 @@ mod tests {
             &[
                 include_str!("mod.rs"),
                 include_str!("at_call.rs"),
+                include_str!("cited.rs"),
                 include_str!("files.rs"),
                 include_str!("names.rs"),
                 include_str!("meetings.rs"),
@@ -325,7 +327,9 @@ mod tests {
                 include_str!("side.rs"),
                 include_str!("../join.rs"),
                 include_str!("../call/mod.rs"),
+                include_str!("../call/band.rs"),
                 include_str!("../call/bar.rs"),
+                include_str!("../call/led.rs"),
                 include_str!("../call/lobby.rs"),
                 include_str!("../call/look.rs"),
                 include_str!("../call/over.rs"),
@@ -337,10 +341,25 @@ mod tests {
                 include_str!("../call/panels/info.rs"),
                 include_str!("../call/panels/people.rs"),
                 include_str!("../call/panels/recording.rs"),
+                include_str!("../call/panels/activities.rs"),
+                include_str!("../call/panels/agenda.rs"),
+                include_str!("../call/panels/agent.rs"),
+                include_str!("../call/panels/assistant.rs"),
+                include_str!("../call/panels/hosting.rs"),
+                include_str!("../call/panels/memory.rs"),
+                include_str!("../call/panels/polls.rs"),
+                include_str!("../call/panels/questions.rs"),
+                include_str!("../call/panels/used.rs"),
                 include_str!("../call/room.rs"),
                 include_str!("../call/share.rs"),
+                include_str!("../call/present/draw.rs"),
+                include_str!("../call/present/mod.rs"),
+                include_str!("../call/present/pick.rs"),
+                include_str!("../call/private/draw.rs"),
+                include_str!("../call/private/mod.rs"),
                 include_str!("../call/stage.rs"),
                 include_str!("../call/strips.rs"),
+                include_str!("../call/translation.rs"),
                 include_str!("../call/view.rs"),
                 include_str!("../call/window.rs"),
                 include_str!("../home/mod.rs"),
@@ -351,6 +370,7 @@ mod tests {
                 include_str!("../home/notes.rs"),
                 include_str!("../meeting/mod.rs"),
                 include_str!("../meeting/about.rs"),
+                include_str!("../meeting/after.rs"),
                 include_str!("../meeting/agents.rs"),
                 include_str!("../meeting/controls.rs"),
                 include_str!("../meeting/people.rs"),

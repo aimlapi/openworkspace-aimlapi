@@ -40,3 +40,5 @@ supervisor_account
 table_chart
 thumb_down
 thumb_up
+library_books
+stop_circle

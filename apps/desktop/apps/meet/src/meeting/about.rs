@@ -68,7 +68,7 @@ impl Detail {
             .child(self.files.clone())
             .children(host.then(|| self.draw_controls(meeting, cx)))
             .children(self.guests.as_ref().map(|(link, _)| link.clone()))
-            .children((meeting.you == "host").then(|| self.draw_after(meeting, cx)))
+            .children((meeting.you == "host").then(|| self.after.clone()))
             .children(self.agents.clone())
     }
 

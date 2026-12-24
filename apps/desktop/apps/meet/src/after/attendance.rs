@@ -113,17 +113,21 @@ impl Attendance {
             .named(format!("attendee {}", one.name))
     }
 
+    /// The switch alone, for a host in the call: who is there stands in the list of people.
+    pub fn tracking(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let enabled = self.report.ready()?.enabled;
+        Some(switch_line(
+            "track",
+            cx.text("meet.attendance.track"),
+            None,
+            enabled,
+            cx.listener(|this, on: &bool, window, cx| this.track(*on, window, cx)),
+            cx,
+        ))
+    }
+
     fn draw_report(&self, report: &AttendanceGetOutput, cx: &mut Context<Self>) -> Div {
-        let tracks = self.live.then(|| {
-            switch_line(
-                "track",
-                cx.text("meet.attendance.track"),
-                None,
-                report.enabled,
-                cx.listener(|this, on: &bool, window, cx| this.track(*on, window, cx)),
-                cx,
-            )
-        });
+        let tracks = if self.live { self.tracking(cx) } else { None };
         if report.state != "ready" {
             let state = cx.text(&format!("meet.attendance.{}", report.state));
             return column()
