@@ -14,7 +14,8 @@ use crate::{
 };
 use gpui::{
     AnyElement, AnyView, App, AppContext, Context, Entity, FocusHandle, IntoElement, KeyDownEvent,
-    Render, Role, SharedString, Subscription, WeakEntity, Window, div, prelude::*, px,
+    Render, Role, ScrollHandle, SharedString, Subscription, WeakEntity, Window, div, prelude::*,
+    px,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_client::{Api, api::Answer};
@@ -95,6 +96,8 @@ pub struct Board<S: Sheet> {
     closed: Option<Closed>,
     changed: Option<Changed>,
     turn: usize,
+    /// Where the strip of tabs is scrolled to, and for which open tab: one that is cut off comes into sight once.
+    strip: (ScrollHandle, String),
     _heard: Subscription,
 }
 
@@ -114,6 +117,7 @@ impl<S: Sheet> Board<S> {
             focus: cx.focus_handle(),
             closed: None,
             changed: None,
+            strip: Default::default(),
             turn: 0,
             _heard: cx.follow(S::FOLLOWS, Self::again),
         };
@@ -374,13 +378,18 @@ impl<S: Sheet> Board<S> {
             .into_any_element()
     }
 
-    fn draw_tabs(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn draw_tabs(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let tabs = self.sheet.tabs(self.read.ready()?);
         if tabs.len() < 2 {
             return None;
         }
         let paint = cx.paint();
         let open = self.tab().to_owned();
+        if self.strip.1 != open {
+            let at = tabs.iter().position(|(tab, _)| *tab == open);
+            self.strip.0.scroll_to_item(at.unwrap_or_default());
+            self.strip.1.clone_from(&open);
+        }
         let tabs: Vec<_> = tabs
             .into_iter()
             .map(|(tab, name)| {
@@ -417,6 +426,7 @@ impl<S: Sheet> Board<S> {
                 .role(Role::TabList)
                 .flex_none()
                 .w_full()
+                .track_scroll(&self.strip.0)
                 .overflow_x_scroll()
                 .px(px(8.))
                 .border_b_1()
