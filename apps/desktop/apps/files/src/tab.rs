@@ -3,7 +3,7 @@
 use crate::Files;
 use gpui::{AppContext, Context, Entity, SharedString, Subscription, Window};
 use ows_ui::Route;
-use ows_web::{Happened, WebPage};
+use ows_web::{Happened, Part, WebPage};
 
 pub struct Tab {
     pub id: String,
@@ -17,6 +17,10 @@ pub struct Tab {
     pub looked: usize,
     heard: Option<Subscription>,
 }
+
+/// What a recording's page has besides the recording (`modules/meet/client/RecordingFile.tsx`): the bar of the app it
+/// belongs to and the way back to it. The client has its own.
+const RECORDING_BAR: &[&str] = &[".ph-bar", ".mr-file-back"];
 
 impl Tab {
     pub fn new(id: String, route: Route) -> Self {
@@ -45,7 +49,16 @@ impl Tab {
     pub fn wake(&mut self, frames: Vec<String>, window: &mut Window, cx: &mut Context<Files>) {
         let place = format!("file/{}", self.id);
         let route = self.route.clone();
-        let page = cx.new(|cx| WebPage::framing(&[&place], route, frames, window, cx));
+        let page = cx.new(|cx| match self.kind.as_str() {
+            "recording" => {
+                let part = Part {
+                    still: false,
+                    hides: RECORDING_BAR,
+                };
+                WebPage::within(&[&place], route, part, window, cx)
+            }
+            _ => WebPage::framing(&[&place], route, frames, window, cx),
+        });
         let id = self.id.clone();
         self.heard = Some(
             cx.subscribe(&page, move |this, _, happened, cx| match happened {
