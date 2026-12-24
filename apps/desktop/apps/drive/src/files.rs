@@ -32,13 +32,16 @@ use std::{ops::Range, rc::Rc};
 
 const LINE: f32 = 44.;
 const TITLE: f32 = 40.;
-const CARD: f32 = 188.;
+/// What a card has under its picture, with its lines.
+const CAPTION: f32 = 64.;
 const CARD_WIDTH: f32 = 208.;
 /// A folder has nothing to show but its name: it is a low card.
 const FOLDER: f32 = 48.;
 /// What a name needs, with the icon before it and the button after it.
 const NAME: f32 = 300.;
 const GAP: f32 = 12.;
+/// What more there is between the folders and the files, where both are cards.
+const PART: f32 = 12.;
 /// From the edge of the list to what its rows are filled with, so that a row can have a ground of its own there.
 const EDGE: f32 = 8.;
 /// The heads of the columns stand over what is in a row: behind its icon, and before its button.
@@ -65,6 +68,8 @@ pub enum Row {
 pub struct Rows {
     /// How many cards stand side by side.
     pub columns: usize,
+    /// How high the picture of a card is.
+    pub cover: f32,
     rows: Vec<Row>,
     heights: Rc<Vec<Size<gpui::Pixels>>>,
     files: Vec<File>,
@@ -112,12 +117,12 @@ impl Row {
             Self::Title(_) | Self::Heads | Self::More => 0..0,
         }
     }
-    fn height(&self) -> f32 {
+    fn height(&self, cover: f32) -> f32 {
         match self {
             Self::Title(_) => TITLE,
             Self::Heads => 32.,
             Self::Line(_) => LINE,
-            Self::Cards(_) => CARD + GAP,
+            Self::Cards(_) => cover + CAPTION + GAP,
             Self::Folders(_) => FOLDER + GAP,
             Self::More => 52.,
         }
@@ -165,6 +170,9 @@ impl Drive {
     pub fn lay_out(&mut self) {
         let width = f32::from(self.width) - 2. * 16. + GAP;
         let columns = ((width / (CARD_WIDTH + GAP)) as usize).max(1);
+        // The shape of a slide, which is the widest of the pictures, over a line of its own.
+        let inside = (width / columns as f32 - GAP - 2.).max(CARD_WIDTH);
+        let cover = (inside * 9. / 16.).round() + 1.;
         let (mut rows, mut files): (Vec<Row>, Vec<File>) = (vec![], vec![]);
         for group in &self.listing.groups {
             if let Some(title) = group.title {
@@ -205,9 +213,16 @@ impl Drive {
         if self.listing.more {
             rows.push(Row::More);
         }
-        let heights = rows.iter().map(|row| size(px(0.), px(row.height())));
+        let heights = rows.iter().enumerate().map(|(at, row)| {
+            let ends = matches!(
+                (row, rows.get(at + 1)),
+                (Row::Folders(_), Some(Row::Cards(_))) | (Row::Cards(_), Some(Row::Folders(_)))
+            );
+            size(px(0.), px(row.height(cover) + if ends { PART } else { 0. }))
+        });
         self.rows = Rows {
             columns,
+            cover,
             heights: Rc::new(heights.collect()),
             rows,
             files,

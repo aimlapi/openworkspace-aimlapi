@@ -1,6 +1,9 @@
 //! The classification labels of a file, with the values of their fields. The page's `FileLabelsEditor.tsx`.
 
-use crate::{details::section, file::File};
+use crate::{
+    details::{fact, section},
+    file::File,
+};
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
@@ -282,12 +285,11 @@ impl Labels {
                         )
                     }),
             )
-            .children(values.into_iter().map(|(name, value)| {
-                row()
-                    .gap(px(8.))
-                    .child(quiet(name, cx).flex_none())
-                    .child(div().min_w_0().child(value))
-            }))
+            .children(
+                values
+                    .into_iter()
+                    .map(|(name, value)| fact(name, value, cx)),
+            )
     }
 
     fn draw_entry(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {

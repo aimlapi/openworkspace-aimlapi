@@ -11,11 +11,14 @@ use crate::{
     place::Place,
     query::{DAYS, LOCATIONS, Query, days_named, days_of},
 };
-use gpui::{AnyElement, App, Context, Div, IntoElement, SharedString, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, Div, FontWeight, IntoElement, SharedString, div, prelude::*, px,
+};
 use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
     menu::DropdownMenu,
+    tooltip::Tooltip,
 };
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
@@ -23,6 +26,7 @@ use ows_ui::{
         banner, column, glyph, heading, icon_button, main_head, menu_item, quiet, row,
         small_button, symbol,
     },
+    pieces::{segment, segments},
 };
 
 /// The types the filter offers: those that are made here, and those that are uploaded. Texts: `drive.kind.<type>`.
@@ -89,11 +93,6 @@ impl Drive {
     }
 
     pub fn draw_head(&self, cx: &mut Context<Self>) -> Div {
-        let layout = if self.grid {
-            ("view_list", "drive.listLayout")
-        } else {
-            ("grid_view", "drive.gridLayout")
-        };
         let lists = self.place.lists_files() && self.asking.is_none();
         let head = main_head(cx)
             .child(
@@ -103,18 +102,7 @@ impl Drive {
                     .child(row().gap(px(2.)).children(self.draw_path(cx))),
             )
             .child(self.finder.clone())
-            .when(lists, |head| {
-                head.child(
-                    icon_button("layout", layout.0, cx.text(layout.1))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.grid = !this.grid;
-                            Workspace::of(cx).store.choose(GRID, &this.grid);
-                            this.lay_out();
-                            cx.notify();
-                        }))
-                        .named("layout"),
-                )
-            })
+            .when(lists, |head| head.child(self.draw_layouts(cx)))
             .children(match self.place {
                 Place::Kind(kind) => Some(self.draw_make(kind, cx)),
                 _ => None,
@@ -146,6 +134,32 @@ impl Drive {
                 lists && !self.grid && !self.listing.is_empty() && !self.rows.has_heads(),
                 |head| head.child(self.draw_columns(cx)),
             )
+    }
+
+    /// Whether files stand as cards or in lines. The one that is not shown is what a click changes to.
+    fn draw_layouts(&self, cx: &mut Context<Self>) -> Div {
+        let layouts = [
+            ("grid_view", "drive.gridLayout", true),
+            ("view_list", "drive.listLayout", false),
+        ];
+        segments(cx).children(layouts.map(|(icon, text, grid)| {
+            let (text, shown) = (cx.text(text), self.grid == grid);
+            segment(icon, "", shown, cx)
+                .gap_0()
+                .px(px(6.))
+                .aria_label(text.clone())
+                .child(symbol(icon).size(px(18.)))
+                .tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if this.grid != grid {
+                        this.grid = grid;
+                        Workspace::of(cx).store.choose(GRID, &grid);
+                        this.lay_out();
+                        cx.notify();
+                    }
+                }))
+                .named(if shown { "layout-shown" } else { "layout" })
+        }))
     }
 
     /// The way from the top to the folder that is open. Each step leads there, and takes files dragged onto it.
@@ -284,8 +298,8 @@ impl Drive {
     /// Makes a file of the kind the place is for.
     fn draw_make(&self, kind: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let refusal = self.refusal(kind);
+        // The list beside it has the one filled button, which makes files of every kind.
         small_button("make")
-            .primary()
             .icon(glyph("add"))
             .label(cx.text("drive.new"))
             .disabled(refusal.is_some())
@@ -637,14 +651,12 @@ impl Drive {
         let chosen = self.chosen();
         let view = cx.entity();
         let count = [("count", chosen.len().into())];
+        // The chosen files are what is tinted: over them this is a line of tools like the filters. The cross stands where
+        // the files begin.
         let mut tools = row()
             .flex_1()
             .h(px(32.))
-            .mx(px(-8.))
-            .px(px(4.))
-            .rounded(px(6.))
-            .bg(cx.paint().primary_container)
-            .text_color(cx.paint().on_primary_container)
+            .mx(px(-6.))
             .child(
                 icon_button("clear-chosen", "close", cx.text("drive.clearSelection"))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -655,8 +667,10 @@ impl Drive {
             )
             .child(
                 div()
-                    .pr(px(8.))
+                    .pl(px(2.))
+                    .pr(px(12.))
                     .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM)
                     .child(cx.text_with("drive.selected", &count)),
             );
         for action in menus::toolbar(self, &chosen, cx) {

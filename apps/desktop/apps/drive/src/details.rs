@@ -23,6 +23,7 @@ use ows_ui::{
 
 /// How wide it stands beside the list.
 pub const WIDTH: f32 = 340.;
+const EDGE: f32 = 16.;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Part {
@@ -193,16 +194,13 @@ impl Details {
                 at(Some(file.created_at as i64), cx),
             ),
         ]);
-        let line = |(label, value): (&str, SharedString)| {
-            row()
-                .items_start()
-                .gap(px(12.))
-                .child(quiet(cx.text(label), cx).w(px(76.)).flex_none().pt(px(1.)))
-                .child(div().flex_1().min_w_0().child(value))
-        };
         column()
             .gap(px(10.))
-            .children(facts.into_iter().map(line))
+            .children(
+                facts
+                    .into_iter()
+                    .map(|(name, value)| fact(cx.text(name), value, cx)),
+            )
             .children(notes(file, cx).into_iter().map(|(icon, text)| {
                 row()
                     .items_start()
@@ -223,10 +221,7 @@ impl Details {
                 sent.app.clone().into()
             };
             let place = sent.name.clone().unwrap_or_else(|| sent.place.clone());
-            row()
-                .gap(px(6.))
-                .child(quiet(app, cx).flex_none())
-                .child(div().min_w_0().truncate().child(ows_ui::cut::cut(place)))
+            fact(app, place, cx)
         });
         Some(section(cx.text("drive.sentIn"), cx).children(places))
     }
@@ -307,12 +302,7 @@ impl Details {
         }
         let picture = file.cover().and_then(|path| picture(&path, window, cx));
         let inside = match picture {
-            Some(picture) => div().size_full().rounded(px(7.)).bg(gpui::white()).child(
-                picture
-                    .size_full()
-                    .rounded(px(7.))
-                    .object_fit(gpui::ObjectFit::Cover),
-            ),
+            Some(picture) => cover::kept(file.type_of(), picture),
             None => cover::drawn(
                 file.type_of(),
                 &file.name,
@@ -326,7 +316,8 @@ impl Details {
             div()
                 .flex_none()
                 .w_full()
-                .h(px(168.))
+                // The shape of a slide, which is the widest of them.
+                .h(px((WIDTH - 1. - 2. * EDGE - 2.) * 9. / 16. + 2.))
                 .rounded(px(8.))
                 .overflow_hidden()
                 .border_1()
@@ -376,6 +367,15 @@ fn notes(file: &File, cx: &App) -> Vec<(&'static str, SharedString)> {
         out.push(("smart_toy", cx.text("drive.aiMade")));
     }
     out
+}
+
+/// What something is called, and what it is. The names stand in one column through all of the details.
+pub fn fact(name: impl Into<SharedString>, value: impl Into<SharedString>, cx: &App) -> Div {
+    row()
+        .items_start()
+        .gap(px(12.))
+        .child(quiet(name, cx).w(px(76.)).flex_none().pt(px(1.)))
+        .child(div().flex_1().min_w_0().child(value.into()))
 }
 
 /// A part of the details, under its name.
@@ -450,7 +450,7 @@ impl Render for Details {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .p(px(16.))
+                    .p(px(EDGE))
                     .child(body),
             )
             .named("details")

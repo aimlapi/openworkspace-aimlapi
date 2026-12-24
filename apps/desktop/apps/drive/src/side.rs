@@ -10,10 +10,13 @@ use crate::{
     place::{PLACES, Place},
 };
 use gpui::{AnyElement, Context, Div, IntoElement, SharedString, div, prelude::*, px};
-use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
+use gpui_component::{button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, Words, Workspace,
-    parts::{column, row, side, side_button, side_head, side_row, side_row_button, symbol},
+    parts::{
+        column, glyph, row, side, side_button, side_head, side_row, side_row_button, small_button,
+        symbol,
+    },
     when,
 };
 
@@ -21,7 +24,10 @@ impl Drive {
     pub fn draw_side(&self, cx: &mut Context<Self>) -> Div {
         let view = cx.entity();
         let new = div().relative().named("new").child(
-            side_button("new", "add", cx.text("drive.new"), cx)
+            small_button("new")
+                .primary()
+                .icon(glyph("add").size(px(18.)))
+                .label(cx.text("drive.new"))
                 .dropdown_menu(move |menu, window, cx| menus::new_files(menu, &view, window, cx)),
         );
         let mut entries: Vec<AnyElement> = vec![];
@@ -106,7 +112,7 @@ impl Drive {
         side(cx)
             .child(side_head(
                 cx.text("drive.name"),
-                row().child(settings).child(new),
+                row().flex_none().gap(px(4.)).child(settings).child(new),
             ))
             .child(
                 div().flex_1().min_h_0().child(
@@ -138,7 +144,9 @@ impl Drive {
         let (open, id) = (self.is_open(&place), drive.id.clone());
         let ground = cx.paint().chrome_selected;
         side_row(SharedString::from(drive.id.clone()), open, cx)
-            .ml(px(30.))
+            // Its icon stands under the first letter of what it belongs to.
+            .ml(px(34.))
+            .child(symbol("folder_shared").size(px(18.)))
             .child(
                 div()
                     .flex_1()

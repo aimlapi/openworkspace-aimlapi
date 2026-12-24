@@ -12,9 +12,6 @@ use ows_ui::{
     picture::picture,
 };
 
-/// The picture over a card's name.
-const COVER: f32 = 124.;
-
 impl Drive {
     /// The frame of a card: white on the ground, lifted under the pointer, tinted while it is chosen.
     fn card(&self, file: &File, cx: &Context<Self>) -> Stateful<Div> {
@@ -53,8 +50,8 @@ impl Drive {
             row()
                 .h(px(46.))
                 .pl(px(12.))
-                .pr(px(8.))
-                .gap(px(10.))
+                .pr(px(4.))
+                .gap(px(8.))
                 .child(file.mark(20., cx))
                 .child(
                     row()
@@ -84,14 +81,8 @@ impl Drive {
     ) -> impl IntoElement + use<> {
         let paint = cx.paint();
         let picture = file.cover().and_then(|path| picture(&path, window, cx));
-        // What overflows is cut off straight: the picture has the round corners itself.
         let inside = match picture {
-            Some(picture) => div().size_full().rounded_t(px(7.)).bg(gpui::white()).child(
-                picture
-                    .size_full()
-                    .rounded_t(px(7.))
-                    .object_fit(gpui::ObjectFit::Cover),
-            ),
+            Some(picture) => cover::kept(file.type_of(), picture),
             None => cover::drawn(
                 file.type_of(),
                 &file.name,
@@ -111,7 +102,7 @@ impl Drive {
                 .child(
                     div()
                         .w_full()
-                        .h(px(COVER))
+                        .h(px(self.rows.cover))
                         .overflow_hidden()
                         .border_b_1()
                         .border_color(paint.divider_soft)
@@ -121,8 +112,8 @@ impl Drive {
                     row()
                         .h(px(62.))
                         .pl(px(12.))
-                        .pr(px(8.))
-                        .gap(px(10.))
+                        .pr(px(4.))
+                        .gap(px(8.))
                         .child(file.mark(20., cx))
                         .child(
                             column()
