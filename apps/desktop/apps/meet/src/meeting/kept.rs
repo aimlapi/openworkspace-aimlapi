@@ -177,11 +177,23 @@ impl Kept {
         )
     }
 
+    /// Ends what was set in a way that cannot be chosen any more. What it did not say anything about stays.
+    fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let off = both(&self.meeting).0.then_some(false);
+        let kept = AutoCapture {
+            notes: off,
+            notes_audio: off,
+            recording: Some(false),
+            ..Default::default()
+        };
+        self.save(kept, window, cx);
+    }
+
     fn cancels(&self, cx: &mut Context<Self>) -> AnyElement {
         link(
             "cancel-video",
             cx.text("meet.green.cancelVideo"),
-            cx.listener(|this, _, window, cx| this.keep(false, false, window, cx)),
+            cx.listener(|this, _, window, cx| this.cancel(window, cx)),
             cx,
         )
         .named("cancel-video")

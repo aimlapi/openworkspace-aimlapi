@@ -332,6 +332,14 @@ fn keeping(style: Style) {
     tour.click("notes");
     until_so(&mut tour, &id, |meeting| kept(meeting) == (false, false));
     tour.wait_gone("video");
+    // A video without notes is from before the two were one choice. It can only be ended.
+    let old = json!({ "meeting": id, "autoCapture": { "recording": true } });
+    ask(&mut tour, "meet.meeting.update", old);
+    tour.wait("cancel-video");
+    tour.shot("keeps-as-before");
+    tour.click("cancel-video");
+    until_so(&mut tour, &id, |meeting| kept(meeting) == (false, false));
+    tour.wait_gone("cancel-video");
 
     // Somebody else's meeting: nothing to decide, and nothing hidden.
     let (Some(id), Ok(cookie)) = (prepared("theirs"), std::env::var("OWS_TOUR_OTHER")) else {
