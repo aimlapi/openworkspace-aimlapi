@@ -8,9 +8,13 @@ use crate::{
     file::{File, MADE, editors, look},
     place::Place,
 };
-use gpui::{App, Context, Entity, SharedString, Window};
+use gpui::{App, Context, Entity, Hsla, SharedString, Window, prelude::*, px};
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
-use ows_ui::{Words, parts::menu_item, workspace::open_in_browser};
+use ows_ui::{
+    Named, Words,
+    parts::{menu_item, row, symbol},
+    workspace::open_in_browser,
+};
 use std::rc::Rc;
 
 pub type Act = Rc<dyn Fn(&mut Drive, &mut Window, &mut Context<Drive>)>;
@@ -120,7 +124,7 @@ fn actions(drive: &Drive, files: &[File], cx: &App) -> Vec<Action> {
             out.push(
                 action(
                     name,
-                    look(kind).0,
+                    look(kind, cx).0,
                     edit_in(kind, cx),
                     move |_, window, cx| {
                         ask_for_copy(&edited, kind, window, cx);
@@ -335,6 +339,17 @@ pub fn on_files(
     menu
 }
 
+impl Drive {
+    /// Why the organization lets nobody make files of a kind, where it does not.
+    pub fn refusal(&self, kind: &str) -> Option<String> {
+        let policy = self.creation.ready()?;
+        if !policy.allow_file_creation {
+            return Some(policy.reason.clone().unwrap_or_default());
+        }
+        policy.disabled_kinds.get(kind).cloned()
+    }
+}
+
 /// The New menu: a folder, uploads, and every kind of file. What the organization turned off says why.
 pub fn new_files(
     menu: PopupMenu,
@@ -348,13 +363,6 @@ pub fn new_files(
     let may_make_drives = creation
         .as_ref()
         .is_none_or(|policy| policy.allow_shared_drive_creation);
-    let refused = |kind: &str| -> Option<String> {
-        let policy = creation.as_ref()?;
-        if !policy.allow_file_creation {
-            return Some(policy.reason.clone().unwrap_or_default());
-        }
-        policy.disabled_kinds.get(kind).cloned()
-    };
     let modules = &ows_ui::Workspace::of(cx).modules;
     let kinds: Vec<&'static str> = MADE
         .into_iter()
@@ -371,7 +379,7 @@ pub fn new_files(
         }
     };
     let entry = |name: &'static str, icon, id: &str, kind: &str| {
-        menu_item(name, icon, cx.text(id)).disabled(!may_add || refused(kind).is_some())
+        menu_item(name, icon, cx.text(id)).disabled(!may_add || drive.refusal(kind).is_some())
     };
     let mut menu = menu
         .max_h(gpui::px(560.))
@@ -412,12 +420,12 @@ pub fn new_files(
     for kind in &kinds {
         let (view, kind) = (view.clone(), *kind);
         menu = menu.item(
-            menu_item(
+            kind_item(
                 format!("new {kind}"),
-                look(kind).0,
+                look(kind, cx),
                 cx.text(&format!("drive.kind.{kind}")),
             )
-            .disabled(!may_add || refused(kind).is_some())
+            .disabled(!may_add || drive.refusal(kind).is_some())
             .on_click(move |_, window, cx| {
                 view.update(cx, |this, cx| this.make(kind, window, cx));
             }),
@@ -430,11 +438,29 @@ pub fn new_files(
     );
     let reasons: std::collections::BTreeSet<String> = kinds
         .iter()
-        .filter_map(|kind| refused(kind))
+        .filter_map(|kind| drive.refusal(kind))
         .filter(|reason| !reason.is_empty())
         .collect();
     for reason in reasons {
         menu = menu.separator().label(reason);
     }
     menu
+}
+
+/// An entry of a menu that makes a file: its icon has the color of the kind.
+fn kind_item(
+    name: String,
+    (icon, color): (&'static str, Hsla),
+    text: SharedString,
+) -> PopupMenuItem {
+    let read = text.clone();
+    PopupMenuItem::element(move |_, _| {
+        row()
+            .relative()
+            .gap(px(10.))
+            .child(symbol(icon).size(px(18.)).flex_none().text_color(color))
+            .child(text.clone())
+            .named(name.clone())
+    })
+    .accessibility_label(read)
 }

@@ -29,10 +29,9 @@ impl Approving {
             .child(quiet(cx.text("drive.approvals.attachments"), cx))
             .children(self.attached.iter().map(|file| {
                 let id = file.id.clone();
-                let (icon, color) = file.icon();
                 row()
                     .gap(px(8.))
-                    .child(symbol(icon).size(px(18.)).text_color(color))
+                    .child(file.mark(18., cx))
                     .child(div().flex_1().min_w_0().truncate().child(file.name.clone()))
                     .child(
                         icon_button(
@@ -54,7 +53,6 @@ impl Approving {
                     .named("attach"),
             )
             .children(found.into_iter().map(|file| {
-                let (icon, color) = file.icon();
                 let name = file.name.clone();
                 row()
                     .id(SharedString::from(format!("attach {}", file.id)))
@@ -64,8 +62,8 @@ impl Approving {
                     .py(px(4.))
                     .rounded(px(6.))
                     .cursor_pointer()
-                    .hover(|row| row.bg(paint.surface_container))
-                    .child(symbol(icon).size(px(18.)).text_color(color))
+                    .hover(|row| row.bg(paint.state_hover))
+                    .child(file.mark(18., cx))
                     .child(div().min_w_0().truncate().child(name.clone()))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.attached.push(file.clone());

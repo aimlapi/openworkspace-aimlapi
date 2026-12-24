@@ -49,7 +49,7 @@ impl Sort {
     /// The order a place begins with.
     pub fn of(place: &Place) -> Self {
         Self::new(match place {
-            Place::Recent | Place::Home => By::Opened,
+            Place::Recent | Place::Home | Place::Kind(_) => By::Opened,
             Place::Trash => By::Trashed,
             Place::Storage => By::Size,
             Place::Search(query) if !query.names().is_empty() => By::Relevance,
@@ -158,8 +158,11 @@ pub fn list(asked: &Asked) -> Listing {
         }
         // A file in a folder that was shared with it is found in that folder.
         Place::Shared => kept(&|file| file.is_shared() && catalog.path(file).next().is_none()),
-        Place::Recent => {
-            let mut files = kept(&|file| !file.is_folder() && file.opened_at.is_some());
+        Place::Recent | Place::Kind(_) => {
+            let mut files = kept(&|file| match place {
+                Place::Kind(kind) => file.kind == *kind,
+                _ => !file.is_folder() && file.opened_at.is_some(),
+            });
             order(&mut files, asked.sort, None);
             return if asked.sort.by == By::Opened {
                 Listing {
@@ -408,6 +411,11 @@ mod tests {
             names(Place::Recent, files.clone(), Found::default()),
             ["[today]", "now", "[week]", "then", "[earlier]", "old"]
         );
+        assert_eq!(
+            names(Place::Kind("doc"), files.clone(), Found::default()),
+            ["[today]", "now", "[week]", "then", "[earlier]", "old"]
+        );
+        assert!(names(Place::Kind("sheet"), files.clone(), Found::default()).is_empty());
         assert_eq!(names(Place::Home, files, Found::default()), ["now", "then"]);
     }
 

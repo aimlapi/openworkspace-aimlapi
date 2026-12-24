@@ -65,6 +65,14 @@ impl Choice {
     }
 }
 
+/// Where the arrows go from the file they are at.
+enum Step {
+    /// So many files on, or back.
+    File(isize),
+    /// The row under it, or over it.
+    Row(bool),
+}
+
 impl Drive {
     /// The chosen files, in the order they are shown.
     pub fn chosen(&self) -> Vec<File> {
@@ -112,14 +120,13 @@ impl Drive {
         }
         let keys = event.keystroke.modifiers;
         let key = event.keystroke.key.as_str();
-        let columns = self.rows.columns as isize;
         match key {
-            "down" => self.step(columns, keys.shift, cx),
-            "up" => self.step(-columns, keys.shift, cx),
-            "right" if self.grid => self.step(1, keys.shift, cx),
-            "left" if self.grid => self.step(-1, keys.shift, cx),
-            "home" => self.step(isize::MIN, keys.shift, cx),
-            "end" => self.step(isize::MAX, keys.shift, cx),
+            "down" => self.step(Step::Row(true), keys.shift, cx),
+            "up" => self.step(Step::Row(false), keys.shift, cx),
+            "right" => self.step(Step::File(1), keys.shift, cx),
+            "left" => self.step(Step::File(-1), keys.shift, cx),
+            "home" => self.step(Step::File(isize::MIN), keys.shift, cx),
+            "end" => self.step(Step::File(isize::MAX), keys.shift, cx),
             "space" => {
                 if let Some(at) = self.choice.at.clone() {
                     self.choice.toggle(&at);
@@ -156,7 +163,7 @@ impl Drive {
         cx.notify();
     }
 
-    fn step(&mut self, by: isize, range: bool, cx: &mut Context<Self>) {
+    fn step(&mut self, by: Step, range: bool, cx: &mut Context<Self>) {
         let shown: Vec<&str> = self.listing.files().map(|file| file.id.as_str()).collect();
         if shown.is_empty() {
             return;
@@ -167,10 +174,11 @@ impl Drive {
             .as_deref()
             .and_then(|at| shown.iter().position(|id| *id == at));
         let last = shown.len() - 1;
-        let next = match at {
-            None if by < 0 => last,
-            None => 0,
-            Some(at) => at.saturating_add_signed(by).min(last),
+        let next = match (at, by) {
+            (None, Step::File(isize::MIN..0) | Step::Row(false)) => last,
+            (None, _) => 0,
+            (Some(at), Step::File(by)) => at.saturating_add_signed(by).min(last),
+            (Some(at), Step::Row(down)) => self.rows.beside(at, down).unwrap_or(at),
         };
         let next = shown[next].to_owned();
         if range {

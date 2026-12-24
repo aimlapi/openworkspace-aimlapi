@@ -5,7 +5,6 @@ use gpui::{AnyElement, Context, IntoElement, SharedString, div, prelude::*, px};
 use gpui_component::{
     Sizable,
     button::{Button, ButtonVariants},
-    progress::Progress,
 };
 use ows_api::drive::{
     DriveStorageGet, DriveStorageGetInput, DriveStorageGetOutput, StorageSummaryOutput,
@@ -13,6 +12,7 @@ use ows_api::drive::{
 use ows_ui::{
     Calls, Named, Paints, Words,
     parts::{banner, column, heading, quiet, row, small_button, symbol},
+    pieces::{app_color, ink_of},
     when,
 };
 
@@ -177,10 +177,36 @@ impl Drive {
         let most = [("quota", bytes(known.effective_quota_bytes).as_ref().into())];
         let part =
             (known.percent_used as f32).clamp(if known.used_bytes > 0. { 1. } else { 0. }, 100.);
-        let app = |text: &str, size: f64| {
-            let size = [("size", bytes(size).as_ref().into())];
-            quiet(cx.text_with(text, &size), cx)
-        };
+        let paint = cx.paint();
+        // Each app has its color in the bar, and the same beside what it uses.
+        let apps = [
+            ("drive.storage.appDrive", known.by_app.drive, "drive"),
+            ("drive.storage.appMail", known.by_app.mail, "mail"),
+            ("drive.storage.appChat", known.by_app.chat, "chat"),
+            ("drive.storage.appMeet", known.by_app.meet, "meet"),
+        ];
+        let used = known.used_bytes.max(1.);
+        let shares = apps.iter().filter(|(_, size, _)| *size > 0.).map(|app| {
+            div()
+                .h_full()
+                .w(gpui::relative((app.1 / used) as f32))
+                .min_w(px(2.))
+                .bg(ink_of(app_color(app.2), cx))
+        });
+        let shares: Vec<_> = shares.collect();
+        let named = apps.iter().map(|(text, size, app)| {
+            let size = [("size", bytes(*size).as_ref().into())];
+            row()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .size(px(8.))
+                        .rounded_full()
+                        .bg(ink_of(app_color(app), cx)),
+                )
+                .child(quiet(cx.text_with(text, &size), cx))
+        });
+        let named: Vec<_> = named.collect();
         let pool = &known.org_pool;
         let pool = [
             ("used", bytes(pool.used_bytes).as_ref().into()),
@@ -191,28 +217,46 @@ impl Drive {
             column()
                 .relative()
                 .flex_none()
-                .gap(px(10.))
-                .px(px(16.))
-                .py(px(14.))
+                .gap(px(12.))
+                .mx(px(16.))
+                .mt(px(16.))
+                .p(px(16.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(paint.card_outline)
+                .bg(paint.card)
                 .child(
                     row()
                         .items_end()
                         .gap(px(8.))
-                        .child(heading(bytes(known.used_bytes)).text_size(px(24.)))
+                        .child(
+                            heading(bytes(known.used_bytes))
+                                .text_size(px(24.))
+                                .line_height(px(32.)),
+                        )
                         .child(quiet(cx.text_with("drive.ofQuotaUsed", &most), cx)),
                 )
-                .child(Progress::new("usage").value(part).h(px(6.)).max_w(px(640.)))
+                .child(
+                    div()
+                        .w_full()
+                        .h(px(8.))
+                        .rounded_full()
+                        .overflow_hidden()
+                        .bg(paint.surface_container_high)
+                        .child(
+                            row()
+                                .h_full()
+                                .w(gpui::relative(part / 100.))
+                                .children(shares),
+                        ),
+                )
                 .child(
                     row()
                         .flex_wrap()
                         .gap(px(20.))
-                        .child(app("drive.storage.appDrive", known.by_app.drive))
-                        .child(app("drive.storage.appMail", known.by_app.mail))
-                        .child(app("drive.storage.appChat", known.by_app.chat))
-                        .child(app("drive.storage.appMeet", known.by_app.meet)),
-                )
-                .child(
-                    quiet(cx.text_with("drive.storage.poolSummary", &pool), cx).text_size(px(12.)),
+                        .children(named)
+                        .child(div().flex_1())
+                        .child(quiet(cx.text_with("drive.storage.poolSummary", &pool), cx)),
                 )
                 .named("usage")
                 .into_any_element(),

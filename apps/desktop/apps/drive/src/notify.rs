@@ -91,7 +91,7 @@ impl Notify {
             .gap(px(8.))
             .child(
                 div()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .font_weight(gpui::FontWeight::BOLD)
                     .child(cx.text(&format!("drive.notify.{group}"))),
             )
             .children(values.iter().map(|value| {

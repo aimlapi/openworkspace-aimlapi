@@ -30,6 +30,7 @@ use ows_ui::{
     fields::{Offer, hint, panel, problem, select, tick},
     parts::{button, chip, column, quiet, row, small_button, symbol, waiting},
     people::person,
+    pieces::{segment, segments},
     when,
 };
 
@@ -310,12 +311,19 @@ impl Managing {
                 .into_any_element()
         };
         row()
-            .gap(px(10.))
-            .py(px(6.))
+            .gap(px(12.))
+            .min_h(px(44.))
             .child(if service {
-                symbol("smart_toy").size(px(24.)).into_any_element()
+                row()
+                    .size(px(32.))
+                    .flex_none()
+                    .justify_center()
+                    .rounded_full()
+                    .bg(paint.surface_container_high)
+                    .child(symbol("smart_toy").size(px(18.)))
+                    .into_any_element()
             } else {
-                person(&member.user_id, name.clone(), None, 28., cx).into_any_element()
+                person(&member.user_id, name.clone(), None, 32., cx).into_any_element()
             })
             .child(
                 column()
@@ -516,15 +524,7 @@ impl Managing {
             Part::Members => ("members", "drive.teamDrives.members"),
             Part::Settings => ("drive-settings", "drive.teamDrives.driveSettings"),
         };
-        small_button(name)
-            .map(|button| {
-                if self.part == part {
-                    button.primary()
-                } else {
-                    button
-                }
-            })
-            .label(cx.text(text))
+        segment(name, cx.text(text), self.part == part, cx)
             .on_click(cx.listener(move |this, _, _, cx| this.turn_to(part, cx)))
             .named(name)
     }
@@ -539,10 +539,11 @@ pub fn roles(cx: &App) -> Vec<Offer> {
 
 impl Render for Managing {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tabs = row()
-            .gap(px(8.))
-            .child(self.draw_tab(Part::Members, cx))
-            .child(self.draw_tab(Part::Settings, cx));
+        let tabs = row().child(
+            segments(cx)
+                .child(self.draw_tab(Part::Members, cx))
+                .child(self.draw_tab(Part::Settings, cx)),
+        );
         let body: AnyElement = match &self.known {
             Loaded::Waiting => waiting(cx).into_any_element(),
             Loaded::Failed(error) => problem(cx.problem(error), cx).into_any_element(),

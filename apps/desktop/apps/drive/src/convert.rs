@@ -186,7 +186,10 @@ impl Render for Copying {
             .child(div().child(body))
             .child(field(
                 cx.text("drive.copyDialog.nameLabel"),
-                div().relative().child(input(&self.name, cx)).named("copy-name"),
+                div()
+                    .relative()
+                    .child(input(&self.name, cx))
+                    .named("copy-name"),
                 cx,
             ))
             .when(kinds.len() > 1, |form| {

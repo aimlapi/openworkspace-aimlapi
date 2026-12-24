@@ -14,32 +14,48 @@ use gpui::{
     Role, SharedString, Size, Stateful, Window, canvas, div, prelude::*, px, size,
 };
 use gpui_component::{
+    button::ButtonVariants,
     menu::{ContextMenuExt, DropdownMenu},
     scroll::ScrollableElement,
     v_virtual_list,
 };
 use ows_ui::{
     Loaded, Named, Paints, When, Words,
-    parts::{chip, column, empty, failed, icon_button, quiet, row, symbol, waiting_rows},
-    picture::picture,
+    parts::{
+        chip, empty, failed, glyph, icon_button, lifted, quiet, row, small_button, symbol,
+        waiting_rows,
+    },
+    people::person,
     when,
 };
 use std::{ops::Range, rc::Rc};
 
 const LINE: f32 = 44.;
 const TITLE: f32 = 40.;
-const CARD: f32 = 196.;
+const CARD: f32 = 188.;
 const CARD_WIDTH: f32 = 208.;
+/// A folder has nothing to show but its name: it is a low card.
+const FOLDER: f32 = 48.;
 /// What a name needs, with the icon before it and the button after it.
 const NAME: f32 = 300.;
 const GAP: f32 = 12.;
+/// From the edge of the list to what its rows are filled with, so that a row can have a ground of its own there.
+const EDGE: f32 = 8.;
+/// The heads of the columns stand over what is in a row: behind its icon, and before its button.
+pub const HEADS: (f32, f32) = (48., 56.);
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Row {
-    /// The heading of a group, `drive.day.<title>`.
-    Title(&'static str),
-    /// Files side by side, by their places in the listing: one in a list, several as cards.
-    Files(Range<usize>),
+    /// The heading of a group, by the id of its text.
+    Title(String),
+    /// The names of the columns, where cards stand over the list.
+    Heads,
+    /// One file on a line, by its place in the listing.
+    Line(usize),
+    /// Files side by side as cards.
+    Cards(Range<usize>),
+    /// Folders side by side, which are low cards.
+    Folders(Range<usize>),
     /// Asks for more of the home's files.
     More,
 }
@@ -47,6 +63,7 @@ pub enum Row {
 /// How the listing falls into rows.
 #[derive(Clone, Debug, Default)]
 pub struct Rows {
+    /// How many cards stand side by side.
     pub columns: usize,
     rows: Vec<Row>,
     heights: Rc<Vec<Size<gpui::Pixels>>>,
@@ -56,9 +73,54 @@ impl Rows {
     /// The row a file is in.
     pub fn of(&self, id: &str) -> Option<usize> {
         let at = self.files.iter().position(|file| file.id == id)?;
-        self.rows
+        self.rows.iter().position(|row| row.files().contains(&at))
+    }
+    /// The file over or under another one, at the same place of the next row that has files.
+    pub fn beside(&self, at: usize, down: bool) -> Option<usize> {
+        let mut rows = self
+            .rows
             .iter()
-            .position(|row| matches!(row, Row::Files(files) if files.contains(&at)))
+            .map(Row::files)
+            .filter(|row| !row.is_empty());
+        let next = |row: Option<Range<usize>>, from: &Range<usize>| {
+            row.map(|row| (row.start + at - from.start).min(row.end - 1))
+        };
+        if down {
+            let from = rows.find(|row| row.contains(&at))?;
+            next(rows.next(), &from)
+        } else {
+            let mut before = None;
+            for row in rows {
+                if row.contains(&at) {
+                    return next(before, &row);
+                }
+                before = Some(row);
+            }
+            None
+        }
+    }
+    /// Whether the names of the columns stand among the rows, and not over all of them.
+    pub fn has_heads(&self) -> bool {
+        self.rows.contains(&Row::Heads)
+    }
+}
+impl Row {
+    fn files(&self) -> Range<usize> {
+        match self {
+            Self::Line(at) => *at..*at + 1,
+            Self::Cards(files) | Self::Folders(files) => files.clone(),
+            Self::Title(_) | Self::Heads | Self::More => 0..0,
+        }
+    }
+    fn height(&self) -> f32 {
+        match self {
+            Self::Title(_) => TITLE,
+            Self::Heads => 32.,
+            Self::Line(_) => LINE,
+            Self::Cards(_) => CARD + GAP,
+            Self::Folders(_) => FOLDER + GAP,
+            Self::More => 52.,
+        }
     }
 }
 
@@ -71,7 +133,6 @@ impl Render for Dragged {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let first = &self.files[0];
-        let (icon, color) = first.icon();
         row()
             .gap(px(8.))
             .px(px(12.))
@@ -81,8 +142,8 @@ impl Render for Dragged {
             .border_color(paint.outline_variant)
             .bg(paint.surface)
             .text_color(paint.on_surface)
-            .shadow_md()
-            .child(symbol(icon).size(px(18.)).text_color(color))
+            .shadow(lifted())
+            .child(first.mark(18., cx))
             .child(div().max_w(px(220.)).truncate().child(first.name.clone()))
             .children((self.files.len() > 1).then(|| {
                 chip(
@@ -97,38 +158,53 @@ impl Render for Dragged {
 impl Drive {
     /// Lays the listing out in rows, for the layout and the width there is.
     pub fn lay_out(&mut self) {
-        let columns = if self.grid {
-            let width = f32::from(self.width) - 2. * 16. + GAP;
-            ((width / (CARD_WIDTH + GAP)) as usize).max(1)
-        } else {
-            1
-        };
-        let (mut rows, mut heights, mut files) = (vec![], vec![], vec![]);
+        let width = f32::from(self.width) - 2. * 16. + GAP;
+        let columns = ((width / (CARD_WIDTH + GAP)) as usize).max(1);
+        let (mut rows, mut files): (Vec<Row>, Vec<File>) = (vec![], vec![]);
         for group in &self.listing.groups {
             if let Some(title) = group.title {
-                rows.push(Row::Title(title));
-                heights.push(TITLE);
+                rows.push(Row::Title(format!("drive.day.{title}")));
             }
-            let first = files.len();
+            let mut at = files.len();
             files.extend(group.files.iter().cloned());
-            for start in (first..files.len()).step_by(columns) {
-                rows.push(Row::Files(start..(start + columns).min(files.len())));
-                heights.push(if self.grid { CARD + GAP } else { LINE });
+            let end = files.len();
+            if self.grid {
+                while at < end {
+                    let is_folder = files[at].is_folder();
+                    let alike = files[at..end]
+                        .iter()
+                        .take(columns)
+                        .take_while(|file| file.is_folder() == is_folder)
+                        .count();
+                    let side_by_side = at..at + alike;
+                    at += alike;
+                    rows.push(if is_folder {
+                        Row::Folders(side_by_side)
+                    } else {
+                        Row::Cards(side_by_side)
+                    });
+                }
+                continue;
             }
+            // The home opens with what one had to do with last, as pictures. The list goes on under them.
+            let opens = self.place == Place::Home && self.filter.is_empty();
+            if opens && end - at > columns {
+                rows.push(Row::Title("drive.suggestedFiles".to_owned()));
+                rows.push(Row::Cards(at..at + columns));
+                rows.push(Row::Title("drive.page.recent".to_owned()));
+                rows.push(Row::Heads);
+                at += columns;
+            }
+            rows.extend((at..end).map(Row::Line));
         }
         if self.listing.more {
             rows.push(Row::More);
-            heights.push(56.);
         }
+        let heights = rows.iter().map(|row| size(px(0.), px(row.height())));
         self.rows = Rows {
             columns,
+            heights: Rc::new(heights.collect()),
             rows,
-            heights: Rc::new(
-                heights
-                    .into_iter()
-                    .map(|height| size(px(0.), px(height)))
-                    .collect(),
-            ),
             files,
         };
     }
@@ -176,7 +252,8 @@ impl Drive {
                 },
             )
             .track_scroll(&self.scroll)
-            .px(px(16.))
+            .px(px(EDGE))
+            .pt(px(if self.grid { 16. } else { 4. }))
             .pb(px(24.))
             .into_any_element()
         };
@@ -188,6 +265,7 @@ impl Drive {
             .role(Role::List)
             .size_full()
             .relative()
+            .when(self.grid, |area| area.bg(cx.paint().content))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
             // A click beside the files lets go of those that are chosen.
@@ -241,6 +319,7 @@ impl Drive {
                 Some("drive.filesOthersShareAppearHere"),
             ),
             Place::Recent => ("schedule", "drive.noRecentFiles", None),
+            Place::Kind(kind) => (crate::file::look(kind, cx).0, "drive.noFilesHereYet", None),
             Place::Drives => (
                 "folder_shared",
                 "drive.noProjectsYet",
@@ -263,7 +342,7 @@ impl Drive {
         let creation = self.creation.ready();
         creation.is_none_or(|policy| policy.allow_file_creation)
             && match &self.place {
-                Place::Home | Place::Mine | Place::Recent | Place::Starred => true,
+                Place::Home | Place::Mine | Place::Recent | Place::Starred | Place::Kind(_) => true,
                 Place::Folder(_) => self.folder().is_some_and(|folder| {
                     folder.capabilities.can_create_child
                         && !self.files().is_some_and(|files| files.in_trash(&folder.id))
@@ -273,19 +352,52 @@ impl Drive {
     }
 
     fn draw_row(&self, at: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        // Lines reach to the edge of the list. What else is there stands where they have their content.
+        let inset = px(16. - EDGE);
+        let side_by_side = |cards: Vec<AnyElement>| {
+            // The last cards of a row are as wide as those over them.
+            let left = self.rows.columns.saturating_sub(cards.len());
+            row()
+                .w_full()
+                .px(inset)
+                .gap(px(GAP))
+                .items_start()
+                .children(
+                    cards
+                        .into_iter()
+                        .map(|card| div().flex_1().w_0().child(card)),
+                )
+                .children((0..left).map(|_| div().flex_1().w_0()))
+                .into_any_element()
+        };
         match &self.rows.rows[at] {
             Row::Title(title) => row()
                 .h(px(TITLE))
+                .px(inset)
                 .items_end()
-                .pb(px(6.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(cx.paint().on_surface_variant)
-                .child(cx.text(&format!("drive.day.{title}")))
+                .pb(px(8.))
+                .font_weight(FontWeight::BOLD)
+                .child(cx.text(title))
+                .into_any_element(),
+            // The line under the heads goes from side to side, over the edge of the list.
+            Row::Heads => div()
+                .relative()
+                .w_full()
+                .h(px(32.))
+                .child(
+                    self.draw_columns(cx)
+                        .absolute()
+                        .left(px(-EDGE))
+                        .right(px(-EDGE)),
+                )
                 .into_any_element(),
             Row::More => row()
-                .h(px(56.))
+                .h(px(52.))
+                .px(px(12.))
                 .child(
-                    gpui_component::button::Button::new("more")
+                    small_button("more")
+                        .ghost()
+                        .icon(glyph("keyboard_arrow_down"))
                         .label(cx.text("drive.viewMore"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.home += 50;
@@ -294,24 +406,31 @@ impl Drive {
                         .named("more"),
                 )
                 .into_any_element(),
-            Row::Files(files) if self.grid => row()
-                .h(px(CARD + GAP))
-                .gap(px(GAP))
-                .items_start()
-                .children(
-                    files
-                        .clone()
-                        .map(|at| self.draw_card(&self.rows.files[at], window, cx)),
-                )
-                .into_any_element(),
-            Row::Files(files) => self
-                .draw_line(&self.rows.files[files.start], window, cx)
+            Row::Cards(files) => side_by_side(
+                self.rows.files[files.clone()]
+                    .iter()
+                    .map(|file| self.draw_card(file, window, cx).into_any_element())
+                    .collect(),
+            ),
+            Row::Folders(files) => side_by_side(
+                self.rows.files[files.clone()]
+                    .iter()
+                    .map(|file| self.draw_folder(file, cx).into_any_element())
+                    .collect(),
+            ),
+            Row::Line(at) => self
+                .draw_line(&self.rows.files[*at], window, cx)
                 .into_any_element(),
         }
     }
 
     /// What a line and a card have in common: choosing, opening, the menu, and dragging.
-    fn active(&self, frame: Stateful<Div>, file: &File, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(crate) fn active(
+        &self,
+        frame: Stateful<Div>,
+        file: &File,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let (clicked, pointed) = (file.clone(), file.id.clone());
         let chosen = self.choice.has(&file.id);
         let dragged = Dragged {
@@ -372,7 +491,11 @@ impl Drive {
             })
     }
 
-    fn more_button(&self, file: &File, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(crate) fn more_button(
+        &self,
+        file: &File,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let (view, id) = (cx.entity(), file.id.clone());
         div()
             .relative()
@@ -393,7 +516,7 @@ impl Drive {
     }
 
     /// Small signs beside a name: starred, shared, locked, and the like.
-    fn signs(&self, file: &File, cx: &App) -> Vec<AnyElement> {
+    pub(crate) fn signs(&self, file: &File, cx: &App) -> Vec<AnyElement> {
         let paint = cx.paint();
         let sign = |icon: &str| {
             symbol(icon)
@@ -412,10 +535,7 @@ impl Drive {
             out.push(sign("lock"));
         }
         let small = |text: SharedString| {
-            chip(text, paint.surface_container, paint.on_surface_variant)
-                .h(px(18.))
-                .text_size(px(11.))
-                .into_any_element()
+            chip(text, paint.surface_container, paint.on_surface_variant).into_any_element()
         };
         if file.first_day_sample == Some(true) {
             out.push(small(cx.text("drive.firstDaySample")));
@@ -446,6 +566,10 @@ impl Drive {
             Place::Storage => &[("modified", 140.), ("size", 110.)],
             Place::Recent => &[("owner", 140.), ("opened", 140.), ("location", 140.)],
             Place::Search(_) => &[("modified", 140.), ("owner", 140.), ("location", 140.)],
+            Place::Kind(_) if self.sort().by == By::Modified => {
+                &[("owner", 140.), ("modified", 140.), ("location", 140.)]
+            }
+            Place::Kind(_) => &[("owner", 140.), ("opened", 140.), ("location", 140.)],
             _ if self.sort().by == By::Opened => {
                 &[("owner", 140.), ("opened", 140.), ("size", 90.)]
             }
@@ -462,7 +586,7 @@ impl Drive {
         &columns[..fit]
     }
 
-    fn cell(&self, column: &str, file: &File, cx: &App) -> SharedString {
+    pub(crate) fn cell(&self, column: &str, file: &File, cx: &App) -> SharedString {
         match column {
             "owner" => self.owner_of(file, cx),
             "modified" => cx.short(file.modified()),
@@ -528,7 +652,6 @@ impl Drive {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let paint = cx.paint();
-        let (icon, color) = file.icon();
         let chosen = self.choice.has(&file.id);
         let at = self.choice.at.as_deref() == Some(&file.id);
         let line = row()
@@ -538,10 +661,10 @@ impl Drive {
             .h(px(LINE))
             .w_full()
             .gap(px(12.))
-            .px(px(8.))
+            .px(px(7.))
             .rounded(px(6.))
             .border_1()
-            .border_color(if at {
+            .border_color(if at && !chosen {
                 paint.primary
             } else {
                 gpui::transparent_black()
@@ -551,10 +674,10 @@ impl Drive {
                     line.bg(paint.primary_container)
                         .text_color(paint.on_primary_container)
                 } else {
-                    line.hover(|line| line.bg(paint.surface_container))
+                    line.hover(|line| line.bg(paint.state_hover))
                 }
             })
-            .child(symbol(icon).size(px(20.)).flex_none().text_color(color))
+            .child(file.mark(20., cx))
             .child(
                 row()
                     .flex_1()
@@ -564,115 +687,26 @@ impl Drive {
                     .children(self.signs(file, cx)),
             )
             .children(self.columns().iter().map(|(column, width)| {
-                quiet(self.cell(column, file, cx), cx)
+                let text = quiet(self.cell(column, file, cx), cx).truncate();
+                // An owner is told by the face before the name is read. What lies in a shared drive is the drive's.
+                let face = (*column == "owner" && !file.owner.name.is_empty()).then(|| {
+                    if file.drive_id.is_some() {
+                        let icon = symbol("folder_shared").size(px(18.));
+                        icon.text_color(paint.on_surface_variant).into_any_element()
+                    } else {
+                        let name = file.owner.name.clone();
+                        person(&file.owner.id, name, None, 20., cx).into_any_element()
+                    }
+                });
+                row()
                     .w(px(*width))
                     .flex_none()
-                    .truncate()
-                    .text_size(px(13.))
+                    .gap(px(6.))
+                    .children(face)
+                    .child(text.min_w_0())
             }))
             .child(self.more_button(file, cx));
         self.active(line, file, cx)
-            .named(format!("file {}", file.name))
-    }
-
-    fn draw_card(
-        &self,
-        file: &File,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let paint = cx.paint();
-        let (icon, color) = file.icon();
-        let chosen = self.choice.has(&file.id);
-        let at = self.choice.at.as_deref() == Some(&file.id);
-        let cover = file
-            .cover()
-            .and_then(|path| picture(&path, window, cx))
-            .map(|picture| {
-                picture
-                    .size_full()
-                    .object_fit(gpui::ObjectFit::Cover)
-                    .into_any_element()
-            });
-        let inside = cover.unwrap_or_else(|| match &file.preview {
-            // Its first words, where there is no picture of it.
-            Some(words) if !words.trim().is_empty() => div()
-                .size_full()
-                .p(px(12.))
-                .text_size(px(9.))
-                .line_height(px(13.))
-                .text_color(paint.on_surface_variant)
-                .child(words.chars().take(420).collect::<String>())
-                .into_any_element(),
-            _ => row()
-                .size_full()
-                .justify_center()
-                .child(symbol(icon).size(px(52.)).text_color(color))
-                .into_any_element(),
-        });
-        let width = (f32::from(self.width) - 32. + GAP) / self.rows.columns as f32 - GAP;
-        let card = column()
-            .id(SharedString::from(file.id.clone()))
-            .role(Role::ListItem)
-            .w(px(width))
-            .h(px(CARD))
-            .p(px(8.))
-            .gap(px(8.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(if at {
-                paint.primary
-            } else {
-                gpui::transparent_black()
-            })
-            .map(|card| {
-                if chosen {
-                    card.bg(paint.primary_container)
-                } else {
-                    card.bg(paint.surface_container)
-                        .hover(|card| card.bg(paint.surface_container_high))
-                }
-            })
-            .child(
-                row()
-                    .h(px(24.))
-                    .gap(px(8.))
-                    .child(symbol(icon).size(px(18.)).flex_none().text_color(color))
-                    .child(div().flex_1().min_w_0().truncate().child(file.name.clone()))
-                    .child(self.more_button(file, cx)),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .rounded(px(6.))
-                    .overflow_hidden()
-                    .bg(paint.surface)
-                    .child(inside),
-            )
-            .child(
-                row()
-                    .h(px(18.))
-                    .gap(px(6.))
-                    .child(
-                        quiet(
-                            self.cell(
-                                if self.place == Place::Home {
-                                    "reason"
-                                } else {
-                                    "modified"
-                                },
-                                file,
-                                cx,
-                            ),
-                            cx,
-                        )
-                        .flex_1()
-                        .truncate(),
-                    )
-                    .children(self.signs(file, cx).into_iter().take(3)),
-            );
-        self.active(card, file, cx)
             .named(format!("file {}", file.name))
     }
 

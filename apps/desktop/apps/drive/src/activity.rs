@@ -29,10 +29,12 @@ use ows_ui::{
     fields::problem,
     open_link,
     parts::{
-        avatar, column, empty, failed, glyph, icon_button, quiet, row, small_button, waiting_rows,
+        avatar, card, column, empty, failed, glyph, icon_button, quiet, row, small_button,
+        waiting_rows,
     },
     passage::FILE,
     people::person,
+    pieces::{ground, page, segment, segments},
 };
 use std::collections::{HashMap, HashSet};
 
@@ -276,7 +278,7 @@ impl Activity {
             .cursor_pointer()
             .child(
                 div()
-                    .when(new, |title| title.font_weight(FontWeight::SEMIBOLD))
+                    .when(new, |title| title.font_weight(FontWeight::BOLD))
                     .child(notice.title.clone()),
             )
             .children(notice.body.clone().map(|body| {
@@ -309,12 +311,20 @@ impl Activity {
             .relative()
             .items_start()
             .gap(px(12.))
-            .p(px(14.))
-            .mb(px(8.))
-            .rounded(px(12.))
-            .border_1()
-            .border_color(paint.outline_variant)
-            .when(new, |card| card.bg(paint.surface_container))
+            .px(px(16.))
+            .py(px(12.))
+            // What is new has a mark at the edge, and its title is bold.
+            .when(new, |line| {
+                line.child(
+                    div()
+                        .absolute()
+                        .left(px(5.))
+                        .top(px(25.))
+                        .size(px(6.))
+                        .rounded_full()
+                        .bg(paint.primary),
+                )
+            })
             .child(who)
             .child(
                 column()
@@ -344,7 +354,7 @@ impl Activity {
         }
         let drive = self.drive.upgrade()?;
         let file = drive.read(cx).get(file_of(notice)?)?.clone();
-        let (icon, color) = file.icon();
+        let (icon, color) = file.icon(cx);
         let name = file.name.clone();
         let button = small_button(SharedString::from(format!("file of {}", notice.id)))
             .icon(glyph(icon).text_color(color))
@@ -460,9 +470,7 @@ impl Activity {
         } else {
             ("activity-all", "drive.activity.all")
         };
-        let button = small_button(name).label(cx.text(text));
-        let on = self.only_unread == unread;
-        (if on { button.primary() } else { button })
+        segment(name, cx.text(text), self.only_unread == unread, cx)
             .on_click(cx.listener(move |this, _, _, cx| {
                 (this.only_unread, this.notices) = (unread, Loaded::Waiting);
                 this.read(cx);
@@ -496,23 +504,40 @@ impl Render for Activity {
                     .into_any_element()
             }
             Loaded::Ready(notices) => {
-                let mut lines: Vec<AnyElement> = vec![];
-                let mut last = "";
+                // The notices of a day are one card.
+                let mut days: Vec<(&str, Vec<AnyElement>)> = vec![];
                 for notice in notices {
                     let day = day_of(notice.at, cx.clock());
-                    if day != last {
-                        last = day;
-                        lines.push(
-                            div()
-                                .pt(px(8.))
-                                .pb(px(8.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(cx.text(&format!("drive.day.{day}")))
-                                .into_any_element(),
-                        );
+                    if days.last().is_none_or(|(last, _)| *last != day) {
+                        days.push((day, vec![]));
                     }
-                    lines.push(self.draw_notice(notice, cx));
+                    let line = self.draw_notice(notice, cx);
+                    if let Some((_, lines)) = days.last_mut() {
+                        lines.push(line);
+                    }
                 }
+                let days = days.into_iter().map(|(day, lines)| {
+                    let lines = lines.into_iter().enumerate().map(|(at, line)| {
+                        div()
+                            .when(at > 0, |line| {
+                                line.border_t_1().border_color(cx.paint().divider_soft)
+                            })
+                            .child(line)
+                    });
+                    column()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::BOLD)
+                                .child(cx.text(&format!("drive.day.{day}"))),
+                        )
+                        .child(
+                            card(cx)
+                                .overflow_hidden()
+                                .children(lines.collect::<Vec<_>>()),
+                        )
+                });
+                let days: Vec<_> = days.collect();
                 let more = self.next.is_some().then(|| {
                     small_button("more-activity")
                         .ghost()
@@ -523,9 +548,11 @@ impl Render for Activity {
                 column()
                     .size_full()
                     .overflow_y_scrollbar()
-                    .px(px(16.))
-                    .pb(px(24.))
-                    .child(column().max_w(px(860.)).children(lines).children(more))
+                    .child(
+                        page(860.)
+                            .children(days)
+                            .children(more.map(|more| row().child(more))),
+                    )
                     .into_any_element()
             }
         };
@@ -534,12 +561,16 @@ impl Render for Activity {
             .child(
                 row()
                     .flex_none()
-                    .gap(px(6.))
+                    .h(px(44.))
                     .px(px(16.))
-                    .py(px(8.))
-                    .child(self.draw_filter(false, cx))
-                    .child(self.draw_filter(true, cx)),
+                    .border_b_1()
+                    .border_color(cx.paint().divider_soft)
+                    .child(
+                        segments(cx)
+                            .child(self.draw_filter(false, cx))
+                            .child(self.draw_filter(true, cx)),
+                    ),
             )
-            .child(div().flex_1().min_h_0().child(body))
+            .child(ground(cx).child(div().flex_1().min_h_0().child(body)))
     }
 }

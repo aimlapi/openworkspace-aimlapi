@@ -30,7 +30,7 @@ use ows_client::{Api, CallError};
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words, Workspace,
     fields::{Offer, hint, panel, problem, select, tick},
-    parts::{button, column, glyph, heading, icon_button, menu_item, quiet, row, symbol, waiting},
+    parts::{button, column, glyph, icon_button, menu_item, quiet, row, symbol, waiting},
     pick::{Chosen, People, Someone, group_name},
 };
 use serde_json::json;
@@ -493,7 +493,7 @@ fn from_outside(one: &Someone) -> bool {
     ["contact", "other", "external"].contains(&one.source.as_str())
 }
 fn section(text: SharedString) -> gpui::Div {
-    heading(text).text_size(px(14.))
+    div().font_weight(gpui::FontWeight::BOLD).child(text)
 }
 
 impl Render for Share {

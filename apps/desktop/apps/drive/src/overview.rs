@@ -224,7 +224,7 @@ impl Render for Overview {
                     column()
                         .gap(px(8.))
                         .p(px(12.))
-                        .rounded(px(10.))
+                        .rounded(px(8.))
                         .bg(paint.surface_container)
                         .child(
                             row()

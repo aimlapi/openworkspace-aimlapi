@@ -1,7 +1,15 @@
 //! A file as Drive lists it, and the kinds of files there are. The list is the page's own route, `/workspace-api/files`:
 //! it says what the person may do to each file, which the capabilities' lists leave out.
 
-use gpui::Hsla;
+use gpui::{App, Hsla, prelude::*, px};
+use gpui_component::Icon;
+use ows_ui::{
+    Paints,
+    look::{hsla, over},
+    palette::AVATARS,
+    parts::symbol,
+    pieces::{app_color, ink_of},
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -163,11 +171,19 @@ impl File {
     }
 
     /// The icon of its type, and its color.
-    pub fn icon(&self) -> (&'static str, Hsla) {
+    pub fn icon(&self, cx: &App) -> (&'static str, Hsla) {
+        look(self.sort(), cx)
+    }
+    /// The icon as it stands before a name.
+    pub fn mark(&self, size: f32, cx: &App) -> Icon {
+        mark(self.sort(), size, cx)
+    }
+    fn sort(&self) -> &str {
         if self.is_drive() {
-            return look("drive");
+            "drive"
+        } else {
+            self.type_of()
         }
-        look(self.type_of())
     }
 
     /// Its first page or its picture, where the workspace keeps one.
@@ -253,30 +269,38 @@ pub fn becomes(name: &str) -> Option<&'static str> {
     })
 }
 
-/// The icon and the color of a kind. The colors are the products' own marks, the same on the page and in every
-/// palette, as a flag's are.
-pub fn look(kind: &str) -> (&'static str, Hsla) {
-    let (icon, color) = match kind {
-        "folder" => ("folder-fill", 0x7a8699),
-        "drive" => ("folder_shared", 0x5c99ff),
-        "doc" => ("description", 0x4285f4),
-        "smartdoc" => ("article", 0x02a5b9),
-        "sheet" => ("table", 0x1f9d57),
-        "slide" => ("slideshow", 0xd99b00),
-        "base" => ("database", 0x9b5de5),
-        "board" => ("draw", 0xf0772b),
-        "pdf" => ("picture_as_pdf", 0xe2574c),
-        "form" => ("ballot", 0x7746c0),
-        "site" => ("web", 0x5069ca),
-        "flow" => ("account_tree", 0x3f8f8b),
-        "image" => ("image", 0xc7547a),
-        "video" => ("movie", 0xc7473f),
-        "recording" => ("video_file", 0xd93025),
-        "audio" => ("music_note", 0xb8559b),
-        "archive" => ("folder_zip", 0x8a7a5c),
-        _ => ("draft", 0x7a8699),
-    };
-    (icon, gpui::rgb(color).into())
+/// The icon of a kind, filled, and its color out of the packs' roles for files.
+pub fn look(kind: &str, cx: &App) -> (&'static str, Hsla) {
+    let paint = cx.paint();
+    let of = |at: usize| hsla(AVATARS[at]);
+    match kind {
+        "folder" => ("folder-fill", over(of(7), 0.8, gpui::white())),
+        "drive" => ("folder_shared-fill", paint.file_icon_document),
+        "doc" => ("description-fill", paint.file_icon_document),
+        "smartdoc" => ("article-fill", paint.file_icon_media),
+        "sheet" => ("table-fill", paint.file_icon_sheet),
+        "slide" => ("slideshow-fill", paint.file_icon_slide),
+        "base" => ("database-fill", of(4)),
+        "board" => ("draw-fill", of(3)),
+        "pdf" => ("picture_as_pdf-fill", paint.file_icon_pdf),
+        "form" => ("ballot-fill", app_color("forms")),
+        "site" => ("web-fill", app_color("sites")),
+        "flow" => ("account_tree-fill", of(5)),
+        "image" => ("image-fill", paint.file_icon_media),
+        "video" => ("movie-fill", paint.file_icon_media),
+        "recording" => ("video_file-fill", paint.error),
+        "audio" => ("music_note", paint.file_icon_media),
+        "archive" => ("folder_zip-fill", paint.file_icon_archive),
+        _ => ("draft-fill", of(7)),
+    }
+}
+/// The same icon where it stands by itself, in a color that can be told from the ground in light and dark.
+pub fn mark(kind: &str, size: f32, cx: &App) -> Icon {
+    let (icon, color) = look(kind, cx);
+    symbol(icon)
+        .size(px(size))
+        .flex_none()
+        .text_color(ink_of(color, cx))
 }
 
 #[cfg(test)]

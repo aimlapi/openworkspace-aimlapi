@@ -10,10 +10,10 @@ use crate::{
     place::{PLACES, Place},
 };
 use gpui::{AnyElement, Context, Div, IntoElement, SharedString, div, prelude::*, px};
-use gpui_component::{menu::DropdownMenu, progress::Progress, scroll::ScrollableElement};
+use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
 use ows_ui::{
-    Named, Paints, Words,
-    parts::{column, row, side, side_button, side_head, side_row, symbol},
+    Named, Paints, Words, Workspace,
+    parts::{column, row, side, side_button, side_head, side_row, side_row_button, symbol},
     when,
 };
 
@@ -25,8 +25,21 @@ impl Drive {
                 .dropdown_menu(move |menu, window, cx| menus::new_files(menu, &view, window, cx)),
         );
         let mut entries: Vec<AnyElement> = vec![];
-        for (name, icon) in PLACES {
+        // The Office's own places are there where it is.
+        let office = Workspace::of(cx).has("office");
+        let places = PLACES.into_iter().enumerate().flat_map(|(group, places)| {
+            let places = places.iter().enumerate();
+            places.map(move |(at, (name, icon))| (group > 0 && at == 0, *name, *icon))
+        });
+        for (begins, name, icon) in places {
             let place = Place::named(name);
+            if matches!(place, Place::Kind(_)) && !office {
+                continue;
+            }
+            // A little room tells one group from the next.
+            if begins {
+                entries.push(div().h(px(11.)).flex_none().into_any_element());
+            }
             let open = self.is_open(&place);
             let text = if name == "files" || name == "home" {
                 format!("drive.page.{name}")
@@ -52,7 +65,7 @@ impl Drive {
                     "drive.expand"
                 };
                 entry = entry.child(
-                    side_button("unfold", icon, cx.text(label), cx)
+                    side_row_button("unfold", icon, cx.text(label), open, cx)
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.drives_shown = !this.drives_shown;
@@ -165,6 +178,7 @@ impl Drive {
             ("used", when::size(storage.used_bytes as i64).into()),
             ("quota", when::size(most as i64).into()),
         ];
+        let ink = cx.paint().on_chrome;
         Some(
             column()
                 .id("storage-used")
@@ -178,11 +192,24 @@ impl Drive {
                 .rounded(px(6.))
                 .cursor_pointer()
                 .hover(|storage| storage.bg(cx.paint().chrome_hover))
-                .child(Progress::new("storage").value(part).h(px(4.)))
+                .child(
+                    div()
+                        .w_full()
+                        .h(px(4.))
+                        .rounded_full()
+                        .bg(ink.opacity(0.2))
+                        .child(
+                            div()
+                                .h_full()
+                                .rounded_full()
+                                .w(gpui::relative((part / 100.).clamp(0.02, 1.)))
+                                .bg(if part > 90. { cx.paint().warning } else { ink }),
+                        ),
+                )
                 .child(
                     row()
                         .text_size(px(12.))
-                        .opacity(0.85)
+                        .opacity(0.8)
                         .child(cx.text_with("drive.storageUsed", &used)),
                 )
                 .on_click(cx.listener(|_, _, window, cx| go(&Place::Storage, window, cx)))

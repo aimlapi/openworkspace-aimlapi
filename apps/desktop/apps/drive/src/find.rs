@@ -23,8 +23,9 @@ use ows_api::{
 use ows_client::{Api, CallError};
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{quiet, row, small_input, symbol, tiny_icon_button},
+    parts::{lifted, quiet, row, symbol, tiny_icon_button},
     passage::{FILE, Passage, marked},
+    pieces::{finder, ink_of},
 };
 use serde_json::json;
 use std::collections::HashSet;
@@ -344,10 +345,15 @@ impl Finder {
     fn draw_choice(&self, at: usize, choice: Choice, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let typed = Query::parse(&self.typed(cx)).names();
+        // A file has the color of its kind, and a search is quiet.
+        let ink = match &choice {
+            Choice::File(file) => Some(ink_of(file.icon(cx).1, cx)),
+            Choice::Search(..) => None,
+        };
         let (name, icon, text, about, line) = match &choice {
             Choice::File(file) => (
                 format!("suggested {}", file.name),
-                file.icon().0,
+                file.icon(cx).0,
                 SharedString::from(file.name.clone()),
                 Some(cx.short(listing::touched(file))),
                 None,
@@ -368,12 +374,19 @@ impl Finder {
             .role(Role::ListBoxOption)
             .relative()
             .gap(px(10.))
-            .h(px(34.))
-            .px(px(12.))
+            .h(px(36.))
+            .mx(px(6.))
+            .px(px(10.))
+            .rounded(px(6.))
             .cursor_pointer()
-            .when(self.at == Some(at), |row| row.bg(paint.surface_container))
-            .hover(|row| row.bg(paint.surface_container))
-            .child(symbol(icon).size(px(18.)))
+            .hover(|row| row.bg(paint.state_hover))
+            .when(self.at == Some(at), |row| row.bg(paint.item_highlight))
+            .child(
+                symbol(icon)
+                    .size(px(18.))
+                    .flex_none()
+                    .text_color(ink.unwrap_or(paint.on_surface_variant)),
+            )
             .child(
                 div()
                     .flex_1()
@@ -420,7 +433,7 @@ impl Finder {
             .text_size(px(13.))
             .text_color(paint.primary)
             .cursor_pointer()
-            .hover(|line| line.bg(paint.surface_container))
+            .hover(|line| line.bg(paint.state_hover))
             .child(cx.text(text))
             .on_mouse_down(
                 MouseButton::Left,
@@ -458,9 +471,11 @@ impl Finder {
             .gap(px(2.))
             .px(px(6.))
             .pt(px(4.))
-            .mt(px(4.))
-            .border_t_1()
-            .border_color(paint.outline_variant)
+            .when(!fresh || forgets, |foot| {
+                foot.mt(px(4.))
+                    .border_t_1()
+                    .border_color(paint.divider_soft)
+            })
             .child(self.draw_foot(
                 "advanced",
                 "drive.search.advanced",
@@ -490,7 +505,7 @@ impl Finder {
                         let words = Query::parse(&this.typed(cx)).names();
                         this.fold(cx);
                         open(
-                            Route::of(["knowledge", "search"]).with("q", words),
+                            Route::of(["copilot", "search"]).with("q", words),
                             window,
                             cx,
                         );
@@ -518,11 +533,11 @@ impl Finder {
                 .mt(px(4.))
                 .py(px(6.))
                 .occlude()
-                .rounded(px(10.))
+                .rounded(px(8.))
                 .border_1()
                 .border_color(paint.outline_variant)
                 .bg(paint.surface)
-                .shadow_lg()
+                .shadow(lifted())
                 .children(title)
                 .children(rows)
                 .children(nothing)
@@ -552,7 +567,7 @@ impl Render for Finder {
         let list = self.open.then(|| self.draw_list(cx));
         div()
             .relative()
-            .w(px(280.))
+            .w(px(260.))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 match event.keystroke.key.as_str() {
                     "down" => this.step(1, cx),
@@ -567,11 +582,7 @@ impl Render for Finder {
                     _ => {}
                 }
             }))
-            .child(
-                small_input(&self.field, cx)
-                    .prefix(symbol("search").size(px(16.)))
-                    .cleanable(true),
-            )
+            .child(finder(&self.field, cx).cleanable(true))
             .children(list)
             .named("find-files")
     }

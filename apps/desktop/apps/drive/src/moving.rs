@@ -158,7 +158,7 @@ impl Render for Folders {
             lines.push(
                 self.line(
                     format!("into {}", folder.name),
-                    folder.icon(),
+                    folder.icon(cx),
                     folder.name.clone().into(),
                     At::Folder(folder.id),
                     cx,

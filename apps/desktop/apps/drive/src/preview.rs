@@ -198,7 +198,7 @@ impl Preview {
         let paint = cx.paint();
         let file = &self.file;
         let format = file.extension().to_uppercase();
-        let (icon, color) = file.icon();
+        let (icon, color) = file.icon(cx);
         let made: Vec<&'static str> = match self.seen.version {
             None => editors(file).to_vec(),
             Some(_) => vec![],
@@ -247,7 +247,7 @@ impl Preview {
                                             menu.item(
                                                 ows_ui::parts::menu_item(
                                                     format!("edit-in {kind}"),
-                                                    crate::file::look(kind).0,
+                                                    crate::file::look(kind, cx).0,
                                                     edit_in(kind, cx),
                                                 )
                                                 .on_click(move |_, window, cx| {
@@ -315,7 +315,7 @@ impl Preview {
 
     /// In place of what cannot be shown: what it is, and what else can be done with it.
     fn draw_card(&self, title: &str, action: Option<AnyElement>, cx: &App) -> AnyElement {
-        let (icon, color) = self.file.icon();
+        let (icon, color) = self.file.icon(cx);
         column()
             .size_full()
             .items_center()

@@ -301,7 +301,7 @@ impl Review {
                 row()
                     .gap(px(8.))
                     .child(symbol("lock").size(px(16.)))
-                    .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(title)),
+                    .child(div().font_weight(gpui::FontWeight::BOLD).child(title)),
             )
             .children(by.map(|by| div().child(by)))
             .children(note.map(|note| div().child(note)));
@@ -375,7 +375,7 @@ impl Review {
                         .gap(px(8.))
                         .child(
                             div()
-                                .font_weight(gpui::FontWeight::SEMIBOLD)
+                                .font_weight(gpui::FontWeight::BOLD)
                                 .child(tag(number, cx)),
                         )
                         .when(current, |row| {

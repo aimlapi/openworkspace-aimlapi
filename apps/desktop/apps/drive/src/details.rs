@@ -2,10 +2,10 @@
 //! and versions. The page shows the same in a dialog, `platform/client-core/src/FileDetails.tsx`; here it stays open and
 //! follows the file that is chosen.
 
-use crate::{Drive, bar::SOURCES, file::File, labels::Labels, review::Review};
+use crate::{Drive, bar::SOURCES, cover, file::File, labels::Labels, review::Review};
 use gpui::{
-    App, AppContext, Context, Div, Entity, IntoElement, Render, Role, SharedString, Subscription,
-    WeakEntity, Window, div, prelude::*, px,
+    App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString,
+    Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use gpui_component::Disableable;
 use ows_api::drive::{
@@ -15,7 +15,9 @@ use ows_api::drive::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace,
     fields::problem,
-    parts::{column, confirm, field, icon_button, quiet, row, small_button, symbol},
+    parts::{column, confirm, icon_button, quiet, row, small_button, symbol},
+    picture::picture,
+    pieces::{tab, tabs},
     when,
 };
 
@@ -191,13 +193,16 @@ impl Details {
                 at(Some(file.created_at as i64), cx),
             ),
         ]);
+        let line = |(label, value): (&str, SharedString)| {
+            row()
+                .items_start()
+                .gap(px(12.))
+                .child(quiet(cx.text(label), cx).w(px(76.)).flex_none().pt(px(1.)))
+                .child(div().flex_1().min_w_0().child(value))
+        };
         column()
-            .gap(px(12.))
-            .children(
-                facts
-                    .into_iter()
-                    .map(|(label, value)| field(cx.text(label), div().child(value), cx)),
-            )
+            .gap(px(10.))
+            .children(facts.into_iter().map(line))
             .children(notes(file, cx).into_iter().map(|(icon, text)| {
                 row()
                     .items_start()
@@ -289,32 +294,47 @@ impl Details {
         } else {
             "tab-review"
         };
-        let (paint, open) = (cx.paint(), self.part == part);
-        div()
-            .id(name)
-            .role(Role::Tab)
-            .aria_selected(open)
-            .relative()
-            .flex_none()
-            .px(px(8.))
-            .py(px(3.))
-            .rounded(px(6.))
-            .cursor_pointer()
-            .text_size(px(13.))
-            .map(|tab| {
-                if open {
-                    tab.bg(paint.primary_container)
-                        .text_color(paint.on_primary_container)
-                } else {
-                    tab.hover(|tab| tab.bg(paint.surface_container))
-                }
-            })
-            .child(cx.text(text))
+        tab(name, cx.text(text), self.part == part, cx)
             .on_click(cx.listener(move |this, _, _, cx| this.turn_to(part, cx)))
             .named(name)
     }
-}
 
+    /// What the file looks like, over what is known of it.
+    fn draw_picture(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
+        let file = &self.file;
+        if file.is_folder() {
+            return None;
+        }
+        let picture = file.cover().and_then(|path| picture(&path, window, cx));
+        let inside = match picture {
+            Some(picture) => div().size_full().rounded(px(7.)).bg(gpui::white()).child(
+                picture
+                    .size_full()
+                    .rounded(px(7.))
+                    .object_fit(gpui::ObjectFit::Cover),
+            ),
+            None => cover::drawn(
+                file.type_of(),
+                &file.name,
+                file.preview.as_deref(),
+                file.icon(cx),
+                cx,
+            )
+            .rounded(px(7.)),
+        };
+        Some(
+            div()
+                .flex_none()
+                .w_full()
+                .h(px(168.))
+                .rounded(px(8.))
+                .overflow_hidden()
+                .border_1()
+                .border_color(cx.paint().card_outline)
+                .child(inside),
+        )
+    }
+}
 /// The name of what a file is: `typeLabel` of the page.
 pub fn kind_of(file: &File, cx: &App) -> SharedString {
     if file.kind == "folder" {
@@ -364,26 +384,29 @@ pub fn section(title: SharedString, cx: &App) -> Div {
         .gap(px(8.))
         .pt(px(16.))
         .border_t_1()
-        .border_color(cx.paint().outline_variant)
-        .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+        .border_color(cx.paint().divider_soft)
+        .child(div().font_weight(FontWeight::BOLD).child(title))
 }
 
 impl Render for Details {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (icon, color) = self.file.icon();
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let has_labels = Workspace::of(cx).me.workspace.is_some();
         let head = row()
             .flex_none()
+            .h(px(48.))
             .gap(px(8.))
-            .p(px(12.))
-            .child(symbol(icon).size(px(20.)).text_color(color))
+            .pl(px(16.))
+            .pr(px(10.))
+            .child(self.file.mark(20., cx))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_size(px(15.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::BOLD)
                     .child(self.file.name.clone()),
             )
             .child(
@@ -397,11 +420,7 @@ impl Render for Details {
                     .named("close-details"),
             );
         let tabs = self.review.is_some().then(|| {
-            row()
-                .flex_none()
-                .gap(px(4.))
-                .px(px(12.))
-                .pb(px(8.))
+            tabs(cx)
                 .child(self.draw_tab(Part::Facts, "drive.fileInformation", cx))
                 .child(self.draw_tab(Part::Review, "drive.approvals.heading", cx))
         });
@@ -409,6 +428,7 @@ impl Render for Details {
             (Some(review), Part::Review) => column().child(review.clone()),
             _ => column()
                 .gap(px(16.))
+                .children(self.draw_picture(window, cx))
                 .child(self.draw_facts(cx))
                 .children(self.draw_sent(cx))
                 .when(has_labels, |body| body.child(self.labels.clone()))
@@ -430,8 +450,7 @@ impl Render for Details {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .px(px(16.))
-                    .pb(px(16.))
+                    .p(px(16.))
                     .child(body),
             )
             .named("details")

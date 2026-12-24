@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, IntoElement, Render, SharedString, Window, div, 
 use gpui_component::{button::ButtonVariants, progress::Progress, scroll::ScrollableElement};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, icon_button, quiet, row, small_button, symbol},
+    parts::{column, icon_button, lifted, quiet, row, small_button, symbol},
     when,
 };
 
@@ -118,7 +118,7 @@ impl Transfers {
                             .flex_1()
                             .min_w_0()
                             .child(div().truncate().child(name.clone()))
-                            .child(quiet(state, cx).text_size(px(12.))),
+                            .child(quiet(state, cx)),
                     )
                     .children(actions),
             )
@@ -162,11 +162,11 @@ impl Render for Transfers {
             // Above the place where notes about what was done appear.
             .bottom(px(76.))
             .w(px(360.))
-            .rounded(px(12.))
+            .rounded(px(8.))
             .border_1()
             .border_color(paint.outline_variant)
             .bg(paint.surface)
-            .shadow_lg()
+            .shadow(lifted())
             .occlude()
             .child(
                 row()
@@ -178,7 +178,7 @@ impl Render for Transfers {
                         div()
                             .flex_1()
                             .truncate()
-                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .font_weight(gpui::FontWeight::BOLD)
                             .child(self.title(cx)),
                     )
                     .children((going > 1).then(|| {

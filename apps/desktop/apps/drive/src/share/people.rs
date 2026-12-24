@@ -79,11 +79,10 @@ impl Share {
             } else {
                 self.file.owner.name.clone().into()
             };
-            let (icon, color) = crate::file::look("drive");
             let face = row()
                 .size(px(32.))
                 .justify_center()
-                .child(symbol(icon).size(px(22.)).text_color(color));
+                .child(crate::file::mark("drive", 22., cx));
             (name, None, face.into_any_element())
         } else {
             self.who(&owner, cx)

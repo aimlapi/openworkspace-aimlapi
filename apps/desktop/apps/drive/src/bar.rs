@@ -4,14 +4,14 @@
 use crate::{
     Drive, GRID,
     advanced::location_text,
-    files::Dragged,
+    files::{Dragged, HEADS},
     go,
     listing::{By, Sort},
     menus,
     place::Place,
     query::{DAYS, LOCATIONS, Query, days_named, days_of},
 };
-use gpui::{AnyElement, Context, Div, IntoElement, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Div, IntoElement, SharedString, div, prelude::*, px};
 use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
@@ -20,8 +20,8 @@ use gpui_component::{
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
     parts::{
-        banner, column, heading, icon_button, main_head, menu_item, quiet, row, small_button,
-        symbol,
+        banner, column, glyph, heading, icon_button, main_head, menu_item, quiet, row,
+        small_button, symbol,
     },
 };
 
@@ -47,6 +47,20 @@ impl Filter {
             icon,
         }
     }
+}
+
+/// A filter: a pill that fills while it holds, like [`ows_ui::pieces::filter`]. It is a button, since most open a menu.
+pub fn pill(id: &'static str, on: bool, cx: &App) -> Button {
+    let paint = cx.paint();
+    small_button(id).rounded(px(14.)).px(px(12.)).map(|pill| {
+        if on {
+            pill.bg(paint.primary_container)
+                .text_color(paint.on_primary_container)
+                .border_color(paint.primary_container)
+        } else {
+            pill.border_color(paint.soft_line())
+        }
+    })
 }
 
 impl Drive {
@@ -100,6 +114,10 @@ impl Drive {
                         }))
                         .named("layout"),
                 )
+            })
+            .children(match self.place {
+                Place::Kind(kind) => Some(self.draw_make(kind, cx)),
+                _ => None,
             });
         let tools = if !lists {
             None
@@ -121,12 +139,13 @@ impl Drive {
                     .min_h(px(44.))
                     .py(px(6.))
                     .px(px(16.))
-                    .gap(px(6.))
+                    .gap(px(8.))
                     .relative()
             }))
-            .when(lists && !self.grid && !self.listing.is_empty(), |head| {
-                head.child(self.draw_columns(cx))
-            })
+            .when(
+                lists && !self.grid && !self.listing.is_empty() && !self.rows.has_heads(),
+                |head| head.child(self.draw_columns(cx)),
+            )
     }
 
     /// The way from the top to the folder that is open. Each step leads there, and takes files dragged onto it.
@@ -157,7 +176,11 @@ impl Drive {
             Place::Shared => "drive.page.shared",
             _ => "drive.page.files",
         };
-        let mut out = vec![self.draw_step(root, cx.text(root_text), cx)];
+        // The first word stands on the line that the list begins on.
+        let first = div()
+            .ml(px(-6.))
+            .child(self.draw_step(root, cx.text(root_text), cx));
+        let mut out = vec![first.into_any_element()];
         for folder in over {
             out.push(self.draw_step(
                 Place::Folder(folder.id.clone()),
@@ -194,9 +217,10 @@ impl Drive {
                     .rounded(px(6.))
                     .cursor_pointer()
                     .truncate()
-                    .text_size(px(15.))
+                    .text_size(px(16.))
+                    .line_height(px(22.))
                     .text_color(paint.on_surface_variant)
-                    .hover(|step| step.bg(paint.surface_container))
+                    .hover(|step| step.bg(paint.state_hover))
                     .child(text)
                     .on_click(cx.listener(move |_, _, window, cx| go(&place, window, cx)))
                     .when_some(folder, |step, folder| {
@@ -255,10 +279,19 @@ impl Drive {
         notes
     }
 
-    /// A chip that opens a menu: filled where its filter holds.
-    fn chip(&self, id: &'static str, text: SharedString, on: bool) -> Button {
-        let chip = small_button(id).label(text).dropdown_caret(true);
-        if on { chip.primary() } else { chip }
+    /// Makes a file of the kind the place is for.
+    fn draw_make(&self, kind: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let refusal = self.refusal(kind);
+        small_button("make")
+            .primary()
+            .icon(glyph("add"))
+            .label(cx.text("drive.new"))
+            .disabled(refusal.is_some())
+            .when_some(refusal.filter(|why| !why.is_empty()), |button, why| {
+                button.tooltip(why)
+            })
+            .on_click(cx.listener(move |this, _, window, cx| this.make(kind, window, cx)))
+            .named("make")
     }
 
     fn draw_filters(&self, cx: &mut Context<Self>) -> Div {
@@ -274,19 +307,23 @@ impl Drive {
                 Filter::new(
                     *kind,
                     cx.text(&format!("drive.kind.{kind}")),
-                    crate::file::look(kind).0,
+                    crate::file::look(kind, cx).0,
                 )
             })
             .collect();
-        chips.push(self.menu_chip(
-            "filter-type",
-            "drive.type",
-            query.kind.as_deref(),
-            offered,
-            |query, kind| query.kind = kind,
-            cx,
-        ));
-        if searching {
+        // Where all files are of one kind, it is told by the place.
+        let of_kind = matches!(self.place, Place::Kind(_));
+        if !of_kind {
+            chips.push(self.menu_chip(
+                "filter-type",
+                "drive.type",
+                query.kind.as_deref(),
+                offered,
+                |query, kind| query.kind = kind,
+                cx,
+            ));
+        }
+        if searching || of_kind {
             chips.push(self.draw_people(query, cx));
         }
         chips.push(self.draw_days(query, cx));
@@ -337,7 +374,7 @@ impl Drive {
         }
         let sort = self.sort();
         row()
-            .child(row().flex_wrap().gap(px(6.)).children(chips))
+            .child(row().flex_wrap().gap(px(8.)).children(chips))
             .children(query.has_filters().then(|| {
                 small_button("clear-filters")
                     .ghost()
@@ -364,8 +401,7 @@ impl Drive {
     /// Words of a name alone, or of what is in a file as well.
     fn draw_title_only(&self, query: &Query, cx: &mut Context<Self>) -> AnyElement {
         let on = query.words.is_empty() && !query.title.is_empty();
-        small_button("title-only")
-            .map(|chip| if on { chip.primary() } else { chip })
+        pill("title-only", on, cx)
             .label(cx.text("drive.search.titleOnly"))
             .on_click(cx.listener(|this, _, window, cx| {
                 this.refine(
@@ -510,7 +546,9 @@ impl Drive {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (view, holds) = (cx.entity(), holds.map(str::to_owned));
-        let chip = self.chip(id, text, holds.is_some());
+        let chip = pill(id, holds.is_some(), cx)
+            .label(text)
+            .dropdown_caret(true);
         div()
             .relative()
             .child(chip.dropdown_menu(move |menu, _, _| {
@@ -598,8 +636,13 @@ impl Drive {
         let view = cx.entity();
         let count = [("count", chosen.len().into())];
         let mut tools = row()
-            .rounded(px(8.))
-            .bg(cx.paint().surface_container)
+            .flex_1()
+            .h(px(32.))
+            .mx(px(-8.))
+            .px(px(4.))
+            .rounded(px(6.))
+            .bg(cx.paint().primary_container)
+            .text_color(cx.paint().on_primary_container)
             .child(
                 icon_button("clear-chosen", "close", cx.text("drive.clearSelection"))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -627,20 +670,22 @@ impl Drive {
             );
         }
         let menu_view = view.clone();
-        tools.child(
-            div()
-                .relative()
-                .child(
-                    icon_button("chosen-more", "more_vert", cx.text("drive.moreActions"))
-                        .dropdown_menu(move |menu, window, cx| {
-                            menus::on_chosen(menu, &menu_view, window, cx)
-                        }),
-                )
-                .named("chosen-more"),
+        row().child(
+            tools.child(
+                div()
+                    .relative()
+                    .child(
+                        icon_button("chosen-more", "more_vert", cx.text("drive.moreActions"))
+                            .dropdown_menu(move |menu, window, cx| {
+                                menus::on_chosen(menu, &menu_view, window, cx)
+                            }),
+                    )
+                    .named("chosen-more"),
+            ),
         )
     }
 
-    fn draw_columns(&self, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn draw_columns(&self, cx: &mut Context<Self>) -> Div {
         let sort = self.sort();
         let paint = cx.paint();
         let offered = Sort::offered(&self.place);
@@ -679,8 +724,8 @@ impl Drive {
             .flex_none()
             .h(px(32.))
             .gap(px(12.))
-            .pl(px(56.))
-            .pr(px(58.))
+            .pl(px(HEADS.0))
+            .pr(px(HEADS.1))
             .border_b_1()
             .border_color(paint.outline_variant)
             .child(div().flex_1().child(head("name", cx)));

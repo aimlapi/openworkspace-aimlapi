@@ -17,7 +17,8 @@ use ows_ui::{
     Calls, Loaded, Named, Route, Words,
     fields::{panel, problem},
     open,
-    parts::{column, failed, quiet, row, small_button, symbol, waiting_rows},
+    parts::{column, empty, failed, quiet, row, small_button, waiting_rows},
+    pieces::soft_tile,
 };
 
 struct Templates {
@@ -95,7 +96,7 @@ impl Templates {
     }
 
     fn draw(&self, template: &Template, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (icon, color) = look(&template.kind);
+        let (icon, color) = look(&template.kind, cx);
         let kind = cx.text(&format!("drive.kind.{}", template.kind));
         let mut about = vec![kind.to_string(), template.category.clone()];
         about.extend(match (&template.department_name, &template.scope) {
@@ -110,7 +111,7 @@ impl Templates {
             .items_start()
             .gap(px(12.))
             .py(px(8.))
-            .child(symbol(icon).size(px(22.)).text_color(color))
+            .child(soft_tile(icon, color, 36., cx))
             .child(
                 column()
                     .flex_1()
@@ -144,11 +145,15 @@ impl Render for Templates {
             Loaded::Failed(error) => {
                 failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx).into_any_element()
             }
-            Loaded::Ready(known) if known.is_empty() => {
-                quiet(cx.text("drive.orgTemplates.empty"), cx)
-                    .named("no-templates")
-                    .into_any_element()
-            }
+            Loaded::Ready(known) if known.is_empty() => empty(
+                "grid_view",
+                cx.text("drive.orgTemplates.empty"),
+                Some(cx.text("drive.orgTemplates.emptyLead")),
+                cx,
+            )
+            .py(px(24.))
+            .named("no-templates")
+            .into_any_element(),
             Loaded::Ready(known) => {
                 let lines: Vec<_> = known.iter().map(|one| self.draw(one, cx)).collect();
                 column().children(lines).into_any_element()
