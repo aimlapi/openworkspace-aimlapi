@@ -31,10 +31,15 @@ pub struct Place {
     keys: bool,
     /// What the calls that were are known for: whether there is a number, and how many ended here.
     known: (bool, usize),
+    /// How often the call that ended last is still looked for: the server lets go of a call a moment before it lists it.
+    looks: usize,
     /// Whether a call takes the place of the keys.
     calls: bool,
     _subscriptions: Vec<Subscription>,
 }
+
+/// The telephone is asked how it is every few seconds, and the list with it as long as a call is missing in it.
+const LOOKS: usize = 5;
 
 #[derive(Deserialize)]
 struct Records {
@@ -70,6 +75,7 @@ impl Place {
             records: vec![],
             keys: false,
             known: (false, 0),
+            looks: 0,
             calls: false,
             _subscriptions: subscriptions,
         };
@@ -82,9 +88,19 @@ impl Place {
         let now = (phone.status.enabled, phone.ended);
         if self.known != now {
             self.known = now;
+            self.looks = LOOKS;
+            self.read(cx);
+        } else if self.looks > 0 && !self.lists_last(cx) {
+            self.looks -= 1;
             self.read(cx);
         }
         cx.notify();
+    }
+
+    /// Whether the call that ended last is in the list, or none did.
+    fn lists_last(&self, cx: &App) -> bool {
+        let last = self.phone.read(cx).last.as_ref();
+        last.is_none_or(|last| self.records.iter().any(|record| record.call.id == *last))
     }
 
     fn read(&mut self, cx: &mut Context<Self>) {
