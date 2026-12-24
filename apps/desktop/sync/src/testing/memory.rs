@@ -26,6 +26,8 @@ struct Node {
     born: i64,
     read_only: bool,
     names: BTreeMap<String, u64>,
+    /// The second, short names Windows gives those with long ones. They find a file, and nothing shows them.
+    short: BTreeMap<String, String>,
 }
 
 #[derive(Clone)]
@@ -241,8 +243,8 @@ impl Memory {
     }
 }
 
-/// The short name Windows gives a file beside a long one. Its paths lead there, and no folder shows it.
-fn second_name(name: &str) -> Option<String> {
+/// The `number`th short name for a long one, as Windows makes them. None for a name that is short itself.
+fn short(name: &str, number: usize) -> Option<String> {
     let (stem, ending) = name.rsplit_once('.').unwrap_or((name, ""));
     let short = |text: &str, most| -> String {
         let letters = text.chars().filter(|letter| !matches!(letter, ' ' | '.'));
@@ -251,7 +253,7 @@ fn second_name(name: &str) -> Option<String> {
     if short(stem, 8) == stem && short(ending, 3) == ending {
         return None;
     }
-    let name = format!("{}~1.{}", short(stem, 6), short(ending, 3));
+    let name = format!("{}~{number}.{}", short(stem, 6), short(ending, 3));
     Some(name.trim_end_matches('.').to_uppercase())
 }
 
@@ -270,6 +272,7 @@ impl World {
             born: self.clock,
             read_only: false,
             names: BTreeMap::new(),
+            short: BTreeMap::new(),
         };
         self.nodes.insert(number, node);
         number
@@ -285,14 +288,12 @@ impl World {
                 return Err(io::ErrorKind::NotADirectory.into());
             }
             let name = names::key(&name.to_string_lossy(), system);
-            let is_second = |other: &str| {
-                system == System::Windows
-                    && second_name(other).is_some_and(|other| names::key(&other, system) == name)
-            };
-            let names = || node.names.iter();
-            let found = names()
-                .find(|(other, _)| names::key(other, system) == name)
-                .or_else(|| names().find(|(other, _)| is_second(other)));
+            let is = |other: &str| names::key(other, system) == name;
+            let is_short = |other: &String| node.short.get(other).is_some_and(|short| is(short));
+            let found = node
+                .names
+                .iter()
+                .find(|(other, _)| is(other) || is_short(other));
             at = *found.ok_or(io::ErrorKind::NotFound)?.1;
         }
         Ok(at)
@@ -314,8 +315,25 @@ impl World {
             return Err(io::ErrorKind::InvalidFilename.into());
         }
         let number = self.make(kind);
-        self.folder(folder).names.insert(name, number);
+        self.insert(system, folder, name, number);
         Ok(number)
+    }
+    /// A short name is given once, and never one that something there has already.
+    fn insert(&mut self, system: System, folder: u64, name: String, number: u64) {
+        let node = self.folder(folder);
+        node.short.retain(|long, _| node.names.contains_key(long));
+        node.short.remove(&name);
+        if system == System::Windows {
+            let is_taken = |short: &String| {
+                let mut all = node.names.keys().chain(node.short.values());
+                all.any(|other| names::key(other, system) == names::key(short, system))
+            };
+            let mut all = (1..).map_while(|at| short(&name, at));
+            if let Some(short) = all.find(|short| !is_taken(short)) {
+                node.short.insert(name.clone(), short);
+            }
+        }
+        node.names.insert(name, number);
     }
     fn folder(&mut self, number: u64) -> &mut Node {
         let clock = self.clock;
@@ -355,7 +373,7 @@ impl World {
         self.folder(old)
             .names
             .retain(|name, _| names::key(name, system) != key);
-        self.folder(new).names.insert(name, number);
+        self.insert(system, new, name, number);
         let clock = self.clock;
         self.nodes.get_mut(&number).expect("it is there").changed = clock;
         Ok(())
