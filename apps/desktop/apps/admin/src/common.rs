@@ -22,7 +22,7 @@ pub use ows_ui::{
     },
     cards::{
         Tone, block, copied, copied_secret, covered, facts, figure, figures, front, line, lines,
-        meter, note, shown_once, state, table, tell, words,
+        listed, meter, note, shown_once, state, table, tell, words,
     },
     cells::{chip_in, two, who},
     files,

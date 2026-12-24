@@ -182,7 +182,7 @@ fn draw_versions(versions: &[Version], cx: &App) -> AnyElement {
         let title = format!("v{} \u{b7} {}", one.version, cx.long(one.created_at as i64));
         line(None, title, under, vec![], cx).into_any_element()
     });
-    lines(rows.collect(), cx).into_any_element()
+    listed(rows.collect(), cx).into_any_element()
 }
 pub fn publish(board: &mut Page, now: Option<Node>, window: &mut Window, cx: &mut Context<Page>) {
     let Some(read) = board.read.ready() else {
@@ -503,7 +503,7 @@ impl Sheet for Grants {
             line(None, name, under, vec![revoke], cx).into_any_element()
         });
         let rows = rows.collect();
-        Body::Parts(vec![lines(rows, cx).into_any_element()])
+        Body::Parts(vec![listed(rows, cx).into_any_element()])
     }
 }
 fn grant(board: &mut Board<Grants>, window: &mut Window, cx: &mut Context<Board<Grants>>) {

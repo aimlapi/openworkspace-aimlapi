@@ -394,7 +394,7 @@ fn draw_presets(presets: &[Preset], cx: &mut Context<Page>) -> Parts {
         line(None, name, under, back, cx).into_any_element()
     });
     let rows = rows.collect();
-    vec![lead, lines(rows, cx).into_any_element()]
+    vec![lead, listed(rows, cx).into_any_element()]
 }
 fn region_name(region: &str, cx: &App) -> SharedString {
     let id = match region.to_lowercase().as_str() {

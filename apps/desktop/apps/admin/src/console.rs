@@ -24,8 +24,8 @@ use ows_ui::{
     cards::{front, line, lines},
     open,
     parts::{
-        Parts, column, empty, heading, input, main_head, quiet, row, side, side_head, side_row,
-        symbol, waiting,
+        Parts, column, empty, heading, main_head, quiet, row, side, side_head, side_input,
+        side_row, symbol, waiting,
     },
     texts::Language,
     workspace::Opened,
@@ -246,7 +246,7 @@ impl Console {
         found
     }
 
-    fn draw_nav(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_nav(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let places = places(cx);
         let current = self.current.as_ref().map(|(id, _)| id.as_str());
@@ -311,11 +311,7 @@ impl Console {
                     .relative()
                     .px(px(10.))
                     .pb(px(8.))
-                    .child(
-                        input(&self.search, cx)
-                            .cleanable(true)
-                            .prefix(symbol("search").size(px(16.))),
-                    )
+                    .child(side_input(&self.search, window, cx).cleanable(true))
                     .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                         if event.keystroke.key == "escape" {
                             this.forget(window, cx);
@@ -337,7 +333,7 @@ impl Console {
                     .px(px(16.))
                     .py(px(10.))
                     .border_t_1()
-                    .border_color(paint.outline_variant)
+                    .border_color(paint.on_chrome_container.opacity(0.16))
                     .child(div().truncate().child(Known::organization_name(cx)))
                     .child(div().text_size(px(12.)).opacity(0.8).child(cx.text(
                         if Known::is_deployment(cx) {
@@ -547,7 +543,7 @@ impl Page for Console {
 }
 
 impl Render for Console {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let open = self.current.as_ref().and_then(|(id, _)| catalog::find(id));
         let shut = open.and_then(|spec| spec.shut(cx));
         let main = if !self.words(cx).is_empty() {
@@ -572,7 +568,7 @@ impl Render for Console {
         row()
             .items_stretch()
             .size_full()
-            .child(self.draw_nav(cx))
+            .child(self.draw_nav(window, cx))
             .child(div().flex_1().min_w_0().h_full().child(main))
     }
 }

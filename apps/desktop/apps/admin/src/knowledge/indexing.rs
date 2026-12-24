@@ -76,7 +76,7 @@ pub fn draw(board: &Page, read: &Whole, cx: &mut Context<Page>) -> Parts {
     let rows = rows.collect();
     vec![
         lead("admin.knowledge.indexingLead", cx),
-        lines(rows, cx).into_any_element(),
+        listed(rows, cx).into_any_element(),
     ]
 }
 

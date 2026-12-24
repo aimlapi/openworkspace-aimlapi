@@ -381,7 +381,9 @@ impl RuleEditor {
             .id(("condition", at))
             .role(Role::Group)
             .child(attribute)
-            .children((row.attribute == "custom").then(|| div().w(px(130.)).child(input(&row.key, cx))))
+            .children(
+                (row.attribute == "custom").then(|| div().w(px(130.)).child(input(&row.key, cx))),
+            )
             .child(operator)
             .child(
                 div()

@@ -584,7 +584,7 @@ fn draw_waiting(board: &Page, waiting: &[Waiting], cx: &mut Context<Page>) -> An
         line(None, name, under, vec![approve, decline], cx).into_any_element()
     });
     let rows = rows.collect();
-    lines(rows, cx).into_any_element()
+    listed(rows, cx).into_any_element()
 }
 fn decline(board: &mut Page, waiting: &Waiting, window: &mut Window, cx: &mut Context<Page>) {
     let given = [

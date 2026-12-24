@@ -18,9 +18,10 @@ use ows_api::{
 use ows_ui::{
     Named, Paints, Route, Words, Workspace,
     board::{Board, Body, Reading, Sheet, reading},
-    cards::{Tone, block, figure, figures, front, line, lines, state},
+    cards::{Tone, block, figure, figures, front, line, lines, listed, state},
     open,
-    parts::{Parts, column, glyph, heading, quiet, row, small_button, switch, symbol},
+    parts::{Parts, card, glyph, heading, quiet, row, small_button, switch},
+    pieces,
     workspace::open_in_browser,
 };
 
@@ -93,30 +94,34 @@ impl Sheet for Home {
                 row()
                     .id(SharedString::from(format!("card {}", place.id)))
                     .relative()
-                    .py(px(5.))
+                    .h(px(30.))
+                    .mx(px(-8.))
+                    .px(px(8.))
+                    .rounded(px(6.))
                     .cursor_pointer()
                     .text_color(cx.paint().primary)
-                    .hover(|row| row.underline())
+                    .hover(|row| row.bg(cx.paint().state_hover))
                     .child(div().truncate().child(place.name.clone()))
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
                     .named(format!("card {}", place.id))
             });
             let rows: Vec<_> = rows.collect();
             Some(
-                column()
+                card(cx)
                     .w(px(280.))
                     .flex_grow_1()
                     .p(px(16.))
-                    .gap(px(4.))
-                    .bg(cx.paint().surface)
-                    .border_1()
-                    .border_color(cx.paint().outline_variant)
-                    .rounded(px(8.))
+                    .gap(px(2.))
                     .child(
                         row()
-                            .gap(px(8.))
-                            .pb(px(4.))
-                            .child(symbol(section.icon()).size(px(20.)))
+                            .gap(px(10.))
+                            .pb(px(8.))
+                            .child(pieces::soft_tile(
+                                section.icon(),
+                                cx.paint().primary,
+                                32.,
+                                cx,
+                            ))
                             .child(heading(section.name(cx))),
                     )
                     .children(rows)
@@ -131,6 +136,7 @@ impl Sheet for Home {
                             row().child(
                                 small_button(id.clone())
                                     .ghost()
+                                    .ml(px(-10.))
                                     .label(label)
                                     .on_click(cx.listener(move |board, _, _, cx| {
                                         let all = &mut board.sheet.all;
@@ -149,7 +155,7 @@ impl Sheet for Home {
         let cards: Vec<_> = cards.collect();
         parts.push(
             row()
-                .items_start()
+                .items_stretch()
                 .flex_wrap()
                 .gap(px(12.))
                 .children(cards)
@@ -400,7 +406,7 @@ impl Sheet for Services {
                 line(None, name, under, back, cx).into_any_element()
             })
             .collect();
-        Body::Parts(vec![lines(rows, cx).into_any_element()])
+        Body::Parts(vec![listed(rows, cx).into_any_element()])
     }
 }
 
