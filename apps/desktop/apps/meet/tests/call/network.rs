@@ -70,7 +70,9 @@ fn rewrite(mut from: TcpStream, mut to: TcpStream, old: &[u8], new: &[u8]) {
             held[at..at + old.len()].copy_from_slice(new);
         }
         // The end may be the beginning of the words, whose rest is still to come.
-        let begun = (1..old.len()).rev().find(|long| held.ends_with(&old[..*long]));
+        let begun = (1..old.len())
+            .rev()
+            .find(|long| held.ends_with(&old[..*long]));
         let ready = held.len() - begun.unwrap_or(0);
         if to.write_all(&held[..ready]).is_err() {
             break;

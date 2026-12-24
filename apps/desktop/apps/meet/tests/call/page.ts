@@ -3,16 +3,21 @@
  * window, told what to do line by line and answering line by line, as JSON. Its camera is Chrome's stand-in, its
  * microphone a tone and its screen a drawing, so nothing of this computer is opened.
  *
- *   node --experimental-strip-types page.ts <address> <file with the cookie> [without-h264]
+ *   node --experimental-strip-types page.ts <address> <file with the cookie> [without-h264] [through=<host and port>]
+ *
+ * With `through` the workspace keeps its address and is reached by another way, which the walk can cut: a page at that
+ * other address would be a stranger to the server.
  */
 import { chromium, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
-const [address, cookies, without] = process.argv.slice(2);
+const [address, cookies, ...wishes] = process.argv.slice(2);
+const through = wishes.find((wish) => wish.startsWith("through="))?.slice("through=".length);
 const browser = await chromium.launch({
   channel: "chrome",
-  args: ["--use-fake-device-for-media-stream=fps=30", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--mute-audio"],
+  args: ["--use-fake-device-for-media-stream=fps=30", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--mute-audio",
+    ...(through ? [`--host-resolver-rules=MAP ${new URL(address).host} ${through}`] : [])],
 });
 const context = await browser.newContext({ locale: "en-US", viewport: { width: 1280, height: 800 } });
 await context.addCookies(readFileSync(cookies, "utf8").trim().split("; ").map((cookie) => {
@@ -72,7 +77,7 @@ await context.addInitScript((h264: boolean) => {
     setInterval(draw, 100);
     return canvas.captureStream(10);
   };
-}, without !== "without-h264");
+}, !wishes.includes("without-h264"));
 const page = await context.newPage();
 const control = (name: string) => page.locator(".mc-controls").getByRole("button", { name, exact: true });
 
@@ -97,7 +102,8 @@ const state = (of: Page) => of.evaluate(async () => {
       }
     }
   }
-  return { shown, received, sent, states: peers.map((one) => one.connectionState) };
+  const notice = ["Reconnecting audio and video", "Audio and video ended"].find((text) => document.body.innerText.includes(text));
+  return { shown, received, sent, notice, states: peers.map((one) => one.connectionState) };
 });
 
 type Asked = { act: string; code?: string; path?: string };
@@ -126,6 +132,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   try {
     console.log(JSON.stringify({ answer: await acts[asked.act](asked) ?? null }));
   } catch (error) {
+    // What it looked like then says more than the button that was not there.
+    if (process.env.OWS_PICTURES) await page.screenshot({ path: `${process.env.OWS_PICTURES}/page-trouble.png` }).catch(() => undefined);
     console.log(JSON.stringify({ error: String(error) }));
   }
 }

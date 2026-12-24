@@ -99,6 +99,16 @@ impl Other {
     }
 }
 
+/// Whoever a walk brought into a call goes with it, also where the walk fails. A device that only ends its media stays
+/// in the call, and the person counts as busy from then on.
+impl Drop for Other {
+    fn drop(&mut self) {
+        self.call.leave();
+        let left = json!({ "call": self.id });
+        let _ = self.api.call_value("rtc.call.leave", &left);
+    }
+}
+
 /// A meeting that begins now: its code, and the link to it.
 pub fn meeting(host: &Api, title: &str, access: &str) -> (String, String) {
     let input = json!({ "title": title, "access": access });

@@ -104,7 +104,9 @@ impl Peer {
 }
 
 fn field<'a>(message: &'a str, name: &str) -> &'a str {
-    let mut lines = message.split("\r\n").filter_map(|line| line.split_once(':'));
+    let mut lines = message
+        .split("\r\n")
+        .filter_map(|line| line.split_once(':'));
     let found = lines.find(|(key, _)| key.eq_ignore_ascii_case(name));
     found.map_or("", |(_, value)| value.trim())
 }
@@ -139,7 +141,9 @@ impl Shared {
             lines.push("Content-Type: application/sdp".into());
         }
         lines.push(format!("Content-Length: {}\r\n\r\n{body}", body.len()));
-        let _ = self.sip.send_to(lines.join("\r\n").as_bytes(), self.service);
+        let _ = self
+            .sip
+            .send_to(lines.join("\r\n").as_bytes(), self.service);
     }
     fn ask(&self, method: &str, count: u32, body: &str) {
         let (id, to, answered) = self.call.lock().unwrap().clone();
@@ -271,7 +275,9 @@ fn key_in(window: &[f32]) -> Option<char> {
     };
     let strongest = |tones: [f32; 4]| {
         let tones = tones.map(power).into_iter().enumerate();
-        tones.max_by(|one, other| one.1.total_cmp(&other.1)).unwrap()
+        tones
+            .max_by(|one, other| one.1.total_cmp(&other.1))
+            .unwrap()
     };
     let (row, low) = strongest([697., 770., 852., 941.]);
     let (column, high) = strongest([1209., 1336., 1477., 1633.]);

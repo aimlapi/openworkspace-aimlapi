@@ -18,6 +18,10 @@ use std::{
     sync::mpsc::{Receiver, channel},
 };
 
+/// How many seconds the network is away: about as long as it takes to go to another one, and close to the 30 for which
+/// the server keeps somebody's place.
+const BREAKS: [u64; 2] = [8, 20];
+
 /// Grace, in a browser.
 struct Page {
     child: Child,
@@ -37,7 +41,8 @@ impl Drop for Page {
     }
 }
 impl Page {
-    fn new(place: &Workspace, tour: &mut Tour, h264: bool) -> Self {
+    /// `through` is the way it takes to the workspace, where that is another than the straight one.
+    fn new(place: &Workspace, tour: &mut Tour, h264: bool, through: Option<&Relay>) -> Self {
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/call/page.ts");
         let mut command = Command::new("node");
         command
@@ -47,6 +52,10 @@ impl Page {
             .arg(Workspace::cookies().join("grace.cookie"));
         if !h264 {
             command.arg("without-h264");
+        }
+        if let Some(way) = through {
+            let way = way.address.at("");
+            command.arg(format!("through={}", way.trim_start_matches("http://")));
         }
         let command = command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut child = command.spawn().expect("Node, for the page");
@@ -73,13 +82,20 @@ impl Page {
                 assert!(said["error"].is_null(), "the page: {said}");
                 return said["answer"].clone();
             }
-            assert!(began.elapsed() < Duration::from_secs(60), "the page says nothing");
+            assert!(
+                began.elapsed() < Duration::from_secs(60),
+                "the page says nothing"
+            );
             tour.pass(Duration::from_millis(50));
         }
     }
     fn does(&mut self, tour: &mut Tour, input: Value) -> Value {
         writeln!(self.asks, "{input}").unwrap();
         self.hears(tour)
+    }
+    /// What it says of its own connection.
+    fn notice(&mut self, tour: &mut Tour) -> Value {
+        self.state(tour)["notice"].clone()
     }
     fn state(&mut self, tour: &mut Tour) -> Value {
         self.does(tour, json!({ "act": "state" }))
@@ -119,7 +135,10 @@ impl Page {
                 }
             }
             let state = &before["received"];
-            assert!(began.elapsed() < Duration::from_secs(30), "the page sees nothing: {state}");
+            assert!(
+                began.elapsed() < Duration::from_secs(30),
+                "the page sees nothing: {state}"
+            );
             tour.pass(Duration::from_millis(300));
         }
     }
@@ -185,7 +204,10 @@ fn both_hear(tour: &mut Tour, page: &mut Page) {
             println!("sound: energy {there:.4} at the page, level {here:.3} here");
             return;
         }
-        assert!(began.elapsed() < Duration::from_secs(30), "{there} there, {here} here");
+        assert!(
+            began.elapsed() < Duration::from_secs(30),
+            "{there} there, {here} here"
+        );
     }
 }
 
@@ -196,11 +218,14 @@ fn with_the_page(h264: bool) {
     let Some(media) = std::env::var("OWS_CALLS_MEDIA").ok() else {
         return;
     };
-    let way = Media::to(place.to.trim_start_matches("http://"), media.parse().unwrap());
+    let way = Media::to(
+        place.to.trim_start_matches("http://"),
+        media.parse().unwrap(),
+    );
     place.relay = Relay::to(&way.workspace);
     let (code, link) = meeting(&place.api("ada"), "Garden plan", "open");
     let mut tour = place.tour("browser", "google:light", Language::English, SIZE);
-    let mut page = Page::new(&place, &mut tour, h264);
+    let mut page = Page::new(&place, &mut tour, h264, None);
     enter(&mut tour, &link);
     tour.wait("join");
     tour.click("microphone");
@@ -245,21 +270,31 @@ fn with_the_page(h264: bool) {
         let room = tour.update(|_, cx| Desk::of(cx).read(cx).room.clone().unwrap());
         tour.update(|_, cx| room.read(cx).id().map(str::to_owned))
     };
-    let before = call(&mut tour);
-    place.relay.cut();
-    way.cut(true);
-    tour.wait("notice meet.call.media.reconnecting");
-    tour.pass(Duration::from_secs(8));
-    tour.shot("away");
-    way.cut(false);
-    place.relay.mend();
-    let began = Instant::now();
-    tour.wait_gone("notice meet.call.media.reconnecting");
-    page.sees(&mut tour, false);
-    seen(&mut tour, Source::Camera);
-    both_hear(&mut tour, &mut page);
-    println!("back after {:?}", began.elapsed());
-    assert_eq!(call(&mut tour), before);
+    let (before, reconnecting) = (call(&mut tour), "notice meet.call.media.reconnecting");
+    for seconds in BREAKS {
+        place.relay.cut();
+        way.cut(true);
+        tour.wait(reconnecting);
+        tour.pass(Duration::from_secs(seconds));
+        assert!(tour.sees(reconnecting), "given up within {seconds} s");
+        tour.shot(&format!("away-{seconds}"));
+        way.cut(false);
+        place.relay.mend();
+        let began = Instant::now();
+        tour.wait_gone(reconnecting);
+        println!(
+            "away for {seconds} s, back in the call after {:?}",
+            began.elapsed()
+        );
+        page.sees(&mut tour, false);
+        seen(&mut tour, Source::Camera);
+        both_hear(&mut tour, &mut page);
+        println!(
+            "heard and seen again, by a measure of some seconds, after {:?}",
+            began.elapsed()
+        );
+        assert_eq!(call(&mut tour), before);
+    }
     tour.shot("back");
     page.shot(&mut tour, "back");
 
@@ -272,6 +307,49 @@ fn with_the_page(h264: bool) {
 #[ignore = "needs a workspace with a media service, and Chrome"]
 fn a_call_with_the_page() {
     with_the_page(true);
+}
+/// What the page itself does when its network is away as long as this client's is above, to compare the two by.
+#[test]
+#[ignore = "needs a workspace with a media service, and Chrome"]
+fn the_page_without_its_network() {
+    let (Some(place), Ok(media)) = (Workspace::known(), std::env::var("OWS_CALLS_MEDIA")) else {
+        return;
+    };
+    let way = Media::to(
+        place.to.trim_start_matches("http://"),
+        media.parse().unwrap(),
+    );
+    let relay = Relay::to(&way.workspace);
+    let (code, link) = meeting(&place.api("ada"), "Garden plan", "open");
+    let mut tour = place.tour("browser-away", "google:light", Language::English, SIZE);
+    enter(&mut tour, &link);
+    tour.wait("join");
+    tour.click("camera");
+    tour.wait("seen myself");
+    tour.click("join");
+    tour.wait("camera on");
+    for seconds in BREAKS {
+        let mut page = Page::new(&place, &mut tour, true, Some(&relay));
+        page.does(&mut tour, json!({ "act": "join", "code": code }));
+        page.sees(&mut tour, false);
+        relay.cut();
+        way.cut(true);
+        for _ in 0..seconds {
+            tour.pass(Duration::from_secs(1));
+        }
+        println!(
+            "the page after {seconds} s without a network: {}",
+            page.notice(&mut tour)
+        );
+        way.cut(false);
+        relay.mend();
+        tour.pass(Duration::from_secs(10));
+        println!("10 s after it is back: {}", page.notice(&mut tour));
+        page.shot(&mut tour, &format!("away-{seconds}"));
+        page.does(&mut tour, json!({ "act": "leave" }));
+    }
+    end_for_all(&mut tour);
+    tour.wait("over meet.ended.ended");
 }
 /// The server has to know what every device can receive, and the camera is sent anew in what all of them can.
 #[test]

@@ -67,11 +67,7 @@ impl Workspace {
             std::env::set_var("OWS_TOUR", self.relay.address.at(""));
             std::env::set_var("OWS_TOUR_COOKIE", Self::cookies().join("ada.cookie"));
         }
-        let entries = vec![
-            ows_meet::entry(),
-            ows_todos::entry(),
-            ows_contacts::entry(),
-        ];
+        let entries = vec![ows_meet::entry(), ows_todos::entry(), ows_contacts::entry()];
         let mut tour = tour(name, look, language, size, entries).unwrap();
         let ada = ows_engine::pretended([138, 180, 248], 440.);
         tour.update(|_, cx| ows_meet::call::use_engine(ada, cx));
@@ -426,6 +422,31 @@ fn an_incoming_call() {
     tour.shot("gone");
     tour.click("home");
     tour.wait("new-meeting");
+}
+
+/// Who quits the client in the middle of a call has left it, and is not waited for.
+#[test]
+#[ignore = "needs a workspace with a media service"]
+fn quitting_leaves_the_call() {
+    let Some(place) = Workspace::known() else {
+        return;
+    };
+    let (code, link) = meeting(&place.api("ada"), "Stand-up", "open");
+    let grace = Other::joins(place.api("grace"), &code, &[Control::Camera], false);
+    let mut tour = place.tour("quit", "google:light", Language::English, SIZE);
+    enter(&mut tour, &link);
+    tour.click("join");
+    tour.wait(&format!("seen {}", grace.participant));
+    let ada = || {
+        let call = json!({ "call": grace.id });
+        let call = grace.api.call_value("rtc.call.get", &call).unwrap();
+        let mut people = call["participants"].as_array().unwrap().iter();
+        let ada = people.find(|it| it["user"]["name"] == "Ada Lovelace");
+        ada.unwrap()["admission"].clone()
+    };
+    assert_eq!(ada(), "admitted");
+    drop(tour);
+    grace.until("Ada left", |_| ada() == "left");
 }
 
 /// In a window as narrow as a phone everything is still in reach.

@@ -123,11 +123,12 @@ fn heard(
     what: &str,
     line: impl Fn(&mut Tour) -> Option<Arc<dyn Telephone>>,
 ) -> ReceivedStatistics {
-    let began = Instant::now();
+    let (began, mut last) = (Instant::now(), None);
     loop {
         if let Some(line) = line(tour) {
-            let now = gpui::block_on(line.statistics()).unwrap_or_default();
-            let sound = now.received.into_iter().find(|it| {
+            let now = gpui::block_on(line.statistics());
+            last = Some(now.clone());
+            let sound = now.unwrap_or_default().received.into_iter().find(|it| {
                 it.packets.is_some_and(|packets| packets > 10)
                     && it.level.is_some_and(|level| level > 0.02)
             });
@@ -135,7 +136,10 @@ fn heard(
                 return sound;
             }
         }
-        assert!(began.elapsed() < Duration::from_secs(20), "{what}");
+        if began.elapsed() > Duration::from_secs(20) {
+            tour.shot("silent");
+            panic!("{what}: {last:?}");
+        }
         tour.pass(Duration::from_millis(100));
     }
 }
@@ -172,14 +176,17 @@ impl Office {
             "id": "", "name": "Office", "provider": "sip", "office": false,
             "server": format!("127.0.0.1:{outside}"), "transport": "udp", "auth": "digest",
             "username": "office", "password": ows_client::new_id(), "number": COMPANY,
-            "recipient": members[0], "callers": [members[0]], "prefixes": prefixes, "peers": [],
+            "recipient": members[0], "callers": [members[0]], "prefixes": prefixes, "peers": ["127.0.0.1/32"],
             "codec": "pcmu", "pcma": false, "paused": false, "maxMinutes": 5, "concurrency": 1,
         });
         office.set(json!({ "enabled": true, "extensions": extensions, "lines": [line] }));
         Some(office)
     }
     fn set(&self, what: Value) {
-        let now = self.ada.call_value("rtc.phone.settings", &json!({})).unwrap();
+        let now = self
+            .ada
+            .call_value("rtc.phone.settings", &json!({}))
+            .unwrap();
         let mut input = json!({ "retention": 90, "terminate": true, "revision": now["revision"] });
         let what = what.as_object().unwrap().clone();
         input.as_object_mut().unwrap().extend(what);
@@ -410,7 +417,9 @@ fn outside(look: &str, language: Language) {
     tour.keys("7");
     tour.pass(Duration::from_millis(300));
     tour.click("key #");
-    until(&mut tour, "the keys are heard", || peer.seen().keys.len() > 2);
+    until(&mut tour, "the keys are heard", || {
+        peer.seen().keys.len() > 2
+    });
     assert_eq!(peer.seen().keys, "57#");
     moment(&mut tour);
     tour.shot("keys");
@@ -464,7 +473,9 @@ fn outside(look: &str, language: Language) {
     until(&mut tour, "it is answered", || peer.seen().answered == 1);
     hears(&mut tour);
     let sounds = peer.seen().sounds;
-    until(&mut tour, "they hear it", || peer.seen().sounds > sounds + 10);
+    until(&mut tour, "they hear it", || {
+        peer.seen().sounds > sounds + 10
+    });
     peer.hangs_up();
     tour.wait_gone("telephone");
 }
@@ -477,7 +488,10 @@ fn a_number_of_a_contact() {
         return;
     };
     let ada = place.api("ada");
-    let (one, two) = (Colleague::new(place.api("ada")), Colleague::new(place.api("grace")));
+    let (one, two) = (
+        Colleague::new(place.api("ada")),
+        Colleague::new(place.api("grace")),
+    );
     let members = [one.id.as_str(), &two.id];
     let Some(_office) = Office::new(&place, &members, &["+1202"]) else {
         return;
@@ -521,7 +535,12 @@ fn a_telephone_in_a_narrow_window() {
     let Some(_office) = Office::new(&place, &members, &["+1202"]) else {
         return;
     };
-    let mut tour = place.tour("phone-narrow", "google:light", Language::Chinese, (560., 640.));
+    let mut tour = place.tour(
+        "phone-narrow",
+        "google:light",
+        Language::Chinese,
+        (560., 640.),
+    );
     let route = Route::of(["meet", "calls"]);
     tour.update(|window, cx| ows_ui::open(route, window, cx));
     tour.click("keypad");
