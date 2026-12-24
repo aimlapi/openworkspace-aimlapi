@@ -54,7 +54,10 @@ pub fn start(wish: Option<&str>, taken: Taken) -> Result<Running, Failure> {
     let (_, format) = read
         .min_by_key(|(far, _)| *far)
         .ok_or(Failure::Unsupported)?;
-    camera.set_camera_format(format).map_err(failed)?;
+    let kind = [format.format()];
+    let chosen = RequestedFormat::with_formats(RequestedFormatType::Exact(format), &kind);
+    // The library writes this name so.
+    camera.set_camera_requset(chosen).map_err(failed)?;
     camera.open_stream().map_err(|_| Failure::Busy)?;
     Ok(Running {
         format: camera.camera_format(),

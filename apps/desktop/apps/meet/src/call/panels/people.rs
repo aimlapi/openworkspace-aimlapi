@@ -420,7 +420,7 @@ impl People {
                 symbol(icon).size(px(20.)).text_color(ink)
             }))
             .children((!acts.is_empty()).then(|| {
-                let label = cx.text_with("meet.people.actions", &[("name", (&shown).into())]);
+                let label = cx.text_with("meet.people.actions", &[("name", shown.clone().into())]);
                 let id = SharedString::from(format!("actions {shown}"));
                 div()
                     .relative()

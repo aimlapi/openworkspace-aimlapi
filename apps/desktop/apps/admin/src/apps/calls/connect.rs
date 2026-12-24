@@ -38,7 +38,7 @@ pub fn add(
     let mut line = Set {
         provider: provider.into(),
         name: cx.text(&format!("admin.phone.{provider}")).into(),
-        server: telnyx.then(|| "sip.telnyx.com".into()).unwrap_or_default(),
+        server: if telnyx { "sip.telnyx.com" } else { "" }.into(),
         auth: ways(provider)[0].into(),
         transport: "udp".into(),
         codec: Some("auto".into()),

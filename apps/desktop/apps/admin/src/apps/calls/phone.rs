@@ -341,7 +341,7 @@ pub fn draw(board: &Board<Calls>, profile: &Profile, cx: &mut Context<Board<Call
         .child(quiet(cx.text(name), cx))
         .child(div().relative().child(switch).named("phone"))
         .into_any_element();
-    let intro = Some(cx.text("admin.phone.intro")).filter(|_| profile.ready);
+    let intro = (profile.ready).then(|| cx.text("admin.phone.intro"));
     let offline = (!profile.ready).then(|| {
         let ask = cx.text("admin.phone.offline");
         note("warning", ask, Tone::Look, cx)
