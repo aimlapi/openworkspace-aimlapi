@@ -1,9 +1,9 @@
 /**
- * Somebody who is in a call with the workspace's own page, for the walk in `browser.rs`: the installed Chrome without a
- * window, told what to do line by line and answering line by line, as JSON. Its camera is Chrome's stand-in, its
- * microphone a tone and its screen a drawing, so nothing of this computer is opened.
+ * Somebody who is in a call with the workspace's own page, for the walk `browser.rs` of the desktop client's Meet: the
+ * installed Chrome without a window, told what to do line by line and answering line by line, as JSON. Its camera is
+ * Chrome's stand-in, its microphone a tone and its screen a drawing, so nothing of this computer is opened.
  *
- *   node --experimental-strip-types page.ts <address> <file with the cookie> [without-h264] [through=<host and port>]
+ *   node --experimental-strip-types scripts/desktop-call.ts <address> <file with the cookie> [without-h264] [through=<host and port>]
  *
  * With `through` the workspace keeps its address and is reached by another way, which the walk can cut: a page at that
  * other address would be a stranger to the server.

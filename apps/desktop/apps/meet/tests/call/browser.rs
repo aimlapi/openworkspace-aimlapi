@@ -1,4 +1,4 @@
-//! A call between this client and the workspace's own page, in the installed Chrome (`page.ts`): each sees the other's
+//! A call between this client and the workspace's own page, in the installed Chrome (`scripts/desktop-call.ts`): each sees the other's
 //! camera and screen and hears them, and this client comes back to it after its network was away.
 //!
 //! It takes what the other walks take, and besides them `OWS_CALLS_MEDIA`, the port of the media service, with the
@@ -43,7 +43,8 @@ impl Drop for Page {
 impl Page {
     /// `through` is the way it takes to the workspace, where that is another than the straight one.
     fn new(place: &Workspace, tour: &mut Tour, h264: bool, through: Option<&Relay>) -> Self {
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/call/page.ts");
+        let script =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../scripts/desktop-call.ts");
         let mut command = Command::new("node");
         command
             .args(["--experimental-strip-types", "--no-warnings"])
