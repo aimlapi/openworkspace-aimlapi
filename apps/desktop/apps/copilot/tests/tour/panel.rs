@@ -17,7 +17,7 @@ fn beside(look: &str, language: Language) {
         return;
     };
     let mark = stamp();
-    let list = json!({ "name": format!("Errands {mark}") });
+    let list = json!({ "title": format!("Errands {mark}") });
     let list = call("todos.list.create", list);
     let list = list["id"].as_str().expect("a list").to_owned();
     go(&mut tour, "file/sample-notes");
@@ -71,7 +71,7 @@ fn beside(look: &str, language: Language) {
     tour.pass(SOON);
     tour.shot("denied");
     // The person goes on, and the conversation stays.
-    go(&mut tour, "file/other-notes");
+    go(&mut tour, "file/sample-brief");
     tour.wait("ask-about");
     assert!(tour.sees("copy-answer"), "the conversation stays");
     tour.click("beside-history");

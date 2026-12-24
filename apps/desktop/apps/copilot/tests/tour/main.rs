@@ -18,7 +18,7 @@ mod talks;
 use ows_ui::Language;
 use ows_ui::tour::Tour;
 use serde_json::json;
-use support::{answers, call, finds, stamp, start, tool};
+use support::{answers, call, finds, stamp, start, tool, until};
 
 const ANSWER: &str = "## Line 4\n\nThree things stand out:\n\n1. **Scrap** went down to `2.1%`.\n2. The [roadmap](#/file/sample-roadmap) names the next step.\n3. Two orders wait.\n\n| Order | Due |\n| --- | --- |\n| 1042 | Monday |\n| 1043 | Friday |\n\n```rust\nfn main() {\n    println!(\"hello\");\n}\n```\n\nThat is all for today.";
 
@@ -147,7 +147,13 @@ fn works(look: &str, language: Language) {
     tour.shot("stopped");
     answers(&mark, [json!({ "text": "Shorter this time." })]);
     tour.click("ask-again");
-    tour.wait("copy-answer");
+    until("the short answer is there", || {
+        let sessions = call("copilot.session.list", json!({}));
+        let kept = call("copilot.session.read", json!({ "id": sessions[0]["id"] }));
+        kept.to_string().contains("Shorter this time.")
+    });
+    tour.wait_gone("stop");
+    tour.pass(std::time::Duration::from_millis(500));
     tour.shot("again");
     // A model that fails says so.
     answers(&mark, [json!({ "status": 400 })]);

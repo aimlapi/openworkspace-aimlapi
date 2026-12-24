@@ -103,9 +103,9 @@ fn data(look: &str, language: Language) {
     tour.shot("service");
     confirm(&mut tour);
     let test = format!("test {name}");
-    tour.wait(&test);
+    tour.bring(&test);
     tour.click(&test);
-    tour.wait("tested");
+    tour.bring("tested");
     tour.shot("tested");
     // Another name and another token are saved; the token is never shown again.
     let connection = |name: &str| {
@@ -123,7 +123,7 @@ fn data(look: &str, language: Language) {
     fill(&mut tour, "data-secret", "another token");
     tour.shot("edit");
     confirm(&mut tour);
-    tour.wait(&format!("data {renamed}"));
+    tour.bring(&format!("data {renamed}"));
     tour.shot("edited");
     let after = connection(&renamed).expect("the new name is kept");
     assert!(connection(&name).is_none());
@@ -136,7 +136,7 @@ fn data(look: &str, language: Language) {
         "{after}"
     );
     tour.click(&format!("test {renamed}"));
-    tour.wait("tested");
+    tour.bring("tested");
     tour.shot("tested-again");
     tour.click(&format!("delete {renamed}"));
     confirm(&mut tour);

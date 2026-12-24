@@ -124,11 +124,6 @@ fn begins(look: &str, language: Language) {
     assert!(run["sourceSelection"].to_string().contains(id), "{run}");
     tour.pass(SOON);
     tour.shot("project-asked");
-    // One that is gone is said, and the words are kept.
-    open(&mut tour, &about.with("project", "gone"));
-    tour.wait("welcome");
-    tour.pass(SOON);
-    tour.shot("project-gone");
     let end = json!({ "projectId": id, "state": "cancelled" });
     call("projects.project.update", end);
 
@@ -154,6 +149,11 @@ fn begins(look: &str, language: Language) {
     tour.shot("new-skill");
     tour.keys("escape");
     tour.wait_gone("confirm");
+    // One that is gone is said, and the words are kept. It comes last: what is said lies over the foot of the sidebar.
+    open(&mut tour, &about.with("project", "gone"));
+    tour.wait("welcome");
+    tour.pass(SOON);
+    tour.shot("project-gone");
 }
 
 fn chat() -> Entry {
