@@ -101,9 +101,7 @@ fn roles((look, language): (&str, Language)) {
     tour.choose("role", "prebuilt:help_desk");
     let one = "admin.organization.adminroles.specificDepartment";
     tour.choose("scope", one);
-    tour.wait("below");
-    let department = tour.first("department ").expect("a department");
-    tour.click(&department);
+    tour.find("department", "Engineering");
     tour.shot("assign-filled");
     tour.agree();
     let holder = "Priya Nair \u{b7} Demo";
