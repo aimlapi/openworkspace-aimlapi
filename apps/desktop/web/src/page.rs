@@ -212,6 +212,12 @@ impl WebPage {
     pub(crate) fn run(&self, script: &str) -> Option<oneshot::Receiver<Option<String>>> {
         self.native.as_ref().map(|native| native.run(script))
     }
+    #[cfg(all(feature = "testing", not(target_os = "macos")))]
+    pub(crate) fn press(&self, x: f64, y: f64) {
+        if let Some(native) = &self.native {
+            native.press(x, y);
+        }
+    }
     pub(crate) fn set_leaving(&mut self, leaving: bool, cx: &mut Context<Self>) {
         self.leaving = leaving;
         cx.notify();

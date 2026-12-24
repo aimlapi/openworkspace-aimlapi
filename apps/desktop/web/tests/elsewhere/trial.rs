@@ -17,7 +17,7 @@ use ows_ui::{
 use ows_web::testing::{ask_a_gone_window, end_for_gone_windows};
 use ows_web::{
     Pictures, WebPage, WebText,
-    testing::{ask_page, ask_text, asked, browsed, press_text},
+    testing::{ask_page, ask_text, asked, browsed, press_page, press_text},
 };
 use server::Server;
 use std::{
@@ -177,20 +177,19 @@ async fn everything(server: &Server, cx: &mut AsyncApp) -> bool {
             async || opened.borrow().iter().any(|route| route.contains("drive")),
         )
         .await;
-    for (link, leads) in [("out", "link"), ("window", "window")] {
-        trial
-            .ask(
-                &page,
-                &format!("document.getElementById('{link}').click(); ''"),
-            )
-            .await;
-        let leads = format!("https://elsewhere.example/{leads}");
-        trial
-            .until(&format!("{leads} goes to the browser"), async || {
-                browsed().contains(&leads)
-            })
-            .await;
+    // The page did that as it began.
+    let unasked = browsed();
+    let what = "a window that nobody asked for stays closed";
+    trial.say(what, unasked.is_empty(), &unasked);
+    let click = "document.getElementById('out').click(); ''";
+    trial.ask(&page, click).await;
+    trial.goes_to_the_browser("link").await;
+    let said = trial.ask(&page, &middle_of("#window")).await;
+    match place(&said) {
+        Some((x, y)) => trial.update(|_, cx| press_page(page.read(cx), x, y)),
+        None => trial.say("the link for a window is somewhere", false, &said),
     }
+    trial.goes_to_the_browser("window").await;
     let stays = trial
         .ask(&page, "document.querySelector('h1').textContent")
         .await;
@@ -305,6 +304,18 @@ async fn everything(server: &Server, cx: &mut AsyncApp) -> bool {
     !trial.failed.get()
 }
 
+/// The script that says where the middle of a part of the page is, for `place`.
+fn middle_of(part: &str) -> String {
+    format!(
+        "(({{ x, y, width, height }}) => `${{x + width / 2}} ${{y + height / 2}}`)\
+         (document.querySelector('{part}').getBoundingClientRect())"
+    )
+}
+fn place(said: &str) -> Option<(f64, f64)> {
+    let (x, y) = said.split_once(' ')?;
+    Some((x.parse().ok()?, y.parse().ok()?))
+}
+
 struct Trial {
     cx: AsyncApp,
     window: AnyWindowHandle,
@@ -386,6 +397,11 @@ impl Trial {
         }
         self.say(what, true, &());
     }
+    async fn goes_to_the_browser(&self, leads: &str) {
+        let leads = format!("https://elsewhere.example/{leads}");
+        let what = format!("{leads} goes to the browser");
+        self.until(&what, async || browsed().contains(&leads)).await;
+    }
     /// Says how a part went. Where it did not hold, also what was there, and where the views asked to go meanwhile.
     fn say(&self, what: &str, holds: bool, found: &dyn Debug) {
         let asked = asked();
@@ -443,13 +459,8 @@ impl Trial {
             said == "Forty people came.",
             &said,
         );
-        const LINK: &str = "(({ x, y, width, height }) => `${x + width / 2} ${y + height / 2}`)\
-            (document.querySelector('a').getBoundingClientRect())";
-        let link = ask(LINK).await;
-        let middle = link
-            .split_once(' ')
-            .and_then(|(x, y)| x.parse().ok().zip(y.parse().ok()));
-        let Some((x, y)) = middle else {
+        let link = ask(&middle_of("a")).await;
+        let Some((x, y)) = place(&link) else {
             return self.say("its link is somewhere", false, &link);
         };
         self.update(|_, cx| press_text(letter.read(cx), x, y));

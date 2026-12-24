@@ -19,6 +19,7 @@ const PAGE: &str = r#"<!doctype html><html lang="en"><head><meta charset="utf-8"
 <script src="/speaks.js"></script>
 <script>
 document.title = "cookie: " + (document.cookie || "none");
+window.open("https://elsewhere.example/unasked");
 fetch("/workspace-api/capabilities/notifications.attention.nextcard").then((answer) => answer.json()).then((next) => {
   document.getElementById("notice").textContent = next.item ? "A card stands here." : `${next.waitingCount} waits, and no card stands here.`;
 });

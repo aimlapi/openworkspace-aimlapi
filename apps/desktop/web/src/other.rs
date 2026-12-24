@@ -24,7 +24,7 @@ use std::{
     sync::Mutex,
     time::UNIX_EPOCH,
 };
-use wry::{NewWindowResponse, PermissionResponse, WebViewBuilder, cookie::Cookie, http::Request};
+use wry::{PermissionResponse, WebViewBuilder, cookie::Cookie, http::Request};
 
 /// Whether the view stands in front of what GPUI draws.
 pub(crate) const COVERS: bool = true;
@@ -71,14 +71,17 @@ impl Native {
             .with_incognito(true)
             .with_devtools(cfg!(debug_assertions))
             .with_general_autofill_enabled(false)
-            .with_permission_handler(|_| PermissionResponse::Deny)
-            .with_new_window_req_handler({
-                let (lock, tell) = (plan.lock.clone(), tell.clone());
-                move |address, _| {
-                    opens(&lock, &tell, address);
-                    NewWindowResponse::Deny
-                }
-            });
+            .with_permission_handler(|_| PermissionResponse::Deny);
+        // WebKitGTK asks only for what a person did. WebView2 asks for everything and says which it is, but not through
+        // `wry`: `guard` hears it there.
+        #[cfg(not(windows))]
+        let builder = builder.with_new_window_req_handler({
+            let (lock, tell) = (plan.lock.clone(), tell.clone());
+            move |address, _| {
+                opens(&lock, &tell, address);
+                wry::NewWindowResponse::Deny
+            }
+        });
         let builder = saves(builder, &tell);
         let given_text = plan.script.is_none();
         let builder = match plan.script {
@@ -419,7 +422,9 @@ fn goes(
 /// Holds the page and its frames to what each may show. `wry` passes on the address alone, and not who asked for it.
 #[cfg(windows)]
 fn guard(view: &WebView, lock: Lock, tell: &UnboundedSender<Told>, given_text: bool) -> Result<()> {
-    use webview2_com::{CoTaskMemPWSTR, NavigationStartingEventHandler, take_pwstr};
+    use webview2_com::{
+        CoTaskMemPWSTR, NavigationStartingEventHandler, NewWindowRequestedEventHandler, take_pwstr,
+    };
     use wry::WebViewExtWindows;
 
     let asks = |of_a_frame: bool| {
@@ -449,12 +454,37 @@ fn guard(view: &WebView, lock: Lock, tell: &UnboundedSender<Told>, given_text: b
             Ok(())
         }))
     };
+    let wants_window = NewWindowRequestedEventHandler::create(Box::new({
+        let (lock, tell) = (lock.clone(), tell.clone());
+        move |_, wanted| {
+            let Some(wanted) = wanted else {
+                return Ok(());
+            };
+            let mut address = CoTaskMemPWSTR::default().take();
+            let mut asked = Default::default();
+            // SAFETY: As above.
+            let address = unsafe {
+                wanted.SetHandled(true)?;
+                wanted.Uri(&mut address)?;
+                wanted.IsUserInitiated(&mut asked)?;
+                take_pwstr(address)
+            };
+            let asked = asked.as_bool();
+            #[cfg(feature = "testing")]
+            crate::testing::note_asked(format!("{address}: a window, by a person: {asked}"));
+            if asked {
+                opens(&lock, &tell, address);
+            }
+            Ok(())
+        }
+    }));
     let view = view.webview();
     let mut token = 0;
     // SAFETY: On the thread of the view, with handlers of the kind it takes, which it keeps as long as it lives.
     unsafe {
         view.add_NavigationStarting(&asks(false), &mut token)?;
         view.add_FrameNavigationStarting(&asks(true), &mut token)?;
+        view.add_NewWindowRequested(&wants_window, &mut token)?;
     }
     Ok(())
 }
@@ -502,7 +532,8 @@ fn guard(view: &WebView, lock: Lock, tell: &UnboundedSender<Told>, given_text: b
     Ok(())
 }
 
-/// What the page wants a window for: a place of the workspace is the client's to open, the rest is the browser's.
+/// What a person wants a window for, from the page: a place of the workspace is the client's to open, the rest is the
+/// browser's.
 fn opens(lock: &Lock, tell: &UnboundedSender<Told>, address: String) {
     let told = if lock.is_home(&address) {
         Told::Window(address)

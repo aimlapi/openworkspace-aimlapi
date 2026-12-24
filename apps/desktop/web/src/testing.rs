@@ -53,7 +53,12 @@ pub fn ask_page(page: &WebPage, script: &str) -> Option<oneshot::Receiver<Option
 pub fn ask_text(text: &WebText, script: &str) -> Option<oneshot::Receiver<Option<String>>> {
     text.run(script)
 }
-/// Presses a place of given text, as a person does. A Mac's windows have `OnPage` for it.
+/// Presses a place of a page, as a person does. A Mac's windows have `OnPage` for it.
+#[cfg(not(target_os = "macos"))]
+pub fn press_page(page: &WebPage, x: f64, y: f64) {
+    page.press(x, y);
+}
+/// The same in given text.
 #[cfg(not(target_os = "macos"))]
 pub fn press_text(text: &WebText, x: f64, y: f64) {
     text.press(x, y);
