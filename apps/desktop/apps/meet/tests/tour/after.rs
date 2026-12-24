@@ -37,16 +37,19 @@ fn written(tour: &mut Tour, file: &PathBuf) -> Vec<u8> {
     panic!("{} was not written", file.display());
 }
 
-/// Looks for Grace in the field that has the focus, and picks the person.
+/// Looks for Grace in the field that has the focus, and picks the person. Until the answer is there the list offers
+/// everybody, and is longer than the dialog under it.
 fn finds_grace(tour: &mut Tour) {
     tour.write("grace");
     for _ in 0..40 {
-        if let Some(found) = tour.first("found Grace") {
-            return tour.click(&found);
-        }
         moment(tour);
+        let mut shown = tour.names();
+        shown.retain(|name| name.starts_with("found "));
+        if let [found] = &shown[..] {
+            return tour.click(found);
+        }
     }
-    panic!("nobody was found");
+    panic!("nobody was found: {:?}", tour.names());
 }
 
 fn held(style: Style) {
