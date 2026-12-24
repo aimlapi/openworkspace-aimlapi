@@ -2,7 +2,7 @@
 //! It sleeps until the system, Drive or the person says something, or until the time the engine named.
 
 use crate::{
-    carry::{Carrier, Job, Outcome},
+    carry::{Carrier, Gate, Job, Outcome},
     disk::Disk,
     drive::Drive,
     engine::{Engine, Options, Words},
@@ -38,13 +38,16 @@ const UNWATCHED: Duration = Duration::from_secs(60);
 const TOGETHER: Duration = Duration::from_millis(300);
 /// How often progress is shown.
 const PROGRESS: Duration = Duration::from_millis(500);
+/// How long those who carry bytes are waited for when their work ends.
+const LEAVING: Duration = Duration::from_secs(2);
 /// How many things that happened are kept at hand.
 const LATELY: usize = 50;
 
 enum Order {
     Here(Option<Vec<PathBuf>>),
     There(Option<Id>),
-    Done(Box<Outcome>),
+    /// What came of a job, and the number of the crew that did it.
+    Done(usize, Box<Outcome>),
     Keep(Id),
     Leave(Id),
     Pause(bool),
@@ -54,7 +57,7 @@ enum Order {
     Stop(Sender<Vec<Trouble>>),
     End,
     /// A thread that carries bytes met a fault of the program.
-    Broken(Box<dyn Any + Send>),
+    Broken(usize, Box<dyn Any + Send>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,7 +79,8 @@ pub struct Shown {
     pub happened: Vec<Happened>,
 }
 
-/// The synced folder of one person. Ends when it is dropped, and waits until what it was at is written.
+/// The synced folder of one person. Ends when it is dropped, and waits until what it was at is written, but not for the
+/// network: a file that was on its way goes on where it stood at the next start.
 pub struct Sync {
     tell: Sender<Order>,
     halted: Arc<AtomicBool>,
@@ -160,6 +164,8 @@ impl Sync {
             changed: Box::new(changed),
             watch: None,
             running: 0,
+            crews: 0,
+            first: 0,
         };
         let thread = thread::Builder::new().name("sync".into());
         let thread = thread.spawn(move || run.live()).ok();
@@ -245,15 +251,21 @@ struct Run {
     changed: Box<dyn Fn() + Send>,
     watch: Option<Watch>,
     running: usize,
+    /// How many crews there were.
+    crews: usize,
+    /// The first one whose jobs this engine gave out.
+    first: usize,
 }
 
 /// The threads that carry bytes. They end when the jobs do.
 struct Crew {
     jobs: Sender<Job>,
     threads: Vec<JoinHandle<()>>,
+    gate: Gate,
 }
 impl Crew {
-    fn new(carrier: &Carrier, tell: &Sender<Order>) -> Self {
+    fn new(crew: usize, mut carrier: Carrier, tell: &Sender<Order>) -> Self {
+        carrier.gate = Gate::default();
         let (jobs, taken) = mpsc::channel::<Job>();
         let taken = Arc::new(Mutex::new(taken));
         let one = |number| {
@@ -264,7 +276,10 @@ impl Crew {
                     let job = lock(&taken).recv();
                     let Ok(job) = job else { return };
                     let done = panic::catch_unwind(AssertUnwindSafe(|| carrier.run(job)));
-                    let done = done.map_or_else(Order::Broken, |done| Order::Done(Box::new(done)));
+                    let done = match done {
+                        Ok(done) => Order::Done(crew, Box::new(done)),
+                        Err(fault) => Order::Broken(crew, fault),
+                    };
                     if tell.send(done).is_err() {
                         return;
                     }
@@ -275,20 +290,33 @@ impl Crew {
         Self {
             threads: threads.collect(),
             jobs,
+            gate: carrier.gate.clone(),
         }
     }
+    /// They stop at their next part. One that does not hear from the network any more is left behind: from here on it
+    /// changes nothing, and what it says when it comes back is heard where somebody still listens.
     fn end(self) {
+        self.gate.shut();
         drop(self.jobs);
+        let until = Instant::now() + LEAVING;
         for thread in self.threads {
-            let _ = thread.join();
+            while !thread.is_finished() && Instant::now() < until {
+                thread::sleep(Duration::from_millis(5));
+            }
         }
     }
 }
 
 impl Run {
+    fn crew(&mut self) -> Crew {
+        self.crews += 1;
+        Crew::new(self.crews, self.engine.carrier(), &self.tell)
+    }
+
     fn live(mut self) {
         loop {
-            let mut crew = Crew::new(&self.engine.carrier(), &self.tell);
+            let mut crew = self.crew();
+            self.first = self.crews;
             let ended = panic::catch_unwind(AssertUnwindSafe(|| self.run(&mut crew)));
             if ended.is_err() {
                 // A fault of the program: it does not go on with something it does not understand.
@@ -297,12 +325,13 @@ impl Run {
                 drop(shown);
                 (self.changed)();
             }
-            // What the others are at comes to its end first. After an order to end they stop at their next part.
             crew.end();
             let stopped = match ended {
                 Ok(stopped) => {
                     for order in self.orders.try_iter() {
-                        if let Order::Done(outcome) = order {
+                        if let Order::Done(crew, outcome) = order
+                            && crew >= self.first
+                        {
                             self.engine.finish(*outcome);
                         }
                     }
@@ -331,7 +360,6 @@ impl Run {
     fn wait_to_go_on(&self) -> Result<(), Option<Sender<Vec<Trouble>>>> {
         let mut again = false;
         while !again {
-            // All that were given meanwhile are heard, so that no transfer of before is among those that follow.
             let orders = self.orders.recv().into_iter();
             for order in orders.chain(self.orders.try_iter()) {
                 match order {
@@ -378,7 +406,7 @@ impl Run {
             }
             match self.orders.recv_timeout(wait) {
                 Ok(order) => {
-                    let quiet = matches!(order, Order::Done(_));
+                    let quiet = matches!(order, Order::Done(..));
                     if let Err(stop) = self.hear(order) {
                         return stop;
                     }
@@ -396,7 +424,8 @@ impl Run {
             if crew_root != self.engine.root() {
                 // The person said where the folder is now.
                 crew_root = self.engine.root().to_owned();
-                std::mem::replace(crew, Crew::new(&self.engine.carrier(), &self.tell)).end();
+                let next = self.crew();
+                std::mem::replace(crew, next).end();
             }
             self.hand_out(crew);
             let due = wake.is_some_and(|wake| wake <= clock());
@@ -455,7 +484,9 @@ impl Run {
                 self.engine.changed_there(id.as_deref());
                 Ok(())
             }
-            Order::Done(outcome) => {
+            // From before a fault, which this engine knows nothing of.
+            Order::Done(crew, _) | Order::Broken(crew, _) if crew < self.first => Ok(()),
+            Order::Done(_, outcome) => {
                 self.running -= 1;
                 self.engine.finish(*outcome);
                 Ok(())
@@ -479,7 +510,7 @@ impl Run {
             }
             Order::Stop(answer) => return Err(Some(answer)),
             Order::End => return Err(None),
-            Order::Broken(fault) => panic::resume_unwind(fault),
+            Order::Broken(_, fault) => panic::resume_unwind(fault),
         };
         Ok(())
     }

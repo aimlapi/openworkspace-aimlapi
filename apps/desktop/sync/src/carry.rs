@@ -13,11 +13,11 @@ use crate::{
 use ows_client::CallError;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     io::{self, Read, Write},
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex, PoisonError, RwLock,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -164,6 +164,33 @@ impl From<io::Error> for Failure {
     }
 }
 
+/// Whether those who carry may still change anything on the disk. One of them may wait for the network for longer than
+/// anybody waits for it, and find another engine at the same files when it comes back.
+#[derive(Clone, Default)]
+pub struct Gate(Arc<RwLock<bool>>);
+impl Gate {
+    /// Lets nobody through any more. What somebody is changing at this moment is done when it returns.
+    pub fn shut(&self) {
+        *self.0.write().unwrap_or_else(PoisonError::into_inner) = true;
+    }
+    fn is_shut(&self) -> bool {
+        *self.0.read().unwrap_or_else(PoisonError::into_inner)
+    }
+    /// Does it, or answers nothing where the gate is shut. It is not shut in between.
+    fn pass<T>(&self, change: impl FnOnce() -> T) -> Option<T> {
+        let shut = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        (!*shut).then(change)
+    }
+}
+
+/// The beginning of a file whose way here broke, as this program wrote it: which version, how much of it, and its hash
+/// so far.
+struct Begun {
+    revision: i64,
+    size: u64,
+    hash: Sha256,
+}
+
 /// What the jobs share. Cheap to clone.
 #[derive(Clone)]
 pub struct Carrier {
@@ -172,6 +199,10 @@ pub struct Carrier {
     pub root: PathBuf,
     /// Set while nothing may move: jobs end at their next part.
     pub halted: Arc<AtomicBool>,
+    pub gate: Gate,
+    /// By the names of the files where they wait. With these a file goes on where it stood also where Drive says no
+    /// hash of it; only a start of the program begins it anew.
+    begun: Arc<Mutex<HashMap<String, Begun>>>,
     pub moving: Arc<Mutex<BTreeMap<String, Moving>>>,
 }
 
@@ -199,6 +230,8 @@ impl Carrier {
             remote,
             root,
             halted: Arc::default(),
+            gate: Gate::default(),
+            begun: Arc::default(),
             moving: Arc::default(),
         }
     }
@@ -222,6 +255,7 @@ impl Carrier {
             lock(&self.moving).insert(job.key().to_owned(), moving);
         }
         let end = match &job {
+            _ if self.is_over() => Err(End::Overtaken),
             Job::Examine { path, seen } => self.examine(path, seen),
             Job::Take { .. } => self.take(&job),
             Job::Give { .. } => self.give(&job),
@@ -239,7 +273,15 @@ impl Carrier {
         if let Some(moving) = lock(&self.moving).get_mut(key) {
             moving.done = done;
         }
-        !self.halted.load(Ordering::Relaxed)
+        !self.is_over()
+    }
+    fn is_over(&self) -> bool {
+        self.halted.load(Ordering::Relaxed) || self.gate.is_shut()
+    }
+    /// Changes something where files wait.
+    fn change<T>(&self, change: impl FnOnce(&dyn Files) -> io::Result<T>) -> Result<T, End> {
+        let changed = self.gate.pass(|| change(self.files.as_ref()));
+        Ok(changed.ok_or(End::Overtaken)??)
     }
 
     /// Reads a file and answers its hash, if it is the same file from the first byte to the last.
@@ -256,7 +298,7 @@ impl Carrier {
             if read == 0 {
                 break;
             }
-            if self.halted.load(Ordering::Relaxed) {
+            if self.is_over() {
                 return Err(End::Overtaken);
             }
             size += read as u64;
@@ -300,18 +342,25 @@ impl Carrier {
             });
         }
         let waits = self.hold(name);
-        // Bytes from before are only good together with a hash that says so.
+        // Bytes that another start of the program left are only good together with a hash that says so.
         let mut wanted = None;
         let (mut from, mut hash) = (0, Sha256::new());
+        let begun = lock(&self.begun).remove(name);
         if let Ok(before) = self.files.look(&waits) {
-            if *go_on && before.size > 0 && before.size <= entry.size {
-                wanted = self.remote.hash(&entry.id, entry.revision)?;
-            }
-            if wanted.is_some() {
-                let mut file = self.files.read(&waits)?;
-                from = io::copy(&mut file, &mut Hashing(&mut hash))?;
+            let begun =
+                begun.filter(|begun| (begun.revision, begun.size) == (entry.revision, before.size));
+            if let Some(begun) = begun.filter(|_| *go_on) {
+                (from, hash) = (begun.size, begun.hash);
             } else {
-                self.files.remove(&waits)?;
+                if *go_on && before.size > 0 && before.size <= entry.size {
+                    wanted = self.remote.hash(&entry.id, entry.revision)?;
+                }
+                if wanted.is_some() {
+                    let mut file = self.files.read(&waits)?;
+                    from = io::copy(&mut file, &mut Hashing(&mut hash))?;
+                } else {
+                    self.change(|files| files.remove(&waits))?;
+                }
             }
         }
         if let Some(room) = self.files.room(&self.root)
@@ -320,34 +369,52 @@ impl Carrier {
             return Err(Failure::Why(Why::DiskFull).into());
         }
         let mut out = Arrival {
-            file: self.files.write(&waits, from > 0)?,
+            file: self.change(|files| files.write(&waits, from > 0))?,
+            gate: &self.gate,
+            size: from,
             hash,
             fault: None,
         };
         let mut revision = entry.revision;
+        let mut arrives = None;
         // Where all of it was there already, nothing more is asked for.
         if from < entry.size || from == 0 {
             let mut begin = |arriving: crate::remote::Arriving| {
                 // Bytes of two versions do not make a file.
                 let fits = from == 0 || arriving.revision == entry.revision;
+                arrives = Some(arriving.revision);
                 revision = arriving.revision.max(entry.revision);
                 fits
             };
             let mut heard = |done| self.going_on(&entry.id, done);
+            heard(from);
             let whole = self
                 .remote
                 .fetch(&entry.id, from, &mut begin, &mut out, &mut heard);
             if let Some(fault) = out.fault.take() {
                 return Err(fault.into());
             }
+            let over = self.is_over();
+            if (whole.is_err() || over)
+                && out.size > 0
+                && let Some(revision) = arrives
+            {
+                // What came stays for the next time.
+                let begun = Begun {
+                    revision,
+                    size: out.size,
+                    hash: out.hash.clone(),
+                };
+                let kept = || lock(&self.begun).insert(name.clone(), begun);
+                self.gate.pass(kept);
+            }
             if !whole? {
-                if self.halted.load(Ordering::Relaxed) {
-                    // What came stays for the next time.
+                if over {
                     return Err(End::Overtaken);
                 }
                 drop(out);
                 let empty = self.files.look(&waits).is_ok_and(|seen| seen.size == 0);
-                self.files.remove(&waits)?;
+                self.change(|files| files.remove(&waits))?;
                 return Err(if from == 0 && empty {
                     Failure::Why(Why::NotThereYet).into()
                 } else {
@@ -355,17 +422,16 @@ impl Carrier {
                 });
             }
         }
-        out.file.keep()?;
+        self.change(|_| out.file.keep())?;
         let sha256 = hex(out.hash);
         drop(out.file);
         if wanted.is_some_and(|wanted| wanted != sha256) {
-            self.files.remove(&waits)?;
+            self.change(|files| files.remove(&waits))?;
             return Err(End::Overtaken);
         }
         let target = on_disk(&self.root, to);
         let like = there.as_ref().map(|_| target.as_path());
-        self.files
-            .dress(&waits, entry.modified_ms, *read_only, like)?;
+        self.change(|files| files.dress(&waits, entry.modified_ms, *read_only, like))?;
         Ok(Outcome::Took {
             job: job.clone(),
             revision,
@@ -519,15 +585,22 @@ fn aim(to: &To) -> String {
 }
 
 /// Writes what arrives, and keeps why that did not work: the one who fetches it only hears that it did not.
-struct Arrival {
+struct Arrival<'a> {
     file: Box<dyn crate::files::Sink>,
+    gate: &'a Gate,
+    /// How much is in the file, and its hash.
+    size: u64,
     hash: Sha256,
     fault: Option<io::Error>,
 }
-impl Write for Arrival {
+impl Write for Arrival<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        match self.file.write(bytes) {
+        let Some(written) = self.gate.pass(|| self.file.write(bytes)) else {
+            return Err(io::Error::other("nobody waits for it any more"));
+        };
+        match written {
             Ok(written) => {
+                self.size += written as u64;
                 self.hash.update(&bytes[..written]);
                 Ok(written)
             }

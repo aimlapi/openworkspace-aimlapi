@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -226,6 +226,80 @@ fn after_a_fault_of_its_own_it_waits_to_be_told_to_go_on() {
     wait("the file", || read(&mine.join("a.txt")) == "a");
     wait("rest", || sync.shown().status.state == State::Even);
     assert_eq!(sync.stop(), []);
+}
+
+/// Lets a step of a transfer hang, as after the computer slept: nothing comes, and no error either. It hangs until
+/// what this answers says otherwise.
+fn hanging(cloud: &Cloud, wanted: &'static str) -> (Arc<AtomicUsize>, Arc<AtomicBool>) {
+    let (hangs, over) = (
+        Arc::new(AtomicUsize::new(0)),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let (count, until) = (hangs.clone(), over.clone());
+    let mut steps = 0;
+    *cloud.fuse.meanwhile.lock().unwrap() = Some(Box::new(move |step| {
+        steps += usize::from(step == wanted);
+        if steps == 4 {
+            count.fetch_add(1, Ordering::SeqCst);
+            while !until.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            count.fetch_sub(1, Ordering::SeqCst);
+        }
+    }));
+    (hangs, over)
+}
+
+#[test]
+fn nobody_waits_for_a_transfer_that_hangs() {
+    let place = Place::new("hangs");
+    let fuse = Arc::new(Fuse::new());
+    let cloud = Arc::new(Cloud::new(fuse.clone(), 1));
+    let bytes = "0123456789".repeat(10);
+    cloud.file(MINE, "Large.txt", bytes.as_bytes());
+    let mine = place.at("Open Workspace/My files");
+    let hold = place.at("Open Workspace/.open-workspace");
+    let quickly = |what: &str, act: &mut dyn FnMut()| {
+        let start = Instant::now();
+        act();
+        assert!(start.elapsed() < Duration::from_secs(10), "{what} waits");
+    };
+
+    // The client ends in the middle of a file that comes, and another one goes on with it.
+    let (hangs, over) = hanging(&cloud, "part");
+    let mut sync = Some(begin(&place, &cloud, || {}));
+    wait("a transfer that hangs", || {
+        hangs.load(Ordering::SeqCst) == 1
+    });
+    quickly("the end of the client", &mut || drop(sync.take()));
+    let kept = |hold: &Path| {
+        let names = fs::read_dir(hold).unwrap().filter_map(Result::ok);
+        let mut kept = names.filter(|entry| entry.file_name() != "folder");
+        kept.next().map(|entry| read(&entry.path()))
+    };
+    assert_eq!(kept(&hold).as_deref(), Some(&bytes[..12]));
+    // The one that hung hears again, and changes nothing any more.
+    *fuse.meanwhile.lock().unwrap() = None;
+    over.store(true, Ordering::SeqCst);
+    wait("what hung", || hangs.load(Ordering::SeqCst) == 0);
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(kept(&hold).as_deref(), Some(&bytes[..12]));
+    let sync = setting(&place, &cloud).open(|| {}).unwrap().unwrap();
+    wait("the file", || read(&mine.join("Large.txt")) == bytes);
+    wait("rest", || sync.shown().status.state == State::Even);
+
+    // The person ends it for good in the middle of an upload.
+    let (hangs, over) = hanging(&cloud, "send");
+    fs::write(mine.join("New.txt"), &bytes).unwrap();
+    wait("an upload that hangs", || hangs.load(Ordering::SeqCst) == 1);
+    let mut sync = Some(sync);
+    quickly("the end of syncing", &mut || {
+        drop(sync.take().map(Sync::stop));
+    });
+    assert!(!hold.exists());
+    assert_eq!(read(&mine.join("New.txt")), bytes);
+    over.store(true, Ordering::SeqCst);
+    wait("what hung", || hangs.load(Ordering::SeqCst) == 0);
 }
 
 #[test]

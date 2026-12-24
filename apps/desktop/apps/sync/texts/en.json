@@ -98,6 +98,7 @@
   "sync.why.denied": "The system does not allow access to this file. Check its permissions.",
   "sync.why.diskFull": "This computer's disk is full. Make room, and it goes on by itself.",
   "sync.why.inUse": "Another program has it open. It goes on when the file is closed.",
+  "sync.why.interrupted": "The connection broke while it was on its way. It goes on by itself.",
   "sync.why.locked": "Locked in Drive. It goes on when it is unlocked.",
   "sync.why.noCopies": "Its owner allows viewing without downloading. Open it in Drive.",
   "sync.why.noFile": "A symbolic link or something else that is not a file. It stays on this computer.",

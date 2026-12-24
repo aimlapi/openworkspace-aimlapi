@@ -41,6 +41,8 @@ pub enum Why {
     Locked,
     /// Another program has it open.
     InUse,
+    /// The connection broke while its bytes were on their way.
+    Interrupted,
     /// Drive has no room for it.
     StorageFull,
     /// This computer has no room for it.
@@ -75,7 +77,7 @@ impl Why {
             | Self::NotThereYet
             | Self::NoFile
             | Self::CopyOfLink => Weight::Told,
-            Self::Locked | Self::InUse | Self::Renamed => Weight::Waiting,
+            Self::Locked | Self::InUse | Self::Interrupted | Self::Renamed => Weight::Waiting,
             _ => Weight::Attention,
         }
     }
@@ -88,6 +90,7 @@ impl Why {
                 | Self::NoCopies
                 | Self::TemporaryName
                 | Self::NotThereYet
+                | Self::Interrupted
                 | Self::DiskFull
                 | Self::TooLong
         )

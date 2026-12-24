@@ -25,7 +25,7 @@ use std::{
     collections::{BTreeSet, HashMap, HashSet, VecDeque},
     io,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, atomic::Ordering},
 };
 
 /// Milliseconds since 1970.
@@ -542,6 +542,11 @@ impl Engine {
         self.queue.clear();
         let mut again = false;
         for act in acts {
+            if self.carrier.halted.load(Ordering::Relaxed) {
+                // The person paused or ended it, which is heard before the rest.
+                again = true;
+                break;
+            }
             let next = self.act(act, &nodes, &found)?;
             again |= matches!(next, Next::Again | Next::Anew);
             if next == Next::Anew {
@@ -646,7 +651,12 @@ impl Engine {
     pub fn status(&self) -> Status {
         let moving = lock(&self.carrier.moving).values().cloned().collect();
         let mut troubles = self.troubles.clone();
-        troubles.extend(self.later.values().map(|later| later.trouble.clone()));
+        // What is on its way again is in no trouble now.
+        let later = self
+            .later
+            .iter()
+            .filter(|(key, _)| !self.busy.contains(*key));
+        troubles.extend(later.map(|(_, later)| later.trouble.clone()));
         troubles.sort_by(|one, other| {
             (one.why.weight(), &one.path).cmp(&(other.why.weight(), &other.path))
         });

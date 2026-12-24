@@ -30,6 +30,7 @@ pub fn why(why: &Why, cx: &App) -> SharedString {
         Why::ChangedAndProtected => "sync.why.changedAndProtected",
         Why::Locked => "sync.why.locked",
         Why::InUse => "sync.why.inUse",
+        Why::Interrupted => "sync.why.interrupted",
         Why::StorageFull => "sync.why.storageFull",
         Why::DiskFull => "sync.why.diskFull",
         Why::Denied => "sync.why.denied",

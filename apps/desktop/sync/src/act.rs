@@ -291,8 +291,12 @@ impl Engine {
         here: Option<Seen>,
     ) {
         let tries = self.later.get(key).map_or(0, |later| later.tries);
-        // Five seconds at first, and ten minutes at most.
-        let wait = (5_000i64 << tries.min(10)).min(600_000);
+        let wait = match why {
+            // It goes on where it stood: at once, and in a while where that did not help.
+            Why::Interrupted => 10_000 * i64::from(tries.min(1)),
+            // Five seconds at first, and ten minutes at most.
+            _ => (5_000i64 << tries.min(10)).min(600_000),
+        };
         let later = Later {
             until: self.now() + wait,
             tries: tries + 1,

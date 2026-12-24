@@ -98,6 +98,7 @@
   "sync.why.denied": "系统不允许访问这个文件。请检查它的权限。",
   "sync.why.diskFull": "这台电脑的磁盘已满。腾出空间后会自动继续。",
   "sync.why.inUse": "其他程序正在使用它。文件关闭后会自动继续。",
+  "sync.why.interrupted": "传输途中连接中断，会自动继续。",
   "sync.why.locked": "已在云端硬盘中锁定。解锁后会自动继续。",
   "sync.why.noCopies": "所有者只允许查看，不允许下载。请在云端硬盘中打开。",
   "sync.why.noFile": "这是符号链接或其他非文件项目，只留在这台电脑上。",

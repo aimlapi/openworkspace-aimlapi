@@ -1,5 +1,6 @@
 //! What a person sees happen, one scene at a time, against a Drive and a disk in memory.
 
+mod broken;
 mod links;
 mod open;
 

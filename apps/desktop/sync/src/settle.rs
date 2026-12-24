@@ -13,6 +13,7 @@ use crate::{
     report::Why,
     tree::{Inner, on_disk, split, within},
 };
+use ows_client::CallError;
 use std::{io, path::Path};
 
 /// Where the file that was in the place of another waits until it is known whose bytes it has.
@@ -126,6 +127,11 @@ impl Engine {
             }
             Failure::Here(error) => why_here(&error),
             Failure::Remote(error) => {
+                if error == CallError::Offline {
+                    // Drive may be there all the same, and this file alone may break again at once.
+                    let id = id.map(String::as_str);
+                    self.wait(job.key(), path, id, Why::Interrupted, here);
+                }
                 let why = self.refused(error)?;
                 // What is refused now was allowed when it was planned, so something about it changed.
                 self.overtaken(job);
