@@ -398,7 +398,7 @@ impl Shell {
         let online = Workspace::hub(cx).read(cx).online;
         let unread = self.notices.read(cx).unread;
         let state = if online {
-            ("cloud_done", cx.text("shell.synced"))
+            ("cloud_done", cx.text("shell.connected"))
         } else {
             ("cloud_off", cx.text("shell.offline"))
         };
