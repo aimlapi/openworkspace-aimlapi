@@ -170,6 +170,8 @@ impl Inbox {
                     .text_color(paint.on_primary_container)
             });
         if let Some(progress) = &item.progress_only {
+            // All of them have the same title, so the beginning of its number tells one from another.
+            let number: String = item.id.chars().take(8).collect();
             return line
                 .child(symbol("lock").size(px(18.)))
                 .child(
@@ -177,7 +179,11 @@ impl Inbox {
                         .flex_1()
                         .min_w_0()
                         .gap(px(4.))
-                        .child(div().truncate().child(item.title.clone()))
+                        .child(
+                            div()
+                                .truncate()
+                                .child(format!("{} \u{b7} {number}", item.title)),
+                        )
                         .child(stages(progress, cx))
                         .child(quiet(cx.text("approvals.progress.private"), cx)),
                 )
