@@ -2,6 +2,7 @@
 //! the face that gives its place to a box to choose with. The lists share it, so that their columns line up.
 
 use gpui::{App, Div, IntoElement, Role, SharedString, Stateful, div, prelude::*, px};
+use ows_ui::cut::cut;
 use ows_ui::{
     Paints,
     parts::{quiet, row},
@@ -46,7 +47,7 @@ pub fn cell(share: f32, text: impl Into<SharedString>) -> Div {
         .flex_grow(share)
         .min_w_0()
         .truncate()
-        .child(text.into())
+        .child(cut(text))
 }
 
 /// A line that opens somebody. It stands in from the edges: its ground is a rounded field, and what is in it begins

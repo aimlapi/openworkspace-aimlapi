@@ -17,6 +17,7 @@ use gpui_component::{
 use ows_api::contacts::{
     ContactHide, ContactHideInput, ContactList, ContactListInput, ContactUpdate, ContactUpdateInput,
 };
+use ows_ui::cut::cut;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, open,
     parts::{
@@ -349,7 +350,7 @@ impl Contacts {
                     .flex_grow(share::NAME)
                     .min_w_0()
                     .gap(px(6.))
-                    .child(div().min_w_0().truncate().child(name.clone()))
+                    .child(div().min_w_0().truncate().child(cut(name.clone())))
                     .children(
                         starred
                             .then(|| symbol("star-fill").size(px(14.)).text_color(paint.primary)),

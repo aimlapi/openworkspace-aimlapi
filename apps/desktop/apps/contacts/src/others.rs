@@ -19,6 +19,7 @@ use ows_api::contacts::{
     ContactMerge, ContactMergeInput, DuplicatesDismiss, DuplicatesDismissInput, OtherDismiss,
     OtherDismissInput, OtherPromote, OtherPromoteInput,
 };
+use ows_ui::cut::cut;
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace, open_link,
     parts::{
@@ -167,7 +168,7 @@ impl Contacts {
                         div()
                             .truncate()
                             .text_color(cx.paint().on_surface_variant)
-                            .child(self.label_names(one.label_ids.as_ref()))
+                            .child(cut(self.label_names(one.label_ids.as_ref())))
                     } else {
                         row().ml(px(-8.)).child(self.draw_add(other, &one.name, cx))
                     };
@@ -549,7 +550,7 @@ impl Contacts {
                             div()
                                 .truncate()
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child(one.name.full.clone()),
+                                .child(cut(one.name.full.clone())),
                         )
                         .child(quiet(reach(one), cx).truncate()),
                 )

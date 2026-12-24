@@ -7,6 +7,7 @@ use gpui::{
     px,
 };
 use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
+use ows_ui::cut::cut;
 use ows_ui::{
     Named, Paints, Words,
     look::over,
@@ -24,7 +25,7 @@ impl Contacts {
                 let open = self.place == place;
                 side_row(id, open, cx)
                     .child(symbol(icon).size(px(18.)))
-                    .child(div().flex_1().truncate().child(cx.text(text)))
+                    .child(div().flex_1().truncate().child(cut(cx.text(text))))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.show(place.clone(), window, cx);
                     }))
@@ -56,7 +57,7 @@ impl Contacts {
         let tool = |id: &'static str, icon: &str, text: &str, cx: &App| {
             side_row(id, false, cx)
                 .child(symbol(icon).size(px(18.)))
-                .child(div().flex_1().truncate().child(cx.text(text)))
+                .child(div().flex_1().truncate().child(cut(cx.text(text))))
                 .named(id)
         };
         let tools = [
@@ -159,7 +160,7 @@ impl Contacts {
                 .right(px(4.))
                 .bg(ground)
                 .text_color(on.opacity(0.86))
-                .child(div().truncate().child(cx.text("contacts.findAnyone")))
+                .child(div().truncate().child(cut(cx.text("contacts.findAnyone"))))
         });
         div()
             .relative()
@@ -213,7 +214,7 @@ impl Contacts {
         side_row(SharedString::from(label.id.clone()), open, cx)
             .group("label")
             .child(symbol("label").size(px(18.)))
-            .child(div().flex_1().truncate().child(label.name.clone()))
+            .child(div().flex_1().truncate().child(cut(label.name.clone())))
             // The count stands in one column with the others, and gives its place to the menu under the pointer.
             .child(
                 div()

@@ -15,6 +15,7 @@ use ows_api::organization::{
     GroupTopicGet, GroupTopicGetInput, GroupTopicGetOutput, GroupTopicManage,
     GroupTopicManageInput,
 };
+use ows_ui::cut::cut;
 use ows_ui::parts::menu_item;
 use ows_ui::{
     parts::{glyph, small_button},
@@ -310,7 +311,7 @@ impl Thread {
                                     .min_w_0()
                                     .truncate()
                                     .font_weight(FontWeight::BOLD)
-                                    .child(post.author_name.clone()),
+                                    .child(cut(post.author_name.clone())),
                             )
                             .child(quiet(when(post.created_at, cx), cx).flex_none())
                             .children(by_mail)
@@ -366,7 +367,7 @@ impl Render for Thread {
                         .line_height(px(18.))
                         .text_color(cx.paint().on_surface_variant)
                         .child(symbol("reply").size(px(14.)))
-                        .child(div().min_w_0().truncate().child(answers)),
+                        .child(div().min_w_0().truncate().child(cut(answers))),
                 )
                 .child(
                     div()

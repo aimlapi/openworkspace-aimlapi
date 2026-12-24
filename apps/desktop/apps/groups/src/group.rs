@@ -11,6 +11,7 @@ use crate::{
     spaces::Spaces,
 };
 use ows_api::organization::{GroupGet, GroupGetInput};
+use ows_ui::cut::cut;
 use ows_ui::pick::small_choice_button;
 
 pub struct Detail {
@@ -211,7 +212,7 @@ fn draw_what(group: &Group, cx: &App) -> AnyElement {
                 .min_w_0()
                 .truncate()
                 .text_color(cx.paint().on_surface_variant)
-                .child(words.join(" \u{b7} "))
+                .child(cut(words.join(" \u{b7} ")))
         }))
         .children(role)
         .children(inbox)

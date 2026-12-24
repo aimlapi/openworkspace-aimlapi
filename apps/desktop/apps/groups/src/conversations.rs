@@ -10,6 +10,7 @@ use gpui_component::{
 use ows_api::organization::{
     GroupTopicCreate, GroupTopicCreateInput, GroupTopicList, GroupTopicListInput,
 };
+use ows_ui::cut::cut;
 use ows_ui::{parts::tiny_icon_button, people::person, pick::small_choice_button, pieces::finder};
 
 pub struct Conversations {
@@ -213,7 +214,7 @@ impl Conversations {
             quiet_row(cx)
                 .child(symbol(status_icon(&topic.status)).size(px(14.)))
                 .child(div().flex_none().child(status_text(&topic.status, cx)))
-                .children(assigned.map(|words| div().min_w_0().truncate().child(words)))
+                .children(assigned.map(|words| div().min_w_0().truncate().child(cut(words))))
         });
         row()
             .id(SharedString::from(format!("topic-{}", topic.id)))
@@ -247,7 +248,7 @@ impl Conversations {
                                     .min_w_0()
                                     .truncate()
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child(topic.subject.clone()),
+                                    .child(cut(topic.subject.clone())),
                             )
                             .children(moderation_chip(&topic.moderation_state, cx))
                             .child(
@@ -264,7 +265,7 @@ impl Conversations {
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
-                                    .child(topic.author_name.clone()),
+                                    .child(cut(topic.author_name.clone())),
                             )
                             .child(div().flex_none().child(posts)),
                     )

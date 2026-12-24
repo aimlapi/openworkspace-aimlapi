@@ -8,6 +8,7 @@ use gpui::{
 use ows_api::contacts::{
     CsvImport, CsvImportInput, SourceExport, SourceExportInput, SourceImport, SourceImportInput,
 };
+use ows_ui::cut::cut;
 use ows_ui::{
     Calls, Named, Paints, Words, Workspace, files,
     parts::{Ask, button, column, field, glyph, quiet, row, toast, toast_problem},
@@ -88,7 +89,7 @@ impl Render for Import {
                         div()
                             .min_w_0()
                             .truncate()
-                            .child(name.clone())
+                            .child(cut(name.clone()))
                             .named(format!("file {name}"))
                     }))
                     .named("import-place"),
