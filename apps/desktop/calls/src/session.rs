@@ -259,6 +259,8 @@ struct Known {
     left: bool,
     /// The line was lost, and the call is being joined again.
     returning: bool,
+    /// Only the place in the call is kept: nothing is sent or received.
+    resting: bool,
     capabilities: Option<Capabilities>,
     recv: Option<Way<dyn Receives>>,
     send: Option<Way<dyn Sends>>,
@@ -531,6 +533,30 @@ impl Session {
         })
     }
 
+    /// Keeps this device's place in the call and gives up everything else: nothing is sent or received any more.
+    pub fn rest(&self) {
+        {
+            let mut known = self.0.known.borrow_mut();
+            if known.over() || std::mem::replace(&mut known.resting, true) {
+                return;
+            }
+        }
+        // What is being set up now is finished first, and then given up with the rest.
+        self.0.step(|inner| async move {
+            let channel = {
+                let mut known = inner.known.borrow_mut();
+                known.published.clear();
+                known.channel.take()
+            };
+            inner.tear_down();
+            if let Some(channel) = channel {
+                channel.line.close();
+            }
+            // Opened anew without `resume`, the server forgets what this device had as well.
+            inner.lost(None);
+        });
+    }
+
     /// Leaves the call's media and closes the session. Leaving the call itself is `rtc.call.leave`.
     pub fn leave(&self) -> Soon<()> {
         let inner = self.0.clone();
@@ -678,7 +704,8 @@ impl Inner {
     /// Sets the media up from a snapshot: the device, the receiving transport, every track, and what was published.
     async fn negotiate(self: &Rc<Self>, snapshot: Snapshot) -> Result<(), Trouble> {
         self.take(&snapshot);
-        let Some(device) = self.options.device.clone() else {
+        let device = self.options.device.clone();
+        let Some(device) = device.filter(|_| !self.known.borrow().resting) else {
             self.known.borrow_mut().phase = Phase::NoDevice;
             self.changed();
             return Ok(());

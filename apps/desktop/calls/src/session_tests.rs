@@ -755,6 +755,23 @@ fn a_device_without_a_network_comes_back_to_the_same_call() {
 }
 
 #[test]
+fn a_place_in_a_call_is_kept_without_any_media() {
+    let call = Call::new(vec![bob("mic", Microphone)]);
+    call.publish(Camera, "local").unwrap();
+    let before = call.count();
+    call.media.rest();
+    call.turns.pass(seconds(1));
+    let last = call.world.opened.borrow().last().cloned();
+    assert_eq!(last, Some(json!({ "grant": "grant-2" })));
+    call.say(&[added(bob("late", Microphone))]);
+    call.turns.pass(seconds(5));
+    assert_eq!(call.asked()[before..], ["session.open"]);
+    let nothing: Vec<String> = vec![];
+    assert_eq!((call.phase(), call.playing()), (Phase::NoDevice, nothing));
+    assert_eq!((call.local(), call.world.rejoins.get()), (vec![], 1));
+}
+
+#[test]
 fn muting_is_done_at_once_and_unmuting_when_the_server_agrees() {
     let call = Call::new(vec![]);
     call.publish(Microphone, "local").unwrap();

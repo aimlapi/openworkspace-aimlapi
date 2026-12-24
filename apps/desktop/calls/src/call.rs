@@ -133,6 +133,14 @@ impl Call {
     pub fn forgive(&self) {
         self.act(|local| async move { local.forgive() });
     }
+    /// Keeps the device's place in the call, while the person is in another one: nothing is captured, sent or played.
+    pub fn rest(&self) {
+        let rest = |local: &Local, session: &Session| {
+            local.stop();
+            session.rest();
+        };
+        let _ = self.commands.unbounded_send(Box::new(rest));
+    }
     /// Ends the media, before the call itself is left.
     pub fn leave(&self) {
         self.commands.close_channel();
