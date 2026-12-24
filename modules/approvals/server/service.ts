@@ -3584,12 +3584,15 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       throw new WorkspaceError("not_configured", await message(context, "approvals.error.office"));
     }
 
-    const reqs = await repository.listRequests(context.workspace, { templateId: template.id, limit: 500 });
+    const reqs: StoredApprovalRequest[] = [];
     const stepsByReq = new Map<string, StoredApprovalStep[]>();
-    for (const s of await repository.listStepsByRequests(context.workspace, reqs.map((r) => r.id))) {
-      const list = stepsByReq.get(s.requestId) ?? [];
-      list.push(s);
-      stepsByReq.set(s.requestId, list);
+    for await (const page of requestPages(context.workspace, { templateId: template.id })) {
+      reqs.push(...page);
+      for (const s of await repository.listStepsByRequests(context.workspace, page.map((r) => r.id))) {
+        const list = stepsByReq.get(s.requestId) ?? [];
+        list.push(s);
+        stepsByReq.set(s.requestId, list);
+      }
     }
     const people = await peopleMap(context.workspace, reqs.map((r) => r.requesterId));
 

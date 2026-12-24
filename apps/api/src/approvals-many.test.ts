@@ -107,11 +107,19 @@ for (const engine of ["sqlite", "postgres"] as const) test(`${engine}: a busy wo
     assert.deepEqual(items.map(item => item.subjectRefId), [access.id]);
   });
 
-  await t.test("a template can be saved after its report was written", async () => {
+  await t.test("the report has every request, and the template can be saved after it", async () => {
     const report = await ok<{ id: string }>("office.document.create", { name: "Purchases", kind: "base" }, ada);
     const { template: { updatedAt } } = await ok<{ template: ApprovalTemplateView }>("approvals.template.get", { id: template.id }, ada);
     assert.equal(updatedAt, template.updatedAt);
     const synced = await ok<{ tableId: string; syncedCount: number }>("approvals.reporting.sync", { templateId: template.id, baseFileId: report.id }, ada);
+    assert.equal(synced.syncedCount, OTHERS + 7);
+    // The next report changes the row of what was decided since then, and adds none twice.
+    await ok("approvals.request.decide", { id: waiting.id, decision: "approved" }, grace);
+    await ok("approvals.reporting.sync", { templateId: template.id }, ada);
+    const { records } = await ok<{ records: { values: Record<string, unknown> }[] }>("office.base.read", { id: report.id, table: synced.tableId, limit: 1000 }, ada);
+    const rows = new Map(records.map(({ values }) => [values["Approval ID"], values.Status]));
+    assert.deepEqual([records.length, rows.size], [OTHERS + 7, OTHERS + 7]);
+    assert.deepEqual([rows.get(waiting.id), rows.get("other-0000"), rows.get("past-0")], ["approved", "pending", "approved"]);
     const saved = await ok<ApprovalTemplateView>("approvals.template.update", { id: template.id, expectedRevision: updatedAt, description: "Anything above 100" }, ada);
     assert.deepEqual([saved.reportingBaseFileId, saved.reportingBaseTableId], [report.id, synced.tableId]);
     // Another administrator's edit since then is still refused.

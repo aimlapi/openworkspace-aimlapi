@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { BaseFieldType, getBasesEmptySnapshot, type BaseCellValue, type IBaseSnapshot } from "@univerjs/core";
 import type { FUniver } from "@univerjs/core/facade";
 import { SetBasePermissionRulesMutation, getBaseRecordPermissionObjectId } from "@univerjs-pro/bases";
@@ -433,31 +434,37 @@ export async function syncReportingRecords(
     }
   }
 
-  const syncedRecords: TableRecord[] = [];
-  const recordIdByExternalKey: Record<string, string> = {};
+  const fields = new Map(table.getFields().map((f) => [f.getName().toLowerCase(), f]));
+  const synced = new Map<string, TableRecord>();
+  const added: { key: string; values: { [id: string]: BaseCellValue } }[] = [];
 
   for (const row of input.records) {
     const cellValues: { [id: string]: BaseCellValue } = {};
     for (const [name, value] of Object.entries(row.values)) {
-      const field = table.getFields().find((f) => f.getName().toLowerCase() === name.toLowerCase());
-      if (!field) continue;
-      cellValues[field.getId()] = stored(field, value);
+      const field = fields.get(name.toLowerCase());
+      if (field) cellValues[field.getId()] = stored(field, value);
     }
 
     const existing = existingByKey.get(row.externalKey);
-    let targetRecord: TableRecord;
-    if (existing) {
-      try {
-        await existing.getPermission?.().setEditable?.(true);
-      } catch { /* ignore if permission service is absent in minimal mock */ }
-      existing.setValues(cellValues);
-      targetRecord = existing;
-    } else {
-      targetRecord = table.addRecord(cellValues);
+    if (!existing) {
+      added.push({ key: row.externalKey, values: cellValues });
+      continue;
     }
-    recordIdByExternalKey[row.externalKey] = targetRecord.getId();
-    syncedRecords.push(targetRecord);
+    synced.set(row.externalKey, existing);
+    // Each change to a table costs as much as the table is long, so a row that already says this is left alone.
+    const now = existing.getValues() ?? {};
+    if (Object.entries(cellValues).every(([id, value]) => isDeepStrictEqual(now[id] ?? null, value ?? null))) continue;
+    try {
+      await existing.getPermission?.().setEditable?.(true);
+    } catch { /* ignore if permission service is absent in minimal mock */ }
+    existing.setValues(cellValues);
   }
+  // For the same reason the new rows are one change together.
+  if (added.length) {
+    table.addRecords(added.map(({ values }) => ({ values }))).forEach((record, index) => synced.set(added[index].key, record));
+  }
+  const syncedRecords = [...synced.values()];
+  const recordIdByExternalKey = Object.fromEntries([...synced].map(([key, record]) => [key, record.getId()]));
 
   const lockedRecordIds: string[] = [];
   let readOnlyLocked = false;
