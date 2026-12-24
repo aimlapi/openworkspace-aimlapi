@@ -64,8 +64,9 @@ fn changes((look, language): (&str, Language)) {
     tour.settle("removed");
     // The last way of signing in stays: the workspace says so.
     tour.step("no-password", "confirm", "no-password");
-    tour.agree();
-    tour.later("last");
+    tour.click("confirm");
+    tour.wait_gone("confirm");
+    tour.settle("last");
     assert!(tour.sees("no-password"));
 }
 walks!(own_changes, changes);

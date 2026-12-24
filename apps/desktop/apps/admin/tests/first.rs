@@ -29,7 +29,7 @@ fn begin((look, language): (&str, Language)) {
     tour.fill("key", KEY);
     tour.click("confirm");
     // The model has said a word, and its roles are asked for.
-    tour.wait("chat");
+    tour.wait("chat ");
     tour.settle("roles");
     // The next dialog takes the place of this one.
     tour.click("confirm");
