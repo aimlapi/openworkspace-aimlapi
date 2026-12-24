@@ -10,8 +10,6 @@ use gpui::{
 use ows_api::chat::message_get::Card;
 use ows_ui::{
     Named, Paints, Route, Words, Workspace, beside,
-    look::hsla,
-    palette::AVATARS,
     parts::{Parts, column, quiet, row, symbol, tiny_icon_button, toast},
     people,
     picture::picture,
@@ -49,7 +47,6 @@ pub fn is_file(card: &Card) -> bool {
 
 /// The icon of a thing and its color, by what it is and, where it was uploaded, by what its name ends in.
 fn look(card: &Card, name: &str, cx: &App) -> (&'static str, Hsla) {
-    let paint = cx.paint();
     let module = card.r#ref.r#type.split('.').next().unwrap_or_default();
     let kind = card.kind.as_deref().unwrap_or_default();
     match kind {

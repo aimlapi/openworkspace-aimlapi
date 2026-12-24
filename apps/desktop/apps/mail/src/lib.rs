@@ -20,8 +20,8 @@ mod told;
 use crate::known::{Folder, Label, Mailbox};
 use compose::{Composer, Start};
 use gpui::{
-    AnyWindowHandle, AppContext, Context, Entity, FocusHandle, FontWeight, IntoElement, Render,
-    SharedString, Subscription, UniformListScrollHandle, Window, div, prelude::*, px,
+    AnyWindowHandle, AppContext, Context, Entity, FocusHandle, IntoElement, Render, SharedString,
+    Subscription, UniformListScrollHandle, Window, div, prelude::*, px,
 };
 use gpui_component::{
     dialog::Dialog,

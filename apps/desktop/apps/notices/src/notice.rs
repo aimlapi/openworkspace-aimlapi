@@ -134,15 +134,6 @@ pub fn behalf(item: &Item, cx: &App) -> Option<Div> {
     Some(note(said, cx))
 }
 
-/// The dot of what was not read yet, or its place.
-fn dot(new: bool, ink: Hsla) -> Div {
-    div()
-        .flex_none()
-        .size(px(8.))
-        .rounded_full()
-        .when(new, |dot| dot.bg(ink))
-}
-
 /// What stands in a row of the list, without what can be done with it. That takes the place of the time while the
 /// pointer is over the row, which is what `group` names.
 pub fn body(item: &Item, group: &SharedString, cx: &App) -> Div {

@@ -3,17 +3,15 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, Hsla, Image, ImageFormat,
-    IntoElement, Render, SharedString, Subscription, Window, div, img, prelude::*, px,
+    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, Image, ImageFormat, IntoElement,
+    Render, SharedString, Subscription, Window, div, img, prelude::*, px,
 };
 use gpui_component::{WindowExt, button::ButtonVariants};
 use ows_api::{Value, projects::project_get::Binding};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     drive::{ask_files, kind_symbol},
-    look::hsla,
     open,
-    palette::AVATARS,
     parts::{
         Ask, button, card, column, confirm, empty, field, glyph, quiet, row, small_button,
         tiny_button, waiting,

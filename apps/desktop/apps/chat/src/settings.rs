@@ -3,7 +3,7 @@
 use crate::{Chat, book::Book};
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, Window, div, prelude::*, px,
+    Styled, Subscription, Window, div, prelude::*,
 };
 use gpui_component::{Disableable, WindowExt};
 use ows_api::{chat, translation};

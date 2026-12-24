@@ -23,16 +23,6 @@ fn page(tour: &mut Tour) -> Option<()> {
     }
     Some(())
 }
-/// Finds someone in a long list by the name, and takes the first who fits.
-fn tick(tour: &mut Tour, field: &str, name: &str) {
-    let search = format!("search {field}");
-    if tour.sees(&search) {
-        tour.fill(&search, name);
-        tour.pass(std::time::Duration::from_millis(300));
-    }
-    let found = tour.first(&format!("{field} ")).expect("someone who fits");
-    tour.click(&found);
-}
 /// A line rings and is used by people who have an extension.
 fn give_extensions(tour: &mut Tour) {
     tour.go(EXTENSIONS, "members");
@@ -40,8 +30,8 @@ fn give_extensions(tour: &mut Tour) {
     if !tour.sees("record Ada Lovelace") {
         tour.click("members");
         tour.wait("confirm");
-        tick(tour, "members", "Ada Lovelace");
-        tick(tour, "members", "Grace Hopper");
+        tour.find("members", "Ada Lovelace");
+        tour.find("members", "Grace Hopper");
         tour.shot("choose");
         tour.agree();
         tour.wait("record Grace Hopper");
@@ -104,10 +94,10 @@ fn line((look, language): (&str, Language)) {
     tour.fill("password", "only-for-tests");
     tour.shot("account");
     tour.bring("outgoing");
-    tick(&mut tour, "recipient", "Ada Lovelace");
+    tour.find("recipient", "Ada Lovelace");
     tour.click("outgoing");
     tour.bring("prefixes");
-    tick(&mut tour, "callers", "Ada Lovelace");
+    tour.find("callers", "Ada Lovelace");
     tour.fill("prefixes", "+1");
     tour.shot("who");
     tour.bring("check");

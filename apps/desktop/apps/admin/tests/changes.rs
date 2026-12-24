@@ -169,10 +169,7 @@ fn programs((look, language): (&str, Language)) {
     tour.wait("name");
     tour.fill("name", &name);
     tour.fill("purpose", "Collects the figures of the day.");
-    let person = tour
-        .first("responsible ")
-        .expect("someone to answer for it");
-    tour.click(&person);
+    tour.find("responsible", "");
     tour.shot("account");
     tour.click("confirm");
     tour.wait("done");

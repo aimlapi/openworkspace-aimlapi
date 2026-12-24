@@ -2,8 +2,8 @@
 
 use crate::{choice::select, model::color};
 use gpui::{
-    AppContext, Context, Entity, EventEmitter, FontWeight, Render, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    AppContext, Context, Entity, EventEmitter, Render, SharedString, Subscription, Window, div,
+    prelude::*, px,
 };
 use gpui_component::{
     WindowExt,
