@@ -59,6 +59,8 @@ fn manage(look: &str, language: Language, mark: &str) {
     tour.click("close-panel");
     tour.wait("room-title");
     tour.shot("smallest-room");
+    tour.click("room-tools");
+    tour.wait("tool-members");
     tour.click("tool-members");
     tour.wait("panel");
     tour.resize(1040., 700.);
