@@ -99,7 +99,9 @@ impl Contacts {
     pub(crate) fn read_shown(&mut self, cx: &mut Context<Self>) {
         let Some(shown) = &self.shown else { return };
         let id = shown.id.clone();
-        if matches!(shown.who, Who::Card(_)) {
+        let card = matches!(shown.who, Who::Card(_));
+        self.look_for_telephone(cx);
+        if card {
             let input = AddressbookResolveInput {
                 ids: Some(vec![id.clone()]),
                 emails: None,
@@ -144,6 +146,19 @@ impl Contacts {
                 shown.matches = matches;
             }
         });
+    }
+    /// Whether the person has a number to call from. An administrator gives it, and may take it away.
+    fn look_for_telephone(&mut self, cx: &mut Context<Self>) {
+        let workspace = Workspace::of(cx);
+        if !workspace.has("rtc") || !workspace.has("meet") {
+            return;
+        }
+        cx.work(
+            |api| api.call_value("rtc.phone.status", &json!({})),
+            |this, answer, _| {
+                this.telephone = answer.is_ok_and(|answer| answer["enabled"] == true);
+            },
+        );
     }
     fn find_member(&mut self, id: String, emails: Vec<String>, cx: &mut Context<Self>) {
         if emails.is_empty() {
@@ -431,7 +446,7 @@ impl Contacts {
             .filter_map(|id| Some(self.label(id)?.name.clone()))
             .collect();
         let face = avatar(contact.name.full.clone(), contact.photo.clone(), 88.);
-        let mut facts = Facts::default();
+        let mut facts = Facts::new(self.telephone);
         let reading = contact
             .name
             .phonetic
@@ -566,7 +581,7 @@ impl Contacts {
         if state != "active" {
             marks.push(cx.text("contacts.inactive").to_string());
         }
-        let mut facts = Facts::default();
+        let mut facts = Facts::new(self.telephone);
         let emails = entry.emails.clone().filter(|emails| !emails.is_empty());
         for email in emails
             .or(entry.email.clone().map(|email| vec![email]))

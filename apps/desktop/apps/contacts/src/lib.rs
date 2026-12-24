@@ -108,6 +108,8 @@ pub struct Contacts {
     scroll: UniformListScrollHandle,
     /// Raised whenever something else is asked for, so that an answer that comes late is left alone.
     turn: usize,
+    /// Whether the person has a number to call others from.
+    telephone: bool,
     reading_more: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -165,6 +167,7 @@ impl Contacts {
             looks: looks.unwrap_or_default(),
             scroll: UniformListScrollHandle::new(),
             turn: 0,
+            telephone: false,
             reading_more: false,
             _subscriptions: subscriptions,
         };
