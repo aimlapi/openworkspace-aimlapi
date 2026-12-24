@@ -86,6 +86,8 @@ pub struct WebPage {
     route: Route,
     places: Vec<String>,
     frames: Vec<String>,
+    /// It is there to be looked at: it scrolls, and takes neither a press nor a key.
+    still: bool,
     native: Option<Native>,
     state: State,
     title: SharedString,
@@ -114,11 +116,33 @@ impl WebPage {
         Self::framing(places, route, vec![], window, cx)
     }
 
+    /// The same for a place that is only to be looked at, whatever the person may do there otherwise: it scrolls, and
+    /// takes neither a press nor a key.
+    pub fn watching(
+        places: &[&str],
+        route: Route,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::make(places, route, vec![], true, window, cx)
+    }
+
     /// The same for a page whose frames show other origins too, such as the one Sites are served from.
     pub fn framing(
         places: &[&str],
         route: Route,
         frames: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::make(places, route, frames, false, window, cx)
+    }
+
+    fn make(
+        places: &[&str],
+        route: Route,
+        frames: Vec<String>,
+        still: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -133,6 +157,7 @@ impl WebPage {
             route,
             places: places.iter().map(|&place| place.to_owned()).collect(),
             frames,
+            still,
             native: None,
             state: State::Waiting(false),
             title: SharedString::default(),
@@ -211,6 +236,7 @@ impl WebPage {
             "language": self.language.tag(),
             "dark": self.dark,
             "webkit": !cfg!(windows),
+            "still": self.still,
         });
         Script {
             text: script(&given),

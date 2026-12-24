@@ -84,6 +84,19 @@
     }, true);
   }
 
+  // What is only to be looked at scrolls, and hears of no press and no key. This is the first to hear them.
+  if (given.still) {
+    const stop = (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    for (const kind of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu",
+      "touchstart", "touchend", "keydown", "keypress", "keyup", "beforeinput", "compositionstart", "paste", "cut", "drop", "dragstart"]) {
+      window.addEventListener(kind, stop, { capture: true, passive: false });
+    }
+    return;
+  }
+
   // An editor gathers what is typed for a moment before it counts it as a change.
   globalThis.openWorkspaceTouched = -1000;
   let touched = -1000;

@@ -275,6 +275,29 @@ async fn writing(stages: &Stages) {
     stage.close();
 }
 
+/// A page that is only to be looked at hears of no press and no key, though the person may write in the document.
+async fn watched(stages: &Stages) {
+    let route = Route::of(["home"]);
+    let stage = at(stages, "google:light", Language::English, route).await;
+    let api = api(&stage);
+    let doc = make(&api, "doc");
+    let route = Route::of(["file", &doc]);
+    beside(&stage, |beside, window, cx| {
+        let page = cx.new(|cx| WebPage::watching(&["file"], route, window, cx));
+        beside.page = Some(page);
+    });
+    let page = stage.page().await;
+    page.wait("document.querySelector('canvas')").await;
+    stage.pass(Duration::from_millis(1500)).await;
+    page.click_at(400., 250.).await;
+    stage.write("not to be written ").await;
+    stage.pass(Duration::from_millis(1500)).await;
+    stage.shot("watched").await;
+    assert!(!text_of(&api, &doc).contains("not to be written"));
+    trash(&api, &doc);
+    stage.close();
+}
+
 /// A window that nobody can see: minimized, covered, on another space or behind the lock. Its page has no frames to draw
 /// to, and still loads, saves and hears of changes; it draws when the window is back.
 async fn away(stages: &Stages) {
@@ -641,6 +664,6 @@ pub fn main() {
                 }
             )*};
         }
-        run!(writing away notices kinds doors letters);
+        run!(writing watched away notices kinds doors letters);
     });
 }
