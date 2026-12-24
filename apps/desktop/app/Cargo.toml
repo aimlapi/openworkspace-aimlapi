@@ -24,7 +24,7 @@ ows-approvals = { path = "../apps/approvals" }
 ows-calendar = { path = "../apps/calendar" }
 ows-chat = { path = "../apps/chat" }
 ows-client = { path = "../client" }
-ows-computer = { path = "../computer" }
+ows-computer.workspace = true
 ows-contacts = { path = "../apps/contacts" }
 ows-copilot = { path = "../apps/copilot" }
 ows-drive = { path = "../apps/drive" }

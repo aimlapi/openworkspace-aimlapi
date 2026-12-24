@@ -14,7 +14,7 @@ gpui.workspace = true
 gpui-component.workspace = true
 ows-api = { path = "../api" }
 ows-client = { path = "../client" }
-ows-computer = { path = "../computer" }
+ows-computer.workspace = true
 ows-ui = { path = "../ui" }
 serde.workspace = true
 serde_json.workspace = true
