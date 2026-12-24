@@ -149,7 +149,7 @@ impl Render for Asking {
                     cx.text("drive.askAccess.message"),
                     div()
                         .relative()
-                        .child(input(&self.message))
+                        .child(input(&self.message, cx))
                         .named("ask-message"),
                     cx,
                 ))

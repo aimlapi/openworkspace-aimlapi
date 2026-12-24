@@ -7,7 +7,7 @@ use crate::{
     query::{LOCATIONS, MORE_DAYS, Query, days_named, days_of, words},
 };
 use gpui::{
-    AppContext, Context, Div, Entity, Focusable, IntoElement, Render, Window, div, prelude::*, px,
+    App, AppContext, Context, Div, Entity, Focusable, IntoElement, Render, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable, WindowExt,
@@ -186,7 +186,7 @@ impl Advanced {
 
 impl Render for Advanced {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let input = |state, name| div().relative().child(input(state)).named(name);
+        let typed = |state: &Entity<_>, name: &str, cx: &App| div().relative().child(input(state, cx)).named(name);
         let kinds = TYPES
             .map(|kind| Offer::new(kind, cx.text(&format!("drive.kind.{kind}"))))
             .to_vec();
@@ -286,12 +286,12 @@ impl Render for Advanced {
             .gap(px(14.))
             .child(field(
                 cx.text("drive.search.hasTheWords"),
-                input(&self.words, "with-words"),
+                typed(&self.words, "with-words", cx),
                 cx,
             ))
             .child(field(
                 cx.text("drive.search.itemName"),
-                input(&self.title, "with-name"),
+                typed(&self.title, "with-name", cx),
                 cx,
             ))
             .child(pair(

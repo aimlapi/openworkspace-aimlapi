@@ -630,7 +630,7 @@ impl Detail {
         column().gap(px(4.)).children(steps).children(edit.then(|| {
             div()
                 .relative()
-                .child(input(&self.step).prefix(symbol("add").size(px(16.))))
+                .child(input(&self.step, cx).prefix(symbol("add").size(px(16.))))
                 .named("add-step")
         }))
     }
@@ -884,7 +884,7 @@ impl Render for Detail {
                                 div()
                                     .relative()
                                     .child(
-                                        input(&self.title)
+                                        input(&self.title, cx)
                                             .off(!edit, cx)
                                             .when(!edit, |field| field.bg(still)),
                                     )

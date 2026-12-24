@@ -50,7 +50,7 @@ impl Approving {
             .child(
                 div()
                     .relative()
-                    .child(small_input(&self.looked_for).off(self.busy, cx))
+                    .child(small_input(&self.looked_for, cx).off(self.busy, cx))
                     .named("attach"),
             )
             .children(found.into_iter().map(|file| {

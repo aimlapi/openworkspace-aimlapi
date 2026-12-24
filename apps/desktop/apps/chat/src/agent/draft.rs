@@ -334,7 +334,7 @@ impl Draft {
         });
         let more = Textarea::new(&self.more).off(!may, cx);
         let more = div().relative().child(more).named("agent-instructions");
-        let tone = input(&self.tone).off(!may, cx);
+        let tone = input(&self.tone, cx).off(!may, cx);
         let tone = div().relative().child(tone).named("agent-tone");
         column()
             .gap(px(12.))
@@ -359,7 +359,7 @@ impl Draft {
                     },
                 ))
             });
-            let line = input(rule).off(!may, cx);
+            let line = input(rule, cx).off(!may, cx);
             let line = div().relative().flex_1().child(line);
             row()
                 .gap(px(8.))
@@ -379,7 +379,7 @@ impl Draft {
                 }));
             div().flex().child(add.named("add-rule"))
         });
-        let welcome = input(&self.welcome).off(!may, cx);
+        let welcome = input(&self.welcome, cx).off(!may, cx);
         let welcome = div().relative().child(welcome).named("agent-welcome");
         let start = Textarea::new(&self.start).off(!may, cx);
         let start = div().relative().child(start).named("agent-start");
@@ -500,7 +500,7 @@ impl Draft {
                         },
                     ))
                 });
-                let topic = input(topic).off(!may, cx);
+                let topic = input(topic, cx).off(!may, cx);
                 let topic = div().relative().flex_1().child(topic);
                 row()
                     .gap(px(8.))

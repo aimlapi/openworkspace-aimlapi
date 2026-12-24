@@ -242,7 +242,7 @@ impl Render for People {
                 div()
                     .w(px(360.))
                     .relative()
-                    .child(input(&self.field))
+                    .child(input(&self.field, cx))
                     .named("about"),
             )
             .child(

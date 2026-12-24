@@ -594,7 +594,7 @@ impl Form {
                     .child(div().relative().child(switch).named(name));
             }
             Kind::Line(state, hidden) => {
-                let input = input(state).aria_label(label.clone());
+                let input = input(state, cx).aria_label(label.clone());
                 let input = if *hidden { input.mask_toggle() } else { input };
                 div().relative().child(input).named(name).into_any_element()
             }
@@ -803,7 +803,7 @@ impl Form {
                         div()
                             .relative()
                             .flex_1()
-                            .child(input(&ticks.search).prefix(symbol("search").size(px(16.))))
+                            .child(input(&ticks.search, cx).prefix(symbol("search").size(px(16.))))
                             .named(format!("search {name}")),
                     )
                     .children((!ticks.one).then(|| {

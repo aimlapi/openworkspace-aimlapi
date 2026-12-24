@@ -485,7 +485,7 @@ impl Render for People {
                         .relative()
                         .px(px(20.))
                         .child(
-                            input(&self.search)
+                            input(&self.search, cx)
                                 .prefix(symbol("search").size(px(18.)))
                                 .cleanable(true),
                         )

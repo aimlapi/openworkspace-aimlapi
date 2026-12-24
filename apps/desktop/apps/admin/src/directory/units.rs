@@ -437,7 +437,7 @@ impl Sheet for Units {
                         div()
                             .relative()
                             .child(
-                                input(&board.sheet.search)
+                                input(&board.sheet.search, cx)
                                     .cleanable(true)
                                     .prefix(symbol("search").size(px(16.))),
                             )

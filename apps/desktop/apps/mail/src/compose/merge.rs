@@ -186,7 +186,7 @@ impl Composer {
                     .relative()
                     .flex_1()
                     .min_w_0()
-                    .child(small_input(field))
+                    .child(small_input(field, cx))
                     .named(name)
             };
             let away = many.then(|| {

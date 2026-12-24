@@ -312,7 +312,7 @@ impl Console {
                     .px(px(10.))
                     .pb(px(8.))
                     .child(
-                        input(&self.search)
+                        input(&self.search, cx)
                             .cleanable(true)
                             .prefix(symbol("search").size(px(16.))),
                     )

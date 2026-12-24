@@ -252,7 +252,7 @@ impl Render for Imports {
             .named("import-server");
         let folder = div()
             .relative()
-            .child(input(&self.folder).off(off, cx))
+            .child(input(&self.folder, cx).off(off, cx))
             .named("import-folder");
         let pasted = self.file.is_none().then(|| {
             let area = Textarea::new(&self.pasted).h(px(90.)).off(off, cx);

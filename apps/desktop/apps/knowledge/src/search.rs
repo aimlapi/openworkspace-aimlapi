@@ -524,7 +524,7 @@ impl Render for Search {
                                     .flex_1()
                                     .relative()
                                     .child(
-                                        input(&self.field)
+                                        input(&self.field, cx)
                                             .prefix(symbol("search").size(px(18.)))
                                             .cleanable(true),
                                     )

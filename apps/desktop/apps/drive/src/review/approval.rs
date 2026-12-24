@@ -204,7 +204,7 @@ impl Review {
             .children(self.comments.get(&approval.id).map(|input| {
                 div()
                     .relative()
-                    .child(small_input(input))
+                    .child(small_input(input, cx))
                     .named("approval-comment")
             }))
             .child(

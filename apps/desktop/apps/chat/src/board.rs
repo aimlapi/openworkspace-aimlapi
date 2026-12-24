@@ -244,7 +244,7 @@ impl Panel {
                 .child(
                     div()
                         .relative()
-                        .child(input(&self.link))
+                        .child(input(&self.link, cx))
                         .named("board-link"),
                 )
                 .child(

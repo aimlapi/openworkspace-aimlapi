@@ -429,7 +429,7 @@ impl Mine {
             .child(
                 div()
                     .w(px(280.))
-                    .child(searched("search-flows", &self.search)),
+                    .child(searched("search-flows", &self.search, cx)),
             )
             .child(choice_button(
                 "filter-status",

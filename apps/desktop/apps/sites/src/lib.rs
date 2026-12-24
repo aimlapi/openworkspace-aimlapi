@@ -171,7 +171,7 @@ impl Sites {
         Ask::new(cx.text("sites.rename"), cx.text("sites.save"))
             .width(420.)
             .open(
-                move |_, _| ows_ui::parts::input(&shown).into_any_element(),
+                move |_, cx| ows_ui::parts::input(&shown, cx).into_any_element(),
                 move |window, cx| {
                     let name = input.read(cx).value().trim().to_owned();
                     if name.is_empty() {

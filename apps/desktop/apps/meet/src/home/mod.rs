@@ -321,7 +321,7 @@ impl Home {
                 div()
                     .relative()
                     .w(px(if tight { 150. } else { 220. }))
-                    .child(input(&self.code))
+                    .child(input(&self.code, cx))
                     .named("code"),
             )
             .child(
@@ -375,7 +375,7 @@ impl Render for Home {
                 .flex_none()
                 .px(px(16.))
                 .pt(px(12.))
-                .child(input(&self.search).prefix(symbol("search").size(px(18.))))
+                .child(input(&self.search, cx).prefix(symbol("search").size(px(18.))))
                 .named("search")
         } else {
             self.draw_week(cx)

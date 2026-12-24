@@ -172,7 +172,7 @@ impl Render for Lines {
             let cells = cells.iter().zip(&self.columns).map(|((cell, _), column)| {
                 let name = format!("cell {} {}", column.label, at + 1);
                 let shown = match cell {
-                    Cell::Line(line) => small_input(line).into_any_element(),
+                    Cell::Line(line) => small_input(line, cx).into_any_element(),
                     Cell::Day(day) => DatePicker::new(day).small().into_any_element(),
                 };
                 div().relative().flex_1().min_w_0().child(shown).named(name)

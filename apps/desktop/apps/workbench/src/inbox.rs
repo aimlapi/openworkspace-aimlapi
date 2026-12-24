@@ -6,7 +6,7 @@ use crate::{
     rows::{card, copy, head, line, note, tab},
 };
 use gpui::{Context, Div, SharedString, Stateful, div, prelude::*, px};
-use gpui_component::{button::ButtonVariants, menu::DropdownMenu};
+use gpui_component::menu::DropdownMenu;
 use ows_ui::{
     Loaded, Named, Paints, When, Words, open_link,
     parts::{column, icon_button, menu_item, row, waiting_rows},

@@ -124,7 +124,7 @@ impl Sheet for Mailbox {
         });
         let given = [("mailbox", (&mailbox).into())];
         let label = cx.text_with("copilot.mail.historyQuestion", &given);
-        let input = input(&sheet.question)
+        let input = input(&sheet.question, cx)
             .aria_label(label.clone())
             .off(board.busy, cx);
         let send = press_first("ask-mailbox", "copilot.mail.historyAsk", cx)

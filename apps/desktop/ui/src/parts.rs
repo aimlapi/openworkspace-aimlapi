@@ -120,11 +120,14 @@ pub fn tiny_button(id: impl Into<ElementId>) -> Button {
         .font_weight(FontWeight::MEDIUM)
 }
 /// A field of one line, in the same sizes.
-pub fn input(state: &Entity<InputState>) -> Input {
-    Input::new(state).h(px(36.)).px(px(12.))
+pub fn input(state: &Entity<InputState>, cx: &App) -> Input {
+    let line = cx.paint().line();
+    Input::new(state).h(px(36.)).px(px(12.)).border_color(line)
 }
-pub fn small_input(state: &Entity<InputState>) -> Input {
-    Input::new(state).h(px(28.)).px(px(8.)).text_size(px(13.))
+pub fn small_input(state: &Entity<InputState>, cx: &App) -> Input {
+    let line = cx.paint().line();
+    let field = Input::new(state).h(px(28.)).px(px(8.));
+    field.text_size(px(13.)).border_color(line)
 }
 /// On or off at once, without a button that saves it. On is green, as the pack has it.
 pub fn switch(id: impl Into<ElementId>, cx: &App) -> Switch {
@@ -206,7 +209,7 @@ pub fn side_input(state: &Entity<InputState>, window: &Window, cx: &App) -> Inpu
     let on = paint.on_chrome_container;
     let writes = state.read(cx).focus_handle(cx).is_focused(window);
     let icon = symbol("search").size(px(16.));
-    let field = small_input(state);
+    let field = small_input(state, cx);
     if writes {
         return field.prefix(icon.text_color(paint.on_surface_variant));
     }

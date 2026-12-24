@@ -158,7 +158,7 @@ impl Render for Paper {
         });
         let title = div()
             .relative()
-            .child(input(&self.title).off(self.busy, cx))
+            .child(input(&self.title, cx).off(self.busy, cx))
             .named("request-title");
         let copy = (!again).then(|| {
             let people = div()
@@ -170,7 +170,7 @@ impl Render for Paper {
         let note = again.then(|| {
             let note = div()
                 .relative()
-                .child(input(&self.note))
+                .child(input(&self.note, cx))
                 .named("resubmit-note");
             field(cx.text("approvals.detail.resubmitNote"), note, cx)
         });

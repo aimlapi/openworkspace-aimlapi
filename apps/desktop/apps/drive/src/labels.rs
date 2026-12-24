@@ -324,7 +324,7 @@ impl Labels {
         Some(match entry {
             Entry::Text(input) => line(
                 label,
-                div().relative().child(small_input(input)).named(name),
+                div().relative().child(small_input(input, cx)).named(name),
                 cx,
             )
             .into_any_element(),

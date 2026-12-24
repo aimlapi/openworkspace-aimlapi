@@ -368,7 +368,7 @@ impl Render for Mark {
             );
             field(
                 label,
-                column().gap(px(8.)).child(small_input(&self.find)).child(
+                column().gap(px(8.)).child(small_input(&self.find, cx)).child(
                     column()
                         .id("tasks of the milestone")
                         .max_h(px(180.))
@@ -578,7 +578,7 @@ impl Render for Links {
         let (links, edits) = (goal.plan().dependencies, goal.editable());
         let wanted = self.find.read(cx).value().trim().to_lowercase();
         let find = (links.len() > MANY)
-            .then(|| div().relative().child(input(&self.find)).named("find-link"));
+            .then(|| div().relative().child(input(&self.find, cx)).named("find-link"));
         let lines = links
             .iter()
             .filter(|link| mentions(link, &tasks, &wanted))

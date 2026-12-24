@@ -196,7 +196,7 @@ impl Access {
             let name = div()
                 .relative()
                 .flex_1()
-                .child(input(&self.name))
+                .child(input(&self.name, cx))
                 .named("password-name");
             let label = cx.text("mail.access.appPasswords.nameLabel");
             part.child(field(

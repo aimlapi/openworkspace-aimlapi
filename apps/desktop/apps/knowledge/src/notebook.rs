@@ -508,7 +508,7 @@ impl Notebook {
                         div()
                             .flex_1()
                             .relative()
-                            .child(input(&self.question).off(self.ready != Ready::Yes, cx))
+                            .child(input(&self.question, cx).off(self.ready != Ready::Yes, cx))
                             .named("question"),
                     )
                     .child(

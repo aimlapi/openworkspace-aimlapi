@@ -315,7 +315,7 @@ impl Discover {
             .child(
                 div()
                     .max_w(px(480.))
-                    .child(searched("search-templates", &self.search)),
+                    .child(searched("search-templates", &self.search, cx)),
             )
             .child(
                 row()

@@ -488,7 +488,7 @@ pub fn ask_name(
                 div()
                     .relative()
                     .named("name")
-                    .child(ows_ui::parts::input(&drawn)),
+                    .child(ows_ui::parts::input(&drawn, cx)),
                 cx,
             )
             .into_any_element()

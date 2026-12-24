@@ -547,7 +547,7 @@ impl Overview {
                     .flex_1()
                     .relative()
                     .named("secretary")
-                    .child(input(&self.secretary).prefix(symbol("smart_toy").size(px(18.)))),
+                    .child(input(&self.secretary, cx).prefix(symbol("smart_toy").size(px(18.)))),
             )
             .children(blank.then(|| {
                 button("plan")

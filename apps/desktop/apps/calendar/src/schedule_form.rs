@@ -52,7 +52,7 @@ fn number(name: &'static str, label: &str, input: &Entity<InputState>, cx: &App)
         div()
             .relative()
             .w(px(120.))
-            .child(ows_ui::parts::input(input))
+            .child(ows_ui::parts::input(input, cx))
             .named(name),
         cx,
     )
@@ -88,7 +88,7 @@ impl Schedule {
             div()
                 .relative()
                 .w(px(90.))
-                .child(small_input(&self.duration_field))
+                .child(small_input(&self.duration_field, cx))
                 .named("own-duration")
         });
         part(
@@ -404,7 +404,7 @@ impl Schedule {
         let host = div()
             .relative()
             .max_w(px(360.))
-            .child(input(&self.host))
+            .child(input(&self.host, cx))
             .named("host-name");
         let description = div()
             .relative()

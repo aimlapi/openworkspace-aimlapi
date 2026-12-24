@@ -282,7 +282,7 @@ impl Render for Offers {
             .child(
                 div()
                     .relative()
-                    .child(input(&self.find))
+                    .child(input(&self.find, cx))
                     .named("find-offer"),
             )
             .child(body)

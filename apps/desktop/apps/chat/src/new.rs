@@ -539,7 +539,7 @@ impl Render for Recipients {
             .child(
                 div()
                     .relative()
-                    .child(input(&self.input))
+                    .child(input(&self.input, cx))
                     .named("find-chat"),
             )
             .child(div().h(px(320.)).overflow_y_scrollbar().child(body))

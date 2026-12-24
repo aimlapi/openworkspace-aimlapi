@@ -415,7 +415,7 @@ impl Outside {
                         div()
                             .relative()
                             .flex_1()
-                            .child(input(&self.renewed).mask_toggle())
+                            .child(input(&self.renewed, cx).mask_toggle())
                             .named("renewed-token"),
                     )
                     .child(
@@ -565,7 +565,7 @@ impl Outside {
         );
         let oauth = connection.google_oauth == Some(true);
         let input = |name: &'static str, id: &str, input: &Entity<InputState>, masked: bool| {
-            let input = ows_ui::parts::input(input).off(self.busy, cx);
+            let input = ows_ui::parts::input(input, cx).off(self.busy, cx);
             let input = if masked { input.mask_toggle() } else { input };
             field(cx.text(id), div().relative().child(input).named(name), cx).flex_1()
         };

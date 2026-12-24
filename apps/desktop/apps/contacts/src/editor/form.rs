@@ -35,7 +35,7 @@ impl Editor {
     fn line(&self, name: &str, label: &str, input: &Entity<InputState>, cx: &App) -> Div {
         div().relative().flex_1().min_w_0().named(name).child(field(
             cx.text(label),
-            ows_ui::parts::input(input),
+            ows_ui::parts::input(input, cx),
             cx,
         ))
     }
@@ -252,7 +252,7 @@ impl Editor {
                         .relative()
                         .w(px(150.))
                         .named("year")
-                        .child(input(&self.year)),
+                        .child(input(&self.year, cx)),
                 )
                 .child(ows_ui::parts::quiet(cx.text("contacts.year"), cx)),
             cx,
@@ -311,14 +311,14 @@ impl Editor {
                         .relative()
                         .w(px(200.))
                         .named(format!("field {at}"))
-                        .child(input(label)),
+                        .child(input(label, cx)),
                 )
                 .child(
                     div()
                         .relative()
                         .flex_1()
                         .named(format!("value {at}"))
-                        .child(input(value)),
+                        .child(input(value, cx)),
                 )
                 .child(
                     self.remove(format!("without-field {at}"), "contacts.removeField", cx)

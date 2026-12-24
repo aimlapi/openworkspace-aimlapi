@@ -234,7 +234,7 @@ impl Render for Shelf {
             .child(
                 div()
                     .relative()
-                    .child(input(&self.input))
+                    .child(input(&self.input, cx))
                     .named("find-file"),
             )
             .child(

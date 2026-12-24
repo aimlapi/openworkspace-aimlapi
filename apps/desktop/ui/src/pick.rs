@@ -636,7 +636,7 @@ impl Render for People {
                     .when(!chips.is_empty(), |field| {
                         field.child(row().flex_wrap().gap(px(6.)).children(chips))
                     })
-                    .child(div().relative().child(input(&self.input)).children(found))
+                    .child(div().relative().child(input(&self.input, cx)).children(found))
             })
     }
 }

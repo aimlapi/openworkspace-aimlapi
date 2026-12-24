@@ -470,7 +470,8 @@ impl Shell {
                     .justify_end()
                     .gap(px(8.))
                     .pl(px(8.))
-                    .pr(px(8.))
+                    // Room for the count, which stands out over the bell's right side.
+                    .pr(px(16.))
                     // A newer client is there: one click, whenever it suits the person.
                     .children(
                         matches!(self.updates.read(cx).state, State::Ready { .. })

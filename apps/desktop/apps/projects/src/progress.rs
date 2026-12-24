@@ -361,7 +361,7 @@ impl Progressing {
                     div()
                         .relative()
                         .w(px(200.))
-                        .child(small_input(&self.find).cleanable(true))
+                        .child(small_input(&self.find, cx).cleanable(true))
                         .named("find-item"),
                 )
                 .child(filter)

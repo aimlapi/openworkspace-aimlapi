@@ -151,7 +151,7 @@ impl Overview {
                 div()
                     .relative()
                     .w_full()
-                    .child(input(&task.title))
+                    .child(input(&task.title, cx))
                     .named("task-title"),
             )
             .child(

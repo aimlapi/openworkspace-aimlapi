@@ -282,7 +282,7 @@ impl Render for List {
                         div()
                             .relative()
                             .w(px(260.))
-                            .child(small_input(&self.find).cleanable(true))
+                            .child(small_input(&self.find, cx).cleanable(true))
                             .named("find-project"),
                     )
                     .children(helped)

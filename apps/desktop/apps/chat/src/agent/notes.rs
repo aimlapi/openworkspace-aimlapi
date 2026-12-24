@@ -156,7 +156,7 @@ impl Notes {
                 this.act("copilot.place.memory.add", input, window, cx);
             },
         );
-        let line = div().relative().flex_1().child(input(&self.line));
+        let line = div().relative().flex_1().child(input(&self.line, cx));
         row()
             .gap(px(8.))
             .child(kind)

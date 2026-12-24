@@ -10,18 +10,18 @@ use ows_ui::{
 use serde_json::Value;
 
 /// A field to type in, with a name for the tour.
-pub fn typed(name: &str, input: &Entity<InputState>) -> Div {
+pub fn typed(name: &str, input: &Entity<InputState>, cx: &App) -> Div {
     div()
         .relative()
         .w_full()
-        .child(ows_ui::parts::input(input))
+        .child(ows_ui::parts::input(input, cx))
         .named(name)
 }
-pub fn searched(name: &str, input: &Entity<InputState>) -> Div {
+pub fn searched(name: &str, input: &Entity<InputState>, cx: &App) -> Div {
     let icon = symbol("search").size(px(18.));
     div()
         .relative()
-        .child(ows_ui::parts::input(input).prefix(icon).cleanable(true))
+        .child(ows_ui::parts::input(input, cx).prefix(icon).cleanable(true))
         .named(name)
 }
 

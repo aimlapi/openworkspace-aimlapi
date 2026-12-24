@@ -409,7 +409,7 @@ impl Render for Fields {
         );
         let name = div()
             .relative()
-            .child(input(&self.name))
+            .child(input(&self.name, cx))
             .named("report-name");
         column()
             .gap(px(14.))

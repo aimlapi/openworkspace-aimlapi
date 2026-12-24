@@ -74,7 +74,7 @@ impl Render for Report {
             .gap(px(12.))
             .child(cx.text("ui.report.what"))
             .child(row().flex_wrap().gap(px(6.)).children(reasons))
-            .child(row().relative().child(input(&self.note)).named("note"))
+            .child(row().relative().child(input(&self.note, cx)).named("note"))
     }
 }
 

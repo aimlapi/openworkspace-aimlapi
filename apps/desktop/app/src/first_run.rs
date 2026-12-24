@@ -596,7 +596,7 @@ impl FirstRun {
                         .relative()
                         .named("address")
                         .child(
-                            parts::input(&self.input)
+                            parts::input(&self.input, cx)
                                 .aria_label(self.text("address.label"))
                                 .h(px(40.)),
                         ),

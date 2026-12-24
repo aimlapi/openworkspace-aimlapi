@@ -8,7 +8,7 @@ use crate::{
 };
 use gpui::{Context, Div, FontWeight, KeyDownEvent, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
-    Sizable, WindowExt,
+    WindowExt,
     menu::{DropdownMenu, PopupMenuItem},
 };
 use jiff::civil::Date;

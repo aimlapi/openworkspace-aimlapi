@@ -59,7 +59,7 @@ pub fn reminder(
                 div()
                     .relative()
                     .w(px(72.))
-                    .child(small_input(field))
+                    .child(small_input(field, cx))
                     .named("reminder-minutes"),
             )
             .child(quiet(cx.text("calendar.reminder.minutes"), cx))
@@ -146,7 +146,7 @@ impl Form {
             let note = self.decline.then(|| {
                 div()
                     .relative()
-                    .child(small_input(&self.decline_note))
+                    .child(small_input(&self.decline_note, cx))
                     .named("decline-note")
             });
             let body = column()
@@ -297,7 +297,7 @@ impl Form {
     pub(crate) fn draw_location(&self, cx: &Context<Self>) -> Div {
         let field = div()
             .relative()
-            .child(small_input(&self.location))
+            .child(small_input(&self.location, cx))
             .named("location");
         line("location_on", field, cx)
     }

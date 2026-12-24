@@ -290,7 +290,7 @@ impl Render for Outcome {
             .child(
                 div()
                     .relative()
-                    .child(input(&self.text))
+                    .child(input(&self.text, cx))
                     .named("outcome-text"),
             )
             .children(unsaid)

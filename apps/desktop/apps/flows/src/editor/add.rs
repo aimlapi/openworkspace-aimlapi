@@ -257,7 +257,7 @@ impl Render for Add {
                 .child(
                     row()
                         .gap(px(6.))
-                        .child(typed("goal", &self.goal).flex_1())
+                        .child(typed("goal", &self.goal, cx).flex_1())
                         .child(send.named("send-goal")),
                 )
                 .child(quiet(cx.text("flows.suggest.notice"), cx))

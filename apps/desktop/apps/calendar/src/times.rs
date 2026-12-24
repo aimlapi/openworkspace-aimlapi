@@ -394,7 +394,7 @@ impl Times {
                 div()
                     .relative()
                     .w(px(56.))
-                    .child(small_input(&self.interval))
+                    .child(small_input(&self.interval, cx))
                     .named("interval"),
             )
             .child(choice(
@@ -450,7 +450,7 @@ impl Times {
                 div()
                     .relative()
                     .w(px(64.))
-                    .child(small_input(&self.count))
+                    .child(small_input(&self.count, cx))
                     .named("count")
             }));
         column()

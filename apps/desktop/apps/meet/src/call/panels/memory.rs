@@ -263,7 +263,7 @@ impl Render for Memory {
             column()
                 .gap(px(8.))
                 .child(row().child(kind))
-                .child(div().relative().child(input(&self.field)).named("memory"))
+                .child(div().relative().child(input(&self.field, cx)).named("memory"))
                 .child(
                     row()
                         .gap(px(8.))

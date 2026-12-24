@@ -534,7 +534,7 @@ impl<R: Send + Clone + 'static> Records<R> {
                     .relative()
                     .w(px(280.))
                     .child(
-                        input(search)
+                        input(search, cx)
                             .cleanable(true)
                             .prefix(symbol("search").size(px(16.))),
                     )

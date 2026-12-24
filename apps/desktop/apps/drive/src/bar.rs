@@ -106,7 +106,7 @@ impl Drive {
         } else if self.choice.count() > 0 {
             Some(self.draw_chosen(cx))
         } else if let Some(naming) = &self.drive_name {
-            Some(naming.draw().child(self.draw_order(self.sort(), cx)))
+            Some(naming.draw(cx).child(self.draw_order(self.sort(), cx)))
         } else {
             Some(self.draw_filters(cx))
         };

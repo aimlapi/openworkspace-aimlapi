@@ -259,7 +259,7 @@ impl Render for Question {
             .child(
                 div()
                     .relative()
-                    .child(input(&self.line))
+                    .child(input(&self.line, cx))
                     .named("agent-question"),
             )
             .child(quiet(cx.text(private), cx))

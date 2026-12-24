@@ -145,7 +145,7 @@ impl Render for PickTask {
                 .child(
                     div()
                         .relative()
-                        .child(input(&self.find))
+                        .child(input(&self.find, cx))
                         .named(format!("find {}", self.label)),
                 )
                 .child(self.draw_found(cx))

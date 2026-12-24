@@ -505,7 +505,7 @@ impl Render for Picker {
             .size_full()
             .gap(px(10.))
             .on_key_down(cx.listener(Self::pressed))
-            .child(searched("search-steps", &self.search));
+            .child(searched("search-steps", &self.search, cx));
         let catalog = self.catalog.read(cx);
         if let Some(problem) = catalog.problem.clone() {
             let again = cx.listener(|this, _, _, cx| this.catalog.update(cx, Catalog::read));

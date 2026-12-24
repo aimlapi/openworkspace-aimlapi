@@ -518,7 +518,7 @@ impl Render for Found {
         let head = (!in_pane).then(|| main_head(cx).child(heading(cx.text(title))));
         let writes = matches!(self.of, Of::Search(_) | Of::Threads(_) | Of::Browse);
         let field = writes.then(|| {
-            let input = input(&self.words)
+            let input = input(&self.words, cx)
                 .prefix(symbol("search").size(px(18.)))
                 .cleanable(true);
             div()

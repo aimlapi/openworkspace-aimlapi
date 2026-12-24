@@ -189,7 +189,7 @@ impl Render for Chooser {
         column()
             .gap(px(10.))
             .on_key_down(cx.listener(Self::pressed))
-            .child(searched("search", &self.search))
+            .child(searched("search", &self.search, cx))
             .child(if self.found.is_empty() {
                 quiet(cx.text("flows.catalog.empty"), cx)
                     .py(px(8.))

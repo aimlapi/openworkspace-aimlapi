@@ -149,7 +149,7 @@ impl Knowledge {
                 let line = |state, name| {
                     div()
                         .relative()
-                        .child(ows_ui::parts::input(state))
+                        .child(ows_ui::parts::input(state, cx))
                         .named(name)
                 };
                 column()

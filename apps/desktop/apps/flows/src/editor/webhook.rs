@@ -459,7 +459,7 @@ impl Webhook {
 
     fn provider(&self, cx: &mut Context<Self>) -> Div {
         let field = |label: &str, name: &str, state: &Entity<InputState>, cx: &Context<Self>| {
-            labeled(cx.text(label), typed(name, state), cx)
+            labeled(cx.text(label), typed(name, state, cx), cx)
         };
         let encodings = ["hex", "base64"].map(|one| {
             let label = cx.text(&format!("flows.webhook.encoding.{one}"));
@@ -687,12 +687,12 @@ impl Render for Webhook {
             )
             .child(labeled(
                 cx.text("flows.webhook.maxBodyBytes"),
-                typed("max-body", &self.size),
+                typed("max-body", &self.size, cx),
                 cx,
             ))
             .child(labeled(
                 cx.text("flows.webhook.rateLimit"),
-                typed("rate-limit", &self.rate),
+                typed("rate-limit", &self.rate, cx),
                 cx,
             ))
             .child(

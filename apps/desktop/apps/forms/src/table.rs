@@ -395,7 +395,7 @@ impl Render for FromTable {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let search = place(
             "search-fields",
-            input(&self.search).prefix(symbol("search").size(px(18.))),
+            input(&self.search, cx).prefix(symbol("search").size(px(18.))),
         );
         let body = column().gap(px(12.)).named("from-table-dialog");
         if self.base.is_none() {
@@ -422,7 +422,7 @@ impl Render for FromTable {
                 .child(self.draw_table(read, cx))
                 .child(field(
                     cx.text("forms.title"),
-                    place("form-title", input(&self.title)),
+                    place("form-title", input(&self.title, cx)),
                     cx,
                 ))
                 .child(search)

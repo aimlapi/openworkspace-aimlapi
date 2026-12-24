@@ -614,7 +614,7 @@ impl Render for Settings {
                     .relative()
                     .w(px(280.))
                     .child(
-                        input(&self.filter)
+                        input(&self.filter, cx)
                             .cleanable(true)
                             .prefix(symbol("search").size(px(16.))),
                     )

@@ -414,7 +414,7 @@ impl Render for Traces {
                 .child(
                     row()
                         .gap(px(8.))
-                        .child(div().flex_1().child(typed("trace-search", &self.search)))
+                        .child(div().flex_1().child(typed("trace-search", &self.search, cx)))
                         .child(
                             button("open-trace")
                                 .primary()

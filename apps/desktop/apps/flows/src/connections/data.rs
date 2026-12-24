@@ -125,13 +125,13 @@ impl Data {
                     .child(quiet(address.clone(), cx))
                     .child(field(
                         cx.text("flows.mine.name"),
-                        typed("data-name", &shown),
+                        typed("data-name", &shown, cx),
                         cx,
                     ))
                     .when(asks, |form| {
                         form.child(field(
                             cx.text("flows.hub.replace"),
-                            typed("data-secret", &hidden),
+                            typed("data-secret", &hidden, cx),
                             cx,
                         ))
                     })
@@ -548,7 +548,7 @@ impl Target {
         let input = self.fields.iter().find(|(field, _)| *field == name);
         field(
             cx.text(label),
-            div().children(input.map(|(name, input)| typed(&format!("data-{name}"), input))),
+            div().children(input.map(|(name, input)| typed(&format!("data-{name}"), input, cx))),
             cx,
         )
         .flex_1()
@@ -576,7 +576,7 @@ impl Render for Target {
             .child(quiet(cx.text(lead), cx))
             .child(field(
                 cx.text("flows.mine.name"),
-                typed("data-name", &self.name),
+                typed("data-name", &self.name, cx),
                 cx,
             ))
             .child(field(

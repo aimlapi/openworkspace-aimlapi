@@ -372,7 +372,7 @@ impl Shown {
             } else {
                 div()
                     .relative()
-                    .child(input(&self.fields[at]))
+                    .child(input(&self.fields[at], cx))
                     .named(format!("form {}", field.label))
                     .into_any_element()
             };

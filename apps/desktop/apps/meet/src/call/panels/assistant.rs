@@ -140,7 +140,7 @@ impl Assistant {
                             .relative()
                             .flex_1()
                             .min_w_0()
-                            .child(input(&self.field))
+                            .child(input(&self.field, cx))
                             .named("the-question"),
                     )
                     .child(div().relative().flex_none().child(sends)),

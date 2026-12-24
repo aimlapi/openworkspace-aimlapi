@@ -329,7 +329,7 @@ impl Form {
         let label = piece.label.clone();
         match &piece.kind {
             Kind::Line(state) => {
-                let line = div().relative().child(input(state)).named(name);
+                let line = div().relative().child(input(state, cx)).named(name);
                 field(label, line, cx).into_any_element()
             }
             Kind::Lines(state) => {

@@ -197,7 +197,7 @@ impl Editor {
             .border_color(paint.outline_variant)
             .child(back(cx))
             .child(
-                typed("flow-name", &self.name)
+                typed("flow-name", &self.name, cx)
                     .flex_1()
                     .min_w(px(160.))
                     .max_w(px(420.)),

@@ -330,7 +330,7 @@ impl Render for Publish {
         let line = row()
             .gap(px(4.))
             .child(quiet(format!("{host}/s/"), cx).flex_none())
-            .child(place("address", input(&self.address)).flex_1());
+            .child(place("address", input(&self.address, cx)).flex_1());
         let lead = if right {
             quiet(cx.text("sites.addressStays"), cx)
         } else {

@@ -262,7 +262,7 @@ impl Search {
         let input = |name: &'static str, input: &Entity<InputState>| {
             div()
                 .relative()
-                .child(ows_ui::parts::input(input))
+                .child(ows_ui::parts::input(input, cx))
                 .named(name)
         };
         let date = |name: &'static str, state: &Entity<DatePickerState>| {
@@ -420,7 +420,7 @@ impl Render for Search {
                     .relative()
                     .flex_1()
                     .max_w(px(640.))
-                    .child(input(&self.words).cleanable(true))
+                    .child(input(&self.words, cx).cleanable(true))
                     .named("find-words"),
             )
             .child(

@@ -292,7 +292,7 @@ impl Render for Approver {
             .named("approver");
         let label = div()
             .relative()
-            .child(input(&self.label))
+            .child(input(&self.label, cx))
             .named("step-label");
         column()
             .gap(px(12.))

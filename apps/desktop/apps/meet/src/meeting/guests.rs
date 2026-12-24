@@ -339,7 +339,7 @@ impl Render for External {
                         .relative()
                         .flex_1()
                         .min_w_0()
-                        .child(input(&self.email))
+                        .child(input(&self.email, cx))
                         .named("external"),
                 )
                 .child(

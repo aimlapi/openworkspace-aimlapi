@@ -272,7 +272,7 @@ impl Render for Talk {
                     div()
                         .relative()
                         .flex_1()
-                        .child(small_input(&self.draft).off(self.busy, cx))
+                        .child(small_input(&self.draft, cx).off(self.busy, cx))
                         .named("chat-words"),
                 )
                 .child(

@@ -268,7 +268,7 @@ impl Contacts {
         Ask::new(cx.text(title), cx.text("contacts.save"))
             .width(420.)
             .open(
-                move |_, _| ows_ui::parts::input(&shown).into_any_element(),
+                move |_, cx| ows_ui::parts::input(&shown, cx).into_any_element(),
                 move |window, cx| {
                     let name = input.read(cx).value().trim().to_owned();
                     if name.is_empty() {
@@ -560,7 +560,7 @@ impl Render for Assign {
                 div()
                     .relative()
                     .named("label-name")
-                    .child(input(&self.name))
+                    .child(input(&self.name, cx))
             }))
     }
 }

@@ -69,7 +69,7 @@ impl Designer {
         };
         div()
             .relative()
-            .child(small_input(&state))
+            .child(small_input(&state, cx))
             .named(format!("at {path}"))
     }
     /// The field that writes people to a place of the design.

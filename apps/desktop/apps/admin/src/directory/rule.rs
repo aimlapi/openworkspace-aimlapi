@@ -344,7 +344,7 @@ impl RuleEditor {
         let value = if row.operator == "exists" {
             quiet(cx.text("admin.organization.dynamic.noValueNeeded"), cx).into_any_element()
         } else if !Self::is_chosen(row) {
-            input(&row.value).into_any_element()
+            input(&row.value, cx).into_any_element()
         } else if row.attribute == "manager" {
             row.manager.clone().into_any_element()
         } else {
@@ -381,7 +381,7 @@ impl RuleEditor {
             .id(("condition", at))
             .role(Role::Group)
             .child(attribute)
-            .children((row.attribute == "custom").then(|| div().w(px(130.)).child(input(&row.key))))
+            .children((row.attribute == "custom").then(|| div().w(px(130.)).child(input(&row.key, cx))))
             .child(operator)
             .child(
                 div()

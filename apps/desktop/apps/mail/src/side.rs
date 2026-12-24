@@ -455,7 +455,7 @@ impl Mail {
         let this = cx.entity();
         Ask::new(cx.text(title), cx.text(action)).width(400.).open(
             move |_, cx| {
-                let input = div().relative().child(input(&field)).named("label-name");
+                let input = div().relative().child(input(&field, cx)).named("label-name");
                 ows_ui::parts::field(lead.clone(), input, cx).into_any_element()
             },
             move |window, cx| {

@@ -102,14 +102,14 @@ impl Approving {
                         div()
                             .relative()
                             .flex_1()
-                            .child(small_input(&self.email))
+                            .child(small_input(&self.email, cx))
                             .named("approver-email"),
                     )
                     .child(
                         div()
                             .relative()
                             .flex_1()
-                            .child(small_input(&self.name))
+                            .child(small_input(&self.name, cx))
                             .named("approver-name"),
                     )
                     .into_any_element(),

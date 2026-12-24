@@ -176,7 +176,7 @@ impl Polls {
                 .relative()
                 .flex_1()
                 .min_w_0()
-                .child(input(field))
+                .child(input(field, cx))
                 .named(name)
         };
         let choices = new.choices.iter().enumerate().map(|(at, field)| {

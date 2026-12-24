@@ -318,7 +318,7 @@ impl Chooser {
                 div()
                     .relative()
                     .w(px(360.))
-                    .child(input(&self.search))
+                    .child(input(&self.search, cx))
                     .named("find-template"),
             )
             .child(category)

@@ -57,7 +57,7 @@ impl Asked {
     fn control(&self, cx: &App) -> Div {
         let name = format!("value {}", self.name);
         if self.kind != "boolean" {
-            return typed(&name, &self.input);
+            return typed(&name, &self.input, cx);
         }
         let options = vec![
             (SharedString::default(), "\u{2014}".into()),

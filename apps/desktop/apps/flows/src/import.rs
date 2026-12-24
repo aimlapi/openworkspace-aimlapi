@@ -51,7 +51,7 @@ impl Render for Import {
             ))
             .child(field(
                 cx.text("flows.import.name"),
-                typed("import-name", &self.name),
+                typed("import-name", &self.name, cx),
                 cx,
             ))
             .children(

@@ -259,7 +259,7 @@ impl Render for Definition {
             });
         });
         let line = |label: &str, state: &Entity<InputState>, name: &'static str, cx: &App| {
-            let input = input(state).off(self.busy, cx);
+            let input = input(state, cx).off(self.busy, cx);
             let input = div().relative().child(input).named(name);
             field(cx.text(label), input, cx).flex_1()
         };

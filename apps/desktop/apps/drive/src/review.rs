@@ -313,7 +313,7 @@ impl Review {
                 div()
                     .relative()
                     .text_color(paint.on_surface)
-                    .child(small_input(&self.reason))
+                    .child(small_input(&self.reason, cx))
                     .named("unlock-reason"),
             )
             .child(

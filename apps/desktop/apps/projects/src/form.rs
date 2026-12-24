@@ -421,7 +421,7 @@ pub fn written(
 ) -> impl IntoElement {
     div()
         .relative()
-        .child(input(line).off(busy, cx))
+        .child(input(line, cx).off(busy, cx))
         .named(name)
 }
 

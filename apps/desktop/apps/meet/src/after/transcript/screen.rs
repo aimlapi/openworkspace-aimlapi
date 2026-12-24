@@ -195,7 +195,7 @@ impl Speech {
                             .relative()
                             .flex_1()
                             .min_w_0()
-                            .child(input(&self.search).prefix(symbol("search").size(px(18.))))
+                            .child(input(&self.search, cx).prefix(symbol("search").size(px(18.))))
                             .named("find"),
                     )
                     .children(clears),

@@ -116,7 +116,7 @@ impl Editor {
         )
         .open(
             move |_, cx| {
-                let (text, link) = (input(&shown.0), input(&shown.1));
+                let (text, link) = (input(&shown.0, cx), input(&shown.1, cx));
                 let bad = *wrong.read(cx);
                 column()
                     .gap(px(12.))

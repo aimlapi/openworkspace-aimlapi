@@ -277,7 +277,7 @@ impl Render for Helper {
                     .child(
                         div()
                             .relative()
-                            .child(small_input(&self.words))
+                            .child(small_input(&self.words, cx))
                             .named("wish"),
                     )
                     .child(

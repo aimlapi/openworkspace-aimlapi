@@ -568,7 +568,7 @@ impl Render for Finder {
                 }
             }))
             .child(
-                small_input(&self.field)
+                small_input(&self.field, cx)
                     .prefix(symbol("search").size(px(16.)))
                     .cleanable(true),
             )

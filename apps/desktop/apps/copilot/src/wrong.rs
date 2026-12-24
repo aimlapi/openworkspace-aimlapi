@@ -95,7 +95,7 @@ impl Render for Wrong {
             .named(format!("reason {reason}"))
         });
         let chips: Vec<_> = chips.collect();
-        let note = small_input(&self.note)
+        let note = small_input(&self.note, cx)
             .aria_label(cx.text("copilot.rating.noteLabel"))
             .off(self.busy, cx);
         let send = small_button("rate")

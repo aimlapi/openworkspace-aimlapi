@@ -366,7 +366,7 @@ impl Todos {
         };
         let (shown, this) = (input.clone(), cx.entity());
         Ask::new(cx.text(title), cx.text(action)).width(420.).open(
-            move |_, _| ows_ui::parts::input(&shown).into_any_element(),
+            move |_, cx| ows_ui::parts::input(&shown, cx).into_any_element(),
             move |window, cx| {
                 let title = input.read(cx).value().trim().to_owned();
                 if title.is_empty() {
@@ -901,7 +901,7 @@ impl Render for Todos {
                             .relative()
                             .px(px(16.))
                             .pt(px(12.))
-                            .child(input(&self.composer).prefix(symbol("add").size(px(18.))))
+                            .child(input(&self.composer, cx).prefix(symbol("add").size(px(18.))))
                             .named("add")
                     }))
                     .child(

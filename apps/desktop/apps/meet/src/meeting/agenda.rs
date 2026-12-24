@@ -407,7 +407,7 @@ impl AgendaPane {
         let goal = if self.host {
             div()
                 .relative()
-                .child(input(&self.goal))
+                .child(input(&self.goal, cx))
                 .named("goal")
                 .into_any_element()
         } else {
@@ -502,7 +502,7 @@ impl AgendaPane {
             .child(
                 div()
                     .relative()
-                    .child(input(&self.title))
+                    .child(input(&self.title, cx))
                     .named("item-title"),
             )
             .child(
@@ -514,7 +514,7 @@ impl AgendaPane {
                             .relative()
                             .w(px(64.))
                             .flex_none()
-                            .child(input(&self.minutes))
+                            .child(input(&self.minutes, cx))
                             .named("item-minutes"),
                     )
                     .child(
@@ -572,7 +572,7 @@ impl AgendaPane {
                         .relative()
                         .flex_1()
                         .min_w_0()
-                        .child(input(&self.park))
+                        .child(input(&self.park, cx))
                         .named("park"),
                 )
                 .child(

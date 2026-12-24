@@ -182,7 +182,7 @@ impl Draft {
                 row()
                     .relative()
                     .gap(px(4.))
-                    .child(input(option))
+                    .child(input(option, cx))
                     .children(remove)
                     .named(format!("answer {number} {}", place + 1))
             });
@@ -233,7 +233,7 @@ impl Draft {
             .child(
                 div()
                     .relative()
-                    .child(input(&question.prompt))
+                    .child(input(&question.prompt, cx))
                     .named(format!("prompt {number}")),
             )
             .children(options)
@@ -273,11 +273,11 @@ impl Render for Draft {
         });
         let title = div()
             .relative()
-            .child(input(&self.title))
+            .child(input(&self.title, cx))
             .named("survey-title");
         let about = div()
             .relative()
-            .child(input(&self.about))
+            .child(input(&self.about, cx))
             .named("survey-about");
         column()
             .gap(px(12.))

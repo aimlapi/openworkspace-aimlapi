@@ -137,14 +137,14 @@ impl Words {
             cx.text("calendar.schedule.apply"),
         );
         ask.width(420.).open(
-            move |_, _| {
+            move |_, cx| {
                 column()
                     .gap(px(10.))
-                    .child(input(&shown_label))
+                    .child(input(&shown_label, cx))
                     .child(
                         div()
                             .relative()
-                            .child(input(&shown_address))
+                            .child(input(&shown_address, cx))
                             .named("link-address"),
                     )
                     .into_any_element()

@@ -166,7 +166,7 @@ impl Render for Search {
             .child(
                 div()
                     .relative()
-                    .child(input(&self.input))
+                    .child(input(&self.input, cx))
                     .named("drive-search"),
             )
             .child(div().h(px(320.)).overflow_y_scrollbar().child(body))

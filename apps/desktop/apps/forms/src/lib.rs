@@ -205,7 +205,7 @@ impl Forms {
         Ask::new(cx.text("forms.rename"), cx.text("forms.save"))
             .width(420.)
             .open(
-                move |_, _| ows_ui::parts::input(&shown).into_any_element(),
+                move |_, cx| ows_ui::parts::input(&shown, cx).into_any_element(),
                 move |window, cx| {
                     let title = input.read(cx).value().trim().to_owned();
                     if title.is_empty() {

@@ -81,7 +81,7 @@ impl Form {
                         .child(text)
                         .into_any_element();
                 }
-                let input = input(state).off(off, cx);
+                let input = input(state, cx).off(off, cx);
                 let short = matches!(
                     field.r#type.as_str(),
                     "number" | "currency" | "time" | "phone"
@@ -130,7 +130,7 @@ impl Form {
             div()
                 .relative()
                 .w(px(260.))
-                .child(small_input(state).off(off, cx))
+                .child(small_input(state, cx).off(off, cx))
                 .named(format!("other {}", field.label)),
         )
     }

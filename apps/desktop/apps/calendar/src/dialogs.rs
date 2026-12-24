@@ -188,7 +188,7 @@ impl Render for NewCalendar {
                 cx.text("calendar.calendarName"),
                 div()
                     .relative()
-                    .child(input(&self.name))
+                    .child(input(&self.name, cx))
                     .named("calendar-name"),
                 cx,
             ))
@@ -202,7 +202,7 @@ impl Render for NewCalendar {
                 cx.text("calendar.addDescription"),
                 div()
                     .relative()
-                    .child(input(&self.description))
+                    .child(input(&self.description, cx))
                     .named("calendar-description"),
                 cx,
             ))
@@ -386,7 +386,7 @@ impl Render for Discover {
             .child(
                 div()
                     .relative()
-                    .child(input(&self.input))
+                    .child(input(&self.input, cx))
                     .named("discover-search"),
             )
             .children(problem_text(self.problem.as_ref(), cx))

@@ -294,7 +294,7 @@ impl Extras {
         });
         let find = div()
             .relative()
-            .child(small_input(&self.find))
+            .child(small_input(&self.find, cx))
             .named("find-before");
         column()
             .gap(px(8.))

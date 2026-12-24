@@ -210,7 +210,7 @@ impl Render for Picker {
                         div()
                             .relative()
                             .flex_1()
-                            .child(input(&self.input))
+                            .child(input(&self.input, cx))
                             .named("drive-search"),
                     )
                     .child(upload),

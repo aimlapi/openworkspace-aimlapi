@@ -1,7 +1,7 @@
 //! The field over the shared drives that lists those whose names hold what is typed.
 
 use crate::{Drive, place::Place};
-use gpui::{AppContext, Context, Div, Entity, Subscription, Window, div, prelude::*, px};
+use gpui::{App, AppContext, Context, Div, Entity, Subscription, Window, div, prelude::*, px};
 use gpui_component::input::{InputEvent, InputState};
 use ows_ui::{
     Named, Words,
@@ -13,8 +13,8 @@ pub struct Naming {
     _typed: Subscription,
 }
 impl Naming {
-    pub fn draw(&self) -> Div {
-        let field = small_input(&self.field)
+    pub fn draw(&self, cx: &App) -> Div {
+        let field = small_input(&self.field, cx)
             .prefix(symbol("search").size(px(16.)))
             .cleanable(true);
         row()

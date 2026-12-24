@@ -259,7 +259,7 @@ impl Render for WorkPlace {
         let label = (self.kind == "custom").then(|| {
             let input = div()
                 .relative()
-                .child(input(&self.label))
+                .child(input(&self.label, cx))
                 .named("place-label");
             field(cx.text("calendar.workloc.customLabel"), input, cx)
         });

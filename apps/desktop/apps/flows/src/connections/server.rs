@@ -321,7 +321,7 @@ impl Render for Form {
         let name = |cx: &Context<Self>| {
             field(
                 cx.text("flows.mine.name"),
-                typed("server-name", &self.name),
+                typed("server-name", &self.name, cx),
                 cx,
             )
         };
@@ -342,7 +342,7 @@ impl Render for Form {
                 .child(name(cx))
                 .child(field(
                     cx.text("flows.connectors.address"),
-                    typed("server-address", &self.address),
+                    typed("server-address", &self.address, cx),
                     cx,
                 ))
                 .child(field(
@@ -379,17 +379,17 @@ impl Render for Form {
                 ))
                 .child(field(
                     cx.text("flows.connections.clientId"),
-                    typed("client-id", &self.client),
+                    typed("client-id", &self.client, cx),
                     cx,
                 ))
                 .child(field(
                     cx.text("flows.connectors.optionalSecret"),
-                    typed("client-secret", &self.secret),
+                    typed("client-secret", &self.secret, cx),
                     cx,
                 ))
                 .child(field(
                     cx.text("flows.connectors.optionalScope"),
-                    typed("scope", &self.scope),
+                    typed("scope", &self.scope, cx),
                     cx,
                 ));
         }
@@ -415,7 +415,7 @@ impl Render for Form {
                     };
                     self.link(cx.text(words), guide, cx)
                 }))
-                .child(field(cx.text(label), typed("key", &self.key), cx))
+                .child(field(cx.text(label), typed("key", &self.key, cx), cx))
                 .when(self.provider.is_some(), |form| {
                     form.child(
                         quiet(cx.text_with("flows.connectors.tokenHint", &named), cx)

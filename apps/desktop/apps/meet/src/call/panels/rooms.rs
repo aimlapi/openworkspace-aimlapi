@@ -176,7 +176,7 @@ impl Rooms {
                 .min_w_0()
                 .gap(px(4.))
                 .child(quiet(cx.text(text), cx))
-                .child(div().relative().child(input(field)).named(name))
+                .child(div().relative().child(input(field, cx)).named(name))
         };
         let (count, minutes) = (
             "meet.interaction.breakoutRoomCount",
@@ -266,7 +266,7 @@ impl Rooms {
                             .relative()
                             .flex_1()
                             .min_w_0()
-                            .child(input(&self.words))
+                            .child(input(&self.words, cx))
                             .named("to-every-room"),
                     )
                     .child(div().relative().flex_none().child(send)),

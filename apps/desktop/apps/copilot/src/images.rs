@@ -209,7 +209,7 @@ impl Sheet for Images {
             ))
             .child(field(
                 cx.text("copilot.bp29.images.style"),
-                div().relative().child(input(&sheet.style)).named("style"),
+                div().relative().child(input(&sheet.style, cx)).named("style"),
                 cx,
             ))
             .child(field(

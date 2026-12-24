@@ -558,7 +558,7 @@ impl Details {
                                 cx.text("calendar.addTitle"),
                                 gpui::div()
                                     .relative()
-                                    .child(ows_ui::parts::input(title))
+                                    .child(ows_ui::parts::input(title, cx))
                                     .named("guest-title"),
                                 cx,
                             ))
@@ -566,7 +566,7 @@ impl Details {
                                 cx.text("calendar.addLocation"),
                                 gpui::div()
                                     .relative()
-                                    .child(ows_ui::parts::input(place))
+                                    .child(ows_ui::parts::input(place, cx))
                                     .named("guest-place"),
                                 cx,
                             ))

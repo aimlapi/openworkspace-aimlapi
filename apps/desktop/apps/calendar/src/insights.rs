@@ -240,7 +240,7 @@ impl Render for Insights {
                 div()
                     .relative()
                     .w(px(120.))
-                    .child(input(&self.target))
+                    .child(input(&self.target, cx))
                     .named("insights-target"),
                 cx,
             ))

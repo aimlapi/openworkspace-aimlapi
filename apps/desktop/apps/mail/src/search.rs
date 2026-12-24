@@ -310,7 +310,7 @@ impl Mail {
         let form = options.read(cx);
         let input = |name: &'static str, text: &str, condition: &str, of: &Entity<InputState>| {
             let reason = form.reason(condition);
-            let input = input(of).off(reason.is_some(), cx);
+            let input = input(of, cx).off(reason.is_some(), cx);
             let input = div()
                 .relative()
                 .child(input)
@@ -453,7 +453,7 @@ impl Mail {
             .max_w(px(560.))
             .child(
                 div().relative().flex_1().named("search").child(
-                    input(&self.search)
+                    input(&self.search, cx)
                         .prefix(ows_ui::parts::symbol("search").size(px(18.)))
                         .cleanable(true),
                 ),

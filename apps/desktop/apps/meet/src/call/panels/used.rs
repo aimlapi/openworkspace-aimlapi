@@ -137,7 +137,7 @@ impl Used {
                             .relative()
                             .flex_1()
                             .min_w_0()
-                            .child(input(&self.field).disabled(held))
+                            .child(input(&self.field, cx).disabled(held))
                             .named("the-question"),
                     )
                     .child(div().relative().flex_none().child(sends)),

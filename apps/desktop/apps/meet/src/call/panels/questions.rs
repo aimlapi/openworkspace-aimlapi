@@ -218,7 +218,7 @@ impl Questions {
                         .relative()
                         .flex_1()
                         .min_w_0()
-                        .child(input(&self.answer))
+                        .child(input(&self.answer, cx))
                         .named("the-answer"),
                 )
                 .child(div().relative().flex_none().child(keep))

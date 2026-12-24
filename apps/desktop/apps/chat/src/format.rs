@@ -152,8 +152,8 @@ impl Composer {
         let ask = Ask::new(cx.text("chat.insertLink"), cx.text("chat.insert"));
         ask.open(
             move |_, cx| {
-                let name = input(&shown.0);
-                let to = input(&shown.1);
+                let name = input(&shown.0, cx);
+                let to = input(&shown.1, cx);
                 let form = column().gap(px(12.));
                 form.child(field(
                     cx.text("chat.linkText"),

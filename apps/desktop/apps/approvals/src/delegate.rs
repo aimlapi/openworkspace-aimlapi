@@ -381,7 +381,7 @@ impl Delegations {
             .named("delegate");
         let reason = div()
             .relative()
-            .child(input(&self.reason).off(self.busy, cx))
+            .child(input(&self.reason, cx).off(self.busy, cx))
             .named("delegate-reason");
         column()
             .gap(px(16.))
@@ -461,12 +461,12 @@ impl Delegations {
         let amount = div()
             .relative()
             .w(px(160.))
-            .child(input(&self.most))
+            .child(input(&self.most, cx))
             .named("agent-most");
         let currency = div()
             .relative()
             .w(px(90.))
-            .child(input(&self.currency))
+            .child(input(&self.currency, cx))
             .named("agent-currency");
         Some(
             column()

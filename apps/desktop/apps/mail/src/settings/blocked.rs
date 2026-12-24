@@ -169,7 +169,7 @@ impl Render for Blocks {
         };
         let entry = div()
             .relative()
-            .child(input(&self.entry))
+            .child(input(&self.entry, cx))
             .named("blocked-entry");
         column()
             .gap(px(12.))

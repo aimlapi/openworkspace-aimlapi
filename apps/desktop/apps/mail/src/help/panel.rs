@@ -226,7 +226,7 @@ impl Panel {
         }
         let search = div()
             .relative()
-            .child(small_input(&self.search))
+            .child(small_input(&self.search, cx))
             .named("crm-search");
         let groups = [
             (

@@ -390,7 +390,7 @@ impl Render for Duties {
             .child(div().flex_1())
             .child(
                 div().w(px(260.)).relative().named("duty-search").child(
-                    small_input(&self.query)
+                    small_input(&self.query, cx)
                         .prefix(symbol("search").size(px(16.)))
                         .cleanable(true),
                 ),

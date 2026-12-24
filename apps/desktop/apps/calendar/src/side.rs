@@ -9,7 +9,7 @@ use crate::{
 };
 use gpui::{Context, Div, Role, SharedString, Stateful, div, prelude::*, px};
 use gpui_component::{
-    Sizable, button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
+    button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
 };
 use ows_api::calendar::calendar_list::Calendar as Shared;
 use ows_ui::{

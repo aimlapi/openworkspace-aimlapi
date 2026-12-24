@@ -169,7 +169,7 @@ impl Connections {
                 column()
                     .gap(px(12.))
                     .child(quiet(lead.clone(), cx))
-                    .child(field(label.clone(), typed("key", &shown), cx))
+                    .child(field(label.clone(), typed("key", &shown, cx), cx))
                     .into_any_element()
             },
             move |window, cx| {

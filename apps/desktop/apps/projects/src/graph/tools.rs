@@ -35,7 +35,7 @@ impl Graph {
         let find = div()
             .relative()
             .w(px(200.))
-            .child(small_input(&self.find).cleanable(true))
+            .child(small_input(&self.find, cx).cleanable(true))
             .named("find-connection");
         let modes = [
             (Mode::Overview, "mode-overview", "projects.graph.overview"),

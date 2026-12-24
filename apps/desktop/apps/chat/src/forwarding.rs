@@ -651,7 +651,7 @@ impl Forwarding {
         for (id, words) in posts.collect::<Vec<_>>() {
             choices.push(choose(Some(id), words.into(), cx));
         }
-        let own = self.example.is_none().then(|| input(&self.words));
+        let own = self.example.is_none().then(|| input(&self.words, cx));
         let shown = self.shown.as_ref().map(|shown| {
             let words = match &shown.refusal {
                 Some(why) => cx.text(&format!("chat.forward.refusal.{why}")),

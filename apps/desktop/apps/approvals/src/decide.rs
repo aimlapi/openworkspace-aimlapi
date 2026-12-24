@@ -132,7 +132,7 @@ fn draw_question(title: &str, lead: &str, note: &Entity<InputState>, cx: &App) -
         .child(quiet(lead.to_owned(), cx))
         .child(field(
             cx.text("approvals.detail.decisionComment"),
-            div().relative().child(input(note)).named("decision-note"),
+            div().relative().child(input(note, cx)).named("decision-note"),
             cx,
         ))
         .into_any_element()

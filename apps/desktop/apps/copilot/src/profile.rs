@@ -234,7 +234,7 @@ impl Sheet for Profile {
                 div()
                     .relative()
                     .max_w(px(360.))
-                    .child(input(&board.sheet.name))
+                    .child(input(&board.sheet.name, cx))
                     .named("name"),
                 cx,
             ))

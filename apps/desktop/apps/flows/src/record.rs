@@ -360,7 +360,7 @@ impl RecordPage {
             .child(
                 row()
                     .gap(px(8.))
-                    .child(div().flex_1().child(typed("record-status", &self.status)))
+                    .child(div().flex_1().child(typed("record-status", &self.status, cx)))
                     .child(
                         button("save-status")
                             .primary()

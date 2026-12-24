@@ -441,7 +441,7 @@ impl Render for Picker {
                         div()
                             .flex_1()
                             .relative()
-                            .child(input(&self.search))
+                            .child(input(&self.search, cx))
                             .named("emoji-search"),
                     )
                     .children(tone),

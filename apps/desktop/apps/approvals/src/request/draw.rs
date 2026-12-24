@@ -313,7 +313,7 @@ impl RequestView {
                     div()
                         .relative()
                         .flex_1()
-                        .child(input(&self.comment))
+                        .child(input(&self.comment, cx))
                         .named("comment"),
                 )
                 .child(

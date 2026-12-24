@@ -44,7 +44,7 @@ impl Sites {
             .child(
                 place(
                     "search",
-                    input(&self.search)
+                    input(&self.search, cx)
                         .cleanable(true)
                         .prefix(symbol("search").size(px(18.))),
                 )

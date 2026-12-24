@@ -548,7 +548,7 @@ impl SpaceAgent {
         };
         // Only an agent that belongs to this space takes its name here; any other is named by who it belongs to.
         let named = (may && draft.renames(found)).then(|| {
-            let name = div().relative().child(input(&draft.name));
+            let name = div().relative().child(input(&draft.name, cx));
             let name = name.named("agent-name");
             field(cx.text("chat.spaceAgent.identity"), name, cx)
         });

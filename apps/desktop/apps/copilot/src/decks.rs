@@ -192,7 +192,7 @@ impl Sheet for Decks {
                 ))
                 .child(field(
                     cx.text("copilot.bp29.decks.name"),
-                    div().relative().child(input(&sheet.name)).named("name"),
+                    div().relative().child(input(&sheet.name, cx)).named("name"),
                     cx,
                 ))
                 .child(row().child(plan))
@@ -244,7 +244,7 @@ fn outline(board: &Board<Decks>, cx: &mut Context<Board<Decks>>) -> AnyElement {
                         div()
                             .relative()
                             .flex_1()
-                            .child(input(&step.title).off(board.busy, cx).aria_label(title)),
+                            .child(input(&step.title, cx).off(board.busy, cx).aria_label(title)),
                     )
                     .child(up.named(format!("up {at}")))
                     .child(down.named(format!("down {at}")))
@@ -278,7 +278,7 @@ fn outline(board: &Board<Decks>, cx: &mut Context<Board<Decks>>) -> AnyElement {
             cx.text("copilot.deck.planTitle"),
             div()
                 .relative()
-                .child(input(&board.sheet.title))
+                .child(input(&board.sheet.title, cx))
                 .named("deck-title"),
             cx,
         ))

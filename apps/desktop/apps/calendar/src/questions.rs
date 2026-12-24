@@ -187,7 +187,7 @@ impl Schedule {
                 let text = (one.kind == "text").then(|| {
                     div()
                         .relative()
-                        .child(input(&label))
+                        .child(input(&label, cx))
                         .named("question-label")
                 });
                 column()
@@ -357,7 +357,7 @@ impl Schedule {
                 let amount = div()
                     .relative()
                     .w(px(100.))
-                    .child(input(&amount))
+                    .child(input(&amount, cx))
                     .named("lead-amount");
                 column()
                     .gap(px(10.))

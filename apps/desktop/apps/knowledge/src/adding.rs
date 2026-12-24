@@ -199,7 +199,7 @@ impl Adding {
                         div()
                             .flex_1()
                             .relative()
-                            .child(input(&self.query))
+                            .child(input(&self.query, cx))
                             .named("source-query"),
                     )
                     .child(
@@ -224,7 +224,7 @@ impl Adding {
                 cx.text("knowledge.notebooks.noteTitle"),
                 div()
                     .relative()
-                    .child(input(&self.title))
+                    .child(input(&self.title, cx))
                     .named("note-title"),
                 cx,
             ))

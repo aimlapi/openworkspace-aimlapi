@@ -304,7 +304,7 @@ impl Render for Linked {
                         div()
                             .relative()
                             .flex_1()
-                            .child(input(&self.input))
+                            .child(input(&self.input, cx))
                             .named("find-request"),
                     )
                     .child(state),

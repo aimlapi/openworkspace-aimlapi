@@ -1,5 +1,8 @@
 //! The shell around an app, for the app's own tour: the bar, the rail and the app, against a workspace that runs.
 
+mod screens;
+pub use screens::screens;
+
 use crate::{Appearance, Begin, Shell};
 use gpui::{App, AppContext, Entity, Window};
 use ows_client::{Address, Api, Client, Store};

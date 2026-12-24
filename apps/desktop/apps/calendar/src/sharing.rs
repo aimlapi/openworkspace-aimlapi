@@ -335,7 +335,7 @@ impl Sharing {
                         div()
                             .relative()
                             .flex_1()
-                            .child(input(&self.name))
+                            .child(input(&self.name, cx))
                             .named("calendar-name"),
                     )
                     .children(changed.then(|| {

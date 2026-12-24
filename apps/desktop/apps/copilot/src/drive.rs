@@ -183,7 +183,7 @@ impl Render for Choice {
             .child(
                 div()
                     .relative()
-                    .child(input(&self.query))
+                    .child(input(&self.query, cx))
                     .named("find-file"),
             )
             .child(div().h(px(320.)).child(list))

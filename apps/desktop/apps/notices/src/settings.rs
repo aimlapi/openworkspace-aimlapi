@@ -246,7 +246,7 @@ impl Settings {
     }
 
     fn pacing(&self, kept: &AttentionPreferencesGetOutput, cx: &mut Context<Self>) -> Div {
-        let seconds = div().w(px(90.)).child(small_input(&self.seconds));
+        let seconds = div().w(px(90.)).child(small_input(&self.seconds, cx));
         section("notices.attention.prefsTitle", None, cx)
             .child(self.switch(
                 "outside-hours",
@@ -454,7 +454,7 @@ impl Settings {
             div()
                 .relative()
                 .w(px(320.))
-                .child(small_input(&self.find))
+                .child(small_input(&self.find, cx))
                 .named("find-kind"),
         )
         .children(none)

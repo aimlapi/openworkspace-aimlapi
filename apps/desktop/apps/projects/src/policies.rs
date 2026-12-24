@@ -339,7 +339,7 @@ impl Render for Policies {
                     .relative()
                     .flex_1()
                     .min_w(px(220.))
-                    .child(small_input(&self.question))
+                    .child(small_input(&self.question, cx))
                     .named("policy-question"),
             )
             .child(ask);

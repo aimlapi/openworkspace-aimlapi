@@ -196,7 +196,7 @@ impl Agenda {
                                 .relative()
                                 .flex_1()
                                 .min_w_0()
-                                .child(input(&self.instruction))
+                                .child(input(&self.instruction, cx))
                                 .named("instruction"),
                         )
                         .child(div().relative().flex_none().child(sends)),
