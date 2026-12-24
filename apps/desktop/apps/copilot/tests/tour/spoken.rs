@@ -90,11 +90,14 @@ fn speaks(look: &str, language: Language) {
     // Read aloud by the button.
     assert!(!was_read(&first), "nothing is read that nobody asked for");
     tour.click("read-aloud");
-    tour.wait("reading");
+    tour.wait("stop-reading");
+    tour.click("stop-reading");
+    tour.wait_gone("reading");
+    assert!(was_read(&first));
+    // Once it was read to its end nothing of that is left either.
+    tour.click("read-aloud");
     tour.wait("stop-reading");
     tour.shot("reads");
-    assert!(was_read(&first));
-    tour.click("stop-reading");
     tour.wait_gone("reading");
 
     // And by itself, once the person wants that. Writing ends it.

@@ -151,7 +151,13 @@ impl Talk {
             Player::new(None, vec![], fetch, cx).or_in_browser(place)
         });
         let read = run.to_owned();
-        let changed = cx.observe(&player, move |this, _, cx| {
+        let changed = cx.observe(&player, move |this, player, cx| {
+            let player = player.read(cx);
+            let stays = player.plays() || player.is_busy() || player.is_paused();
+            if !stays && player.problem().is_none() {
+                // It was read to its end.
+                return this.stop_reading(cx);
+            }
             // It is as high as what it says: how it goes, or why it does not.
             this.remeasure(&read);
             cx.notify();
