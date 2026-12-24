@@ -98,6 +98,8 @@ struct World {
     told: RefCell<Vec<Told>>,
     rejoins: Cell<u32>,
     gone: Cell<bool>,
+    /// The device has no network: nothing it asks is answered.
+    away: Cell<bool>,
     formats: RefCell<Capabilities>,
     /// What the server says every device of the call can use.
     shared: RefCell<Vec<&'static str>>,
@@ -397,7 +399,12 @@ impl Call {
                     rejoins.rejoins.set(rejoins.rejoins.get() + 1);
                     let again = ("grant-2".to_owned(), rejoins.epoch.get());
                     let again = (!rejoins.gone.get()).then_some(again);
-                    Box::pin(std::future::ready(Ok(again)))
+                    let answer = if rejoins.away.get() {
+                        Err(refused("unavailable", None, "Nobody answers."))
+                    } else {
+                        Ok(again)
+                    };
+                    Box::pin(std::future::ready(answer))
                 }),
                 tell: Rc::new(move |told| tells.told.borrow_mut().push(told)),
                 waits: Waits::default(),
@@ -719,6 +726,32 @@ fn media_that_was_placed_again_is_set_up_again_and_a_lost_connection_resumes() {
     gone.drop(None);
     gone.turns.pass(seconds(60));
     assert_eq!((gone.phase(), gone.world.rejoins.get()), (Phase::Ended, 1));
+}
+
+#[test]
+fn a_device_without_a_network_comes_back_to_the_same_call() {
+    let call = Call::new(vec![bob("mic", Microphone)]);
+    call.publish(Camera, "local").unwrap();
+    call.world.away.set(true);
+    call.drop(None);
+    call.turns.pass(seconds(40));
+    assert_eq!(call.phase(), Phase::Reconnecting);
+    call.world.away.set(false);
+    call.turns.pass(seconds(4));
+    assert_eq!(
+        (call.phase(), call.local(), call.playing()),
+        (Phase::Live, vec![(Camera, false)], vec!["mic".to_owned()])
+    );
+    // It is told that the call is over once nobody would wait for it any more.
+    call.world.away.set(true);
+    call.drop(None);
+    call.turns.pass(seconds(55));
+    assert_eq!(call.phase(), Phase::Reconnecting);
+    call.turns.pass(seconds(25));
+    assert_eq!(call.phase(), Phase::Ended);
+    let tries = call.world.rejoins.get();
+    call.turns.pass(seconds(60));
+    assert_eq!(call.world.rejoins.get(), tries);
 }
 
 #[test]

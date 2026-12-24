@@ -198,6 +198,10 @@ const RETRIES: [Duration; 3] = [
     Duration::from_secs(2),
     Duration::from_secs(4),
 ];
+/// How long a workspace that does not answer is asked for again: twice as long as the server keeps the place of a device
+/// that is away (`rtc.reconnectGraceSeconds`, 30 unless an administrator changes it). A device that comes back later than
+/// that still gets its place in the call that goes on.
+const AWAY: Duration = Duration::from_secs(60);
 /// Within this long, a device whose connection keeps failing is set up again as often as there are `RETRIES`.
 const RENEW_WINDOW: Duration = Duration::from_secs(60);
 
@@ -253,6 +257,8 @@ struct Known {
     actions: Vec<String>,
     version: u64,
     left: bool,
+    /// The line was lost, and the call is being joined again.
+    returning: bool,
     capabilities: Option<Capabilities>,
     recv: Option<Way<dyn Receives>>,
     send: Option<Way<dyn Sends>>,
@@ -324,6 +330,10 @@ impl Trouble {
     }
     fn because(&self, reason: &str) -> bool {
         matches!(self, Self::Refused(refused) if refused.because(reason))
+    }
+    /// Whether nobody answered, as without a network.
+    fn unreachable(&self) -> bool {
+        matches!(self, Self::Refused(it) if it.code == "unavailable" || it.retryable == Some(true))
     }
     /// Whether it may be gone in a moment, as while the media is placed again.
     fn passes(&self) -> bool {
@@ -753,6 +763,9 @@ impl Inner {
 }
 
 impl Known {
+    fn over(&self) -> bool {
+        self.left || self.phase == Phase::Ended
+    }
     /// How many videos of this source play.
     fn places(&self, source: Source) -> usize {
         self.playing

@@ -286,33 +286,50 @@ impl Inner {
             return self.changed();
         }
         self.changed();
+        // Whoever is on the way back already goes on with it.
+        if std::mem::replace(&mut self.known.borrow_mut().returning, true) {
+            return;
+        }
         let inner = self.clone();
         self.turns.spawn(async move { inner.again().await });
     }
 
     /// Joins the call again with the same endpoint, after longer and longer waits.
     pub(super) async fn again(self: Rc<Self>) {
-        for wait in RETRIES {
+        let (began, mut waits, mut failed) = (self.turns.now(), RETRIES.into_iter(), 0);
+        while failed < RETRIES.len() {
+            let wait = waits.next().unwrap_or(RETRIES[RETRIES.len() - 1]);
             self.turns.sleep(wait).await;
-            if self.known.borrow().left {
+            if self.known.borrow().over() {
                 return;
             }
-            let (grant, epoch) = match (self.options.rejoin)().await {
-                Ok(Some(again)) => again,
+            let trouble = match (self.options.rejoin)().await {
+                Ok(Some((grant, epoch))) => {
+                    let inner = self.clone();
+                    let connect = async move { inner.connect(grant, epoch, true).await };
+                    match self.steps.step(connect).await {
+                        // The line may be lost again before everything was caught up with.
+                        Ok(()) if self.known.borrow().channel.is_none() => lost().into(),
+                        Ok(()) => {
+                            self.known.borrow_mut().returning = false;
+                            return;
+                        }
+                        Err(trouble) => trouble,
+                    }
+                }
                 Ok(None) => break,
-                Err(_) => continue,
+                Err(refused) => refused.into(),
             };
-            let inner = self.clone();
-            let connected = self
-                .steps
-                .step(async move { inner.connect(grant, epoch, true).await });
-            if connected.await.is_ok() {
-                return;
+            // Whoever has no network cannot even ask. That passes, and is no failure until it took too long.
+            let away = self.turns.now() - began < AWAY;
+            if !(away && trouble.unreachable()) {
+                failed += 1;
             }
         }
         {
             let mut known = self.known.borrow_mut();
-            if known.left {
+            known.returning = false;
+            if known.over() {
                 return;
             }
             known.phase = Phase::Ended;
