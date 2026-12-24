@@ -87,9 +87,8 @@ impl CallView {
         } else {
             "meet.agent.micNeeded"
         });
-        // The call goes on beside it, and its page is told which call it is asked from.
-        let route = Route::of(["copilot", "search"]);
-        let route = route.with("call", self.room.read(cx).id().unwrap_or_default());
+        // The call goes on beside it.
+        let route = Route::of(["knowledge", "search"]);
         let search = Button::new("private-search")
             .label(cx.text_with("meet.agent.search", &name))
             .on_click(cx.listener(move |view, _, window, cx| {
@@ -275,7 +274,7 @@ impl CallView {
         let chat = link(
             "private-chat",
             "meet.agent.privateReply",
-            Route::of(["chat", "agent"]),
+            Route::of(["agent", "talk"]),
         );
         column()
             .relative()

@@ -119,7 +119,7 @@ fn words(request: &Request, cx: &App) -> Option<Div> {
                 Button::new("revise")
                     .link()
                     .label(label)
-                    .on_click(|_, window, cx| open(Route::of(["chat", "agent"]), window, cx))
+                    .on_click(|_, window, cx| open(Route::of(["agent", "talk"]), window, cx))
                     .named("revise"),
             ),
         ),

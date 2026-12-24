@@ -551,6 +551,12 @@ struct Shares {
 
 impl Page for Chat {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
+        if route.part(1) == Some("agent") {
+            // The page has the person's agent here. In this client the agent is an app of its own.
+            let query = route.query.clone();
+            let path = vec!["agent".into(), "talk".into()];
+            return open(Route { path, query }, window, cx);
+        }
         match route.get("create") {
             Some("conversation") => self.new_conversation(window, cx),
             Some("space") => self.new_space(window, cx),
