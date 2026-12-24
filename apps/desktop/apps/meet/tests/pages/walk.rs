@@ -246,7 +246,7 @@ async fn follows(walk: &Walk, stages: &Stages) {
 
     // A file the others may see only as it is presented, and only look at.
     let shut = deck(&host, &format!("Lake offers {now}"));
-    let start = json!({ "file": shut, "followerRights": "view_only" });
+    let start = json!({ "file": shut, "viewOnly": true, "takeover": true });
     call(&host, "meet.present.start", of(start));
     stage.wait("only-in-browser").await;
     stage.pass(Duration::from_millis(600)).await;

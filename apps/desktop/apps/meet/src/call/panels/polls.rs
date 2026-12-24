@@ -354,7 +354,12 @@ impl Polls {
             .gap(px(4.))
             .child(words)
             .children(bar)
-            .children(voters.map(|voters| quiet(voters, cx).text_size(px(12.))))
+            .children(voters.map(|voters| {
+                quiet(voters, cx)
+                    .relative()
+                    .text_size(px(12.))
+                    .named(format!("voters {text}"))
+            }))
     }
 
     fn draw(&self, poll: &Poll, cx: &mut Context<Self>) -> AnyElement {

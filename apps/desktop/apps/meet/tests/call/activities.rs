@@ -46,11 +46,16 @@ fn poll(api: &Api, call: &str, question: &str) -> Value {
 }
 
 /// Grace marks these answers, by their place.
-fn votes(grace: &Other, question: &str, places: &[usize]) {
+/// Grace votes, and it is waited for what moves the choices further down.
+fn votes(tour: &mut Tour, grace: &Other, question: &str, places: &[usize]) {
     let poll = poll(&grace.api, &grace.id, question);
     let choices: Vec<_> = places.iter().map(|at| &poll["options"][at]["id"]).collect();
     let input = json!({ "call": grace.id, "poll": poll["id"], "options": choices });
     grace.asks("meet.poll.vote", input);
+    for at in places {
+        let text = poll["options"][at]["text"].as_str().unwrap();
+        tour.wait(&format!("voters {text}"));
+    }
 }
 
 fn activities(look: &str, language: Language) {
@@ -83,7 +88,7 @@ fn activities(look: &str, language: Language) {
     tour.shot("poll-new");
     tour.click("start-poll");
     tour.wait(&format!("poll {question}"));
-    votes(&grace, question, &[1, 2]);
+    votes(&mut tour, &grace, question, &[1, 2]);
     tour.click("mark At the lake");
     tour.click("vote");
     tour.wait_gone("vote");
@@ -147,7 +152,7 @@ fn activities(look: &str, language: Language) {
     tour.shot("quiz-new");
     tour.click("start-poll");
     tour.wait(&format!("poll {question}"));
-    votes(&grace, question, &[0]);
+    votes(&mut tour, &grace, question, &[0]);
     tour.click("mark Nine metres");
     tour.click("vote");
     tour.wait_gone("vote");

@@ -182,11 +182,21 @@ fn hosted(look: &str, language: Language) {
     tour.click("agent-may-not");
     tour.wait_gone("agent-asks");
 
-    // What it looks up, for everyone and for one.
+    // What it looks up, for everyone and for one, and what an answer rests on.
+    let said = json!({ "call": grace.id, "text": "The numbats come on Monday." });
+    grace.asks("meet.message.post", said);
     panel(&mut tour, "sources");
+    let known = json!({ "status": "answered", "answer": "On Monday.", "used": [1] });
+    stand_in::answers(json!([{ "text": known.to_string() }]));
+    let when = "When do the numbats come?";
+    fill(&mut tour, "the-question", when);
+    tour.click("ask-agent");
+    tour.wait(&format!("answer {when}"));
     let unknown = json!({ "status": "unknown", "answer": "", "used": [] }).to_string();
     stand_in::answers(json!([{ "text": unknown }]));
-    fill(&mut tour, "the-question", "Who signs the lease?");
+    // No file has these words. Of one that has, but that not everyone here may read, the agent says only that it cannot
+    // answer.
+    fill(&mut tour, "the-question", "Quokkas or numbats?");
     tour.click("ask-agent");
     tour.wait("note-for-minutes");
     tour.click("note-for-minutes");
@@ -194,7 +204,7 @@ fn hosted(look: &str, language: Language) {
     tour.click("to-me");
     tour.wait("own-agent");
     stand_in::answers(json!([{ "text": unknown }]));
-    fill(&mut tour, "the-question", "What does the lease cost?");
+    fill(&mut tour, "the-question", "Numbats or quokkas?");
     tour.click("ask-agent");
     tour.pass(Duration::from_millis(1500));
     tour.shot("sources");
@@ -236,6 +246,7 @@ fn hosted(look: &str, language: Language) {
     until(&mut tour, "it is there again", &ada, call, there);
     end_for_all(&mut tour);
     tour.wait("over meet.ended.ended");
+    tour.wait(&format!("answer {when}"));
     tour.shot("ended");
 }
 

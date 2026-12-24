@@ -37,6 +37,18 @@ fn written(tour: &mut Tour, file: &PathBuf) -> Vec<u8> {
     panic!("{} was not written", file.display());
 }
 
+/// Looks for Grace in the field that has the focus, and picks the person.
+fn finds_grace(tour: &mut Tour) {
+    tour.write("grace");
+    for _ in 0..40 {
+        if let Some(found) = tour.first("found Grace") {
+            return tour.click(&found);
+        }
+        moment(tour);
+    }
+    panic!("nobody was found");
+}
+
 fn held(style: Style) {
     let (Some(weekly), Some(call)) = (prepared("weekly"), prepared("call")) else {
         return;
@@ -134,13 +146,7 @@ fn reading(style: Style) {
     tour.wait("share-person");
     moment(&mut tour);
     tour.click("share-person");
-    tour.write("grace");
-    moment(&mut tour);
-    let found = tour
-        .names()
-        .into_iter()
-        .find(|name| name.starts_with("found Grace"));
-    tour.click(&found.expect("Grace is found"));
+    finds_grace(&mut tour);
     tour.click("share-role");
     let plays = format!("choose {}", said(style, "meet.detail.mayPlay"));
     tour.wait(&plays);
@@ -182,13 +188,7 @@ fn minutes(style: Style) {
         moment(&mut tour);
     }
     tour.click("point-owner");
-    tour.write("grace");
-    moment(&mut tour);
-    let found = tour
-        .names()
-        .into_iter()
-        .find(|name| name.starts_with("found Grace"));
-    tour.click(&found.expect("Grace is found"));
+    finds_grace(&mut tour);
     reach(&mut tour, "minutes", "save-point");
     tour.shot("point-edited");
     tour.click("save-point");
@@ -216,13 +216,7 @@ fn minutes(style: Style) {
         tour.wait("evidence-person");
         moment(&mut tour);
         tour.click("evidence-person");
-        tour.write("grace");
-        moment(&mut tour);
-        let found = tour
-            .names()
-            .into_iter()
-            .find(|name| name.starts_with("found Grace"));
-        tour.click(&found.expect("Grace is found"));
+        finds_grace(&mut tour);
         tour.wait("unshare");
         if shared {
             tour.shot("evidence");
@@ -294,13 +288,7 @@ fn correcting(style: Style) {
     // An earlier walk may have said already who spoke.
     if !tour.sees("chosen Grace Hopper") {
         tour.click("speaker");
-        tour.write("grace");
-        moment(&mut tour);
-        let found = tour
-            .names()
-            .into_iter()
-            .find(|name| name.starts_with("found Grace"));
-        tour.click(&found.expect("Grace is found"));
+        finds_grace(&mut tour);
     }
     tour.shot("correcting");
     tour.click("save-words");
