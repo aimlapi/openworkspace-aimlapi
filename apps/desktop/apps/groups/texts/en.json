@@ -132,6 +132,7 @@
   "groups.removeName": "Remove {name} from the group",
   "groups.removed": "Removed from the group",
   "groups.replyPlaceholder": "Write a reply…",
+  "groups.replyTo": "Reply to {name}",
   "groups.requestImpact": "This request to join {group} will be closed.",
   "groups.resetAvatar": "Use member avatars",
   "groups.role": "Role",

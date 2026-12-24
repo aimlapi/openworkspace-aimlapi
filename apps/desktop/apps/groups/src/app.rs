@@ -59,7 +59,7 @@ impl Groups {
                 cx.text("groups.app.title"),
                 row().children(create),
             ))
-            .child(column().px(px(8.)).children(rows))
+            .child(column().children(rows))
             .into_any_element()
     }
 }

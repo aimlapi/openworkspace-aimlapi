@@ -9,7 +9,7 @@ use ows_api::organization::{
     GroupMembersExpanded, GroupMembersExpandedInput, GroupMembersInput, group_add::Group as Member,
     group_join::Request, group_members_expanded::Member as Reached,
 };
-use ows_ui::parts::small_button;
+use ows_ui::{parts::small_button, pick::small_choice_button};
 
 const ROLES: [&str; 3] = ["member", "manager", "owner"];
 
@@ -242,6 +242,7 @@ fn direct(
             });
         }
     };
+    let view = cx.weak_entity();
     let [to_member, to_manager, to_owner] = ROLES.map(|to| promote(to, &id, &board));
     let becomes = |to: &'static str| {
         let board = board.clone();
@@ -299,6 +300,7 @@ fn direct(
         })
         .wide(110.)
         .searched("groups.searchMembers", window, cx)
+        .tools(beside(view))
         .act("to-member", "person", "groups.makeMember", to_member)
         .may(is_member)
         .many()
@@ -327,6 +329,7 @@ fn direct(
     })
 }
 fn reached(id: String, window: &mut Window, cx: &mut Context<Members>) -> Entity<Records<Reached>> {
+    let view = cx.weak_entity();
     cx.new(|cx| {
         Records::<Reached>::new(
             |member| member.user_id.clone(),
@@ -361,12 +364,14 @@ fn reached(id: String, window: &mut Window, cx: &mut Context<Members>) -> Entity
         .wide(320.)
         .found_by(|member, _| member.email.clone().unwrap_or_default().into())
         .searched("groups.searchMembers", window, cx)
+        .tools(beside(view))
         .says("group", "groups.noMembers", None)
     })
 }
 
-impl Render for Members {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl Members {
+    /// Which members are listed, and the way to add some. It stands beside the search of the list.
+    fn draw_tools(&self, cx: &mut Context<Self>) -> Parts {
         let group = group_of(&self.board, cx);
         let rights = group
             .map(|group| Rights::of(&group, cx))
@@ -376,7 +381,7 @@ impl Render for Members {
             (true, cx.text("groups.app.expandedMembers")),
         ];
         let view = cx.weak_entity();
-        let choose = choice_button("membership", &self.all, views, move |all, _, cx| {
+        let choose = small_choice_button("membership", &self.all, views, move |all, _, cx| {
             let _ = view.update(cx, |this, cx| {
                 this.all = all;
                 cx.notify();
@@ -385,7 +390,18 @@ impl Render for Members {
         let add = (rights.manages && !rights.fixed).then(|| {
             press_first("add-members", "groups.addMembers", cx)
                 .on_click(cx.listener(|this, _, window, cx| this.ask_add(window, cx)))
+                .into_any_element()
         });
+        [choose.into_any_element()].into_iter().chain(add).collect()
+    }
+}
+
+impl Render for Members {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let group = group_of(&self.board, cx);
+        let rights = group
+            .map(|group| Rights::of(&group, cx))
+            .unwrap_or_default();
         let list = if self.all {
             self.reached.clone().into_any_element()
         } else {
@@ -397,16 +413,17 @@ impl Render for Members {
             .flatten();
         column()
             .size_full()
-            .gap(px(12.))
-            .child(
-                row()
-                    .flex_none()
-                    .px(px(16.))
-                    .justify_between()
-                    .child(choose)
-                    .children(add),
+            .children(
+                requests.map(|requests| div().flex_none().px(px(16.)).pt(px(12.)).child(requests)),
             )
-            .children(requests.map(|requests| div().flex_none().px(px(16.)).child(requests)))
             .child(div().flex_1().min_h_0().child(list))
+    }
+}
+
+/// What stands beside the search of either list.
+fn beside(view: WeakEntity<Members>) -> impl Fn(&mut Window, &mut App) -> Parts + 'static {
+    move |_, cx| {
+        let parts = view.update(cx, |members, cx| members.draw_tools(cx));
+        parts.unwrap_or_default()
     }
 }

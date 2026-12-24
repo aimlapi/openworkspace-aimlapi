@@ -132,6 +132,7 @@
   "groups.removeName": "将{name}从群组中移除",
   "groups.removed": "已从群组中移除",
   "groups.replyPlaceholder": "写下回复…",
+  "groups.replyTo": "回复 {name}",
   "groups.requestImpact": "此加入“{group}”的申请将被关闭。",
   "groups.resetAvatar": "恢复成员拼图",
   "groups.role": "角色",

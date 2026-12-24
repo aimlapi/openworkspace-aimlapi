@@ -11,6 +11,7 @@ use crate::{
     spaces::Spaces,
 };
 use ows_api::organization::{GroupGet, GroupGetInput};
+use ows_ui::pick::small_choice_button;
 
 pub struct Detail {
     id: String,
@@ -270,7 +271,7 @@ fn draw_subscription(group: &Group, cx: &mut Context<Board<Detail>>) -> AnyEleme
         )
     });
     let (board, id) = (cx.weak_entity(), group.id.clone());
-    let choose = choice_button(
+    let choose = small_choice_button(
         "subscription",
         &now,
         options.into(),
