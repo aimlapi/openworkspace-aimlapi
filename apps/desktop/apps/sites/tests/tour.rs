@@ -92,9 +92,13 @@ fn walk(look: &str, language: Language, mark: &str) {
     share(&mut tour, &id);
     releases(&mut tour, &id);
 
-    for view in ["mine", "published", "draft"] {
-        tour.click(&format!("view {view}"));
-    }
+    // The details stay beside a list with the site in it, and go with it.
+    tour.click("view mine");
+    tour.pass(Duration::from_millis(200));
+    assert!(tour.sees("detail"));
+    tour.click("view published");
+    tour.wait_gone("detail");
+    tour.click("view draft");
     tour.wait(&format!("site {name}"));
     tour.click("view all");
     tour.click("search");

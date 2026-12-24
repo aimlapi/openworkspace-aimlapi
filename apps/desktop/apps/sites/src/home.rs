@@ -169,6 +169,15 @@ impl Sites {
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.view = view;
+                // The details beside the list are those of a site in it.
+                let open = this
+                    .detail
+                    .as_ref()
+                    .map(|open| open.read(cx).site().to_owned());
+                let mut sites = this.sites.ready().into_iter().flatten();
+                if open.is_some_and(|open| !sites.any(|one| one.id == open && belongs(one, view))) {
+                    this.detail = None;
+                }
                 cx.notify();
             }))
             .named(format!("view {view}"))
