@@ -131,7 +131,12 @@ pub fn body(body: &Body, shown: &Shown, window: &mut Window, cx: &mut App) -> Di
         });
         out = out.child(
             div().mt(px(8.)).flex().child(
+                // A small pill, for a sign alone would look like three dots of the letter.
                 ows_ui::parts::icon_button(format!("quoted {}", shown.id), "more_horiz", label)
+                    .h(px(16.))
+                    .w(px(32.))
+                    .rounded_full()
+                    .bg(cx.paint().surface_container_high)
                     .named(format!("quoted {}", shown.id))
                     .on_click(move |_, window, cx| turn(window, cx)),
             ),

@@ -1,6 +1,6 @@
 //! One message of the conversation: who wrote it to whom and when, what it says, and what came with it.
 
-use super::{EDGE, INSET, Reading, delivery, files};
+use super::{EDGE, FACE, INSET, Reading, delivery, files};
 
 use crate::known::Message;
 use crate::{
@@ -113,9 +113,8 @@ impl Reading {
             .relative()
             .w_full()
             .h(px(40.))
-            // The pictures of the short lines stand in the middle of those of the whole messages.
-            .px(px(EDGE - 8. + 6.))
-            .gap(px(18.))
+            .px(px(EDGE - 8.))
+            .gap(px(12.))
             .rounded(px(6.))
             .cursor_pointer()
             .role(Role::Button)
@@ -125,7 +124,7 @@ impl Reading {
                 this.unfolded.insert(id.clone(), true);
                 cx.notify();
             }))
-            .child(avatar(name.clone(), None::<String>, 28.))
+            .child(avatar(name.clone(), None::<String>, FACE))
             .child(
                 div()
                     .w(px(150.))
@@ -274,7 +273,11 @@ impl Reading {
         row()
             .items_start()
             .gap(px(12.))
-            .child(avatar(name.clone(), None::<String>, 40.))
+            .child(
+                div()
+                    .pt(px(2.))
+                    .child(avatar(name.clone(), None::<String>, FACE)),
+            )
             .child(
                 // Where both have no room side by side, the time and the buttons stand below the names.
                 row()

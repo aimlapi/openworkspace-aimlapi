@@ -23,7 +23,11 @@ use gpui::{
     AnyElement, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, ScrollHandle,
     SharedString, Subscription, WeakEntity, Window, div, prelude::*, px,
 };
-use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
+use gpui_component::{
+    button::{ButtonCustomVariant, ButtonVariants},
+    menu::DropdownMenu,
+    scroll::ScrollableElement,
+};
 use letter::{Letter, Over};
 use ows_api::mail::{
     DeliveryGet, DeliveryGetInput, DeliveryGetOutput, MessageMark, MessageMarkInput,
@@ -31,13 +35,16 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
+    look::over,
     parts::{chip, column, failed, glyph, icon_button, quiet, row, small_button, waiting_rows},
 };
 use std::collections::{HashMap, HashSet};
 
 /// Where a conversation begins and ends, and how far its words stand in from there: beside the picture of who wrote.
 const EDGE: f32 = 20.;
-const INSET: f32 = 52.;
+const INSET: f32 = FACE + 12.;
+/// How large that picture is, for a folded message as for a whole one.
+const FACE: f32 = 32.;
 
 pub struct Reading {
     mail: WeakEntity<Mail>,
@@ -376,8 +383,18 @@ impl Reading {
     }
 }
 
+/// Scrolls until a message is at the top, or as far as a message begins there: none is seen from its middle.
+fn begin_with(scroll: &ScrollHandle, first: usize) {
+    let top = scroll.bounds().top();
+    let most = scroll.max_offset().y;
+    let tops = (0..=first).filter_map(|at| scroll.bounds_for_item(at));
+    let tops = tops.map(|bounds| bounds.top() - top);
+    let to = tops.filter(|top| *top <= most).last().unwrap_or_default();
+    scroll.set_offset(gpui::point(px(0.), -to));
+}
+
 impl Render for Reading {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let inside: AnyElement = match &self.thread {
             Loaded::Waiting => waiting_rows(6).into_any_element(),
@@ -394,8 +411,12 @@ impl Render for Reading {
                     .map(|(at, message)| self.draw_message(at, message, cx))
                     .collect();
                 if !self.placed && first > 0 {
-                    // The first message that is new comes into view.
-                    self.scroll.scroll_to_top_of_item(first);
+                    // The message that was opened, or the first that is new, comes into view.
+                    let scroll = self.scroll.clone();
+                    window.on_next_frame(move |window, _| {
+                        begin_with(&scroll, first);
+                        window.refresh();
+                    });
                 }
                 self.placed = true;
                 column()
@@ -435,10 +456,11 @@ impl Render for Reading {
 impl Reading {
     fn first_to_read(&self) -> usize {
         let messages = self.messages();
-        let shown = messages
-            .iter()
-            .position(|one| self.unfolded.get(&one.id) == Some(&true));
-        shown.unwrap_or(messages.len().saturating_sub(1))
+        let mut all = messages.iter();
+        let new = all.position(|one| self.unfolded.get(&one.id) == Some(&true));
+        let opened = || messages.iter().position(|one| one.id == self.message);
+        new.or_else(opened)
+            .unwrap_or(messages.len().saturating_sub(1))
     }
 
     /// The buttons under the last message. A message to a group can be answered to the group or to who wrote it.
@@ -517,10 +539,22 @@ impl Reading {
             cx.text("mail.web.forward"),
             forward,
         ));
-        let buttons = answers.into_iter().map(|(name, icon, text, start)| {
+        let paint = cx.paint();
+        let answers = answers.into_iter().enumerate();
+        let buttons = answers.map(|(at, (name, icon, text, start))| {
             small_button(SharedString::from(name.clone()))
                 .icon(glyph(icon).size(px(16.)))
                 .label(text)
+                // The usual answer leads.
+                .when(at == 0, |first| {
+                    let ground = paint.primary_container;
+                    let hover = over(paint.on_primary_container, 0.08, ground);
+                    let variant = ButtonCustomVariant::new(cx)
+                        .foreground(paint.on_primary_container)
+                        .hover(hover)
+                        .active(hover);
+                    first.custom(variant).bg(ground)
+                })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.answer(start.clone(), window, cx);
                 }))
