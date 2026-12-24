@@ -151,7 +151,7 @@ The [desktop client](../apps/desktop/README.md) (DT1, [decision 0138](decisions/
 | `cpal` 0.18 with `coreaudio-rs` 0.14 and `alsa` 0.11 | The microphone and the speaker for a voice message, by the system's own library. On Linux it is linked to the system's `libasound` | Apache-2.0; MIT or Apache-2.0 |
 | `nanomp3` 0.2 | Reads the MP3 a model's voice answers. minimp3 in Rust, without a library in another language | MIT or Apache-2.0 |
 
-The client's `ring`, `semver` and `windows-registry`, which others bring too, check updates and register the client on Windows (Apache-2.0 and ISC; MIT or Apache-2.0). `winresource` 0.1 (MIT) puts the icon into the program for Windows when it is built. Each package holds the texts of the licenses its programs are made of, in `THIRD-PARTY-LICENSES.txt`. NSIS (zlib) makes the Windows installer in the workflow, and its small runtime is in the installer.
+The client's `ring`, `semver` and `windows-registry`, which others bring too, check updates and register the client on Windows (Apache-2.0 and ISC; MIT or Apache-2.0). `backtrace` 0.3 finds the places of a crash and `libc` 0.2 the system's own calls (both MIT or Apache-2.0). `winresource` 0.1 (MIT) puts the icon into the program for Windows when it is built. Each package holds the texts of the licenses its programs are made of, in `THIRD-PARTY-LICENSES.txt`. NSIS (zlib) makes the Windows installer in the workflow, and its small runtime is in the installer.
 
 WebView2 on Windows and WebKitGTK (LGPL) on Linux are parts of the system. The client calls them and no package holds them.
 
