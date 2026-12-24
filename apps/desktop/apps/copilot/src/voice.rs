@@ -1,5 +1,5 @@
-//! How the person speaks to Copilot and how it answers aloud. The words are taken in the browser until the client
-//! records itself. What is set here holds there as well.
+//! How the person speaks to Copilot and how it answers aloud. Dictation is in the browser. What is set here holds
+//! there as well.
 
 use crate::scheduled::setting_row;
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement, SharedString, Window};
@@ -18,7 +18,7 @@ use ows_ui::{
 };
 
 /// `COPILOT_VOICE_USE` of platform/core/src/voice.ts.
-const USE: &str = concat!("copilot.", "voice");
+pub const USE: &str = concat!("copilot.", "voice");
 /// The longest silence that ends what is said, in seconds.
 const LONGEST: i64 = 10;
 

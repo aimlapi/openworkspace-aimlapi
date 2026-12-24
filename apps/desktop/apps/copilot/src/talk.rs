@@ -9,6 +9,7 @@ use crate::{
     rating::Rating,
     shown::{Draft, Insert, Shown},
     sources::kept,
+    spoken::Aloud,
     turn::{Told, Turn},
 };
 use futures_channel::mpsc;
@@ -18,7 +19,7 @@ use gpui::{
     ListOffset, ListState, ParentElement, Render, SharedString, Styled, Subscription, Window, div,
     list, prelude::*, px,
 };
-use gpui_component::scroll::ScrollableElement;
+use gpui_component::{input::InputEvent, scroll::ScrollableElement};
 use ows_api::{
     copilot::{
         PersonalStart, PersonalStartInput, RunCancel, RunCancelInput, RunRead, RunReadInput,
@@ -89,6 +90,9 @@ pub struct Talk {
     pub ahead: Option<AnyView>,
     /// When the last of them came.
     pub told: f64,
+    /// Which history of the person and their agent this is. It counts on when they remove one.
+    pub generation: Option<i64>,
+    pub aloud: Aloud,
     _subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Talked> for Talk {}
@@ -98,13 +102,22 @@ impl Talk {
         let composer = cx.new(|cx| Composer::new(&mode, window, cx));
         let wished = cx.subscribe_in(&composer, window, |this, _, wish, window, cx| match wish {
             Wish::Send(message) => this.send((**message).clone(), window, cx),
+            Wish::Say(clip) => this.say_aloud(clip, cx),
             Wish::Stop => this.stop(window, cx),
+        });
+        // Whoever writes has heard enough.
+        let field = composer.read(cx).field.clone();
+        let written = cx.subscribe(&field, |this, _, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.stop_reading(cx);
+            }
         });
         let list = ListState::new(0, ListAlignment::Top, px(800.));
         list.set_follow_mode(FollowMode::Tail);
         let kinds = &["copilot.run.", "copilot.session.", "authorization.access."];
         let changed = cx.follow(kinds, Self::again);
-        Self {
+        let readers = cx.follow(&["models.speech.", "copilot.speech."], Self::ask_who_reads);
+        let mut this = Self {
             composer,
             session: None,
             mode,
@@ -122,8 +135,12 @@ impl Talk {
             welcome: None,
             ahead: None,
             told: 0.,
-            _subscriptions: vec![wished, changed],
-        }
+            generation: None,
+            aloud: Aloud::default(),
+            _subscriptions: vec![wished, written, changed, readers],
+        };
+        this.ask_who_reads(cx);
+        this
     }
 
     /// Opens a conversation of the history, or a new one.
@@ -131,6 +148,7 @@ impl Talk {
         if self.session == session && (session.is_some() || self.rows.is_empty()) {
             return self.composer.update(cx, |one, cx| one.focus(window, cx));
         }
+        self.stop_reading(cx);
         self.session = session.clone();
         self.rows.clear();
         self.following.clear();
@@ -199,6 +217,7 @@ impl Talk {
         for run in going {
             self.follow_run(run, cx);
         }
+        self.check_reading(cx);
         self.measure(cx);
     }
 
@@ -322,6 +341,7 @@ impl Talk {
         if self.pending.is_some() {
             return;
         }
+        self.stop_reading(cx);
         self.problem = None;
         if let Some(run) = self.running().map(|row| row.turn.run.id.clone()) {
             return self.steer(run, message, window, cx);
@@ -394,16 +414,13 @@ impl Talk {
         match answer {
             Ok(run) => {
                 let began = self.session.is_none();
-                let (id, session) = (run.id.clone(), run.session.clone());
+                let session = run.session.clone();
                 self.session = Some(session.clone());
                 self.composer.update(cx, |one, _| {
                     one.session = Some(session.clone());
                     one.place = Default::default();
                 });
-                if self.row(&id).is_none() {
-                    self.rows.push(Row::new(Turn::begun(run)));
-                }
-                self.follow_run(id, cx);
+                self.takes(run, cx);
                 cx.emit(if began {
                     Talked::Began
                 } else {
@@ -423,6 +440,16 @@ impl Talk {
                 }
             }
         }
+        self.measure(cx);
+    }
+
+    /// A question was taken. What its run tells is followed.
+    pub fn takes(&mut self, run: session_read::Turn, cx: &mut Context<Self>) {
+        let id = run.id.clone();
+        if self.row(&id).is_none() {
+            self.rows.push(Row::new(Turn::begun(run)));
+        }
+        self.follow_run(id, cx);
         self.measure(cx);
     }
 
@@ -589,7 +616,11 @@ impl Talk {
             if goes {
                 return this.follow_soon(id, cx);
             }
+            let done = row.turn.run.state == "done";
             this.measure(cx);
+            if done {
+                this.answer_came(id, cx);
+            }
             cx.emit(Talked::Changed);
         });
     }
@@ -680,13 +711,18 @@ impl Talk {
         let rating = cx.new(|_| Rating::new(id.clone(), "copilot_answer"));
         let of = id.clone();
         let grown = cx.observe(&rating, move |this, _, cx| {
-            if let Some(place) = this.place_of(&of) {
-                this.list.remeasure_items(place..place + 1);
-            }
+            this.remeasure(&of);
             cx.notify();
         });
         self.rated.insert(id, (rating.clone(), grown));
         rating
+    }
+
+    /// A turn is as high as what it shows now.
+    pub fn remeasure(&self, run: &str) {
+        if let Some(place) = self.place_of(run) {
+            self.list.remeasure_items(place..place + 1);
+        }
     }
 
     /// Something of a row was opened or closed.

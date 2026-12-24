@@ -95,7 +95,11 @@ impl Frame {
     /// Opens the part the route names, and says whether there is one.
     pub fn go(&mut self, route: &Route, window: &mut Window, cx: &mut App) -> bool {
         let asked = route.part(1).unwrap_or_default();
-        self.open = self.parts.iter().find(|part| part.name == asked);
+        let part = self.parts.iter().find(|part| part.name == asked);
+        if part.map(|part| part.name) != self.open.map(|part| part.name) {
+            self.shown(false, window, cx);
+        }
+        self.open = part;
         let Some(part) = self.open else {
             return false;
         };
@@ -108,6 +112,13 @@ impl Frame {
         inner.path.drain(..2);
         page.go(&inner, window, cx);
         true
+    }
+    /// The person came to the part that is open, or left it. After `go` the client says that they are there.
+    pub fn shown(&self, shown: bool, window: &mut Window, cx: &mut App) {
+        let page = self.open.and_then(|part| self.pages.get(part.name));
+        if let Some(page) = page {
+            page.shown(shown, window, cx);
+        }
     }
     pub fn is_open(&self) -> bool {
         self.open.is_some()

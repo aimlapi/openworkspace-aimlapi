@@ -98,6 +98,8 @@ fn reads(look: &str, language: Language) {
     tour.wait("pdf-spoken");
     tour.pass(SOON);
     tour.bring("pdf-spoken");
+    tour.click("voice-play");
+    tour.wait("voice-pause");
     tour.shot("spoken");
     let found = || call("drive.file.search", json!({ "query": mark }))["files"].clone();
     for file in found().as_array().unwrap() {

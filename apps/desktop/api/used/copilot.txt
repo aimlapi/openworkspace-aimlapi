@@ -12,6 +12,8 @@ copilot.agent.resume
 copilot.agent.status
 copilot.agent.stop
 copilot.agent.update
+copilot.agent.voice.get
+copilot.agent.voice.send
 copilot.agent.wake
 copilot.approvals.get
 copilot.approvals.set
@@ -78,6 +80,7 @@ copilot.research.create
 copilot.research.list
 copilot.run.cancel
 copilot.run.read
+copilot.run.speak
 copilot.run.start
 copilot.run.steer
 copilot.schedule.create

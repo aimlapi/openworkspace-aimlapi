@@ -3,7 +3,6 @@
 use crate::{
     answer::{self, Piece},
     attach::icon_of,
-    mode::Mode,
     rating::Rating,
     said,
     talk::Talk,
@@ -102,9 +101,12 @@ impl Talk {
         let run = &turn.run;
         let files = run.attachments.iter().flatten();
         let files = files.map(|file| (file.name.clone(), file.kind.clone(), Some(file.id.clone())));
+        let said = self.recording(at, cx);
+        let said = said.map(|said| row().justify_end().child(said));
         let mut body = column()
             .gap(px(10.))
             .child(asked(&run.prompt, files.collect(), cx))
+            .children(said)
             .child(self.over_question(at, cx))
             .children(said::times(run, cx));
         let scoped = turn.scoped();
@@ -199,6 +201,7 @@ impl Talk {
                 .then(|| rating.update(cx, |rating, cx| rating.wanted("copilot", skill, cx)));
             body = body
                 .child(self.after(at, &rating, cx))
+                .children(self.read_of(at, cx))
                 .children(wrong)
                 .children(wanted.flatten());
         }
@@ -293,19 +296,12 @@ impl Talk {
 
     /// A page the assistant wrote: its text here, and the page itself where pages are shown.
     fn page(&self, id: String, source: String, cx: &mut Context<Self>) -> AnyElement {
-        let private = self.mode == Mode::Private;
+        let place = self.in_browser();
         let look = Button::new("page-in-browser")
             .small()
             .icon(symbol("open_in_new"))
             .label(cx.text("copilot.pageInBrowser"))
-            .on_click(move |_, _, cx| {
-                let route = if private {
-                    Route::of(["chat", "agent"])
-                } else {
-                    Route::of(["copilot"])
-                };
-                open_in_browser(&route, cx);
-            });
+            .on_click(move |_, _, cx| open_in_browser(&place, cx));
         column()
             .gap(px(8.))
             .child(
@@ -425,11 +421,9 @@ impl Talk {
         let text = answer::plain(&run.answer);
         let answered = !run.answer.is_empty();
         let idle = self.running().is_none();
-        let private = self.mode == Mode::Private;
         let actions = row().gap(px(2.));
         let actions = if answered {
             let copy = icon_button(("copy", at), "content_copy", cx.text("copilot.answer.copy"));
-            let aloud = icon_button(("aloud", at), "volume_up", cx.text("copilot.readInBrowser"));
             actions
                 .child(
                     copy.small()
@@ -440,20 +434,7 @@ impl Talk {
                         .named("copy-answer"),
                 )
                 .children(rating.update(cx, |rating, cx| rating.thumbs(cx)))
-                .child(
-                    aloud
-                        .small()
-                        .on_click(move |_, window, cx| {
-                            toast(cx.text("copilot.voiceOpened"), window, cx);
-                            let route = if private {
-                                Route::of(["chat", "agent"])
-                            } else {
-                                Route::of(["copilot"])
-                            };
-                            open_in_browser(&route, cx);
-                        })
-                        .named("read-aloud"),
-                )
+                .child(self.reads(at, cx))
         } else {
             actions
         };

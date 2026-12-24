@@ -9,6 +9,7 @@ mod own;
 mod own_model;
 mod parts;
 mod seen;
+mod spoken;
 mod support;
 mod talks;
 mod tools;

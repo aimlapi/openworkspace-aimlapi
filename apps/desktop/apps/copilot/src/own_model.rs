@@ -110,6 +110,11 @@ impl Page for OwnModel {
     fn go(&mut self, _: &Route, window: &mut Window, cx: &mut Context<Self>) {
         self.read(window, cx);
     }
+    fn shown(&mut self, shown: bool, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some((_, Chat::Workspace(talk))) = &self.chat {
+            talk.update(cx, |talk, cx| talk.attend(shown, cx));
+        }
+    }
 }
 
 impl Render for OwnModel {

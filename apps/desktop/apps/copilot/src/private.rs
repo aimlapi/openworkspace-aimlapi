@@ -1,5 +1,5 @@
-//! The conversation with one's own agent: what it told of its own accord, and what is said since. Calls and spoken
-//! messages need the microphone and are in the browser.
+//! The conversation with one's own agent: what it told of its own accord, and what is written or said since. Calls are
+//! in the browser.
 
 use crate::{
     calls,
@@ -105,9 +105,11 @@ impl Private {
                 let ahead = ahead.then(|| this.notices.clone().into());
                 let session = Some(read.session.clone());
                 let told = this.notices.read(cx).last_at();
+                let generation = read.generation;
                 this.talk.update(cx, |talk, cx| {
                     talk.ahead = ahead;
                     talk.told = told;
+                    talk.generation = generation;
                     talk.show(session, window, cx);
                 });
             }
@@ -215,6 +217,9 @@ impl Page for Private {
             .composer
             .clone()
             .update(cx, |one, cx| one.focus(window, cx));
+    }
+    fn shown(&mut self, shown: bool, _: &mut Window, cx: &mut Context<Self>) {
+        self.talk.update(cx, |talk, cx| talk.attend(shown, cx));
     }
 }
 

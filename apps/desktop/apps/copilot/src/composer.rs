@@ -18,12 +18,15 @@ use gpui_component::{
     input::{Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState},
     menu::DropdownMenu,
 };
-use ows_api::copilot::{
-    SkillList, SkillListInput, UploadPrepareOutput, skill_get::Skill as Skill2,
+use ows_api::{
+    copilot::{SkillList, SkillListInput, UploadPrepareOutput, skill_get::Skill as Skill2},
+    models::{VoiceGet, VoiceGetInput, VoiceGetOutput},
 };
+use ows_client::CallError;
 use ows_ui::{
-    Calls, Named, Paints, Route, Words, Workspace,
+    Answer, Calls, Named, Paints, Route, Words, Workspace,
     parts::{column, icon_button, menu_item, quiet, row, symbol, toast},
+    voice::{Clip, Recorded, Recorder},
     workspace::open_in_browser,
 };
 use std::{
@@ -34,6 +37,8 @@ use std::{
 /// What the composer asks of the conversation around it.
 pub enum Wish {
     Send(Box<Message>),
+    /// What the person said to their agent, as a recording.
+    Say(Clip),
     Stop,
 }
 /// A shortcut whose answer keeps to one thing: the workspace checks what it reads and how it answers.
@@ -87,8 +92,10 @@ pub struct Composer {
     pub busy: bool,
     /// Why nothing can be asked, where that is so.
     pub closed: Option<SharedString>,
-    /// Whether it is the person's own thread with their agent, which is in Chat in the browser.
-    private: bool,
+    /// Takes what the person says, in their own thread with their agent.
+    recorder: Option<Entity<Recorder>>,
+    /// Who turns it into words, and in which language.
+    voice: Option<VoiceGetOutput>,
     /// Whether questions are words alone.
     pub plain: bool,
     /// What the questions are about, of what the person had open. It stays for the conversation.
@@ -145,7 +152,8 @@ impl Composer {
             place: Arc::default(),
             busy: false,
             closed: None,
-            private: *mode == Mode::Private,
+            recorder: None,
+            voice: None,
             plain: mode.is_plain(),
             about: None,
             kept: None,
@@ -158,7 +166,15 @@ impl Composer {
             turn: 0,
             _subscriptions: vec![typed],
         };
-        let kinds = &["copilot.skill.", "knowledge.", "automation.connect"];
+        if *mode == Mode::Private {
+            this.take_voice(cx);
+        }
+        let kinds = &[
+            "copilot.skill.",
+            "knowledge.",
+            "automation.connect",
+            "models.voice.",
+        ];
         let changed = cx.follow(kinds, Self::read);
         this._subscriptions.push(changed);
         if *mode == Mode::Open {
@@ -170,7 +186,67 @@ impl Composer {
         this
     }
 
+    /// Lets the person say something in place of writing it.
+    fn take_voice(&mut self, cx: &mut Context<Self>) {
+        let recorder = cx.new(Recorder::new);
+        let wait = cx.text("copilot.loading");
+        recorder.update(cx, |it, cx| it.forbid(Some(wait), cx));
+        let heard = cx.subscribe(&recorder, |_, _, event, cx| match event {
+            Recorded::Changed => cx.notify(),
+            Recorded::Send(clip) => cx.emit(Wish::Say(clip.clone())),
+        });
+        self._subscriptions.push(heard);
+        self.recorder = Some(recorder);
+    }
+
+    /// Whether what is said can be turned into words here, and how long it may be.
+    fn hears(&mut self, answer: Answer<VoiceGetOutput>, cx: &mut Context<Self>) {
+        let Some(recorder) = self.recorder.clone() else {
+            return;
+        };
+        let why = match &answer {
+            Ok(voice) if voice.state == "ready" && voice.engine.as_deref() == Some("server") => {
+                None
+            }
+            Ok(voice) => Some(match &voice.reason {
+                Some(reason) => SharedString::from(reason),
+                None => cx.text("copilot.hear.unavailable"),
+            }),
+            Err(error) => Some(cx.problem(error)),
+        };
+        recorder.update(cx, |it, cx| {
+            if let Ok(voice) = &answer {
+                it.longest(voice.max_seconds.clamp(1, 3600) as u32);
+            }
+            it.forbid(why, cx);
+        });
+        self.voice = answer.ok();
+    }
+
+    /// The language the person speaks, where they have set one.
+    pub fn language(&self) -> Option<&str> {
+        self.voice.as_ref()?.language.as_deref()
+    }
+
+    /// What became of what the person said. What did not arrive stays, to be sent again.
+    pub fn said(&mut self, trouble: Option<CallError>, cx: &mut Context<Self>) {
+        if trouble.is_none() {
+            self.sources.clear();
+        }
+        if let Some(recorder) = &self.recorder {
+            recorder.update(cx, |it, cx| it.sent(trouble, cx));
+        }
+        cx.notify();
+    }
+
     fn read(&mut self, cx: &mut Context<Self>) {
+        if self.recorder.is_some() {
+            let input = VoiceGetInput {
+                r#use: crate::voice::USE.into(),
+                ..Default::default()
+            };
+            cx.call::<VoiceGet>(input, Self::hears);
+        }
         cx.read::<SkillList>("", SkillListInput {}, |this, answer, _| {
             if let Ok(skills) = answer {
                 this.skills = skills.into_iter().filter(|skill| skill.active).collect();
@@ -549,17 +625,21 @@ impl Composer {
             }))
     }
 
-    fn buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn buttons(&self, cx: &mut Context<Self>) -> AnyElement {
+        let recorder = self.recorder.clone();
+        if let Some(recorder) = recorder.as_ref().filter(|it| it.read(cx).is_busy()) {
+            return recorder.clone().into_any_element();
+        }
         let ready = self.message(cx).is_some() && self.closed.is_none();
         let voice = icon_button("voice", "mic", cx.text("copilot.voiceInBrowser"));
-        let voice = voice.on_click(cx.listener(|this, _, window, cx| {
+        let dictate = voice.on_click(cx.listener(|_, _, window, cx| {
             toast(cx.text("copilot.voiceOpened"), window, cx);
-            let route = match this.private {
-                true => Route::of(["chat", "agent"]),
-                false => Route::of(["copilot"]),
-            };
-            open_in_browser(&route, cx);
+            open_in_browser(&Route::of(["copilot"]), cx);
         }));
+        let voice = match recorder {
+            Some(recorder) => recorder.into_any_element(),
+            None => dictate.named("voice").into_any_element(),
+        };
         let send = if self.busy && !ready {
             Button::new("stop")
                 .primary()
@@ -582,9 +662,10 @@ impl Composer {
                 row()
                     .gap(px(2.))
                     .children((!self.plain).then(|| self.plus(cx)))
-                    .children((!self.plain).then(|| voice.named("voice"))),
+                    .children((!self.plain).then_some(voice)),
             )
             .child(div().relative().child(send))
+            .into_any_element()
     }
 }
 

@@ -360,6 +360,11 @@ impl Page for Copilot {
         }
         cx.notify();
     }
+    fn shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.frame.shown(shown, window, cx);
+        let talks = shown && self.talks;
+        self.talk.update(cx, |talk, cx| talk.attend(talks, cx));
+    }
 }
 
 impl Render for Copilot {

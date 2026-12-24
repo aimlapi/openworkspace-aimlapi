@@ -193,6 +193,10 @@ impl Page for Own {
         }
         cx.notify();
     }
+    fn shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.work.shown(shown, window, cx);
+        self.settings.shown(shown, window, cx);
+    }
 }
 
 impl Render for Own {

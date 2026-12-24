@@ -1,4 +1,5 @@
-//! The day in a few words: what the calendar, the tasks, the mail and the files hold. It is spoken in the browser.
+//! The day in a few words: what the calendar, the tasks, the mail and the files hold, and a recording
+//! of it.
 
 use crate::rating::under;
 use gpui::{
@@ -11,11 +12,11 @@ use ows_api::copilot::{
 };
 use ows_ui::{
     Named, Route, When, Words,
-    board::{Board, Body, Reading, Sheet, press, press_first, reading},
+    board::{Board, Body, Reading, Sheet, press_first, reading},
     cards::{Tone, block, front, line, lines, note},
     markdown::markdown,
     parts::{Parts, card, empty},
-    workspace::open_in_browser,
+    voice::Player,
 };
 
 pub struct Briefing;
@@ -42,12 +43,6 @@ impl Sheet for Briefing {
     }
     fn actions(board: &Board<Self>, read: &Option<Brief>, cx: &mut Context<Board<Self>>) -> Parts {
         let mut actions = vec![];
-        if read.as_ref().is_some_and(|brief| brief.spoken) {
-            let listen = press("listen", "copilot.own.listen", cx).on_click(|_, _, cx| {
-                open_in_browser(&Route::of(["copilot", "briefing"]), cx);
-            });
-            actions.push(listen.into_any_element());
-        }
         let refresh = read.is_some();
         let label = if refresh { "refresh" } else { "generate" };
         let make = press_first(
@@ -94,8 +89,19 @@ impl Sheet for Briefing {
             window,
             cx,
         );
+        let heard = brief.audio.as_ref().zip(brief.audio_media_type.as_ref());
+        let heard = heard.filter(|_| brief.spoken).map(|(audio, kind)| {
+            // One that is made again has another recording.
+            let key = SharedString::from(format!("spoken {} {}", brief.id, brief.created_at));
+            window.use_keyed_state(key, cx, |_, cx| {
+                let recording = (audio.clone(), kind.clone());
+                let place = Route::of(["copilot", "briefing"]);
+                Player::new(None, vec![], move |_| Ok(recording.clone()), cx).or_in_browser(place)
+            })
+        });
         let mut parts: Vec<AnyElement> = vec![
             block(day, None, vec![], cx)
+                .children(heard)
                 .child(summary)
                 .child(rating)
                 .into_any_element(),

@@ -22,6 +22,7 @@ use ows_ui::{
     markdown::markdown,
     open,
     parts::{Parts, card, chip, column, empty, quiet, row},
+    voice::Player,
 };
 use serde::Deserialize;
 
@@ -44,7 +45,7 @@ pub struct Pdf {
     /// The file that what follows is about.
     of: Option<String>,
     answer: Option<PdfAskOutput>,
-    spoken: Option<PdfSpokenOutput>,
+    spoken: Option<(PdfSpokenOutput, Entity<Player>)>,
     /// Whether the speech is kept in the Drive too.
     keeps: bool,
     /// What the person waits for.
@@ -106,10 +107,16 @@ fn speak(board: &mut Board<Pdf>, window: &mut Window, cx: &mut Context<Board<Pdf
     board.sheet.does = "spoken";
     board.sheet.spoken = None;
     let work = move |api: &Api| api.call::<PdfSpoken>(&input);
-    board.act_then(window, cx, work, move |board, spoken, _, _| {
-        if board.sheet.of == Some(id) {
-            board.sheet.spoken = Some(spoken);
+    board.act_then(window, cx, work, move |board, mut spoken, _, cx| {
+        if board.sheet.of.as_ref() != Some(&id) {
+            return;
         }
+        let recording = (std::mem::take(&mut spoken.audio), spoken.media_type.clone());
+        let player = cx.new(|cx| {
+            let place = Route::of(["file", &id]);
+            Player::new(None, vec![], move |_| Ok(recording.clone()), cx).or_in_browser(place)
+        });
+        board.sheet.spoken = Some((spoken, player));
     });
 }
 
@@ -279,7 +286,7 @@ fn spoken(board: &Board<Pdf>, cx: &mut Context<Board<Pdf>>) -> AnyElement {
         .disabled(board.busy)
         .on_click(cx.listener(|board, _, window, cx| speak(board, window, cx)));
     let speaks = speaks.then(|| quiet(cx.text("copilot.drivePdf.speaking"), cx));
-    let spoken = sheet.spoken.as_ref().map(|spoken| {
+    let spoken = sheet.spoken.as_ref().map(|(spoken, player)| {
         let from = spoken.citations.iter();
         let from = from.map(|one| (one.page, one.excerpt.as_str()));
         let file = spoken.saved_file.as_ref().map(|file| {
@@ -292,6 +299,7 @@ fn spoken(board: &Board<Pdf>, cx: &mut Context<Board<Pdf>>) -> AnyElement {
             .relative()
             .p(px(14.))
             .gap(px(12.))
+            .child(player.clone())
             .child(markdown("pdf-spoken", spoken.summary.clone(), cx))
             .children(file)
             .children(pages(from, cx))

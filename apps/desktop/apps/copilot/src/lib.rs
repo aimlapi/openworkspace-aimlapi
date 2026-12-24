@@ -49,6 +49,7 @@ mod shown;
 mod skill_text;
 mod skills;
 mod sources;
+mod spoken;
 mod steps;
 mod talk;
 mod tasks;

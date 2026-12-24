@@ -159,6 +159,11 @@ impl Page for SetUp {
             composer.update(cx, |composer, cx| composer.focus(window, cx));
         }
     }
+    fn shown(&mut self, shown: bool, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(talk) = &self.talk {
+            talk.update(cx, |talk, cx| talk.attend(shown, cx));
+        }
+    }
 }
 
 impl Render for SetUp {

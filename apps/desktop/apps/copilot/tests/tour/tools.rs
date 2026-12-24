@@ -183,7 +183,8 @@ fn writes(look: &str, language: Language) {
     script(json!([{ "text": "Two meetings today, and the Acme offer is due at 5 pm." }]));
     tour.click("make-briefing");
     tour.wait("briefing");
-    tour.pass(Duration::from_secs(2));
+    tour.click("voice-play");
+    tour.wait("voice-pause");
     tour.shot("briefing");
     trash(&file);
 }
