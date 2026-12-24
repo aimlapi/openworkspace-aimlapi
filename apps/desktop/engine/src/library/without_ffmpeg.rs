@@ -1,6 +1,7 @@
 //! WebRTC's own decoder for H.264 is FFmpeg's, which is under the LGPL and linked into the library that is fetched.
 //! Such code may not be part of a program here (decision 0019). FFmpeg is called by that decoder alone, by the
 //! functions below. Because the program has its own of these names, the linker takes none of FFmpeg from the library.
+//! In the library for Linux every name of its C libraries begins with `LK_`.
 //!
 //! They say that there is no decoder for H.264. The library asks once, hears it, and offers what is left: H.264 where
 //! the system decodes it, as a Mac does, and VP8, VP9 and AV1 everywhere. The encoder is `without_openh264`.
@@ -11,37 +12,47 @@ use std::ffi::c_void;
 /// description is about a kilobyte long, and nothing ever reads it.
 type Description = [u64; 8192];
 
-#[unsafe(no_mangle)]
-extern "C" fn avcodec_alloc_context3(_: *const c_void) -> *mut Description {
-    Box::into_raw(Box::new([0; _]))
+/// A function that the library finds by its name.
+macro_rules! instead_of {
+    ($($(#[$told:meta])* fn $name:ident($($given:ident: $of:ty),*) $(-> $answers:ty)? $does:block)*) => {$(
+        $(#[$told])*
+        #[cfg_attr(target_os = "linux", unsafe(export_name = concat!("LK_", stringify!($name))))]
+        #[cfg_attr(not(target_os = "linux"), unsafe(no_mangle))]
+        unsafe extern "C" fn $name($($given: $of),*) $(-> $answers)? $does
+    )*};
 }
 
-/// # Safety
-/// `kept` leads to what `avcodec_alloc_context3` gave, or to nothing.
-#[unsafe(no_mangle)]
-unsafe extern "C" fn avcodec_free_context(kept: *mut *mut Description) {
-    // SAFETY: by the above, and what is given back is forgotten where it was kept.
-    unsafe {
-        let given = kept.replace(std::ptr::null_mut());
-        if !given.is_null() {
-            drop(Box::from_raw(given));
+instead_of! {
+    fn avcodec_alloc_context3(_codec: *const c_void) -> *mut Description {
+        Box::into_raw(Box::new([0; _]))
+    }
+
+    /// # Safety
+    /// `kept` leads to what `avcodec_alloc_context3` gave, or to nothing.
+    fn avcodec_free_context(kept: *mut *mut Description) {
+        // SAFETY: by the above, and what is given back is forgotten where it was kept.
+        unsafe {
+            let given = kept.replace(std::ptr::null_mut());
+            if !given.is_null() {
+                drop(Box::from_raw(given));
+            }
         }
     }
-}
 
-#[unsafe(no_mangle)]
-extern "C" fn avcodec_find_decoder(_: i32) -> *const c_void {
-    std::ptr::null()
+    fn avcodec_find_decoder(_format: i32) -> *const c_void {
+        std::ptr::null()
+    }
 }
 
 /// What is only called of a decoder that was found.
 macro_rules! never_called {
-    ($($name:ident)*) => {$(
-        #[unsafe(no_mangle)]
-        extern "C" fn $name() -> *mut c_void {
-            std::ptr::null_mut()
-        }
-    )*};
+    ($($name:ident)*) => {
+        instead_of! {$(
+            fn $name() -> *mut c_void {
+                std::ptr::null_mut()
+            }
+        )*}
+    };
 }
 never_called! {
     av_buffer_create av_buffer_get_opaque av_frame_alloc av_frame_free av_frame_unref av_image_check_size
