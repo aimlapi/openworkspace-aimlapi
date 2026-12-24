@@ -6,6 +6,7 @@ mod access;
 mod activity;
 mod agents;
 mod connect;
+mod draw;
 mod learning;
 mod narrow;
 mod phrase;

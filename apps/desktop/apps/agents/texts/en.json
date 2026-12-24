@@ -5,6 +5,7 @@
   "agents.own.connect": "Connect an assistant",
   "agents.own.settings": "Its settings",
   "agents.own.open": "Open",
+  "agents.own.details": "Details",
   "agents.own.edit": "Edit",
   "agents.own.saved": "Saved",
   "agents.own.narrowed": "Permission narrowed",

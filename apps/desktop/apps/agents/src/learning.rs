@@ -1,6 +1,7 @@
 //! What of the person's work was used for learning: which capture applies to them, what they opt out of, having it
 //! erased, what was proposed from it, and their own feedback on answers. The organization's side is administration.
 
+use crate::draw::section;
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
     prelude::*, px,
@@ -24,10 +25,10 @@ use ows_client::{Api, api::CallError};
 use ows_ui::{
     Named, Route, When, Words, Workspace,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
-    cards::{Tone, block, facts, front, line, lines, note, state, tell},
+    cards::{Tone, block, facts, front, line, lines, listed, note, state, tell},
     form::Form,
     open,
-    parts::{Ask, Parts, column, quiet, row, toast},
+    parts::{Ask, Parts, card, column, quiet, row, toast},
 };
 use serde_json::Value;
 
@@ -119,11 +120,8 @@ impl Sheet for Learning {
         );
         let title = cx.text("agents.learning.ownViewTitle");
         let lead = Some(cx.text("agents.learning.ownViewLead"));
-        parts.push(
-            block(title, lead, vec![], cx)
-                .child(badges)
-                .into_any_element(),
-        );
+        let badges = listed(vec![badges], cx);
+        parts.push(section(title, lead, vec![], badges, cx).into_any_element());
         if let Some((asks, given)) = &read.feedback {
             let asked = switch(
                 "ask-feedback",
@@ -141,11 +139,8 @@ impl Sheet for Learning {
             );
             let title = cx.text("agents.learning.feedbackPrefsTitle");
             let lead = Some(cx.text("agents.learning.feedbackPrefsLead"));
-            parts.push(
-                block(title, lead, vec![], cx)
-                    .child(asked)
-                    .into_any_element(),
-            );
+            let asked = listed(vec![asked], cx);
+            parts.push(section(title, lead, vec![], asked, cx).into_any_element());
             parts.push(judged(board, given, cx));
         }
         Body::Parts(parts)
@@ -173,8 +168,7 @@ fn switch(
             board.act("agents.own.saved", window, cx, move |api| work(api, on));
         }));
     let switch = div().relative().child(switch).named(name);
-    let row = line(None, label, lead, vec![switch.into_any_element()], cx);
-    lines(vec![row.into_any_element()], cx).into_any_element()
+    line(None, label, lead, vec![switch.into_any_element()], cx).into_any_element()
 }
 
 fn applies(mine: &LearningMineOutput, cx: &App) -> AnyElement {
@@ -278,10 +272,9 @@ fn leaves(
         },
         cx,
     );
-    block(cx.text("agents.learning.optOutTitle"), None, vec![], cx)
-        .child(structure)
-        .child(content)
-        .into_any_element()
+    let title = cx.text("agents.learning.optOutTitle");
+    let ways = listed(vec![structure, content], cx);
+    section(title, None, vec![], ways, cx).into_any_element()
 }
 
 /// Skills and flows somebody could make from what the person does often.
@@ -306,10 +299,11 @@ fn proposed(
             });
         }));
     let title = cx.text("agents.learning.proposalsTitle");
-    let block = block(title, None, vec![scan.into_any_element()], cx);
+    let scan = vec![scan.into_any_element()];
     if mine.pending_proposals.is_empty() {
         let none = quiet(cx.text("agents.learning.noProposals"), cx);
-        return block.child(none).into_any_element();
+        let none = card(cx).w_full().p(px(16.)).child(none);
+        return section(title, None, scan, none, cx).into_any_element();
     }
     let rows = mine.pending_proposals.iter().map(|proposal| {
         let text = |key: &str| proposal[key].as_str().unwrap_or_default().to_owned();
@@ -344,8 +338,8 @@ fn proposed(
             .named(format!("proposal {title}"))
             .into_any_element()
     });
-    let rows = lines(rows.collect(), cx);
-    block.child(rows).into_any_element()
+    let rows = listed(rows.collect(), cx);
+    section(title, None, scan, rows, cx).into_any_element()
 }
 
 /// Makes the draft that was proposed, and says where it is.
@@ -468,10 +462,10 @@ fn judged(
 ) -> AnyElement {
     let title = cx.text("agents.learning.feedbackListTitle");
     let lead = Some(cx.text("agents.learning.feedbackListLead"));
-    let block = block(title, lead, vec![], cx);
     if given.items.is_empty() {
         let none = quiet(cx.text("agents.learning.feedbackEmpty"), cx);
-        return block.child(none).into_any_element();
+        let none = card(cx).w_full().p(px(16.)).child(none);
+        return section(title, lead, vec![], none, cx).into_any_element();
     }
     let rows = given.items.iter().map(|item| {
         let language = Workspace::of(cx).clock.language;
@@ -521,6 +515,6 @@ fn judged(
             .named(format!("feedback {}", item.id))
             .into_any_element()
     });
-    let rows = lines(rows.collect(), cx);
-    block.child(rows).into_any_element()
+    let rows = listed(rows.collect(), cx);
+    section(title, lead, vec![], rows, cx).into_any_element()
 }

@@ -6,6 +6,7 @@ fact_check
 group
 history
 info
+keyboard_arrow_up
 lightbulb
 link
 link-fill

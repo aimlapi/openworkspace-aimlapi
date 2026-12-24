@@ -1,7 +1,7 @@
 //! The agents of the organization the person looks after: service accounts with a name, a face and someone who
 //! answers for each. A person's own agent, its conversations and its permissions are apart from them.
 
-use crate::activity::Activity;
+use crate::{activity::Activity, draw::nothing};
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
     prelude::*, px,
@@ -15,9 +15,9 @@ use ows_api::identity::{
     sharedagent_list::Account,
 };
 use ows_ui::{
-    Named, Route, Words,
+    Named, Paints, Route, Words,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
-    cards::{Tone, block, line, lines, note, state},
+    cards::{Tone, block, line, lines, listed, note, state},
     form::{Choice, Form, choices},
     parts::{Ask, Parts, column, empty, quiet, row, toast},
     people::{Face, agent as face, person},
@@ -131,7 +131,7 @@ impl Sheet for Shared {
     fn draw(_: &Board<Self>, read: &Kept, _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
         if read.accounts.is_empty() {
             let none = cx.text("agents.shared.none");
-            return Body::Parts(vec![empty("group", none, None, cx).into_any_element()]);
+            return Body::Parts(vec![nothing("group", none, cx).into_any_element()]);
         }
         let rows = read.accounts.iter().map(|account| {
             let under = format!(
@@ -146,7 +146,11 @@ impl Sheet for Shared {
                 .id(SharedString::from(&account.id))
                 .relative()
                 .w_full()
+                .mx(px(-8.))
+                .px(px(8.))
+                .rounded(px(6.))
                 .cursor_pointer()
+                .hover(|row| row.bg(cx.paint().state_hover))
                 .child(line(
                     Some(picture(account, 36.)),
                     &account.name,
@@ -160,7 +164,7 @@ impl Sheet for Shared {
                 .named(format!("shared {}", account.name))
                 .into_any_element()
         });
-        Body::Parts(vec![lines(rows.collect(), cx).into_any_element()])
+        Body::Parts(vec![listed(rows.collect(), cx).into_any_element()])
     }
 }
 
@@ -300,7 +304,7 @@ impl Sheet for One {
         };
         let head = row()
             .gap(px(12.))
-            .child(picture(account, 48.))
+            .child(picture(account, 56.))
             .child(
                 column()
                     .flex_1()

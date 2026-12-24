@@ -1,12 +1,15 @@
 //! What acts for the person: their own agent and the apps they connected, in every organization, with what each may
 //! do. Permissions are narrowed and taken back here, apps disconnected, and the agent paused.
 
-use crate::{narrow, phrase};
+use crate::{
+    draw::{nothing, section},
+    narrow, phrase,
+};
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
     prelude::*, px,
 };
-use gpui_component::Disableable;
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::identity::{
     AgentList, AgentListInput, AgentPause, AgentPauseInput, AgentResume, AgentResumeInput,
     AppGrantRevoke, AppGrantRevokeInput, AppList, AppListInput, AppRevoke, AppRevokeInput,
@@ -18,11 +21,11 @@ use ows_api::identity::{
 };
 use ows_client::Api;
 use ows_ui::{
-    Named, Route, When, Words, Workspace,
+    Named, Paints, Route, When, Words, Workspace,
     board::{Board, Body, Reading, Sheet, press, reading},
-    cards::{Tone, block, front, line, lines, state},
+    cards::{Tone, front, line, lines, listed, state},
     open,
-    parts::{Parts, card, column, confirm, empty, heading, quiet, row, symbol},
+    parts::{Parts, card, column, confirm, glyph, heading, quiet, row, symbol},
     people::{Face, agent as face},
 };
 use serde_json::Value;
@@ -104,7 +107,7 @@ impl Sheet for Access {
             .collect();
         if parts.is_empty() {
             let none = cx.text("agents.none");
-            parts.push(empty("verified_user", none, None, cx).into_any_element());
+            parts.push(nothing("verified_user", none, cx).into_any_element());
         }
         parts.extend(appointed(board, &read.appointments, cx));
         parts.push(ruled(&read.rules, cx));
@@ -140,7 +143,7 @@ fn acting(
             color: face.color.clone(),
             eyes: face.eyes.clone(),
         });
-        face(&agent.id, agent.name.clone(), shape, "idle", 36.).into_any_element()
+        face(&agent.id, agent.name.clone(), shape, "idle", 40.).into_any_element()
     };
     let tone = match agent.state.as_str() {
         "active" => Tone::Good,
@@ -151,6 +154,8 @@ fn acting(
     let head = row()
         .w_full()
         .gap(px(12.))
+        .px(px(16.))
+        .pt(px(16.))
         .child(picture)
         .child(
             column()
@@ -164,18 +169,18 @@ fn acting(
         .id(SharedString::from(&agent.id))
         .relative()
         .w_full()
-        .p(px(16.))
-        .gap(px(12.))
         .child(head);
-    body = if inside {
-        body.child(own(agent, here, cx))
+    let mut about = column().w_full().px(px(16.)).py(px(12.)).gap(px(12.));
+    about = if inside {
+        about.child(own(agent, here, cx))
     } else {
-        body.children(connected(board, agent, app, here, cx))
+        about.children(connected(board, agent, app, here, cx))
     };
     if !here {
-        body = body.child(quiet(cx.text_with("agents.elsewhere", &place), cx));
+        about = about.child(quiet(cx.text_with("agents.elsewhere", &place), cx));
     }
-    body.child(actions(board, agent, here, cx))
+    body = body.child(about);
+    body.children(actions(board, agent, here, cx))
         .named(format!("agent {}", agent.name))
         .into_any_element()
 }
@@ -406,14 +411,17 @@ fn actions(
     agent: &Agent,
     here: bool,
     cx: &mut Context<Board<Access>>,
-) -> AnyElement {
-    let mut actions = row().flex_wrap().gap(px(8.));
+) -> Option<AnyElement> {
+    let mut left = None;
+    let mut actions: Parts = vec![];
     if here && agent.sign_in != Some(true) {
         let to = Route::of(["agents", "activity", &agent.id]);
         let activity = press("activity", "agents.tab.activity", cx)
+            .ghost()
+            .icon(glyph("history"))
             .on_click(move |_, window, cx| open(to.clone(), window, cx))
             .named(format!("activity {}", agent.name));
-        actions = actions.child(activity);
+        left = Some(activity);
     }
     if here && agent.pausable == Some(true) && agent.state != "suspended" {
         let paused = agent.state == "paused";
@@ -427,12 +435,12 @@ fn actions(
             .label(label)
             .disabled(board.busy)
             .on_click(cx.listener(move |board, _, window, cx| pause(board, paused, window, cx)));
-        actions = actions.child(turn);
+        actions.push(turn.into_any_element());
     }
     if agent.kind == "inside" {
         let settings = press("own-rules", "agents.own.settings", cx)
             .on_click(|_, window, cx| open(Route::of(["agent", "permissions"]), window, cx));
-        actions = actions.children(here.then_some(settings));
+        actions.extend(here.then(|| settings.into_any_element()));
     }
     if let Some(grant) = agent.grant.clone() {
         let name = agent.name.clone();
@@ -459,9 +467,22 @@ fn actions(
                 );
             }))
             .named(format!("disconnect {}", agent.name));
-        actions = actions.child(disconnect);
+        actions.push(disconnect.into_any_element());
     }
-    actions.into_any_element()
+    if left.is_none() && actions.is_empty() {
+        return None;
+    }
+    let foot = row()
+        .flex_wrap()
+        .gap(px(8.))
+        .px(px(8.))
+        .py(px(8.))
+        .border_t_1()
+        .border_color(cx.paint().divider_soft)
+        .children(left)
+        .child(div().flex_1())
+        .children(actions);
+    Some(foot.into_any_element())
 }
 
 /// Pausing also ends what the agent was appointed to, so it is asked first. Going on is not.
@@ -556,12 +577,8 @@ fn appointed(
     }
     let title = cx.text("agents.appointments");
     let lead = Some(cx.text("agents.appointmentsLead"));
-    let rows = lines(rows, cx);
-    Some(
-        block(title, lead, vec![], cx)
-            .child(rows)
-            .into_any_element(),
-    )
+    let rows = listed(rows, cx);
+    Some(section(title, lead, vec![], rows, cx).into_any_element())
 }
 
 /// The rules that bound every agent and app here, each with who set it.
@@ -573,17 +590,23 @@ fn ruled(rules: &[Rule], cx: &App) -> AnyElement {
             None => language.text_if(&format!("agents.effect.{}", rule.key)),
         };
         let label = label.unwrap_or_else(|| rule.label.clone().into());
-        let value = match &rule.value {
-            Value::Bool(on) => cx.text(if *on {
-                "agents.rule.on"
-            } else {
-                "agents.rule.off"
-            }),
-            Value::String(value) => language
-                .text_if(&format!("agents.policyValue.{value}"))
-                .or_else(|| language.text_if(&format!("agents.rule.{value}")))
-                .unwrap_or_else(|| value.clone().into()),
-            value => value.to_string().into(),
+        let (value, tone) = match &rule.value {
+            Value::Bool(true) => (cx.text("agents.rule.on"), Tone::Good),
+            Value::Bool(false) => (cx.text("agents.rule.off"), Tone::Plain),
+            Value::String(value) => {
+                let words = language
+                    .text_if(&format!("agents.policyValue.{value}"))
+                    .or_else(|| language.text_if(&format!("agents.rule.{value}")))
+                    .unwrap_or_else(|| value.clone().into());
+                let tone = match value.as_str() {
+                    "allowed" => Tone::Good,
+                    "ask" => Tone::Look,
+                    "forbidden" => Tone::Bad,
+                    _ => Tone::Plain,
+                };
+                (words, tone)
+            }
+            value => (value.to_string().into(), Tone::Plain),
         };
         let level = language
             .text_if(&format!("agents.level.{}", rule.level))
@@ -593,18 +616,43 @@ fn ruled(rules: &[Rule], cx: &App) -> AnyElement {
             None => cx.text("agents.locked"),
         });
         let lock = locked.is_some().then(|| symbol("lock").size(px(16.)));
-        let under = [level].into_iter().chain(locked);
-        let back = lock.map(IntoElement::into_any_element).into_iter();
-        let back = back.chain([value.into_any_element()]).collect();
-        line(None, label, under, back, cx).into_any_element()
+        // What holds stands in one column at the right, and who set it in one before it.
+        row()
+            .w_full()
+            .min_h(px(44.))
+            .py(px(6.))
+            .gap(px(16.))
+            .child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .child(label)
+                    .children(locked.map(|locked| quiet(locked, cx))),
+            )
+            .child(
+                quiet(level, cx)
+                    .flex_none()
+                    .w(px(160.))
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(4.))
+                    .children(lock),
+            )
+            .child(
+                row()
+                    .flex_none()
+                    .min_w(px(88.))
+                    .justify_end()
+                    .child(state(value, tone, cx)),
+            )
+            .into_any_element()
     });
-    let rows = lines(rows.collect(), cx);
+    let rows = listed(rows.collect(), cx);
     let workspace = Workspace::of(cx).me.workspace.as_ref();
     let name = workspace.map(|workspace| workspace.name.clone());
     let given = [("organization", name.unwrap_or_default().into())];
     let lead = Some(cx.text_with("agents.rulesLead", &given));
     let title = cx.text("agents.rules");
-    block(title, lead, vec![], cx)
-        .child(rows)
-        .into_any_element()
+    section(title, lead, vec![], rows, cx).into_any_element()
 }

@@ -5,12 +5,13 @@ use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
 use ows_ui::{
-    Named, Route, Words, Workspace,
+    Named, Paints, Route, Words, Workspace,
     board::{Board, Body, Reading, Sheet, press, reading},
-    cards::{block, copied, line, lines},
+    cards::{block, copied, lines},
     open,
-    parts::{Parts, column, quiet, row},
-    pick::choice_button,
+    parts::{Parts, chip, column, quiet},
+    pick::small_choice_button,
+    pieces::choice,
 };
 use serde_json::{Value, json};
 
@@ -87,7 +88,7 @@ impl Sheet for Connect {
         let address = format!("{origin}{ADDRESS}{asked}");
         let view = cx.entity();
         let choices = TOOLS.map(|(tools, id)| (tools, cx.text(id))).to_vec();
-        let choose = choice_button("tools", &tools, choices, move |tools, _, cx| {
+        let choose = small_choice_button("tools", &tools, choices, move |tools, _, cx| {
             view.update(cx, |board, cx| {
                 board.sheet.tools = tools;
                 cx.notify();
@@ -103,12 +104,12 @@ impl Sheet for Connect {
             cx,
         )
         .child(copied("address", address, cx))
-        .child(labelled(
-            "agents.connect.tools",
-            row().child(choose).into_any_element(),
+        .child(choice(
+            cx.text("agents.connect.tools"),
+            Some(cx.text("agents.connect.toolAccess")),
+            choose,
             cx,
         ))
-        .child(quiet(cx.text("agents.connect.toolAccess"), cx))
         .child(labelled(
             "agents.connect.vscode",
             copied("editor", editor, cx).into_any_element(),
@@ -135,14 +136,13 @@ impl Sheet for Connect {
             let administers = administers.then_some(("administer", "agents.scopeCanAdminister"));
             let scopes = scopes.into_iter().chain(administers);
             let scopes = scopes.map(|(scope, id)| {
-                line(
-                    None,
-                    cx.text(id),
-                    None,
-                    vec![quiet(scope, cx).into_any_element()],
-                    cx,
-                )
-                .into_any_element()
+                let paint = cx.paint();
+                let word = chip(
+                    scope,
+                    paint.surface_container_high,
+                    paint.on_surface_variant,
+                );
+                choice(cx.text(id), None, word, cx).into_any_element()
             });
             sign_in = sign_in.child(lines(scopes.collect(), cx));
         }

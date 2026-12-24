@@ -1,12 +1,12 @@
 //! What agents did, by task, in sentences a person reads. Opened, a task says who started it, for whom and from
 //! where, and each step with how it ended and why. What can be undone is undone here; what cannot says so.
 
-use crate::phrase;
+use crate::{draw::nothing, phrase};
 use gpui::{
-    AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    prelude::*, px,
+    AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, prelude::*, px,
 };
-use gpui_component::Disableable;
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::Capability;
 use ows_api::identity::{
     ActivityList, ActivityListInput, ActivityUndo, ActivityUndoInput, AgentList, AgentListInput,
@@ -15,12 +15,13 @@ use ows_api::identity::{
 };
 use ows_client::{Api, api::CallError};
 use ows_ui::{
-    Answer, Named, Route, When, Words, Workspace,
+    Answer, Named, Paints, Route, When, Words, Workspace,
     board::{Board, Body, Reading, Sheet, press, reading},
-    cards::{Tone, facts, front, line, lines, state},
+    cards::{Tone, facts, state},
     open,
-    parts::{Parts, card, empty, quiet, row, toast_problem},
-    pick::choice_button,
+    parts::{Parts, card, column, glyph, quiet, row, symbol, toast_problem},
+    pick::small_choice_button,
+    pieces::{app_color, soft_tile},
 };
 use serde_json::Value;
 use std::{collections::HashMap, ops::Deref};
@@ -190,7 +191,7 @@ impl Sheet for Activity {
                 (true, cx.text("agents.filterPlaces")),
             ];
             let places = board.sheet.places;
-            let button = choice_button("places", &places, choices, move |places, _, cx| {
+            let button = small_choice_button("places", &places, choices, move |places, _, cx| {
                 view.update(cx, |board, cx| {
                     board.sheet.places = places;
                     cx.notify();
@@ -207,13 +208,14 @@ impl Sheet for Activity {
             let agents = read.agents.iter();
             let agents = agents.map(|(id, name)| (id.clone(), name.clone().into()));
             let choices = [all].into_iter().chain(agents).collect();
-            let button = choice_button("whose", &chosen, choices, |agent: String, window, cx| {
-                let to = match agent.as_str() {
-                    "" => Route::of(["agents", "activity"]),
-                    agent => Route::of(["agents", "activity", agent]),
-                };
-                open(to, window, cx);
-            });
+            let button =
+                small_choice_button("whose", &chosen, choices, |agent: String, window, cx| {
+                    let to = match agent.as_str() {
+                        "" => Route::of(["agents", "activity"]),
+                        agent => Route::of(["agents", "activity", agent]),
+                    };
+                    open(to, window, cx);
+                });
             actions.push(button.into_any_element());
         }
         actions
@@ -228,15 +230,45 @@ impl Sheet for Activity {
         let sheet = &board.sheet;
         let tasks = read.tasks.iter().chain(&sheet.earlier);
         let tasks = tasks.filter(|task| !sheet.places || task.place.is_some());
-        let rows: Parts = tasks.map(|task| row_of(task, cx)).collect();
-        if rows.is_empty() {
+        let tasks: Vec<_> = tasks.collect();
+        if tasks.is_empty() {
             let none = match sheet.whose {
                 Whose::Shared(_) => cx.text("agents.sa.none"),
                 _ => cx.text("agents.activity.none"),
             };
-            return Body::Parts(vec![empty("history", none, None, cx).into_any_element()]);
+            return Body::Parts(vec![nothing("history", none, cx).into_any_element()]);
         }
-        let mut parts = vec![lines(rows, cx).into_any_element()];
+        // The newest day first, each with what was done on it hanging on one line.
+        let day = |task: &&Told| cx.clock().day(task.ended_at as i64);
+        let mut days: Vec<(String, Vec<&Told>)> = vec![];
+        for task in tasks {
+            let day = day(&task);
+            match days.last_mut().filter(|(last, _)| *last == day) {
+                Some((_, tasks)) => tasks.push(task),
+                None => days.push((day, vec![task])),
+            }
+        }
+        let mut parts: Parts = vec![];
+        for (day, tasks) in days {
+            let last = tasks.len() - 1;
+            let rows = tasks.into_iter().enumerate();
+            let rows: Vec<_> = rows
+                .map(|(at, task)| row_of(task, at == 0, at == last, cx))
+                .collect();
+            let day = quiet(day, cx)
+                .px(px(2.))
+                .text_size(px(13.))
+                .font_weight(FontWeight::MEDIUM);
+            let rows = card(cx).w_full().p(px(4.)).children(rows);
+            parts.push(
+                column()
+                    .w_full()
+                    .gap(px(8.))
+                    .child(day)
+                    .child(rows)
+                    .into_any_element(),
+            );
+        }
         let next = sheet.next.clone().unwrap_or_else(|| read.next.clone());
         if let Some(next) = next {
             let more = press("earlier", "agents.activity.more", cx)
@@ -308,25 +340,29 @@ fn said(task: &Told, step: &Step, cx: &App) -> String {
     }
 }
 
-/// The task as a sentence: what was done for whom.
-fn lead(task: &Told, cx: &App) -> SharedString {
+/// What was done, by its first step and how many followed.
+fn what(task: &Told, cx: &App) -> String {
     let one = task
         .steps
         .first()
         .map(|step| said(task, step, cx))
         .unwrap_or_default();
     let one = one.trim_end_matches('.').to_owned();
-    let what = match task.steps.len() {
+    match task.steps.len() {
         ..=1 => one,
         many => {
             let given = [("what", one.into()), ("count", (many - 1).into())];
             cx.text_with("agents.task.andMore", &given).into()
         }
-    };
+    }
+}
+
+/// The task as a sentence: what was done for whom, and when.
+fn lead(task: &Told, cx: &App) -> SharedString {
     let given = [
         ("when", spoken(task.ended_at, cx).to_string().into()),
         ("agent", (&task.agent.name).into()),
-        ("what", what.into()),
+        ("what", what(task, cx).into()),
     ];
     let whom = if task.r#for == "organization" {
         "agents.task.organization"
@@ -360,29 +396,73 @@ fn chip(outcome: &str, cx: &App) -> impl IntoElement + use<> {
     state(cx.text(&format!("agents.state.{outcome}")), tone, cx)
 }
 
-fn row_of(task: &Told, cx: &mut Context<Board<Activity>>) -> AnyElement {
-    let chip = chip(&task.state, cx).into_any_element();
-    let under = [SharedString::from(counted(task, cx))];
-    let icon = if task.agent.kind == "app" {
-        "apps"
-    } else {
-        "smart_toy"
+/// The line things hang on, beside one of them: from the one before it, through its mark, to the one after it.
+fn rail(mark: impl IntoElement, above: f32, first: bool, last: bool, cx: &App) -> Div {
+    let line = |shown: bool| {
+        let ink = cx.paint().divider;
+        div().w(px(1.)).when(shown, |line| line.bg(ink))
     };
+    column()
+        .flex_none()
+        .items_center()
+        .child(line(!first).h(px(above)))
+        .child(mark)
+        .child(line(!last).flex_1())
+}
+
+fn row_of(task: &Told, first: bool, last: bool, cx: &mut Context<Board<Activity>>) -> AnyElement {
+    let (icon, app) = if task.agent.kind == "app" {
+        ("apps", "agents")
+    } else {
+        ("smart_toy", "copilot")
+    };
+    let paint = cx.paint();
+    let mark = soft_tile(icon, app_color(app), 28., cx);
+    let time = cx.clock().time(task.ended_at as i64);
+    let under = format!("{} \u{00b7} {}", task.agent.name, counted(task, cx));
     let sentence = lead(task, cx);
     let shown = task.clone();
-    let name = format!("task {sentence}");
-    div()
+    let said = column()
+        .flex_1()
+        .min_w_0()
+        .py(px(10.))
+        .gap(px(2.))
+        .child(div().font_weight(FontWeight::MEDIUM).child(what(task, cx)))
+        .child(quiet(under, cx));
+    let end = row()
+        .flex_none()
+        .self_center()
+        .gap(px(8.))
+        .child(chip(&task.state, cx))
+        .child(
+            symbol("chevron_right")
+                .size(px(16.))
+                .text_color(paint.on_surface_muted),
+        );
+    row()
         .id(SharedString::from(&task.id))
         .relative()
         .w_full()
+        .items_stretch()
+        .gap(px(12.))
+        .px(px(12.))
+        .rounded(px(6.))
         .cursor_pointer()
-        .child(line(Some(front(icon, cx)), sentence, under, vec![chip], cx))
+        .hover(|row| row.bg(paint.state_hover))
+        .child(quiet(time, cx).flex_none().w(px(56.)).pt(px(12.)))
+        .child(rail(mark, 8., first, last, cx))
+        .child(said)
+        .child(end)
         .on_click(cx.listener(move |board, _, window, cx| {
             let task = shown.clone();
             let whose = board.sheet.whose.clone();
-            board.beside(task.id.clone(), window, cx, |_, _| One { task, whose });
+            board.beside(task.id.clone(), window, cx, |_, _| One {
+                task,
+                whose,
+                shown: vec![],
+            });
         }))
-        .named(name)
+        .named(format!("task {sentence}"))
         .into_any_element()
 }
 
@@ -390,6 +470,8 @@ fn row_of(task: &Told, cx: &mut Context<Board<Activity>>) -> AnyElement {
 struct One {
     task: Told,
     whose: Whose,
+    /// The steps whose ids are shown: they are for whoever looks something up.
+    shown: Vec<usize>,
 }
 
 impl Sheet for One {
@@ -442,15 +524,25 @@ impl Sheet for One {
             }
         }
         known.push((cx.text("agents.taskId"), (&task.id).into()));
-        let mut parts: Parts = vec![
-            lead(task, cx).into_any_element(),
-            quiet(counted(task, cx), cx).into_any_element(),
+        let head = column()
+            .gap(px(4.))
+            .child(lead(task, cx))
+            .child(quiet(counted(task, cx), cx));
+        let last = task.steps.len().saturating_sub(1);
+        let steps = task.steps.iter().enumerate();
+        let steps: Vec<_> = steps
+            .map(|(at, step)| done(board, task, step, (at, at == last), cx))
+            .collect();
+        let steps = column()
+            .pt(px(16.))
+            .border_t_1()
+            .border_color(cx.paint().divider_soft)
+            .children(steps);
+        Body::Parts(vec![
+            head.into_any_element(),
             facts(known, cx).into_any_element(),
-        ];
-        for (at, step) in task.steps.iter().enumerate() {
-            parts.push(done(board, task, step, at, cx));
-        }
-        Body::Parts(parts)
+            steps.into_any_element(),
+        ])
     }
 }
 
@@ -459,7 +551,7 @@ fn done(
     board: &Board<One>,
     task: &Told,
     step: &Step,
-    at: usize,
+    (at, last): (usize, bool),
     cx: &mut Context<Board<One>>,
 ) -> AnyElement {
     let undone = step.undo.undone_at;
@@ -469,16 +561,30 @@ fn done(
         &step.outcome
     };
     let words = said(task, step, cx);
+    let paint = cx.paint();
     let head = row()
         .items_start()
         .gap(px(8.))
-        .child(div().flex_1().min_w_0().child(words.clone()))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .font_weight(FontWeight::MEDIUM)
+                .child(words),
+        )
         .child(chip(outcome, cx));
-    let mut body = card(cx)
-        .relative()
-        .w_full()
-        .p(px(12.))
-        .gap(px(6.))
+    let ink = match outcome {
+        "done" => paint.success,
+        "waiting" | "running" => paint.warning,
+        "refused" | "failed" => paint.error,
+        _ => paint.outline_variant,
+    };
+    let mark = div().size(px(8.)).rounded_full().bg(ink);
+    let mut body = column()
+        .flex_1()
+        .min_w_0()
+        .pb(px(if last { 0. } else { 20. }))
+        .gap(px(4.))
         .child(head)
         .child(quiet(cx.clock().long(step.at as i64), cx));
     if let Some(way) = &step.resolution {
@@ -501,12 +607,30 @@ fn done(
         None => cx.text("agents.underRules"),
     };
     ids.push((cx.text("agents.grantId"), grant));
-    body = body.child(facts(ids, cx));
-    let mut actions = row().gap(px(8.));
+    let unfolded = board.sheet.shown.contains(&at);
+    let icon = if unfolded {
+        "keyboard_arrow_up"
+    } else {
+        "keyboard_arrow_down"
+    };
+    let unfold = press("step-details", "agents.own.details", cx)
+        .ghost()
+        .icon(glyph(icon))
+        .on_click(cx.listener(move |board, _, _, cx| {
+            let shown = &mut board.sheet.shown;
+            match shown.iter().position(|one| *one == at) {
+                Some(place) => drop(shown.remove(place)),
+                None => shown.push(at),
+            }
+            cx.notify();
+        }));
+    let mut alone = true;
+    let mut actions = row().pt(px(4.)).gap(px(8.));
     let place = step.resource.as_ref().filter(|_| outcome == "done");
     if let Some(to) = place.and_then(|on| route(&on.r#type, &on.id)) {
         let button = press("open-result", "agents.own.open", cx)
             .on_click(move |_, window, cx| open(to.clone(), window, cx));
+        alone = false;
         actions = actions.child(button);
     }
     let mine = !matches!(board.sheet.whose, Whose::Shared(_));
@@ -522,16 +646,34 @@ fn done(
                     api.call::<ActivityUndo>(&input)
                 });
             }));
+        alone = false;
         actions = actions.child(undo);
     }
-    body = body.child(actions);
     if let Some(at) = undone {
         let given = [("date", cx.clock().long(at as i64).into())];
         body = body.child(quiet(cx.text_with("agents.undone", &given), cx));
     } else if step.outcome == "done" && !step.undo.available {
         body = body.child(quiet(cx.text("agents.noUndo"), cx));
     }
-    body.id(("step", at))
+    let ids = unfolded.then(|| {
+        div()
+            .p(px(12.))
+            .rounded(px(8.))
+            .bg(paint.surface_container_low)
+            .child(facts(ids, cx))
+    });
+    // The words of a quiet button stand where it has room around them.
+    body = body
+        .child(actions.child(unfold.ml(px(if alone { -8. } else { 0. }))))
+        .children(ids);
+    row()
+        .relative()
+        .w_full()
+        .items_stretch()
+        .gap(px(12.))
+        .child(rail(mark, 6., at == 0, last, cx))
+        .child(body)
+        .id(("step", at))
         .named(format!("step {at}"))
         .into_any_element()
 }
