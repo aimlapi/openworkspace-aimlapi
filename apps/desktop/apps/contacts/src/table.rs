@@ -88,8 +88,8 @@ impl Contacts {
     /// Whether a new letter begins with a line.
     fn begins(&self, at: usize) -> bool {
         let people = self.people();
-        at == 0
-            || facts::initial(&people[at - 1].name.full) != facts::initial(&people[at].name.full)
+        let letter = |at: usize| facts::initial(&people[at].name.full);
+        letter(at).is_some() && (at == 0 || letter(at - 1) != letter(at))
     }
 
     pub(crate) fn draw_book(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -368,7 +368,7 @@ impl Contacts {
                 .text_size(px(12.))
                 .line_height(px(18.))
                 .text_color(paint.on_surface_variant)
-                .child(facts::initial(name))
+                .children(facts::initial(name))
         });
         ows_ui::parts::column()
             .w_full()

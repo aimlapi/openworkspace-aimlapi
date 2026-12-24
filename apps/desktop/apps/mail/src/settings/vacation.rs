@@ -218,8 +218,8 @@ impl Render for Vacation {
             let picker = ows_ui::pick::Day::new(state)
                 .cleanable(true)
                 .disabled(fixed);
-            let picker = div().relative().w(px(200.)).child(picker).named(name);
-            field(cx.text(label), picker, cx)
+            let picker = div().relative().child(picker).named(name);
+            field(cx.text(label), picker, cx).flex_1().min_w_0()
         };
         let days = row()
             .gap(px(16.))

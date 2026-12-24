@@ -219,17 +219,26 @@ pub fn written_down(text: &str) -> Vec<NewContact> {
         .collect()
 }
 
-/// The letter a name stands under.
-pub fn initial(name: &str) -> String {
+/// The letter a name stands under. None for a name in Chinese characters: each surname would be a part of its own, and
+/// nearly every line would have a head.
+pub fn initial(name: &str) -> Option<String> {
     match name.chars().next() {
-        Some(letter) if letter.is_alphabetic() => letter.to_uppercase().to_string(),
-        _ => "#".into(),
+        Some('\u{3400}'..='\u{9fff}' | '\u{20000}'..='\u{3ffff}') => None,
+        Some(letter) if letter.is_alphabetic() => Some(letter.to_uppercase().to_string()),
+        _ => Some("#".into()),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_stand_under_a_letter_but_not_under_a_surname() {
+        assert_eq!(initial("ada Lovelace").as_deref(), Some("A"));
+        assert_eq!(initial("4711").as_deref(), Some("#"));
+        assert_eq!(initial("\u{9648}\u{521a}"), None);
+    }
 
     fn number(value: &str) -> Phone {
         Phone {
