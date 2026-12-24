@@ -43,14 +43,7 @@ fn asks_for_a_project() {
         tour.write("South Rail");
         press(&mut tour, "paper", "field Cost");
         tour.write("240");
-        press(&mut tour, "paper", "field Day");
-        settle(&mut tour);
-        let field = tour.wait("field Day");
-        tour.click_at(gpui::point(
-            field.left() + gpui::px(94.),
-            field.top() + gpui::px(170.),
-        ));
-        settle(&mut tour);
+        some_day(&mut tour, "field Day");
         press(&mut tour, "paper", "project file Supplier offer.txt");
         settle(&mut tour);
         pick(

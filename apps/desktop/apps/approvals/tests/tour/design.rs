@@ -178,6 +178,7 @@ fn designs_a_template() {
         tour.wait_gone("trial-requester");
         reach(&mut tour, DESIGN, "insert /chainSpec/nodes 2");
         tour.shot("otherwise");
+        reach(&mut tour, DESIGN, "at /chainSpec/nodes/1/label");
         let fold = first(&mut tour, "fold ");
         press(&mut tour, DESIGN, &fold);
         tour.wait_gone("add /chainSpec/nodes/1/branches/0/when");

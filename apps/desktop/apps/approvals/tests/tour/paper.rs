@@ -39,16 +39,10 @@ fn writes_a_request() {
         tour.write("Summer meeting");
         press(&mut tour, "paper", "field Reason");
         tour.write("Everyone meets once a year.");
-        // The third week of a month always has every day.
         press(&mut tour, "paper", "field Day");
         settle(&mut tour);
         tour.shot("day");
-        let field = tour.wait("field Day");
-        tour.click_at(gpui::point(
-            field.left() + gpui::px(94.),
-            field.top() + gpui::px(170.),
-        ));
-        settle(&mut tour);
+        in_the_month(&mut tour, "field Day");
         press(&mut tour, "paper", "field Start");
         tour.write("9:30");
         press(&mut tour, "paper", "field Budget");

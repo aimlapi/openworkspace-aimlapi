@@ -22,17 +22,6 @@ fn template(tour: &mut Tour, words: &str, name: &str) {
         settle(tour);
     }
 }
-/// The third week of a month always has every day.
-fn day(tour: &mut Tour, name: &str) {
-    press(tour, "paper", name);
-    settle(tour);
-    let field = tour.wait(name);
-    tour.click_at(gpui::point(
-        field.left() + gpui::px(94.),
-        field.top() + gpui::px(170.),
-    ));
-    settle(tour);
-}
 
 #[test]
 #[ignore = "needs a workspace that runs"]
@@ -129,7 +118,7 @@ fn keeps_a_draft_and_what_is_linked() {
         tour.shot("draft");
         press(&mut tour, "paper", "field Cost");
         tour.write("75");
-        day(&mut tour, "field Day");
+        some_day(&mut tour, "field Day");
         press(&mut tour, "paper", "request-title");
         tour.keys("cmd-a");
         let title = of_now("Act of a draft");
@@ -176,8 +165,8 @@ fn says_who_decides_meanwhile() {
             return;
         };
         template(&mut tour, "days away", "Days away");
-        day(&mut tour, "field First day");
-        day(&mut tour, "field Last day");
+        some_day(&mut tour, "field First day");
+        some_day(&mut tour, "field Last day");
         press(&mut tour, "paper", "cover");
         settle(&mut tour);
         press(&mut tour, "paper", "cover-person");

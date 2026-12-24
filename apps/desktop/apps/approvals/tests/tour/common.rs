@@ -104,6 +104,27 @@ pub fn press(tour: &mut Tour, pane: &str, name: &str) {
     reach(tour, pane, name);
     tour.click(name);
 }
+/// Chooses a day for a field of the paper.
+pub fn some_day(tour: &mut Tour, name: &str) {
+    press(tour, "paper", name);
+    settle(tour);
+    in_the_month(tour, name);
+}
+/// Takes a day of the month that a field shows below itself: the third week of a month always has every day.
+pub fn in_the_month(tour: &mut Tour, name: &str) {
+    let field = tour.wait(name);
+    // Low in the window the calendar opens upwards.
+    let down = if field.top() > gpui::px(575.) {
+        -86.
+    } else {
+        172.
+    };
+    tour.click_at(gpui::point(
+        field.left() + gpui::px(83.),
+        field.top() + gpui::px(down),
+    ));
+    settle(tour);
+}
 /// Waits until a dialog stands still: it slides in.
 pub fn opens(tour: &mut Tour, name: &str) {
     tour.wait(name);
