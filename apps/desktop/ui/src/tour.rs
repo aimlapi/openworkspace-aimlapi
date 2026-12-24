@@ -547,6 +547,10 @@ impl Tour {
         self.picture(name);
     }
     fn picture(&mut self, name: &str) {
+        // GPUI draws without a screen on macOS and Linux alone. The walk itself goes on everywhere.
+        if cfg!(windows) {
+            return;
+        }
         let file = self.folder.join(format!("{}-{name}.png", self.prefix));
         let picture = self.cx.capture_screenshot(self.window).expect("a picture");
         picture.save(&file).expect("the directory takes pictures");
