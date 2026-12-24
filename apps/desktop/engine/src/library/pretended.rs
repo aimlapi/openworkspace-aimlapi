@@ -21,7 +21,7 @@ use std::{
 };
 
 pub struct Pretended {
-    library: Arc<Library>,
+    pub library: Arc<Library>,
     devices: StandIn,
     colour: [u8; 3],
     hertz: f32,
@@ -29,12 +29,7 @@ pub struct Pretended {
 
 /// Somebody before a wall of this colour, who hums this note.
 pub fn pretended(colour: [u8; 3], hertz: f32) -> Arc<dyn Engine> {
-    Arc::new(Pretended {
-        library: Library::new(false),
-        devices: StandIn::default(),
-        colour,
-        hertz,
-    })
+    Arc::new(Pretended::new(colour, hertz))
 }
 
 /// Does something each so often, until what is answered is called or given up.
@@ -54,6 +49,15 @@ fn each(every: Duration, mut act: impl FnMut(u32) + Send + 'static) -> impl FnOn
 }
 
 impl Pretended {
+    pub fn new(colour: [u8; 3], hertz: f32) -> Self {
+        Self {
+            library: Library::new(false),
+            devices: StandIn::default(),
+            colour,
+            hertz,
+        }
+    }
+
     fn picture(
         &self,
         size: (u32, u32),

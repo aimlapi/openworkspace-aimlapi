@@ -34,6 +34,9 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+#[cfg(test)]
+mod tests;
+
 pub fn failed(error: impl std::fmt::Display) -> Failure {
     Failure::Other(error.to_string())
 }
