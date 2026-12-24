@@ -15,13 +15,25 @@ fn lists() {
             tour.click(view);
             settle(&mut tour);
             tour.shot(view);
+            // Every list leads to a new request. The data that is managed is not a place to begin one.
+            assert_eq!(tour.sees("begin-request"), view != "records", "{view}");
         }
         tour.click("awaiting_me");
         settle(&mut tour);
-        press(&mut tour, "requests", "request Visit Initech");
+        tour.click("begin-request");
+        opens(&mut tour, "find-template");
+        tour.click("awaiting_me");
+        settle(&mut tour);
+        // Any request that waits for a decision will do: the list only knows the newest of a workspace.
+        let waits = first(&mut tour, "approve ").replacen("approve ", "request ", 1);
+        press(&mut tour, "requests", &waits);
         tour.wait("approve");
         settle(&mut tour);
         tour.shot("request");
+        assert!(
+            !tour.sees("begin-request"),
+            "there is no room beside a request"
+        );
     }
 }
 

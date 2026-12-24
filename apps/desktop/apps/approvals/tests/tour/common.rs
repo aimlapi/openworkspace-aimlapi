@@ -156,16 +156,16 @@ pub fn pick(tour: &mut Tour, pane: &str, name: &str, label: &str) {
     press(tour, pane, name);
     settle(tour);
     let wanted = format!("choose {label}");
-    // A long menu scrolls: what is below its edge is not drawn yet.
-    for _ in 0..6 {
+    // A long menu scrolls: what is below its edge is not drawn yet. It is as long as there are templates.
+    for _ in 0..60 {
         if tour.sees(&wanted) {
             break;
         }
-        let shown = tour.names();
-        let some = shown.iter().find(|name| name.starts_with("choose "));
-        tour.scroll(&some.expect("an open menu").clone(), 120.);
-        settle(tour);
+        let some = tour.first("choose ").expect("an open menu");
+        tour.scroll(&some, 200.);
+        tour.pass(Duration::from_millis(80));
     }
+    settle(tour);
     tour.click(&wanted);
 }
 /// Whether the workspace has a model to ask.
