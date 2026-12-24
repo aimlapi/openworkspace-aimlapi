@@ -2,12 +2,12 @@
 
 use crate::marks::{addresses, has_marks, is_link, plain, read, write};
 use gpui::{
-    AppContext, Context, Div, Entity, FontStyle, FontWeight, HighlightStyle, InteractiveText,
-    Render, SharedString, StyledText, UnderlineStyle, Window, div, prelude::*, px,
+    AppContext, Context, Div, Entity, Focusable, FontStyle, FontWeight, HighlightStyle,
+    InteractiveText, Render, SharedString, StyledText, UnderlineStyle, Window, div, prelude::*, px,
 };
 use gpui_component::{
     button::Button,
-    input::{InputState, TextareaState},
+    input::{InputState, Textarea, TextareaState},
     menu::{DropdownMenu, PopupMenuItem},
 };
 use ows_api::calendar::event_create::DescriptionLine as Line;
@@ -21,6 +21,8 @@ pub struct Words {
     /// Who may be named with `@`: their name and their id.
     people: Vec<(String, String)>,
     before: String,
+    /// How high the field is at least, where there is room for more than it holds.
+    pub least: f32,
 }
 
 impl Words {
@@ -48,6 +50,7 @@ impl Words {
             text,
             people,
             before,
+            least: 0.,
         }
     }
     /// Who is invited, and may be named.
@@ -174,8 +177,10 @@ impl Words {
 }
 
 impl Render for Words {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
+        let handle = self.text.focus_handle(cx);
+        let writes = handle.is_focused(window);
         let sign = |name: &'static str, icon: &str, id: &str, sign: &'static str| {
             tiny_icon_button(name, icon, cx.text(id))
                 .on_click(cx.listener(move |this, _, window, cx| this.mark(sign, sign, window, cx)))
@@ -204,10 +209,19 @@ impl Render for Words {
             )
         });
         column()
-            .gap(px(4.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(if writes {
+                paint.focus_ring
+            } else {
+                gpui::transparent_black()
+            })
+            .bg(paint.surface_container)
             .child(
                 row()
                     .gap(px(2.))
+                    .px(px(2.))
+                    .pt(px(4.))
                     .text_color(paint.on_surface_variant)
                     .child(sign("bold", "format_bold", "calendar.schedule.bold", "**"))
                     .child(sign(
@@ -249,8 +263,21 @@ impl Render for Words {
             )
             .child(
                 div()
+                    .id("room")
                     .relative()
-                    .child(ows_ui::parts::area(&self.text, cx))
+                    .min_h(px(self.least))
+                    .cursor_text()
+                    // The field is as high as its words: a click under them writes on all the same.
+                    .on_click(move |_, window, cx| handle.focus(window, cx))
+                    // The words begin where those of the other fields do: this one has more space of its own.
+                    .child(
+                        div().ml(px(-3.)).child(
+                            Textarea::new(&self.text)
+                                .appearance(false)
+                                .px_0()
+                                .text_size(px(14.)),
+                        ),
+                    )
                     .named("description"),
             )
     }

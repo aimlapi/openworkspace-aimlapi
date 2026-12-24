@@ -7,7 +7,7 @@ use crate::{
     periods::{WORKDAY, another},
     questions::length_text,
     schedule::{DURATIONS, Schedule},
-    times::line,
+    times::{WORDS, line},
 };
 use gpui::{
     AnyElement, App, Context, Div, Entity, FontWeight, Render, SharedString, Window, div,
@@ -450,7 +450,7 @@ impl Schedule {
 }
 
 impl Render for Schedule {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let public = self
             .schedule
@@ -528,11 +528,12 @@ impl Render for Schedule {
         let body = column()
             .p(px(20.))
             .gap(px(24.))
-            .child(
-                div()
-                    .pl(px(32.))
-                    .child(calm::title("schedule-title", &self.title)),
-            )
+            .child(div().pl(px(WORDS)).child(calm::title(
+                "schedule-title",
+                &self.title,
+                window,
+                cx,
+            )))
             .children(problem_text(self.problem.as_ref(), cx))
             .child(self.draw_duration(cx))
             .child(self.draw_week(cx))

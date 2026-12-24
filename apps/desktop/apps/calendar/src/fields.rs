@@ -4,7 +4,7 @@ use crate::{
     calm::{self, Ground, OUT, choice},
     form::{Form, Kind, Meet, Said, USUAL_MEETING},
     model::{COLORS, color},
-    times::line,
+    times::{WORDS, line},
 };
 use gpui::{Context, Div, Entity, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
@@ -81,8 +81,12 @@ pub fn reminder(
 
 impl Form {
     /// The title stands over the words of the lines, not over their icons.
-    pub(crate) fn draw_title(&self) -> Div {
-        calm::title("event-title", &self.title)
+    pub(crate) fn draw_title(&self, window: &Window, cx: &Context<Self>) -> Div {
+        calm::title("event-title", &self.title, window, cx)
+    }
+    /// The space between the lines: the small form has less room.
+    pub(crate) fn gap(&self) -> f32 {
+        if self.full { 12. } else { 8. }
     }
 
     /// What it is: an event, a to-do, and what keeps the time free.
@@ -128,7 +132,7 @@ impl Form {
     }
 
     /// Whether meetings are declined meanwhile, and what their organizers are told.
-    pub(crate) fn draw_decline(&self, cx: &mut Context<Self>) -> Option<Div> {
+    pub(crate) fn draw_decline(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
         self.kind.guards().then(|| {
             let check = Checkbox::new("decline")
                 .checked(self.decline)
@@ -138,15 +142,12 @@ impl Form {
                     cx.notify();
                 }));
             let note = self.decline.then(|| {
-                div()
-                    .relative()
-                    .max_w(px(480.))
-                    .child(small_input(&self.decline_note, cx))
-                    .named("decline-note")
+                calm::text("decline-note", &self.decline_note, window, cx).max_w(px(480.))
             });
+            let check = div().relative().child(check).named("decline");
             let body = column()
-                .gap(px(8.))
-                .child(div().relative().child(check).named("decline"))
+                .gap(px(self.gap()))
+                .child(row().h(px(28.)).child(check))
                 .children(note);
             line("event_busy", body, cx)
         })
@@ -181,11 +182,13 @@ impl Form {
                 )
                 .named("clocks")
         });
+        let gap = self.gap();
         let body = if self.times_open {
-            column().child(self.times.clone()).into_any_element()
+            self.times.update(cx, |times, _| times.gap = gap);
+            self.times.clone().into_any_element()
         } else {
             let (days, under) = self.times.read(cx).say(cx);
-            column()
+            let said = column()
                 .id("times")
                 .role(gpui::Role::Button)
                 .tab_index(0)
@@ -202,8 +205,8 @@ impl Form {
                     this.times_open = true;
                     cx.notify();
                 }))
-                .named("times")
-                .into_any_element()
+                .named("times");
+            line("schedule", said, cx).into_any_element()
         };
         let limit = self.over_limit(cx).then(|| {
             let usual = i64::from(USUAL_MEETING.min(self.longest));
@@ -228,12 +231,12 @@ impl Form {
                 )
                 .named("limit")
         });
-        let body = column()
-            .gap(px(8.))
+        let under = |note: Div| div().pl(px(WORDS)).child(note);
+        column()
+            .gap(px(gap))
             .child(body)
-            .children(clocks)
-            .children(limit);
-        line("schedule", body, cx)
+            .children(clocks.map(under))
+            .children(limit.map(under))
     }
 
     pub(crate) fn draw_guests(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -252,9 +255,9 @@ impl Form {
         });
         let on = Ground {
             ground: paint.surface,
-            rest: paint.surface,
-            ink: paint.on_surface_muted,
-            hover: paint.state_hover,
+            rest: paint.surface_container,
+            ink: paint.on_surface_variant,
+            hover: paint.surface_container_high,
         };
         let says = cx.text("calendar.addGuests");
         let field = calm::people(&self.guests, says, None, on, window, cx);
@@ -270,7 +273,7 @@ impl Form {
         // The field is higher than a line, and its words begin where those of the others do.
         let body = column()
             .my(px(-4.))
-            .child(field.mx(px(-OUT)).named("guests"))
+            .child(field.ml(px(-OUT)).named("guests"))
             .children(under);
         line("group", body, cx)
     }
@@ -312,8 +315,12 @@ impl Form {
         let field = calm::text("location", &self.location, window, cx);
         line("location_on", field, cx)
     }
-    pub(crate) fn draw_words(&self, cx: &Context<Self>) -> Div {
-        line("notes", self.words.clone(), cx)
+    pub(crate) fn draw_words(&self, cx: &mut Context<Self>) -> Div {
+        // A page has room for what is to be talked about.
+        let least = if self.full { 180. } else { 0. };
+        self.words.update(cx, |words, _| words.least = least);
+        let words = div().ml(px(-OUT)).child(self.words.clone());
+        line("notes", words, cx)
     }
 
     /// The calendar it is in and its color, how it counts, who sees it, and when the person is reminded.
@@ -448,7 +455,7 @@ impl Form {
             line("notifications", field, cx)
         });
         column()
-            .gap(px(8.))
+            .gap(px(self.gap()))
             .child(line("event", where_it_is, cx))
             .child(line("lock", how, cx))
             .children(remind)

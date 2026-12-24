@@ -1,8 +1,8 @@
-//! Fields that look like what they hold, for the event's card and form: words among other words, that show where they
-//! can be changed under the pointer, and have a frame while they are written in.
+//! Fields for the event's form that stay behind what they hold: a light ground without a line says where something can
+//! be written, and a frame is around the one that is written in.
 
 use gpui::{
-    AnyElement, App, Div, Entity, FocusHandle, Focusable, Hsla, MouseButton, SharedString,
+    AnyElement, App, Div, Entity, FocusHandle, Focusable, Hsla, MouseButton, Pixels, SharedString,
     Stateful, Window, div, prelude::*, px,
 };
 use gpui_component::{
@@ -21,8 +21,17 @@ use ows_ui::{
 /// How far such a field stands out to the left, so that its words begin where the words over it do.
 pub const OUT: f32 = 8.;
 
+/// How wide a word is in a field, for one that is no wider than what it shows.
+pub fn wide(text: &SharedString, window: &Window) -> Pixels {
+    let run = window.text_style().to_run(text.len());
+    let line = window
+        .text_system()
+        .shape_line(text.clone(), px(14.), &[run], None);
+    line.width
+}
+
 /// The place of a field.
-fn place(id: &'static str, writes: bool, cx: &App) -> Stateful<Div> {
+pub fn place(id: &'static str, writes: bool, cx: &App) -> Stateful<Div> {
     let paint = cx.paint();
     row()
         .id(id)
@@ -35,7 +44,8 @@ fn place(id: &'static str, writes: bool, cx: &App) -> Stateful<Div> {
             } else {
                 field
                     .border_color(gpui::transparent_black())
-                    .hover(|field| field.bg(paint.state_hover))
+                    .bg(paint.surface_container)
+                    .hover(|field| field.bg(paint.surface_container_high))
             }
         })
 }
@@ -51,13 +61,15 @@ pub fn text(id: &'static str, state: &Entity<InputState>, window: &Window, cx: &
         .text_size(px(14.));
     div()
         .relative()
-        .mx(px(-OUT))
+        .ml(px(-OUT))
         .child(place(id, writes, cx).h(px(28.)).child(field))
         .named(id)
 }
 
-/// The title of what is made or changed: the largest words of the form, with no other sign of a field.
-pub fn title(id: &'static str, state: &Entity<InputState>) -> Div {
+/// The title of what is made or changed: the largest words of the form, over a line of their own.
+pub fn title(id: &'static str, state: &Entity<InputState>, window: &Window, cx: &App) -> Div {
+    let paint = cx.paint();
+    let writes = state.focus_handle(cx).is_focused(window);
     let field = Input::new(state)
         .appearance(false)
         .h(px(32.))
@@ -65,7 +77,18 @@ pub fn title(id: &'static str, state: &Entity<InputState>) -> Div {
         .text_size(px(20.))
         .line_height(px(28.))
         .font_bold();
-    div().relative().w_full().child(field).named(id)
+    div()
+        .relative()
+        .w_full()
+        .pb(px(4.))
+        .border_b_1()
+        .border_color(if writes {
+            paint.primary
+        } else {
+            paint.outline_variant
+        })
+        .child(field)
+        .named(id)
 }
 
 /// A date, with the days to choose from under it.
@@ -83,7 +106,7 @@ pub fn date(
         .cleanable(false)
         .accessibility_label(label)
         .text_size(px(14.));
-    let field = place(id, writes, cx).h(px(28.)).w(px(152.)).child(picker);
+    let field = place(id, writes, cx).h(px(28.)).w(px(148.)).child(picker);
     div().relative().flex_none().child(field).named(id)
 }
 
@@ -101,7 +124,8 @@ pub fn time(id: &'static str, state: &Entity<TimeFieldState>, window: &Window, c
         .relative()
         .flex_none()
         .rounded(px(6.))
-        .hover(|field| field.bg(paint.state_hover))
+        .bg(paint.surface_container)
+        .hover(|field| field.bg(paint.surface_container_high))
         .child(field)
         .named(id)
 }

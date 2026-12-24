@@ -4,7 +4,7 @@ use crate::{
     calm::{OUT, choice},
     facts::draw_history,
     form::{Form, Kind, Said},
-    times::{line, told},
+    times::{WORDS, line, told},
 };
 use gpui::{
     AnyElement, Context, Div, FontWeight, KeyDownEvent, Render, Role, SharedString, Window, div,
@@ -16,9 +16,6 @@ use ows_ui::{
     parts::{column, heading, icon_button, main_head, row, small_button, tiny_icon_button},
     pieces::{tab, tabs},
 };
-
-/// Where the words of a [`line`] begin, after its icon.
-const WORDS: f32 = 32.;
 
 impl Form {
     /// What is done here.
@@ -45,7 +42,7 @@ impl Form {
         let task = self.kind == Kind::Task;
         let more = self.event.is_none();
         let body = column()
-            .gap(px(8.))
+            .gap(px(self.gap()))
             .px(px(20.))
             .pb(px(16.))
             .child(
@@ -54,7 +51,7 @@ impl Form {
                     .pb(px(8.))
                     .child(self.draw_kinds(more, cx)),
             )
-            .children(self.draw_decline(cx))
+            .children(self.draw_decline(window, cx))
             .child(self.draw_times(cx))
             .when(!task, |body| {
                 let meet = self.draw_meet(cx);
@@ -106,7 +103,7 @@ impl Form {
                     .pr(px(12.))
                     .pt(px(16.))
                     .pb(px(12.))
-                    .child(div().flex_1().min_w_0().child(self.draw_title()))
+                    .child(div().flex_1().min_w_0().child(self.draw_title(window, cx)))
                     .child(
                         icon_button("close-form", "close", cx.text("calendar.close"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Closed)))
@@ -199,9 +196,10 @@ impl Form {
             .child(self.draw_location(window, cx))
             .child(self.draw_settings(cx))
             .children(history.map(|history| told("history", history, cx)))
-            .child(self.draw_words(cx))
             .children(files.map(|files| line("attach_file", files, cx)))
             .children(outside)
+            // The words take the rest of the page, so nothing is pushed out of sight below them.
+            .child(self.draw_words(cx))
     }
 
     fn draw_permissions(&self, cx: &mut Context<Self>) -> Div {
@@ -387,12 +385,12 @@ impl Form {
             .pl(px(WORDS))
             .pb(px(4.))
             .gap(px(12.))
-            .child(self.draw_title())
+            .child(self.draw_title(window, cx))
             .child(self.draw_kinds(false, cx));
         let top = column()
             .gap(px(12.))
             .child(over)
-            .children(self.draw_decline(cx))
+            .children(self.draw_decline(window, cx))
             .child(self.draw_times(cx))
             .children(self.draw_problem(cx));
         if task {
@@ -427,7 +425,7 @@ impl Form {
         let body = column()
             .gap(px(16.))
             .p(px(20.))
-            .max_w(px(1080.))
+            .max_w(px(1020.))
             .child(top)
             .child(
                 row()
@@ -436,7 +434,7 @@ impl Form {
                     .child(div().flex_1().min_w_0().child(left))
                     .child(
                         div()
-                            .w(px(340.))
+                            .w(px(320.))
                             .flex_none()
                             .child(self.draw_side(window, cx)),
                     ),

@@ -6,8 +6,8 @@ use crate::{
     slot::Slot,
 };
 use gpui::{
-    AnyElement, AppContext, Context, Div, Entity, EventEmitter, Focusable, Render, Role,
-    SharedString, Subscription, Window, div, prelude::*, px,
+    AppContext, Context, Div, Entity, EventEmitter, Focusable, Render, Role, SharedString,
+    Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::time_field::{HourCycle, TimeFieldEvent, TimeFieldState};
 use gpui_component::{
@@ -47,6 +47,8 @@ pub struct Times {
     rule: Option<Rule>,
     /// A to-do has no repetition here, and an occurrence that is changed alone has none of its own.
     pub repeats: bool,
+    /// The space between its lines, which is that of the form it stands in.
+    pub gap: f32,
     first: Entity<DatePickerState>,
     last: Entity<DatePickerState>,
     start: Entity<TimeFieldState>,
@@ -195,6 +197,7 @@ impl Times {
             zone: zone.to_owned(),
             rule,
             repeats: true,
+            gap: 8.,
             first,
             last,
             start,
@@ -530,11 +533,14 @@ pub fn day_chip(
         .named(format!("day-chip {name}"))
 }
 
+/// Where the words of a form's lines begin, beside the icons.
+pub const WORDS: f32 = 36.;
+
 /// A part of a form with the icon that says what it is.
 pub fn line(icon: &str, body: impl IntoElement, cx: &gpui::App) -> Div {
     row()
         .items_start()
-        .gap(px(12.))
+        .gap(px(WORDS - 20.))
         .child(
             row().h(px(28.)).flex_none().child(
                 symbol(icon)
@@ -583,30 +589,43 @@ impl Render for Times {
                 }
                 this.show(window, cx);
             }));
-        let zones: Option<AnyElement> = (!all_day).then(|| {
-            div()
+        // The arrow stands beside the name of the zone, whatever that is.
+        let zone = SharedString::from(self.zone.clone());
+        let zones = (!all_day).then(|| {
+            let field = div()
                 .relative()
-                .w(px(210.))
+                .ml(px(-OUT))
+                .w(calm::wide(&zone, window) + px(42.))
+                .rounded(px(6.))
+                .hover(|field| field.bg(paint.state_hover))
                 .child(
                     Select::new(&self.zones)
                         .small()
                         .appearance(false)
+                        .menu_width(px(280.))
                         .text_size(px(14.))
                         .accessibility_label(cx.text("calendar.timeZone")),
                 )
-                .named("time-zone")
-                .into_any_element()
+                .named("time-zone");
+            line("public", row().h(px(28.)).child(field), cx)
         });
-        column()
-            .gap(px(8.))
+        let days = column()
+            .gap(px(4.))
             .child(
                 row()
                     .flex_wrap()
-                    .gap(px(4.))
+                    .gap_x(px(4.))
+                    .gap_y(px(self.gap))
                     .ml(px(-OUT))
                     .child(first)
                     .child(quiet("\u{2013}", cx))
-                    .child(last),
+                    .child(last)
+                    .child(
+                        row()
+                            .h(px(28.))
+                            .pl(px(OUT))
+                            .child(div().relative().child(whole).named("all-day")),
+                    ),
             )
             .children(wrong.then(|| {
                 div()
@@ -615,15 +634,13 @@ impl Render for Times {
                     .text_color(paint.error)
                     .child(cx.text("calendar.endsBefore"))
                     .named("ends-before")
-            }))
-            .child(
-                row()
-                    .h(px(28.))
-                    .gap(px(12.))
-                    .child(div().relative().child(whole).named("all-day"))
-                    .children(zones),
-            )
-            .children(self.repeats.then(|| self.draw_repeat(cx)))
+            }));
+        let repeat = self.repeats.then(|| self.draw_repeat(cx));
+        column()
+            .gap(px(self.gap))
+            .child(line("schedule", days, cx))
+            .children(zones)
+            .children(repeat.map(|repeat| line("repeat", repeat, cx)))
     }
 }
 impl Focusable for Times {
