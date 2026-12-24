@@ -39,7 +39,10 @@ impl Groups {
 
     fn draw_side(&self, on_list: bool, cx: &mut Context<Self>) -> AnyElement {
         let create = self.creates.then(|| {
-            side_button("create", "add", cx.text("groups.create"), cx)
+            side_main("create", cx)
+                .icon(glyph("add").size(px(18.)))
+                .label(cx.text("groups.createAction"))
+                .accessibility_label(cx.text("groups.create"))
                 .on_click(|_, window, cx| create::ask(window, cx))
                 .named("create")
         });

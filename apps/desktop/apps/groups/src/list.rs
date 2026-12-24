@@ -307,11 +307,7 @@ impl Sheet for List {
         nothing()
     }
     fn title(&self, _: Option<&()>, cx: &App) -> SharedString {
-        let title = cx.text(&format!("groups.app.filter.{}", self.view));
-        match self.list.read(cx).rows().len() {
-            0 => title,
-            many => format!("{title}  {many}").into(),
-        }
+        cx.text(&format!("groups.app.filter.{}", self.view))
     }
     fn actions(board: &Board<Self>, _: &(), cx: &mut Context<Board<Self>>) -> Parts {
         if board.sheet.view == "all" {

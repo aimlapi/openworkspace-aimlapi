@@ -26,8 +26,8 @@ pub use ows_ui::{
     form::{Choice, Form, Given, Making, choices},
     open,
     parts::{
-        Ask, Parts, column, empty, failed, icon_button, quiet, row, side, side_button, side_head,
-        side_row, symbol, toast, toast_problem, waiting, waiting_rows,
+        Ask, Parts, column, empty, failed, glyph, icon_button, quiet, row, side, side_head,
+        side_main, side_row, symbol, toast, toast_problem, waiting, waiting_rows,
     },
     records::Records,
 };
