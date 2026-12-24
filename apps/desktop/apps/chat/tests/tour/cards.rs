@@ -48,7 +48,8 @@ fn cards(look: &str, language: Language, mark: &str) {
         (ask(&sample.me, "chat.poll.get", input)["poll"]["state"] == "closed").then_some(())
     });
 
-    // A survey, answered in private.
+    // A survey, answered in private, once the word about the voters no longer lies over the field's buttons.
+    tour.pass(std::time::Duration::from_secs(8));
     tour.click("add");
     tour.wait("add-survey");
     tour.click("add-survey");

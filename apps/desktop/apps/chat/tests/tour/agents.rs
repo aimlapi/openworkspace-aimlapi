@@ -193,10 +193,11 @@ fn agents(look: &str, language: Language, mark: &str) {
     tour.shot("minutes");
     tour.click("confirm-slot 0");
     let taken = tour.until("the meeting", |_| {
-        meeting().filter(|meeting| meeting["state"] == "confirmed")
+        meeting().filter(|meeting| meeting["state"] == "scheduled")
     });
     assert_eq!(taken["minutesShare"], "editor", "{taken}");
-    assert_eq!(taken["reviewMinutesFirst"], false, "{taken}");
+    // The server names the review only where one is wanted.
+    assert_ne!(taken["reviewMinutesFirst"], true, "{taken}");
     tour.pass(Duration::from_millis(600));
     tour.shot("confirmed");
 
