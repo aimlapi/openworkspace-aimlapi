@@ -5,9 +5,9 @@ mod act;
 
 use super::{
     person::Person,
-    units::{Units, archive, create, is_in, path_of},
+    units::{DEPARTMENTS, Units, archive, create, path_of},
 };
-use crate::common::*;
+use crate::{common::*, known::is_in};
 use act::*;
 use gpui::WeakEntity;
 use ows_api::{
@@ -49,6 +49,8 @@ pub struct Whole {
     delegations: Vec<Delegation>,
     /// Whether the person may see everyone who administers it.
     limited: bool,
+    /// Whether the person sets what holds for it alone.
+    policies: bool,
     /// The address of its mailing list, where the person may see it.
     mail: Option<Option<String>>,
 }
@@ -146,7 +148,9 @@ fn members(
                 && (query.get("manager").is_none() || person.manager_id.is_none())
         })
         .act("take-out", "person_remove", "admin.units.takeOut", take_out)
-        .may(|_, cx| Known::may("departments.membership", cx))
+        .may(move |person, cx| {
+            Known::may_in("departments.membership", &person.department_id, false, cx)
+        })
         .many()
         .opens(opened)
         .saves("department.csv")
@@ -166,7 +170,9 @@ impl Sheet for Unit {
 
     fn read(&self, _: &Route, cx: &App) -> Reading<Whole> {
         let id = self.id.clone();
-        let mail = Known::may("organization.groups.manage", cx);
+        let mail = Known::may_in("groups.department", &id, true, cx);
+        let policies = Known::may_everywhere(admin!("settings.manage"), cx)
+            || Known::may_in("settings.department", &id, false, cx);
         reading(move |api| {
             let unit = api.call::<DepartmentGet>(&DepartmentGetInput { id: id.clone() })?;
             let all = api.call::<DepartmentList>(&DepartmentListInput {
@@ -196,6 +202,7 @@ impl Sheet for Unit {
                 assignments: every.map(|every| every.assignments).unwrap_or_default(),
                 delegations: delegations.map(|answer| answer.scopes).unwrap_or_default(),
                 limited,
+                policies,
                 mail: group.map(|group| group.email),
                 unit,
             })
@@ -207,12 +214,15 @@ impl Sheet for Unit {
             |read| read.unit.name.clone().into(),
         )
     }
-    fn tabs(&self, _: &Whole) -> Vec<(&'static str, &'static str)> {
-        vec![
+    fn tabs(&self, read: &Whole) -> Vec<(&'static str, &'static str)> {
+        let mut tabs = vec![
             ("about", "admin.units.about"),
             ("members", "admin.organization.departments.members"),
-            ("policies", "admin.organization.departments.policies"),
-        ]
+        ];
+        if read.policies {
+            tabs.push(("policies", "admin.organization.departments.policies"));
+        }
+        tabs
     }
     fn actions(board: &Board<Self>, read: &Whole, cx: &mut Context<Board<Self>>) -> Parts {
         let unit = read.unit.clone();
@@ -220,7 +230,7 @@ impl Sheet for Unit {
             return vec![];
         }
         if board.tab() == "members" {
-            return Known::may("departments.membership", cx)
+            return Known::may_in("departments.membership", &unit.id, false, cx)
                 .then(|| {
                     press("assign", "admin.organization.departments.assignMember", cx)
                         .small()
@@ -232,7 +242,7 @@ impl Sheet for Unit {
                 .into_iter()
                 .collect();
         }
-        if !Known::may("departments.manage", cx) || board.tab() != "about" {
+        if !Known::may_in(DEPARTMENTS, &unit.id, false, cx) || board.tab() != "about" {
             return vec![];
         }
         let small = |id, name, cx: &App| press(id, name, cx).small();
@@ -337,7 +347,7 @@ fn draw_facts(unit: &Department, cx: &App) -> AnyElement {
 
 fn draw_heads(unit: &Department, cx: &mut Context<Board<Unit>>) -> AnyElement {
     let mut actions: Parts = vec![];
-    if unit.state == "active" && Known::may("departments.manage", cx) {
+    if unit.state == "active" && Known::may_in(DEPARTMENTS, &unit.id, false, cx) {
         let unit = unit.clone();
         actions.push(
             press("heads", "admin.organization.departments.manageHeads", cx)
@@ -390,20 +400,24 @@ fn draw_groups(read: &Whole, cx: &mut Context<Board<Unit>>) -> AnyElement {
     let mut rows: Parts = vec![];
     for (id, name) in kinds {
         let Some(id) = id.clone() else { continue };
-        let show = Button::new(SharedString::from(format!("group {id}")))
-            .small()
-            .label(cx.text("admin.open"))
-            .on_click(move |_, window, cx| {
-                let route = Route::of(["admin", "p", "organization.groups", &id]);
-                open(route, window, cx);
-            });
+        // Groups has no page for them. Only the console shows them, to whom it shows groups at all.
+        let show = Known::may_everywhere("organization.groups.manage", cx).then(|| {
+            Button::new(SharedString::from(format!("group {id}")))
+                .small()
+                .label(cx.text("admin.open"))
+                .on_click(move |_, window, cx| {
+                    let route = Route::of(["admin", "p", "organization.groups", &id]);
+                    open(route, window, cx);
+                })
+                .into_any_element()
+        });
         let under = cx.text("admin.organization.departments.autoSyncedBadge");
         rows.push(
             line(
                 Some(front("group", cx)),
                 cx.text(name),
                 [under],
-                vec![show.into_any_element()],
+                show.into_iter().collect(),
                 cx,
             )
             .into_any_element(),
@@ -447,7 +461,8 @@ fn draw_groups(read: &Whole, cx: &mut Context<Board<Unit>>) -> AnyElement {
 fn draw_space(unit: &Department, cx: &mut Context<Board<Unit>>) -> AnyElement {
     let linked = unit.chat_space_id.is_some();
     let mut actions: Parts = vec![];
-    if Known::may("groups.department", cx) {
+    let below = unit.chat_space_include_descendants.unwrap_or(false);
+    if Known::may_in("groups.department", &unit.id, below, cx) {
         let (first, second) = (unit.clone(), unit.clone());
         actions.push(
             press(
@@ -501,7 +516,7 @@ fn draw_space(unit: &Department, cx: &mut Context<Board<Unit>>) -> AnyElement {
 fn draw_administrators(read: &Whole, cx: &mut Context<Board<Unit>>) -> AnyElement {
     let unit = &read.unit;
     let mut actions: Parts = vec![];
-    if Known::may("adminscopes.manage", cx) {
+    if Known::may_in("adminscopes.manage", &unit.id, false, cx) {
         let id = unit.id.clone();
         actions.push(
             press("delegate", "admin.organization.adminscopes.assign", cx)

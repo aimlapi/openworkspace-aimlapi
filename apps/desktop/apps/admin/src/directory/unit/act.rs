@@ -153,18 +153,23 @@ pub(super) fn put_elsewhere(
     let places: Vec<_> = all
         .iter()
         .filter(|other| other.state == "active" && !is_in(&other.path, &unit.path))
+        .filter(|other| Known::may_in(DEPARTMENTS, &other.id, false, cx))
         .map(|other| Choice::from((other.id.clone(), path_of(other))))
         .collect();
     let parent = unit.parent_id.clone().unwrap_or_default();
+    let top = Known::may_everywhere(DEPARTMENTS, cx);
     let form = Form::new(window, cx, |form| {
-        form.note("admin.organization.departments.moveLead")
-            .pick(
-                "parent",
-                "admin.organization.departments.destinationParent",
-                &parent,
-                places,
-            )
-            .help("admin.units.top");
+        form.note("admin.organization.departments.moveLead").pick(
+            "parent",
+            "admin.organization.departments.destinationParent",
+            &parent,
+            places,
+        );
+        if top {
+            form.help("admin.units.top");
+        } else {
+            form.needed();
+        }
     });
     let title = with(
         "admin.organization.departments.moveTitle",

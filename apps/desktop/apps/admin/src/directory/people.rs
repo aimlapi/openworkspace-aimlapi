@@ -1,6 +1,9 @@
 //! Directory, Users: the members with their roles and states, the invitations that wait, and those who left.
 
-use super::{person::Person, ways_in};
+use super::{
+    person::{PEOPLE, Person, may_change},
+    ways_in,
+};
 use crate::common::*;
 use ows_api::{
     identity::{PasswordReport, PasswordReportInput},
@@ -21,6 +24,8 @@ pub struct People {
     invitations: Entity<Records<Invitation>>,
     former: Entity<Records<Member2>>,
     settings: Entity<Settings>,
+    /// Whether the person here administers everyone. Who does so in a department has only the list.
+    all: bool,
 }
 pub struct Standing {
     seats: Option<SeatsGetOutput>,
@@ -37,6 +42,7 @@ impl Made for People {
             members,
             invitations,
             former,
+            all: Known::may_everywhere(PEOPLE, cx),
             settings: Settings::named(&["organization.departed.showAvatar"], window, cx),
         }
     }
@@ -140,7 +146,7 @@ fn members(window: &mut Window, cx: &mut Context<Board<People>>) -> Entity<Recor
             "admin.organization.users.suspend",
             suspend,
         )
-        .may(move |person, _| person.state == "active" && first(person))
+        .may(move |person, cx| person.state == "active" && first(person) && may_change(person, cx))
         .many()
         .act(
             "reactivate",
@@ -148,7 +154,9 @@ fn members(window: &mut Window, cx: &mut Context<Board<People>>) -> Entity<Recor
             "admin.organization.users.reactivate",
             restore,
         )
-        .may(move |person, _| person.state == "suspended" && second(person))
+        .may(move |person, cx| {
+            person.state == "suspended" && second(person) && may_change(person, cx)
+        })
         .many()
         .opens(move |person, window, cx| opened(person.user_id.clone(), window, cx))
         .ordered(0, false)
@@ -404,8 +412,7 @@ fn set_state(
 }
 
 fn invite(board: &mut Board<People>, window: &mut Window, cx: &mut Context<Board<People>>) {
-    let owner = Workspace::of(cx).me.workspace.as_ref();
-    let owner = owner.is_some_and(|organization| organization.role == "owner");
+    let owner = Known::is_owner(cx);
     let whole = Known::is_whole(cx);
     let roles: Vec<_> = choices("admin.organization.role.", ROLES, cx)
         .into_iter()
@@ -591,14 +598,20 @@ impl Sheet for People {
         cx.text("admin.page.organization.users")
     }
     fn tabs(&self, _: &Standing) -> Vec<(&'static str, &'static str)> {
+        if !self.all {
+            return vec![];
+        }
         vec![
             ("active", "admin.people.members"),
             ("invitations", "admin.organization.invitations.title"),
             ("former", "admin.organization.former.title"),
         ]
     }
-    fn actions(_: &Board<Self>, read: &Standing, cx: &mut Context<Board<Self>>) -> Parts {
+    fn actions(board: &Board<Self>, read: &Standing, cx: &mut Context<Board<Self>>) -> Parts {
         let mut parts: Parts = vec![];
+        if !board.sheet.all {
+            return parts;
+        }
         if let Some(seats) = &read.seats {
             let given = [
                 ("active", seats.active_seats.into()),

@@ -34,11 +34,23 @@ impl Person {
         Self { id }
     }
 }
+/// Whether they may change someone: who administers people changes everyone, and who administers a department those who
+/// belong to it first of all, but for the organization's own administrators.
+pub fn may_change(person: &Member, cx: &App) -> bool {
+    let place = person.primary_department_id.as_ref();
+    Known::may_everywhere(PEOPLE, cx)
+        || !matches!(person.role.as_str(), "owner" | "admin")
+            && place.is_some_and(|id| Known::may_in(PEOPLE, id, false, cx))
+}
+pub const PEOPLE: &str = "people.manage";
+
 pub struct Whole {
     pub person: Member,
     pub attributes: Vec<CustomAttribute>,
     pub sessions: Option<SessionListOutput>,
     pub passkeys: Vec<Passkey>,
+    /// Whether the person here may see how accounts stand.
+    pub shows_accounts: bool,
     /// How their account of the workspace's own stands. None where a sign-in service keeps it.
     pub account: Option<ows_api::identity::password_report::Account>,
     pub activations: Vec<Activation>,
@@ -71,9 +83,11 @@ impl Sheet for Person {
             person.responsibilities = duties.and_then(|person| person.responsibilities);
             let user = id.clone();
             let report = api.call::<PasswordReport>(&PasswordReportInput::default());
+            let shows_accounts = report.is_ok();
             let accounts = report.map(|report| report.accounts).unwrap_or_default();
             Ok(Whole {
                 person,
+                shows_accounts,
                 mail: mail_rules::read(api, &id),
                 attributes: api
                     .call::<DirectoryAttributeList>(&DirectoryAttributeListInput::default())
@@ -106,11 +120,10 @@ impl Sheet for Person {
         let person = &read.person;
         let me = &Workspace::of(cx).me;
         let myself = me.user.id == person.user_id;
-        let owner = me.workspace.as_ref().is_some_and(|one| one.role == "owner");
         // Owners are left to the owners, and administrators to whoever administers all of it.
-        let mine = Known::may("people.manage", cx)
+        let mine = may_change(person, cx)
             && !myself
-            && (person.role != "owner" || owner)
+            && (person.role != "owner" || Known::is_owner(cx))
             && (person.role != "admin" || Known::is_whole(cx));
         let mut parts = vec![draw_face(person, myself, cx)];
         parts.push(draw_membership(person, mine, cx));
@@ -119,7 +132,10 @@ impl Sheet for Person {
             parts.push(draw_place(person, cx));
         }
         parts.extend(read.mail.as_ref().map(|mail| mail_rules::draw(mail, cx)));
-        parts.push(draw_ways_in(read, mine, cx));
+        if read.shows_accounts {
+            let mine = mine && Known::may_everywhere(PEOPLE, cx);
+            parts.push(draw_ways_in(read, mine, cx));
+        }
         parts.extend(draw_sessions(read, cx));
         parts.extend(draw_duties(person, cx));
         if mine {
@@ -188,8 +204,7 @@ fn change_role(
     window: &mut Window,
     cx: &mut Context<Board<Person>>,
 ) {
-    let me = Workspace::of(cx).me.workspace.as_ref();
-    let owner = me.is_some_and(|organization| organization.role == "owner");
+    let owner = Known::is_owner(cx);
     let whole = Known::is_whole(cx);
     // Example people hold no power over real ones.
     let sample = person.source == "starter-team";
@@ -229,7 +244,9 @@ fn draw_profile(read: &Whole, cx: &mut Context<Board<Person>>) -> AnyElement {
         .small()
         .on_click(cx.listener(move |board, _, window, cx| {
             edit_profile(board, &shared.0, &shared.1, window, cx);
-        }));
+        }))
+        .into_any_element();
+    let edit = may_change(person, cx).then_some(edit);
     let text = |text: &Option<String>| SharedString::from(text.clone().unwrap_or_default());
     let mut all = vec![
         (
@@ -274,7 +291,7 @@ fn draw_profile(read: &Whole, cx: &mut Context<Board<Person>>) -> AnyElement {
     block(
         cx.text("admin.organization.users.directoryProfile"),
         None,
-        vec![edit.into_any_element()],
+        edit.into_iter().collect(),
         cx,
     )
     .child(facts(all, cx))
@@ -512,8 +529,11 @@ fn draw_leaving(person: &Member, cx: &mut Context<Board<Person>>) -> AnyElement 
         );
         board.sure(words, true, "admin.people.suspended", window, cx, work);
     }));
-    let depart = press("depart", "admin.organization.users.markDeparted", cx)
-        .on_click(cx.listener(move |board, _, window, cx| depart(board, &second, window, cx)));
+    // That someone left is for the organization's administrators to say, whoever looks after a department.
+    let depart = Known::is_whole(cx).then(|| {
+        press("depart", "admin.organization.users.markDeparted", cx)
+            .on_click(cx.listener(move |board, _, window, cx| depart(board, &second, window, cx)))
+    });
     let remove = press("remove", "admin.organization.users.remove", cx)
         .on_click(cx.listener(move |board, _, window, cx| remove(board, &third, window, cx)));
     block(cx.text("admin.people.leaving"), None, vec![], cx)
@@ -522,7 +542,7 @@ fn draw_leaving(person: &Member, cx: &mut Context<Board<Person>>) -> AnyElement 
                 .flex_wrap()
                 .gap(px(8.))
                 .child(suspend)
-                .child(depart)
+                .children(depart)
                 .child(remove),
         )
         .into_any_element()

@@ -1,7 +1,8 @@
 //! What one member may administer, beside the list of those who administer: each grant, how it came, and what it holds.
 
 use super::roles::{
-    Holding, assign, delegate, holding_role, holdings, places, privilege_text, revoke,
+    Holding, assign, delegate, holding_role, holdings, may_assign, may_delegate, may_revoke,
+    places, privilege_text, revoke,
 };
 use crate::common::*;
 use ows_api::organization::{MemberList, MemberListInput};
@@ -83,39 +84,38 @@ impl Sheet for Grants {
             }
         }
         if active && !guest {
+            let person = known.as_ref();
             let (first, second) = (id.clone(), id.clone());
-            parts.push(
-                row()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(
-                        press(
-                            "assign-one",
-                            "admin.organization.adminroles.assignments.assign",
-                            cx,
-                        )
-                        .on_click(cx.listener(
-                            move |board, _, window, cx| {
-                                assign(board, Some(first.clone()), window, cx);
-                            },
-                        )),
-                    )
-                    .child(
-                        press("delegate-one", "admin.organization.adminscopes.assign", cx)
-                            .on_click(cx.listener(move |board, _, window, cx| {
-                                delegate(board, Some(second.clone()), None, window, cx);
-                            })),
-                    )
-                    .child(
-                        press("reach", "admin.organization.grants.resources", cx).on_click(
-                            move |_, window, cx| {
-                                let page = "organization.accessReview";
-                                open(Route::of(["admin", "p", page, "person", &id]), window, cx);
-                            },
-                        ),
-                    )
-                    .into_any_element(),
-            );
+            let assign = may_assign(person, cx).then(|| {
+                let name = "admin.organization.adminroles.assignments.assign";
+                press("assign-one", name, cx).on_click(cx.listener(move |board, _, window, cx| {
+                    assign(board, Some(first.clone()), window, cx);
+                }))
+            });
+            let delegate = may_delegate(person, cx).then(|| {
+                let name = "admin.organization.adminscopes.assign";
+                press("delegate-one", name, cx).on_click(cx.listener(
+                    move |board, _, window, cx| {
+                        delegate(board, Some(second.clone()), None, window, cx);
+                    },
+                ))
+            });
+            let reach = Known::may_everywhere("authorization.review.read", cx).then(|| {
+                let name = "admin.organization.grants.resources";
+                press("reach", name, cx).on_click(move |_, window, cx| {
+                    let page = "organization.accessReview";
+                    open(Route::of(["admin", "p", page, "person", &id]), window, cx);
+                })
+            });
+            let acts: Vec<_> = [assign, delegate, reach].into_iter().flatten().collect();
+            if !acts.is_empty() {
+                let acts = row().flex_wrap().gap(px(8.)).children(acts);
+                parts.push(acts.into_any_element());
+            }
+        }
+        if !Known::is_whole(cx) {
+            let limited = cx.text("admin.organization.grants.limited");
+            parts.push(quiet(limited, cx).into_any_element());
         }
         if held.grants.is_empty() {
             let none = cx.text("admin.organization.grants.empty");
@@ -148,7 +148,7 @@ fn draw_grant(grant: &Holding, cx: &mut Context<Board<Grants>>) -> AnyElement {
         ],
     );
     let mut actions: Parts = vec![];
-    if direct {
+    if direct && may_revoke(grant, cx) {
         let grant = grant.clone();
         actions.push(
             press("revoke-one", "admin.organization.adminscopes.revoke", cx)

@@ -1,6 +1,6 @@
 //! Where someone stands in the organization, and what changes for them when they stand somewhere else.
 
-use super::person::Person;
+use super::person::{Person, may_change};
 use crate::{common::*, settings::plain};
 use ows_api::{
     admin::{SettingMember, SettingMemberInput, SettingMemberOutput, setting_member::Assignment},
@@ -22,7 +22,9 @@ pub fn draw_place(person: &Member, cx: &mut Context<Board<Person>>) -> AnyElemen
         .small()
         .on_click(cx.listener(move |board, _, window, cx| {
             edit_place(board, &shared, window, cx);
-        }));
+        }))
+        .into_any_element();
+    let edit = may_change(person, cx).then_some(edit);
     let none = cx.text("admin.organization.departments.noManager");
     let manager = person.manager_id.as_ref();
     let manager = manager.map_or(none, |id| Known::person(id, cx));
@@ -37,7 +39,7 @@ pub fn draw_place(person: &Member, cx: &mut Context<Board<Person>>) -> AnyElemen
     block(
         cx.text("admin.people.place"),
         None,
-        vec![edit.into_any_element()],
+        edit.into_iter().collect(),
         cx,
     )
     .child(facts(

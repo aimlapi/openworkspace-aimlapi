@@ -67,8 +67,10 @@ pub enum For {
     Any,
     /// Whoever sees a setting of this module.
     Setting(&'static str),
-    /// Whoever holds one of these.
+    /// Whoever holds one of these in all of the organization.
     Holders(&'static [&'static str]),
+    /// Whoever holds one of these somewhere, if only in a department.
+    Anywhere(&'static [&'static str]),
 }
 
 /// What a page lacks for someone who knows its address.
@@ -126,6 +128,10 @@ impl Spec {
                 settings.is_some_and(|all| all.iter().any(|setting| setting.module == module))
             }
             For::Holders(privileges) => {
+                let mut privileges = privileges.iter();
+                privileges.any(|privilege| Known::may_everywhere(privilege, cx))
+            }
+            For::Anywhere(privileges) => {
                 privileges.iter().any(|privilege| Known::may(privilege, cx))
             }
         };

@@ -2,6 +2,56 @@
 
 use super::*;
 
+/// Whether they can give someone a role that administers. An administrator of a department needs that very right in it.
+pub fn may_assign(person: Option<&Member>, cx: &App) -> bool {
+    Known::may(ROLES, cx) && person.is_none_or(|person| Known::is_whole(cx) || is_plain(person))
+}
+/// Whether they can hand a department over, to someone or at all. They need one of which they may do so.
+pub fn may_delegate(person: Option<&Member>, cx: &App) -> bool {
+    person.is_none_or(|person| Known::is_whole(cx) || is_plain(person))
+        && !Known::departments_for(DELEGATES, cx).is_empty()
+}
+/// The organization's own administrators are above whoever administers a part of it.
+fn is_plain(person: &Member) -> bool {
+    person.role == "member"
+}
+/// Whether they can take a grant back: only what they hold themselves, wherever it reaches.
+pub fn may_revoke(one: &Holding, cx: &App) -> bool {
+    if Known::is_whole(cx) {
+        return true;
+    }
+    let holder = Known::of(cx).people.get(&one.holder);
+    if one.kind == "user" && holder.is_some_and(|person| !is_plain(person)) {
+        return false;
+    }
+    let first = if one.delegated { DELEGATES } else { ROLES };
+    let mut needed = one.privileges.iter().map(String::as_str).chain([first]);
+    let known = !one.privileges.is_empty();
+    known
+        && match &one.places {
+            None => needed.all(|privilege| Known::may_everywhere(privilege, cx)),
+            Some(places) => needed.all(|privilege| {
+                let mut places = places.iter();
+                places.all(|(id, below)| Known::may_in(privilege, id, *below, cx))
+            }),
+        }
+}
+/// Whether they can give a role in all of the organization, or with a department in that one.
+fn may_give(role: &Role, department: Option<&str>, cx: &App) -> bool {
+    if Known::is_whole(cx) {
+        return department.is_none() || role.department_scopable;
+    }
+    let mut needed = role.privileges.iter().map(String::as_str).chain([ROLES]);
+    role.all_privileges != Some(true)
+        && match department {
+            None => needed.all(|privilege| Known::may_everywhere(privilege, cx)),
+            Some(id) => {
+                role.department_scopable
+                    && needed.all(|privilege| Known::may_in(privilege, id, false, cx))
+            }
+        }
+}
+
 pub fn revoke<S: Sheet>(
     board: &mut Board<S>,
     one: Holding,
@@ -54,7 +104,11 @@ pub(super) fn recipient(form: &mut Making<'_, '_>, fixed: Option<&str>) {
         ["user", "group"],
         form.app(),
     );
-    let people = Known::colleagues("", form.app());
+    let mut people = Known::colleagues("", form.app());
+    if !Known::is_whole(form.app()) {
+        let known = Known::of(form.app()).people.clone();
+        people.retain(|one| known.get(&one.value).is_some_and(is_plain));
+    }
     let groups = Known::of(form.app()).standard_groups.clone();
     form.one("kind", "admin.organization.groups.kind", "user", kinds)
         .pick(
@@ -90,7 +144,17 @@ pub fn assign<S: Sheet>(
 ) {
     let work = |api: &Api| api.call::<RoleList>(&RoleListInput::default());
     board.act_then(window, cx, work, move |board, answer, window, cx| {
-        let roles = answer.roles.iter().map(|role| {
+        let mut departments = Known::of(cx).departments.clone();
+        let mut offered = answer.roles;
+        offered.retain(|role| {
+            may_give(role, None, cx)
+                || departments
+                    .iter()
+                    .any(|one| may_give(role, Some(&one.value), cx))
+        });
+        departments.retain(|one| Known::may_in(ROLES, &one.value, false, cx));
+        let everywhere = Known::may_everywhere(ROLES, cx);
+        let roles = offered.iter().map(|role| {
             let lead = role_text(&role.id, Some(&role.description), "description", cx);
             Choice::from((
                 role.id.clone(),
@@ -99,9 +163,11 @@ pub fn assign<S: Sheet>(
             .with(lead)
         });
         let roles: Vec<_> = roles.collect();
-        let departments = Known::of(cx).departments.clone();
         let form = Form::new(window, cx, |form| {
             recipient(form, fixed.as_deref());
+            if roles.is_empty() {
+                form.note("admin.organization.grants.noRole");
+            }
             let scopes = [
                 ("organization", "admin.organization.adminroles.entireOrg"),
                 (
@@ -109,19 +175,17 @@ pub fn assign<S: Sheet>(
                     "admin.organization.adminroles.specificDepartment",
                 ),
             ];
-            let scopes = scopes.map(|(scope, name)| Choice::from((scope, form.app().text(name))));
-            let first = if Known::is_whole(form.app()) {
-                "organization"
-            } else {
-                "department"
-            };
+            let mut scopes =
+                Vec::from(scopes.map(|(scope, name)| Choice::from((scope, form.app().text(name)))));
+            scopes.retain(|scope| everywhere || scope.value == "department");
+            let first = scopes[0].value.clone();
             form.pick("role", "admin.organization.role", "", roles)
                 .needed()
                 .one(
                     "scope",
                     "admin.organization.adminroles.scope",
-                    first,
-                    scopes.into(),
+                    &first,
+                    scopes,
                 )
                 .help("admin.roles.scope.lead")
                 .pick(
@@ -180,7 +244,15 @@ pub fn delegate<S: Sheet>(
     window: &mut Window,
     cx: &mut Context<Board<S>>,
 ) {
-    let departments = Known::of(cx).departments.clone();
+    let departments = Known::departments_for(DELEGATES, cx);
+    // Who has one department to hand over need not look for it, and gives no more of it than they have.
+    let department = department.or_else(|| match departments.as_slice() {
+        [only] => Some(only.value.clone()),
+        _ => None,
+    });
+    let below = departments
+        .iter()
+        .any(|one| Known::may_in(DELEGATES, &one.value, true, cx));
     let offered = DELEGATED.into_iter().filter(|id| *id != DELEGATES);
     let offered: Vec<_> = offered
         .filter(|id| Known::may(id, cx))
@@ -202,7 +274,7 @@ pub fn delegate<S: Sheet>(
         .yes(
             "below",
             "admin.organization.departments.includeDescendants",
-            true,
+            below,
         )
         .ticks(
             "privileges",

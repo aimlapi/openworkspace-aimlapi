@@ -1,7 +1,10 @@
 //! Directory, Departments: the tree on the left, where one is dragged into another, and the department on the right.
 
-use super::unit::Unit;
-use crate::{common::*, known::path_words};
+use super::{person::PEOPLE, unit::Unit};
+use crate::{
+    common::*,
+    known::{is_in, path_words},
+};
 use gpui::{ClickEvent, ElementId, Role, UniformListScrollHandle, uniform_list};
 use gpui_component::input::{Input, InputEvent, InputState};
 use ows_api::organization::{
@@ -10,6 +13,8 @@ use ows_api::organization::{
     department_get::Department,
 };
 use std::{collections::BTreeMap, rc::Rc, sync::Arc};
+
+pub const DEPARTMENTS: &str = "departments.manage";
 
 pub struct Units {
     search: Entity<InputState>,
@@ -67,11 +72,6 @@ impl Made for Units {
             _typed: typed,
         }
     }
-}
-
-/// Whether a department lies in another, or is it.
-pub fn is_in(path: &str, root: &str) -> bool {
-    path == root || path.starts_with(&format!("{}/", root.trim_end_matches('/')))
 }
 
 impl Units {
@@ -220,25 +220,28 @@ fn draw_unit(board: &Board<Units>, shown: &Shown, cx: &mut Context<Board<Units>>
                 window.defer(cx, move |window, cx| open_at(route, window, cx));
             }
         }))
-        .when(active && Known::may("departments.manage", cx), |line| {
-            line.on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
-                .drag_over::<Dragged>({
-                    let here = here.clone();
-                    let over = paint.primary_container;
-                    move |line, dragged, _, _| {
-                        if is_in(&here, &dragged.path) {
-                            line
-                        } else {
-                            line.bg(over)
+        .when(
+            active && Known::may_in(DEPARTMENTS, &unit.id, false, cx),
+            |line| {
+                line.on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+                    .drag_over::<Dragged>({
+                        let here = here.clone();
+                        let over = paint.primary_container;
+                        move |line, dragged, _, _| {
+                            if is_in(&here, &dragged.path) {
+                                line
+                            } else {
+                                line.bg(over)
+                            }
                         }
-                    }
-                })
-                .on_drop(cx.listener(move |board, dragged: &Dragged, window, cx| {
-                    if !is_in(&here, &dragged.path) {
-                        put_under(board, dragged, Some(onto.clone()), window, cx);
-                    }
-                }))
-        })
+                    })
+                    .on_drop(cx.listener(move |board, dragged: &Dragged, window, cx| {
+                        if !is_in(&here, &dragged.path) {
+                            put_under(board, dragged, Some(onto.clone()), window, cx);
+                        }
+                    }))
+            },
+        )
         .named(format!("unit {}", unit.name))
         .into_any_element()
 }
@@ -270,7 +273,8 @@ pub fn create<S: Sheet>(
     window: &mut Window,
     cx: &mut Context<Board<S>>,
 ) {
-    let parents = Known::of(cx).departments.clone();
+    let parents = Known::departments_for(DEPARTMENTS, cx);
+    let top = Known::may_everywhere(DEPARTMENTS, cx);
     let parent = under.map(|unit| unit.id.clone()).unwrap_or_default();
     let form = Form::new(window, cx, |form| {
         let code = form
@@ -284,6 +288,9 @@ pub fn create<S: Sheet>(
                 &parent,
                 parents,
             );
+            if !top {
+                form.needed();
+            }
         }
         form.line("code", "admin.organization.departments.code", "")
             .hint(code);
@@ -369,7 +376,7 @@ impl Sheet for Units {
                 .on_click(|_, window, cx| go("organization.orgchart", window, cx))
                 .into_any_element(),
         ];
-        if Known::may("departments.manage", cx) {
+        if Known::may(DEPARTMENTS, cx) || Known::may(PEOPLE, cx) {
             actions.push(
                 press("import", "admin.organization.departments.importCsv", cx)
                     .on_click(|_, window, cx| {
@@ -378,6 +385,8 @@ impl Sheet for Units {
                     })
                     .into_any_element(),
             );
+        }
+        if Known::may_everywhere(DEPARTMENTS, cx) {
             actions.push(
                 press_first("create", "admin.organization.departments.create", cx)
                     .on_click(cx.listener(|board, _, window, cx| create(board, None, window, cx)))
@@ -451,7 +460,7 @@ impl Sheet for Units {
                     .min_h_0()
                     .px(px(8.)),
             )
-            .child(
+            .children(Known::may_everywhere(DEPARTMENTS, cx).then(|| {
                 div()
                     .id("top")
                     .relative()
@@ -465,8 +474,8 @@ impl Sheet for Units {
                     ))
                     .drag_over::<Dragged>(move |part, _, _, _| part.bg(over))
                     .on_drop(top)
-                    .named("drop-top"),
-            );
+                    .named("drop-top")
+            }));
         let unit = board.sheet.unit.as_ref().map(|(_, unit)| unit.clone());
         let none = unit.is_none().then(|| {
             let prompt = cx.text("admin.organization.departments.selectPrompt");

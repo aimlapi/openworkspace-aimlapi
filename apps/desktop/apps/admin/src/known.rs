@@ -38,17 +38,53 @@ pub struct Method {
     pub start: Option<serde_json::Value>,
 }
 
-/// What someone who is no administrator of the organization was given: the privileges in all of it, and in a
-/// department. Without grants the console is whole, or closed.
+/// What someone who is no administrator of the organization was given: the privileges in all of it, and in which
+/// departments. Without grants the console is whole, or closed.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Grants {
     pub organization: BTreeSet<String>,
-    pub department: BTreeSet<String>,
+    pub departments: BTreeMap<String, Vec<Place>>,
+    /// Whether the role is the one that gives all there is, as an administrator of the organization has it.
+    all: bool,
+}
+const EVERYTHING: &str = "prebuilt:super_admin";
+/// A department, and whether what is below it belongs to it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub department: String,
+    pub below: bool,
 }
 impl Grants {
     pub fn is_empty(&self) -> bool {
-        self.organization.is_empty() && self.department.is_empty()
+        self.organization.is_empty() && self.departments.is_empty()
     }
+    fn holds(&self, privilege: &str) -> bool {
+        self.organization.contains(privilege) || self.departments.contains_key(privilege)
+    }
+    /// Whether a privilege reaches a department, and with `below` all that is under it too. The departments' paths
+    /// say what is under what.
+    fn reaches(&self, privilege: &str, at: &Place, paths: &BTreeMap<String, String>) -> bool {
+        let under = |root: &str| match (paths.get(&at.department), paths.get(root)) {
+            (Some(path), Some(root)) => is_in(path, root),
+            _ => false,
+        };
+        let given = self.departments.get(privilege).into_iter().flatten();
+        self.organization.contains(privilege)
+            || given.into_iter().any(|given| {
+                let same = given.department == at.department;
+                (same && (given.below || !at.below)) || (given.below && under(&given.department))
+            })
+    }
+    fn add(&mut self, privileges: Vec<String>, places: &[Place]) {
+        for privilege in privileges {
+            let known = self.departments.entry(privilege).or_default();
+            known.extend(places.iter().cloned());
+        }
+    }
+}
+/// Whether a department is another one or somewhere under it, by their paths.
+pub fn is_in(path: &str, root: &str) -> bool {
+    path == root || path.starts_with(&format!("{}/", root.trim_end_matches('/')))
 }
 
 pub struct Known {
@@ -57,6 +93,8 @@ pub struct Known {
     /// None where the person has no part in the settings.
     pub settings: Loaded<Rc<Vec<Setting>>>,
     pub departments: Vec<Choice>,
+    /// Where each of them stands in the tree.
+    paths: BTreeMap<String, String>,
     pub groups: Vec<Choice>,
     /// Those whose members are kept by hand: the only ones that can be given administration.
     pub standard_groups: Vec<Choice>,
@@ -77,6 +115,7 @@ impl Known {
                 grants: Grants::default(),
                 settings: Loaded::Waiting,
                 departments: vec![],
+                paths: BTreeMap::new(),
                 groups: vec![],
                 standard_groups: vec![],
                 people: Rc::default(),
@@ -150,6 +189,9 @@ impl Known {
                     known.people = Rc::new(people.collect());
                 }
                 if let Ok(answer) = departments {
+                    let paths = answer.departments.iter();
+                    let paths = paths.map(|one| (one.id.clone(), one.path.clone()));
+                    known.paths = paths.collect();
                     known.departments = answer
                         .departments
                         .into_iter()
@@ -178,12 +220,17 @@ impl Known {
 
     /// The whole console, as the organization's administrators have it.
     pub fn is_whole(cx: &App) -> bool {
-        Workspace::of(cx).me.administers()
+        Workspace::of(cx).me.administers() || Self::of(cx).grants.all
     }
     /// Whether they run the deployment, and not only the organization.
     pub fn is_deployment(cx: &App) -> bool {
         let me = &Workspace::of(cx).me;
         me.scopes.iter().any(|scope| scope == "admin")
+    }
+    /// Whether they may do what is the organization's owners' alone.
+    pub fn is_owner(cx: &App) -> bool {
+        let organization = Workspace::of(cx).me.workspace.as_ref();
+        Self::is_deployment(cx) || organization.is_some_and(|one| one.role == "owner")
     }
     /// Whether people sign in with accounts here.
     pub fn has_accounts(cx: &App) -> bool {
@@ -192,10 +239,24 @@ impl Known {
     }
     /// Whether they hold a privilege, in the organization or in some department.
     pub fn may(privilege: &str, cx: &App) -> bool {
-        let grants = &Self::of(cx).grants;
-        Self::is_whole(cx)
-            || grants.organization.contains(privilege)
-            || grants.department.contains(privilege)
+        Self::is_whole(cx) || Self::of(cx).grants.holds(privilege)
+    }
+    /// Whether they hold it in all of the organization.
+    pub fn may_everywhere(privilege: &str, cx: &App) -> bool {
+        Self::is_whole(cx) || Self::of(cx).grants.organization.contains(privilege)
+    }
+    /// Whether they hold it in one department, and with `below` in all that is under it too.
+    pub fn may_in(privilege: &str, department: &str, below: bool, cx: &App) -> bool {
+        let known = Self::of(cx);
+        let department = department.to_owned();
+        let at = Place { department, below };
+        Self::is_whole(cx) || known.grants.reaches(privilege, &at, &known.paths)
+    }
+    /// The departments in which they hold a privilege.
+    pub fn departments_for(privilege: &str, cx: &App) -> Vec<Choice> {
+        let mut departments = Self::of(cx).departments.clone();
+        departments.retain(|one| Self::may_in(privilege, &one.value, false, cx));
+        departments
     }
     /// The organization a change is meant for, so that one sent after switching is refused.
     pub fn organization(cx: &App) -> Option<String> {
@@ -259,7 +320,11 @@ fn granted(api: &Api) -> ows_client::api::Answer<Grants> {
         ..Default::default()
     })?;
     for scope in scopes.scopes {
-        grants.department.extend(scope.privileges);
+        let places = scope.scopes.into_iter().map(|one| Place {
+            department: one.department_id,
+            below: one.include_descendants,
+        });
+        grants.add(scope.privileges, &places.collect::<Vec<_>>());
     }
     let roles = api.call::<RoleAssignmentList>(&RoleAssignmentListInput {
         mine: Some(true),
@@ -268,8 +333,13 @@ fn granted(api: &Api) -> ows_client::api::Answer<Grants> {
     for role in roles.assignments {
         let privileges = role.effective_privileges.unwrap_or_default();
         if role.scope_kind == "department" {
-            grants.department.extend(privileges);
+            let places = role.scopes.into_iter().map(|one| Place {
+                department: one.department_id,
+                below: one.include_descendants,
+            });
+            grants.add(privileges, &places.collect::<Vec<_>>());
         } else {
+            grants.all |= role.role_id == EVERYTHING;
             grants.organization.extend(privileges);
         }
     }
@@ -280,4 +350,41 @@ fn granted(api: &Api) -> ows_client::api::Answer<Grants> {
 pub fn path_words(path: &str) -> String {
     let parts: Vec<_> = path.split('/').filter(|part| !part.is_empty()).collect();
     parts.join(" / ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn place(department: &str, below: bool) -> Place {
+        let department = department.to_owned();
+        Place { department, below }
+    }
+
+    #[test]
+    fn a_privilege_reaches_what_is_below_only_where_it_was_given_with_it() {
+        let paths = [
+            ("sales", "/sales"),
+            ("field", "/sales/field"),
+            ("salesmen", "/salesmen"),
+        ];
+        let paths = paths.map(|(id, path)| (id.to_owned(), path.to_owned()));
+        let paths = BTreeMap::from(paths);
+        let mut grants = Grants::default();
+        grants.add(vec!["people.manage".into()], &[place("sales", true)]);
+        grants.add(vec!["groups.department".into()], &[place("sales", false)]);
+        let reaches = |privilege: &str, at: Place| grants.reaches(privilege, &at, &paths);
+        assert!(reaches("people.manage", place("field", true)));
+        assert!(reaches("people.manage", place("sales", true)));
+        assert!(!reaches("people.manage", place("salesmen", false)));
+        assert!(reaches("groups.department", place("sales", false)));
+        assert!(!reaches("groups.department", place("sales", true)));
+        assert!(!reaches("groups.department", place("field", false)));
+        assert!(!reaches("departments.manage", place("sales", false)));
+        let everywhere = Grants {
+            organization: BTreeSet::from(["departments.manage".to_owned()]),
+            ..Default::default()
+        };
+        assert!(everywhere.reaches("departments.manage", &place("salesmen", true), &paths));
+    }
 }

@@ -4,7 +4,7 @@ mod give;
 
 use super::grants::Grants;
 use crate::common::*;
-pub use give::{assign, delegate, revoke};
+pub use give::{assign, delegate, may_assign, may_delegate, may_revoke, revoke};
 use ows_api::{
     admin::{
         PrivilegesList, PrivilegesListInput, RoleAssignmentAssign, RoleAssignmentAssignInput,
@@ -17,7 +17,7 @@ use ows_api::{
     organization::{
         AdminscopeAssign, AdminscopeAssignInput, AdminscopeList, AdminscopeListInput,
         AdminscopeRevoke, AdminscopeRevokeInput, adminscope_assign::Scope as DelegationScope,
-        adminscope_list::Scope as Delegation,
+        adminscope_list::Scope as Delegation, member_list::Member,
     },
 };
 use std::sync::Arc;
@@ -39,10 +39,13 @@ const DELEGATED: [&str; 13] = [
     "identity.sharedagents.manage",
 ];
 const DELEGATES: &str = "adminscopes.manage";
+const ROLES: &str = admin!("roles.manage");
 
 pub struct Roles {
     holders: Entity<Records<Holding>>,
     roles: Entity<Records<Role>>,
+    /// Whether the person sees and changes the roles themselves. Who only hands departments over does not.
+    manages: bool,
 }
 /// Someone, or a group, who administers something: by a role, or what a department was handed over with.
 #[derive(Clone)]
@@ -105,10 +108,17 @@ impl From<Delegation> for Holding {
         }
     }
 }
-/// All of them. Which of the two lists the person may read depends on their own role; none at all is a refusal.
+/// All of them. Which of the two lists the person may read depends on their own role; none at all is a refusal. Who
+/// may not see everyone's roles sees at least their own.
 pub fn holdings(api: &Api) -> Answer<Vec<Holding>> {
     let delegations = api.call::<AdminscopeList>(&AdminscopeListInput::default());
-    let assignments = api.call::<RoleAssignmentList>(&RoleAssignmentListInput::default());
+    let all = api.call::<RoleAssignmentList>(&RoleAssignmentListInput::default());
+    let assignments = all.or_else(|_| {
+        api.call::<RoleAssignmentList>(&RoleAssignmentListInput {
+            mine: Some(true),
+            ..Default::default()
+        })
+    });
     let mut all: Vec<Holding> = vec![];
     match (delegations, assignments) {
         (Err(error), Err(_)) => return Err(error),
@@ -216,6 +226,7 @@ impl Made for Roles {
                 "admin.organization.adminscopes.revoke",
                 end,
             )
+            .may(may_revoke)
             .opens(open_person)
             .saves("administrators.csv")
             .says("shield", "admin.roles.none", None)
@@ -279,7 +290,12 @@ impl Made for Roles {
             .opens(show_role)
             .follows(&[admin!("role.")], cx)
         });
-        Self { holders, roles }
+        let manages = Known::may(ROLES, cx);
+        Self {
+            holders,
+            roles,
+            manages,
+        }
     }
 }
 
@@ -432,11 +448,13 @@ impl Sheet for Roles {
         cx.text("admin.page.console.roles")
     }
     fn tabs(&self, (): &()) -> Vec<(&'static str, &'static str)> {
-        vec![
+        let mut tabs = vec![
             ("holders", "admin.roles.holders"),
             ("roles", "admin.organization.adminroles.title"),
             ("members", "admin.roles.everyone"),
-        ]
+        ];
+        tabs.retain(|(tab, _)| self.manages || *tab != "roles");
+        tabs
     }
     fn actions(board: &Board<Self>, (): &(), cx: &mut Context<Board<Self>>) -> Parts {
         match board.tab() {
@@ -446,27 +464,49 @@ impl Sheet for Roles {
                     .into_any_element(),
             ],
             "members" => vec![],
-            _ => vec![
-                press("delegate", "admin.organization.adminscopes.assign", cx)
-                    .on_click(cx.listener(|board, _, window, cx| {
-                        delegate(board, None, None, window, cx);
-                    }))
-                    .into_any_element(),
-                press_first(
-                    "assign",
-                    "admin.organization.adminroles.assignments.assign",
-                    cx,
-                )
-                .on_click(cx.listener(|board, _, window, cx| assign(board, None, window, cx)))
-                .into_any_element(),
-            ],
+            _ => {
+                // The one that stands for the page is the last of those the person has.
+                let assigns = board.sheet.manages;
+                let first = if assigns { press } else { press_first };
+                let delegate = may_delegate(None, cx).then(|| {
+                    first("delegate", "admin.organization.adminscopes.assign", cx)
+                        .on_click(cx.listener(|board, _, window, cx| {
+                            delegate(board, None, None, window, cx);
+                        }))
+                        .into_any_element()
+                });
+                let assign = assigns.then(|| {
+                    let name = "admin.organization.adminroles.assignments.assign";
+                    press_first("assign", name, cx)
+                        .on_click(cx.listener(|board, _, window, cx| {
+                            assign(board, None, window, cx);
+                        }))
+                        .into_any_element()
+                });
+                delegate.into_iter().chain(assign).collect()
+            }
         }
     }
     fn draw(board: &Board<Self>, (): &(), _: &mut Window, cx: &mut Context<Board<Self>>) -> Body {
         match board.tab() {
             "roles" => Body::Whole(board.sheet.roles.clone().into_any_element()),
             "members" => Body::Parts(draw_members(cx)),
-            _ => Body::Whole(board.sheet.holders.clone().into_any_element()),
+            _ => {
+                let limited = (!Known::is_whole(cx)).then(|| {
+                    let words = cx.text("admin.organization.grants.limited");
+                    div().flex_none().px(px(16.)).pt(px(12.)).child(note(
+                        "info",
+                        words,
+                        Tone::Plain,
+                        cx,
+                    ))
+                });
+                let list = column()
+                    .size_full()
+                    .children(limited)
+                    .child(div().flex_1().min_h_0().child(board.sheet.holders.clone()));
+                Body::Whole(list.into_any_element())
+            }
         }
     }
     /// `person/<id>` shows what someone holds, and `department/<id>` hands one over.
@@ -478,7 +518,9 @@ impl Sheet for Roles {
             }
             (Some("department"), Some(id)) => {
                 board.at = Route::default();
-                delegate(board, None, Some(id), window, cx);
+                if may_delegate(None, cx) {
+                    delegate(board, None, Some(id), window, cx);
+                }
             }
             _ => {}
         }
