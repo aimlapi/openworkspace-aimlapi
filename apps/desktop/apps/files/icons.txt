@@ -18,6 +18,7 @@ search
 slideshow
 tab_close_right
 table_chart
+video_file
 web
 zoom_in
 zoom_out

@@ -244,7 +244,6 @@
   "meet.detail.notesHint": "此会议将被录音，用于生成 AI 笔记和转写记录。",
   "meet.detail.play": "在浏览器中播放",
   "meet.detail.playFrom": "在浏览器中从此处播放",
-  "meet.detail.playsInBrowser": "录制内容将在浏览器中打开。",
   "meet.detail.postFailed": "无法发布会议纪要。",
   "meet.detail.postSkipped": "此会议纪要未发布。",
   "meet.detail.recordingDeleted": "录制内容已删除",

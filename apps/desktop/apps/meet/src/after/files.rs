@@ -6,9 +6,8 @@ use gpui::{App, Context, SharedString, Window};
 use ows_api::recording::recording_get::Object;
 use ows_client::transfer;
 use ows_ui::{
-    Calls, Route, Words, files,
+    Calls, Route, Words, files, open,
     parts::{toast, toast_problem},
-    workspace::open_in_browser,
 };
 use std::path::PathBuf;
 
@@ -134,7 +133,7 @@ fn saved(name: &str, window: &mut Window, cx: &mut App) {
     toast(cx.text_with("meet.detail.saved", &given), window, cx);
 }
 
-/// Plays a recording where it can be played, from a passage of its transcript where one is named.
+/// Plays a recording in the page of its file, from a passage of its transcript where one is named.
 pub fn play(
     recording: &str,
     passage: Option<(
@@ -153,6 +152,5 @@ pub fn play(
             .with("startMs", segment.start_ms.to_string())
             .with("endMs", segment.end_ms.to_string());
     }
-    open_in_browser(&route, cx);
-    toast(cx.text("meet.detail.playsInBrowser"), window, cx);
+    open(route, window, cx);
 }

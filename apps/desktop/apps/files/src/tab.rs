@@ -76,6 +76,7 @@ impl Tab {
             "pdf" => "picture_as_pdf",
             "site" => "web",
             "form" => "list_alt",
+            "recording" => "video_file",
             _ => "draft",
         }
     }

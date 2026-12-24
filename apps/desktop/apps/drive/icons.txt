@@ -17,6 +17,7 @@ picture_as_pdf
 slideshow
 star-fill
 table
+video_file
 view_list
 hard_drive
 hard_drive-fill

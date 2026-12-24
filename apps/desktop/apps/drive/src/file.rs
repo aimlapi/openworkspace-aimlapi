@@ -271,6 +271,7 @@ pub fn look(kind: &str) -> (&'static str, Hsla) {
         "flow" => ("account_tree", 0x3f8f8b),
         "image" => ("image", 0xc7547a),
         "video" => ("movie", 0xc7473f),
+        "recording" => ("video_file", 0xd93025),
         "audio" => ("music_note", 0xb8559b),
         "archive" => ("folder_zip", 0x8a7a5c),
         _ => ("draft", 0x7a8699),
