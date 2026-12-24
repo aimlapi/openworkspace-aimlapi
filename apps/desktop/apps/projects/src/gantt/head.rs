@@ -401,6 +401,7 @@ pub fn list_day(goal: &Entity<Goal>, day: Date, all: Vec<Item>, window: &mut Win
                     row()
                         .id(SharedString::from(item.key()))
                         .relative()
+                        .flex_none()
                         .h(px(36.))
                         .gap(px(10.))
                         .px(px(8.))

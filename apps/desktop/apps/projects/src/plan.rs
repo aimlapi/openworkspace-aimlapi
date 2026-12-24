@@ -552,6 +552,7 @@ impl Links {
             .named(name)
         });
         row()
+            .flex_none()
             .h(px(36.))
             .gap(px(8.))
             .border_b_1()

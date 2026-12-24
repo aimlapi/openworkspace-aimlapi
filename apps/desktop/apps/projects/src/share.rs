@@ -381,6 +381,7 @@ impl Share {
                 .named(format!("take access {name}"))
         });
         row()
+            .flex_none()
             .h(px(40.))
             .gap(px(10.))
             .child(row().w(px(28.)).justify_center().child(face))
@@ -407,6 +408,7 @@ impl Render for Share {
         let team = goal.participants.iter().map(|one| {
             let name = name_of(one);
             row()
+                .flex_none()
                 .h(px(36.))
                 .gap(px(10.))
                 .child(row().w(px(28.)).justify_center().child(person(

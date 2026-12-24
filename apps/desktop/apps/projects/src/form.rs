@@ -365,6 +365,7 @@ impl Form {
             row()
                 .id(("past", at))
                 .relative()
+                .flex_none()
                 .h(px(32.))
                 .px(px(10.))
                 .rounded(px(6.))

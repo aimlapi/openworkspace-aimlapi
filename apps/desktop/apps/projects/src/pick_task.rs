@@ -120,6 +120,7 @@ impl PickTask {
             row()
                 .id(("task", at))
                 .relative()
+                .flex_none()
                 .h(px(30.))
                 .px(px(8.))
                 .rounded(px(6.))
