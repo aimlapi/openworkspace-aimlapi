@@ -439,8 +439,6 @@ fn actions(
             .label(label)
             .disabled(board.busy)
             .on_click(cx.listener(move |board, _, window, cx| pause(board, paused, window, cx)));
-        // Beside the settings it is the lesser of the two. What brings a paused agent back is not.
-        let turn = if paused { turn } else { turn.ghost() };
         actions.push(turn.into_any_element());
     }
     if agent.kind == "inside" {

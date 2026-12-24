@@ -24,7 +24,13 @@ pub fn section(
         .gap(px(16.))
         .child(words)
         .children(actions);
-    column().w_full().gap(px(8.)).child(head).child(content)
+    // More room over a heading than under it: it belongs to what follows.
+    column()
+        .w_full()
+        .pt(px(12.))
+        .gap(px(10.))
+        .child(head)
+        .child(content)
 }
 
 /// Nothing yet, on a card of its own.
