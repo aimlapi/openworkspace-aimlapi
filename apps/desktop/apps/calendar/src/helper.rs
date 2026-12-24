@@ -271,7 +271,7 @@ impl Render for Helper {
                     .child(
                         row()
                             .gap(px(6.))
-                            .child(symbol("smart_toy").size(px(16.)))
+                            .child(symbol("app-agent").size(px(16.)))
                             .child(cx.text("calendar.ai.title")),
                     )
                     .child(

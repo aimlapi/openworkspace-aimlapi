@@ -8,8 +8,8 @@ use gpui::{
 use ows_ui::{
     Paints,
     look::over,
-    parts::{column, row, symbol},
-    pieces::{ink_of, tint_of},
+    parts::{column, row},
+    pieces::tint_of,
 };
 
 /// The picture the workspace keeps of a file, over the whole width of its frame. A page is longer than that: it ends
@@ -69,9 +69,9 @@ pub fn drawn(
             .justify_center()
             // The same sign stands beside the name: here it only fills the place of a picture.
             .child(
-                symbol(icon)
-                    .size(px(32.))
-                    .text_color(ink_of(color, cx).opacity(0.45)),
+                div()
+                    .opacity(0.45)
+                    .child(ows_ui::pieces::mark(icon, color, 32., cx)),
             ),
     }
 }

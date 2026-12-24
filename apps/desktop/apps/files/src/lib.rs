@@ -33,11 +33,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "files",
         name: "files.name",
-        icon: "draft",
         module: "drive",
         routes: &["file"],
         pinned: false,
-        admins: false,
         page: page!(Files),
     }
 }

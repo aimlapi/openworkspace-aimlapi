@@ -13,7 +13,7 @@ use ows_ui::{
     parts::{Parts, column, quiet, row, symbol, tiny_icon_button, toast},
     people,
     picture::picture,
-    pieces::{app_color, ink_of, soft_tile},
+    pieces::{app_color, app_symbol, soft_tile},
     route,
 };
 
@@ -49,15 +49,16 @@ pub fn is_file(card: &Card) -> bool {
 fn look(card: &Card, name: &str, cx: &App) -> (&'static str, Hsla) {
     let module = card.r#ref.r#type.split('.').next().unwrap_or_default();
     let kind = card.kind.as_deref().unwrap_or_default();
+    let of = |app: &str| (app_symbol(app), app_color(app));
     match kind {
         "doc" | "smartdoc" | "sheet" | "slide" | "base" | "board" | "pdf" | "form" | "site"
         | "folder" => ows_ui::kind::look(kind, cx),
-        "meeting" | "call" => ("videocam-fill", app_color("meet")),
-        "message" | "conversation" | "thread" => ("chat-fill", app_color("chat")),
-        "task" | "todo" => ("task_alt-fill", app_color("tasks")),
-        "event" => ("calendar_month-fill", app_color("calendar")),
+        "meeting" | "call" => of("meet"),
+        "message" | "conversation" | "thread" => of("chat"),
+        "task" | "todo" => of("tasks"),
+        "event" => of("calendar"),
         _ if is_file(card) => ows_ui::kind::look(ows_ui::kind::of("", name), cx),
-        _ => ("link", app_color(module)),
+        _ => of(module),
     }
 }
 
@@ -132,12 +133,7 @@ pub fn draw(
         .gap(px(10.))
         .px(px(12.))
         .py(px(10.))
-        .child(
-            symbol(icon)
-                .size(px(20.))
-                .flex_none()
-                .text_color(ink_of(color, cx)),
-        )
+        .child(ows_ui::pieces::mark(icon, color, 20., cx))
         .child(title)
         // What has a picture shows how much there is by it.
         .children(
@@ -240,8 +236,7 @@ pub fn size_of(path: &str, window: &mut Window, cx: &mut App) -> Option<(f32, f3
 /// The icon of what a card stands for, in its color.
 pub fn icon(card: &Card, size: f32, cx: &App) -> AnyElement {
     let (icon, color) = look(card, card.name.as_deref().unwrap_or_default(), cx);
-    let icon = symbol(icon).size(px(size)).flex_none();
-    icon.text_color(ink_of(color, cx)).into_any_element()
+    ows_ui::pieces::mark(icon, color, size, cx)
 }
 
 /// Whose it is, what the person may do with it, and who else can open it.

@@ -2,7 +2,6 @@
 //! the app that is open. A page is made when its app is first opened and kept until the person leaves the workspace.
 
 use crate::{
-    account::account_button,
     computer::restart_button,
     notices::Notices,
     search::Search,
@@ -11,12 +10,12 @@ use crate::{
 };
 use gpui::{
     AnyElement, AnyView, App, Bounds, ClickEvent, Context, DragMoveEvent, EmptyView, Entity,
-    EventEmitter, FocusHandle, FontWeight, Pixels, Role, SharedString, Stateful, Subscription,
-    Window, actions, canvas, div, prelude::*, px,
+    EventEmitter, FocusHandle, FontWeight, Hsla, Pixels, Role, SharedString, Stateful,
+    Subscription, Window, actions, canvas, div, prelude::*, px,
 };
 use gpui_component::{
-    ActiveTheme, Disableable, TitleBar, popover::Popover, scroll::ScrollableElement,
-    tooltip::Tooltip,
+    ActiveTheme, Disableable, TitleBar, menu::ContextMenuExt, popover::Popover,
+    scroll::ScrollableElement,
 };
 use ows_api::{
     Capability,
@@ -32,7 +31,8 @@ use ows_ui::{
     offer::{Offer, asking},
     palette::PALETTES,
     parts::{
-        Pressed, bar_button, brand, card, column, count, heading, lifted, main_head, row, symbol,
+        Pressed, bar_button, bar_mark, card, column, count, heading, lifted, main_head, on_row,
+        row, symbol, tiny_icon_button,
     },
     pieces,
     quiet::Quiet,
@@ -41,6 +41,8 @@ use ows_ui::{
     workspace::{Here, Me, Opened, open_in_browser, overs, speak},
 };
 use std::{cell::Cell, collections::HashMap, rc::Rc};
+
+mod rail;
 
 actions!(shell, [Find, OpenSettings, Back, Forward, CloseBeside]);
 const CONTEXT: &str = "Shell";
@@ -70,8 +72,8 @@ pub struct Begin {
     delegated: bool,
 }
 
-/// Whether the person was given any part of the administration. What it is, Admin asks itself. Without an answer
-/// Admin is not offered, as it is in the browser.
+/// Whether the person was given any part of the administration. What it is, Admin asks itself, in the browser. Without
+/// an answer Admin is not offered, as it is there.
 fn is_delegated(api: &Api) -> bool {
     let mine = Some(true);
     let scopes = api.call::<AdminscopeList>(&AdminscopeListInput {
@@ -197,6 +199,12 @@ pub struct Shell {
     /// What is clicked in the panel has its keys, also where no field is: Escape closes it.
     beside_focus: FocusHandle,
     width: Pixels,
+    /// How wide the rail of apps was drawn.
+    rail: Pixels,
+    /// The apps the person put on it, where they chose.
+    chosen: Option<Vec<String>>,
+    /// Whether Admin is offered, which is a page of the browser.
+    administers: bool,
     /// What stands under every app, such as a call that goes on.
     over: Vec<AnyView>,
     /// What has the focus where nothing else has it: without one, no key of the client is heard.
@@ -267,13 +275,12 @@ impl Shell {
                 .into_iter()
                 .filter(|entry| {
                     (entry.module.is_empty() || workspace.has(entry.module))
-                        && (administers || !entry.admins)
                         && begin.offers.get(entry.id).is_none_or(|offer| offer.there)
                 })
                 .collect(),
         );
         let hub = Workspace::hub(cx);
-        let search = cx.new(|cx| Search::new(entries.clone(), window, cx));
+        let search = cx.new(|cx| Search::new(entries.clone(), administers, window, cx));
         let has_cards = entries
             .iter()
             .any(|entry| entry.routes.contains(&"notifications"));
@@ -330,6 +337,9 @@ impl Shell {
             beside: None,
             beside_focus: cx.focus_handle(),
             width: beside::kept(cx),
+            rail: rail::kept(&Workspace::of(cx).store),
+            chosen: rail::chosen(&Workspace::of(cx).store),
+            administers,
             over: vec![],
             focus,
             _subscriptions,
@@ -598,7 +608,8 @@ impl Shell {
             )
     }
 
-    /// The buttons of the panels. The one whose app is open needs none.
+    /// The buttons of the panels, on every page. On the panel's own page its button is down, and makes the page small
+    /// again: the person is back where they were, with the panel beside it.
     fn beside_buttons(&self, cx: &mut Context<Self>) -> Vec<gpui::Div> {
         let on = cx.paint().on_chrome;
         let at = match self.at {
@@ -607,25 +618,46 @@ impl Shell {
         };
         let there = self.besides.clone().into_iter();
         there
-            .filter(|one| one.id != at)
             .map(|one| {
-                let open = self.beside == Some(one.id);
+                let whole = one.id == at;
+                let open = whole || self.beside == Some(one.id);
                 let name = self.panels.get(one.id).and_then(|panel| panel.title(cx));
                 let name = name.unwrap_or_else(|| cx.text(one.name));
-                let turn = move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                let turn = cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    if whole {
+                        this.back_from(one.id, window, cx);
+                    }
                     Workspace::now(cx).update(cx, |now, cx| {
-                        now.beside = (!open).then_some(one.id);
+                        now.beside = (whole || !open).then_some(one.id);
                         cx.notify();
                     });
-                };
+                });
                 div()
                     .relative()
                     .rounded(px(6.))
                     .when(open, |button| button.bg(on.opacity(0.2)))
-                    .child(bar_button(one.id, one.icon, name, cx).on_click(turn))
+                    .child(
+                        bar_mark(one.id, pieces::app_mark(one.id, 20., cx), name, cx)
+                            .on_click(turn),
+                    )
                     .named(format!("beside {}", one.id))
             })
             .collect()
+    }
+    /// Goes back to the last place that was no page of this app, or to the first app where there was none.
+    fn back_from(&mut self, app: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let of = |at: &At| matches!(at, At::App(entry) if self.entries[*entry].id == app);
+        let before = self.trail[..=self.step].iter().rposition(|(at, _)| !of(at));
+        if let Some(step) = before {
+            let (at, route) = self.trail[step].clone();
+            self.step = step;
+            return self.show(at, route, window, cx);
+        }
+        let first = self
+            .entries
+            .iter()
+            .position(|one| one.pinned && one.id != app);
+        self.open(first.map_or(At::All, At::App), None, window, cx);
     }
 
     /// Whether the workspace can be reached. It is worth a word only while it cannot.
@@ -667,185 +699,6 @@ impl Shell {
         Some(div().p(px(2.)).rounded_full().bg(rim).child(badge))
     }
 
-    fn mark(
-        &self,
-        at: At,
-        id: &'static str,
-        icon: &str,
-        label: SharedString,
-        waiting: usize,
-        cx: &mut Context<Self>,
-    ) -> Stateful<gpui::Div> {
-        let paint = cx.paint();
-        let open = self.at == at;
-        let icon = if open {
-            format!("{icon}-fill")
-        } else {
-            icon.to_owned()
-        };
-        column()
-            .id(id)
-            .role(Role::Button)
-            .aria_label(label.clone())
-            .relative()
-            .flex_none()
-            .w(px(62.))
-            .py(px(1.))
-            .gap(px(2.))
-            .items_center()
-            .rounded(px(8.))
-            .pressed(paint.on_chrome)
-            .group(id)
-            .text_color(paint.on_chrome.opacity(if open { 1. } else { 0.86 }))
-            .hover(|mark| mark.text_color(paint.on_chrome))
-            .child(
-                self.tile(id, open, cx)
-                    .child(symbol(&icon).size(px(20.)))
-                    .children(
-                        self.badge(waiting, cx)
-                            .map(|count| count.absolute().top(px(-6.)).left(px(20.))),
-                    ),
-            )
-            .child(
-                div()
-                    .w_full()
-                    .text_center()
-                    .truncate()
-                    .text_size(px(11.))
-                    .line_height(px(16.))
-                    .font_weight(if open {
-                        FontWeight::BOLD
-                    } else {
-                        FontWeight::MEDIUM
-                    })
-                    .child(ows_ui::cut::cut(label)),
-            )
-            .named(format!("app {id}"))
-            .on_click(
-                cx.listener(move |this, _, window, cx| this.open(at.clone(), None, window, cx)),
-            )
-    }
-
-    /// The ground of an icon on the rail. `group` is what lights it up when the pointer is over any of it.
-    fn tile(&self, group: &'static str, open: bool, cx: &App) -> gpui::Div {
-        let paint = cx.paint();
-        row()
-            .relative()
-            .justify_center()
-            .size(px(36.))
-            .rounded(px(8.))
-            .map(|tile| {
-                if open {
-                    tile.bg(paint.chrome_selected)
-                        .text_color(paint.on_chrome_selected)
-                } else {
-                    tile.group_hover(group, |tile| tile.bg(paint.on_chrome.opacity(0.14)))
-                }
-            })
-    }
-
-    /// The workspace itself, at the head of the rail. It leads to where the client begins.
-    fn badge_of_workspace(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let on = cx.paint().on_chrome;
-        let name = Workspace::of(cx).me.workspace.as_ref();
-        let name = SharedString::from(name.map(|here| here.name.clone()).unwrap_or_default());
-        let first = self.entries.iter().position(|entry| entry.pinned);
-        let first = first.map_or(At::All, At::App);
-        row()
-            .id("home")
-            .role(Role::Button)
-            .aria_label(name.clone())
-            .relative()
-            .flex_none()
-            .justify_center()
-            .size(px(36.))
-            .rounded(px(8.))
-            .bg(on.opacity(0.08))
-            .pressed(on)
-            .hover(|badge| badge.bg(on.opacity(0.14)))
-            .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
-            .child(brand(22.))
-            .named("home")
-            .on_click(
-                cx.listener(move |this, _, window, cx| this.open(first.clone(), None, window, cx)),
-            )
-    }
-
-    fn rail(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        let entries = self.entries.clone();
-        let marks: Vec<_> = entries
-            .iter()
-            .enumerate()
-            .filter(|(at, entry)| entry.pinned || self.at == At::App(*at))
-            .map(|(at, entry)| {
-                let waiting = self.pages.get(&at).map_or(0, |page| page.waiting(cx));
-                self.mark(
-                    At::App(at),
-                    entry.id,
-                    entry.icon,
-                    cx.text(entry.name),
-                    waiting,
-                    cx,
-                )
-            })
-            .collect();
-        let settles = self.at == At::Settings;
-        let settings = cx.text("shell.settings");
-        column()
-            .w(px(RAIL))
-            .flex_none()
-            .h_full()
-            .items_center()
-            .gap(px(8.))
-            .pt(px(4.))
-            .pb(px(10.))
-            .bg(paint.chrome)
-            .text_color(paint.on_chrome)
-            .child(self.badge_of_workspace(cx))
-            .child(
-                column()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .items_center()
-                    .gap(px(6.))
-                    .py(px(4.))
-                    .overflow_y_scrollbar()
-                    .children(marks)
-                    .child(self.mark(At::All, "all", "apps", cx.text("shell.all"), 0, cx)),
-            )
-            .child(
-                column()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(8.))
-                    .pt(px(10.))
-                    .border_t_1()
-                    .border_color(paint.on_chrome.opacity(0.14))
-                    .child(
-                        self.tile("settings", settles, cx)
-                            .id("settings")
-                            .group("settings")
-                            .role(Role::Button)
-                            .aria_label(settings.clone())
-                            .pressed(paint.on_chrome)
-                            .tooltip(move |window, cx| {
-                                Tooltip::new(settings.clone()).build(window, cx)
-                            })
-                            .child(
-                                symbol(if settles { "settings-fill" } else { "settings" })
-                                    .size(px(20.)),
-                            )
-                            .named("app settings")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open(At::Settings, None, window, cx)
-                            })),
-                    )
-                    .child(account_button(&self.settings, cx)),
-            )
-    }
-
     /// Every app, by what one does with it.
     fn all(&self, room: Pixels, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
@@ -855,15 +708,36 @@ impl Shell {
             let place = GROUPS.iter().position(|(_, apps)| apps.contains(&id));
             place.unwrap_or(GROUPS.len() - 1)
         };
+        let (shell, on_rail) = (cx.entity(), self.on_rail());
         let groups = GROUPS.iter().enumerate().map(|(place, (title, _))| {
             let apps = self.entries.iter().enumerate();
             let apps = apps.filter(|(_, entry)| group(entry.id) == place);
-            let cards: Vec<_> = apps
-                .map(|(at, entry)| {
-                    let name = cx.text(entry.name);
-                    let ink = pieces::app_color(entry.id);
-                    card(cx)
-                        .id(entry.id)
+            let mut cards: Vec<_> = apps
+                .map(|(at, entry)| (entry.id, cx.text(entry.name), Some(at)))
+                .collect();
+            // Admin is about the whole organization, and is the page's alone.
+            if self.administers && place == group("admin") {
+                cards.insert(0, ("admin", cx.text("shell.admin"), None));
+            }
+            let cards: Vec<_> = cards
+                .into_iter()
+                .map(|(id, name, at)| {
+                    let stands = on_rail.iter().any(|one| one == id);
+                    let (icon, label) = match stands {
+                        true => ("keep_off", "shell.rail.takeOff"),
+                        false => ("keep", "shell.rail.putOn"),
+                    };
+                    let pin =
+                        tiny_icon_button(("pin", at.unwrap_or_default()), icon, cx.text(label))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.put_on_rail(id, !stands, cx);
+                            }))
+                            .named(format!("pin {id}"));
+                    let shell = shell.clone();
+                    let card = card(cx)
+                        .id(id)
+                        .group(id)
                         .flex_row()
                         .items_center()
                         .role(Role::Button)
@@ -875,12 +749,7 @@ impl Shell {
                         .px(px(12.))
                         .pressed(paint.focus_ring)
                         .hover(|card| card.bg(paint.card_hover).shadow(lifted()))
-                        .child(pieces::soft_tile(
-                            &format!("{}-fill", entry.icon),
-                            ink,
-                            36.,
-                            cx,
-                        ))
+                        .child(pieces::app_tile(id, 36., cx))
                         .child(
                             div()
                                 .flex_1()
@@ -889,10 +758,24 @@ impl Shell {
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(ows_ui::cut::cut(name)),
                         )
-                        .named(format!("card {}", entry.id))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.open(At::App(at), None, window, cx)
+                        .children(at.is_none().then(|| {
+                            symbol("open_in_new")
+                                .size(px(16.))
+                                .text_color(paint.on_surface_variant)
                         }))
+                        .named(format!("card {id}"))
+                        .on_click(cx.listener(move |this, _, window, cx| match at {
+                            Some(at) => this.open(At::App(at), None, window, cx),
+                            None => open_in_browser(&Route::of([id]), cx),
+                        }));
+                    if at.is_none() {
+                        return card.into_any_element();
+                    }
+                    card.child(on_row(("pin-place", at.unwrap_or_default()), id, |focus| {
+                        pin.track_focus(focus).into_any_element()
+                    }))
+                    .context_menu(move |menu, _, cx| Self::menu_of_app(menu, &shell, id, cx))
+                    .into_any_element()
                 })
                 .collect();
             (!cards.is_empty()).then(|| {
@@ -963,12 +846,22 @@ impl Shell {
             .flex()
             .flex_1()
             .min_h_0()
-            .on_drag_move(cx.listener(move |this, drag: &DragMoveEvent<Grip>, _, cx| {
-                let wide = drag.bounds.right() - drag.event.position.x - px(RIM);
-                this.width = beside::fitting(wide, room);
-                cx.notify();
+            .on_drag_move(
+                cx.listener(move |this, drag: &DragMoveEvent<Grip>, window, cx| {
+                    let (at, whole) = (drag.event.position.x, window.viewport_size().width);
+                    match drag.drag(cx) {
+                        Grip::Rail => this.draw_rail(at - drag.bounds.left(), whole, cx),
+                        Grip::Panel => {
+                            this.width = beside::fitting(drag.bounds.right() - at - px(RIM), room);
+                            cx.notify();
+                        }
+                    }
+                }),
+            )
+            .on_drop(cx.listener(|this, grip: &Grip, _, cx| match grip {
+                Grip::Rail => this.keep_rail(cx),
+                Grip::Panel => beside::keep(Some(this.width), cx),
             }))
-            .on_drop(cx.listener(|this, _: &Grip, _, cx| beside::keep(Some(this.width), cx)))
     }
 
     /// The panel that is open. It stands beside the page where there is room for both, and over it otherwise.
@@ -977,16 +870,9 @@ impl Shell {
         let view = self.panels.get(open)?.view();
         let width = beside::fitting(self.width, room);
         let primary = cx.paint().primary;
-        let grip = div()
-            .id("beside-grip")
-            .absolute()
-            .top_0()
-            .bottom_0()
+        let grip = edge("beside-grip", primary.opacity(0.6))
             .left(px(-RIM - 2.))
-            .w(px(8.))
-            .cursor_col_resize()
-            .hover(|grip| grip.bg(primary.opacity(0.6)))
-            .on_drag(Grip, |_, _, _, cx| cx.new(|_| EmptyView))
+            .on_drag(Grip::Panel, |_, _, _, cx| cx.new(|_| EmptyView))
             .on_click(cx.listener(|this, click: &ClickEvent, _, cx| {
                 if click.click_count() == 2 {
                     beside::keep(None, cx);
@@ -1018,8 +904,32 @@ impl Shell {
     }
 }
 
-/// What is dragged to draw the panel wider.
-struct Grip;
+/// What is dragged to draw the panel or the rail wider.
+#[derive(Clone, Copy)]
+enum Grip {
+    Panel,
+    Rail,
+}
+/// An edge that is dragged: easy to take hold of, and a thin line under the pointer.
+fn edge(id: &'static str, ink: Hsla) -> Stateful<gpui::Div> {
+    row()
+        .id(id)
+        .role(Role::Splitter)
+        .group(id)
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .w(px(8.))
+        .justify_center()
+        .cursor_col_resize()
+        .child(
+            div()
+                .h_full()
+                .w(px(2.))
+                .rounded_full()
+                .group_hover(id, |line| line.bg(ink)),
+        )
+}
 
 /// The page of an app: one sheet with round corners, in a rim of the frame's color. The renderer clips to rectangles
 /// alone, so the rim lies over the page and its inner corners round it off.
@@ -1046,9 +956,8 @@ fn sheet(page: AnyElement, cx: &App) -> impl IntoElement {
         )
 }
 
-/// How high the bar is, how wide the rail, and the rim around the page of an app (`docs/ui/slack/shell.md`).
+/// How high the bar is, and the rim around the page of an app (`docs/ui/slack/shell.md`).
 const BAR: f32 = 40.;
-const RAIL: f32 = 70.;
 const RIM: f32 = 4.;
 /// The least an app can be used in beside a panel.
 const APP: f32 = 560.;
@@ -1062,7 +971,9 @@ const FIND: &str = if cfg!(target_os = "macos") {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
-        let room = window.viewport_size().width - px(RAIL);
+        let whole = window.viewport_size().width;
+        let rail = rail::fitting(self.rail, whole);
+        let room = whole - rail;
         let page: Option<AnyView> = match &self.at {
             At::App(entry) => self.pages.get(entry).map(|page| page.view()),
             At::Settings => Some(self.settings.clone().into()),
@@ -1084,10 +995,10 @@ impl Render for Shell {
             .line_height(px(20.))
             // A place of its own, without a size: a click beside a field leaves the focus where it is.
             .child(div().absolute().track_focus(&self.focus))
-            .child(self.bar(window.viewport_size().width, cx))
+            .child(self.bar(whole, cx))
             .child(
                 self.with_panel(room, cx)
-                    .child(self.rail(cx))
+                    .child(self.rail(rail, cx))
                     .child(sheet(
                         match page {
                             Some(page) => page.into_any_element(),
@@ -1101,7 +1012,8 @@ impl Render for Shell {
                         },
                         cx,
                     ))
-                    .children(self.panel(room, cx)),
+                    .children(self.panel(room, cx))
+                    .child(self.rail_edge(rail, cx)),
             )
             .children(self.over.clone())
     }

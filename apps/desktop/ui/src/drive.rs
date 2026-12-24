@@ -12,10 +12,7 @@ use gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role, SharedString,
     Styled, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{
-    Icon,
-    input::{InputEvent, InputState},
-};
+use gpui_component::input::{InputEvent, InputState};
 use ows_api::drive::{FileSearch, FileSearchInput, file_search::File};
 use std::time::Duration;
 
@@ -172,7 +169,7 @@ impl Shelf {
         let paint = cx.paint();
         let on = self.chosen.iter().any(|known| known.id == file.id);
         let icon = if on {
-            symbol("check").size(px(18.))
+            symbol("check").size(px(18.)).into_any_element()
         } else {
             mark(of(&file.kind, &file.name), 18., cx)
         };
@@ -246,7 +243,7 @@ impl Render for Shelf {
 /// The name of a file on a line that opens it.
 pub fn file_line(
     id: impl Into<gpui::ElementId>,
-    icon: Icon,
+    icon: impl IntoElement,
     name: impl Into<SharedString>,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
@@ -266,7 +263,7 @@ pub fn file_line(
         .cursor_pointer()
         .bg(paint.surface_container)
         .hover(|line| line.bg(paint.surface_container_high))
-        .child(icon.size(px(16.)).flex_none())
+        .child(icon)
         .child(
             div()
                 .min_w_0()

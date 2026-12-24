@@ -8,8 +8,8 @@ use gpui::{
 use ows_ui::{
     Paints,
     look::over,
-    parts::{column, row, symbol},
-    pieces::{ink_of, tint_of},
+    parts::{column, row},
+    pieces::tint_of,
 };
 
 /// The picture the workspace keeps of a file, over the whole width of its frame. A page is longer than that: it ends
@@ -60,7 +60,7 @@ pub fn drawn(
             .flex()
             .items_center()
             .justify_center()
-            .child(symbol(icon).size(px(40.)).text_color(ink_of(color, cx))),
+            .child(ows_ui::pieces::mark(icon, color, 40., cx)),
     }
 }
 

@@ -11,7 +11,7 @@ use ows_api::workspace::request_list::{Attachment, Request, Shown};
 use ows_ui::{
     Named, Paints, Route, When, Words, Workspace, open,
     parts::{column, glyph, quiet, row, small_button},
-    pieces::{app_color, soft_tile},
+    pieces::app_tile,
 };
 use serde_json::Value;
 
@@ -45,30 +45,21 @@ pub fn prose(label: SharedString, text: impl Into<SharedString>, cx: &App) -> Di
         .child(quiet(label, cx))
         .child(div().child(text.into()))
 }
-fn head(icon: &str, label: Option<SharedString>, title: SharedString, cx: &App) -> Div {
-    let color = app_color(match icon {
-        "calendar_month" => "calendar",
-        "description" => "drive",
-        "web" => "sites",
-        "assignment" => "projects",
-        _ => "copilot",
-    });
-    row()
-        .gap(px(12.))
-        .child(soft_tile(icon, color, 40., cx))
-        .child(
-            column()
-                .flex_1()
-                .min_w_0()
-                .children(label.map(|label| quiet(label, cx)))
-                .child(
-                    div()
-                        .text_size(px(16.))
-                        .line_height(px(22.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(title),
-                ),
-        )
+/// What a request would do, under the mark of the app it is done in.
+fn head(app: &str, label: Option<SharedString>, title: SharedString, cx: &App) -> Div {
+    row().gap(px(12.)).child(app_tile(app, 40., cx)).child(
+        column()
+            .flex_1()
+            .min_w_0()
+            .children(label.map(|label| quiet(label, cx)))
+            .child(
+                div()
+                    .text_size(px(16.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(title),
+            ),
+    )
 }
 fn missing(text: SharedString, cx: &App) -> Div {
     div()
@@ -130,21 +121,21 @@ fn plain(request: &Request, shown: &Shown, cx: &App) -> Div {
         .capability
         .as_deref()
         .is_some_and(|id| id.starts_with("calendar.event."));
-    let (icon, label) = if on_calendar {
-        ("calendar_month", "type.calendar".to_owned())
+    let (app, label) = if on_calendar {
+        ("calendar", "type.calendar".to_owned())
     } else if file {
-        ("description", "file.review".to_owned())
+        ("drive", "file.review".to_owned())
     } else if shown.site.is_some() {
-        ("web", "site.publish".to_owned())
+        ("sites", "site.publish".to_owned())
     } else {
-        let icon = match request.kind.as_str() {
-            "access" => "description",
-            "plan" => "assignment",
-            _ => "key",
+        let app = match request.kind.as_str() {
+            "access" => "drive",
+            "plan" => "projects",
+            _ => "requests",
         };
         match request.kind.as_str() {
-            "plan" => (icon, "plan.acts".to_owned()),
-            kind => (icon, format!("type.{kind}")),
+            "plan" => (app, "plan.acts".to_owned()),
+            kind => (app, format!("type.{kind}")),
         }
     };
     let label = cx.text(&format!("notices.request.{label}"));
@@ -159,8 +150,8 @@ fn plain(request: &Request, shown: &Shown, cx: &App) -> Div {
         )
     });
     let head = match name.map(SharedString::from).or(event) {
-        Some(title) => head(icon, Some(label), title, cx),
-        None => head(icon, None, label, cx),
+        Some(title) => head(app, Some(label), title, cx),
+        None => head(app, None, label, cx),
     };
     let link = resource.filter(|_| (access || file) && request.may_decide);
     let link = link.map(|resource| {

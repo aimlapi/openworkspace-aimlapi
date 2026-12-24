@@ -67,6 +67,8 @@ home
 image
 inbox
 info
+keep
+keep_off
 keyboard_arrow_down
 label
 language
@@ -102,6 +104,7 @@ radio_button_unchecked
 refresh
 repeat
 reply
+restart_alt
 schedule
 search
 send

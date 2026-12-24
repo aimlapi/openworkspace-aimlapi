@@ -7,35 +7,25 @@ use gpui::{
 use gpui_component::button::{Button, ButtonVariants};
 use ows_ui::{
     Named, Paints,
-    look::{hsla, over},
+    look::over,
     open_link,
-    palette::AVATARS,
     parts::{self, chip, column, quiet, row, small_button, symbol},
-    pieces::{ink_of, tint_of},
+    pieces::{app_color, ink_of, tint_of},
 };
 
 /// The color an app's things have here, wherever they stand. Six of them lie in one chart, so none has another's.
 pub fn tone(kind: Kind) -> Hsla {
-    hsla(
-        AVATARS[match kind {
-            Kind::Tasks => 2,
-            Kind::Calendar => 4,
-            Kind::Drive => 0,
-            Kind::Mail => 3,
-            Kind::Chat => 5,
-            Kind::Approvals => 6,
-        }],
-    )
+    app_color(kind.id())
 }
 /// The colors of what is no app of the history.
 pub fn of_projects() -> Hsla {
-    hsla(AVATARS[3])
+    app_color("projects")
 }
 pub fn of_flows() -> Hsla {
-    hsla(AVATARS[4])
+    app_color("flows")
 }
 pub fn of_groups() -> Hsla {
-    hsla(AVATARS[2])
+    app_color("groups")
 }
 
 /// A card of the board: its head, with what may be done there, and what it holds.

@@ -87,7 +87,7 @@ pub fn asker(request: &Request, picture: Option<String>, size: f32, cx: &App) ->
         (None, "agent") => {
             people::agent(&asker.id, asker.name.clone(), face, "waiting", size).into_any_element()
         }
-        _ => notice::mark("smart_toy", size, cx).into_any_element(),
+        _ => notice::mark("app-agent", size, cx).into_any_element(),
     };
     row().gap(px(8.)).min_w_0().child(face).map(|line| {
         let who = asked::who(request).to_owned();
@@ -705,21 +705,21 @@ impl Render for One {
     }
 }
 
-/// The app a request belongs to, for its row: a file, an approval or an act, with the app whose color it has.
-pub fn icon(request: &Request) -> (&'static str, &'static str) {
+/// The app a request belongs to, whose mark stands on its row.
+pub fn app(request: &Request) -> &'static str {
     let act = request.capability.as_deref().unwrap_or_default();
     if request.kind == "access" || is(request, FILE) {
-        ("description", "drive")
+        "drive"
     } else if is(request, APPROVAL) {
-        ("approval", "approvals")
+        "approvals"
     } else if act.starts_with("calendar.") {
-        ("calendar_month", "calendar")
+        "calendar"
     } else if act.starts_with("mail.") {
-        ("mail", "mail")
+        "mail"
     } else if request.kind == "plan" {
-        ("assignment", "projects")
+        "projects"
     } else {
-        ("key", "copilot")
+        "copilot"
     }
 }
 

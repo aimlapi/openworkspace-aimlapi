@@ -23,9 +23,9 @@ use ows_api::{
 use ows_client::{Api, CallError};
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{lifted, quiet, row, symbol, tiny_icon_button},
+    parts::{lifted, quiet, row, tiny_icon_button},
     passage::{FILE, Passage, marked_line},
-    pieces::{finder, ink_of},
+    pieces::{self, finder},
 };
 use serde_json::json;
 use std::collections::HashSet;
@@ -345,15 +345,10 @@ impl Finder {
     fn draw_choice(&self, at: usize, choice: Choice, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let typed = Query::parse(&self.typed(cx)).names();
-        // A file has the color of its kind, and a search is quiet.
-        let ink = match &choice {
-            Choice::File(file) => Some(ink_of(file.icon(cx).1, cx)),
-            Choice::Search(..) => None,
-        };
         let (name, icon, text, about, line) = match &choice {
             Choice::File(file) => (
                 format!("suggested {}", file.name),
-                file.icon(cx).0,
+                file.mark(18., cx),
                 SharedString::from(file.name.clone()),
                 Some(cx.short(listing::touched(file))),
                 None,
@@ -362,7 +357,8 @@ impl Finder {
                 let remembered = (*icon == "history").then(|| query.to_string());
                 (
                     format!("search {text}"),
-                    *icon,
+                    // A file has the color of its kind, and a search is quiet.
+                    pieces::mark(icon, paint.on_surface_variant, 18., cx),
                     text.clone(),
                     None,
                     remembered,
@@ -381,12 +377,7 @@ impl Finder {
             .cursor_pointer()
             .hover(|row| row.bg(paint.state_hover))
             .when(self.at == Some(at), |row| row.bg(paint.item_highlight))
-            .child(
-                symbol(icon)
-                    .size(px(18.))
-                    .flex_none()
-                    .text_color(ink.unwrap_or(paint.on_surface_variant)),
-            )
+            .child(icon)
             .child(
                 div()
                     .flex_1()

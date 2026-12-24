@@ -29,11 +29,9 @@ pub fn company_entry() -> Entry {
     Entry {
         id: "company",
         name: "sites.company",
-        icon: "domain",
         module: "sites",
         routes: &["company"],
         pinned: false,
-        admins: false,
         page: page!(Company),
     }
 }

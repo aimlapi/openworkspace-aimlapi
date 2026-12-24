@@ -37,11 +37,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "meet",
         name: "meet.home.product",
-        icon: "videocam",
         module: "meet",
         routes: &["meet"],
         pinned: true,
-        admins: false,
         page: page!(Meet),
     }
 }

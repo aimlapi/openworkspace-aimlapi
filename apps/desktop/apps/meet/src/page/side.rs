@@ -29,7 +29,7 @@ const PLACES: [(Place, &str, &str, &str); 5] = [
     (
         Place::Notes,
         "notes",
-        "smart_toy",
+        "app-agent",
         "meet.attend.notesHeading",
     ),
     (

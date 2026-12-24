@@ -65,11 +65,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "projects",
         name: "projects.nav.goals",
-        icon: "folder_special",
         module: "projects",
         routes: &["projects"],
         pinned: false,
-        admins: false,
         page: page!(Projects),
     }
 }

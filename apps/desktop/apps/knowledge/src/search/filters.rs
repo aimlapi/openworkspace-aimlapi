@@ -3,7 +3,6 @@
 use super::{DATES, FIELDS, Search};
 use gpui::{AnyElement, App, Context, IntoElement, SharedString, div, prelude::*, px};
 use gpui_component::{
-    Icon,
     button::{Button, ButtonVariants},
     menu::DropdownMenu,
 };
@@ -12,27 +11,16 @@ use ows_ui::{
     fields::{Offer, select},
     open,
     parts::{card, column, field, glyph, menu_item, row, small_button, symbol},
-    passage::{Passage, Resource, source_icon},
-    pieces::{app_color, ink_of},
+    passage::{Passage, Resource},
+    pieces::{app_mark, app_symbol},
 };
 
 /// The apps that stand beside each other, as on the page. The others are behind "More".
 const FIRST: [&str; 6] = ["drive", "calendar", "chat", "mail", "todos", "contacts"];
 
-/// The colors of the apps are told by their own names, and three modules belong to one.
-fn app(module: &str) -> &str {
-    match module {
-        "automation" => "flows",
-        "minutes" | "transcription" => "meet",
-        "todos" => "tasks",
-        module => module,
-    }
-}
-pub(super) fn mark(module: &str, size: f32, cx: &App) -> Icon {
-    symbol(source_icon(module))
-        .size(px(size))
-        .flex_none()
-        .text_color(ink_of(app_color(app(module)), cx))
+/// The mark of the app a source is in.
+pub(super) fn mark(module: &str, size: f32, cx: &App) -> AnyElement {
+    app_mark(module, size, cx)
 }
 /// What a kind of resource is called.
 pub(super) fn named(kind: &str, cx: &App) -> SharedString {
@@ -77,18 +65,23 @@ impl Search {
 
     pub(super) fn draw_sources(&self, cx: &mut Context<Self>) -> AnyElement {
         let chosen = self.filters.source.as_str();
-        let one = |kind: &str, icon: Icon, text: SharedString, cx: &mut Context<Self>| {
+        let one = |kind: &str, icon: AnyElement, text: SharedString, cx: &mut Context<Self>| {
             let name = if kind.is_empty() { "all" } else { kind };
             let kind = kind.to_owned();
             pill(format!("source {name}"), chosen == kind, cx)
-                .icon(icon)
+                .child(icon)
                 .label(text)
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_source(&kind, cx)))
                 .named(format!("source {name}"))
                 .into_any_element()
         };
         let all = cx.text("knowledge.search.allSources");
-        let mut pills = vec![one("", symbol("apps").size(px(16.)), all, cx)];
+        let mut pills = vec![one(
+            "",
+            symbol("apps").size(px(16.)).into_any_element(),
+            all,
+            cx,
+        )];
         let is_first = |module: &str| FIRST.contains(&module);
         for first in FIRST {
             for (kind, module) in self.sources.iter().filter(|(_, module)| module == first) {
@@ -116,7 +109,7 @@ impl Search {
                         let icon = if *kind == chosen {
                             "check"
                         } else {
-                            source_icon(module)
+                            app_symbol(module)
                         };
                         menu.item(
                             menu_item(format!("source {kind}"), icon, named(kind, cx)).on_click(

@@ -45,7 +45,7 @@ impl Chat {
                 let name = SharedString::from(format!("ask {}", agent.name));
                 button(name.clone())
                     .ghost()
-                    .icon(glyph("smart_toy"))
+                    .icon(glyph("app-agent"))
                     .label(question_title(&room, &agent.name, cx))
                     .on_click(move |_, window, cx| {
                         window.close_dialog(cx);

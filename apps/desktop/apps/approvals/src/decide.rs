@@ -9,7 +9,7 @@ use ows_client::CallError;
 use ows_ui::{
     Calls, Named, Paints, Words,
     parts::{Ask, column, field, input, quiet, row},
-    pieces::{app_color, soft_tile},
+    pieces::app_tile,
 };
 use serde_json::json;
 
@@ -127,7 +127,7 @@ fn draw_question(title: &str, lead: &str, note: &Entity<InputState>, cx: &App) -
                 .p(px(12.))
                 .rounded(px(8.))
                 .bg(cx.paint().surface_container)
-                .child(soft_tile("approval", app_color("approvals"), 32., cx))
+                .child(app_tile("approvals", 32., cx))
                 .child(
                     div()
                         .min_w_0()

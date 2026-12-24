@@ -33,11 +33,9 @@ fn plain() -> Entry {
     Entry {
         id: "plain",
         name: "shell.settings",
-        icon: "settings",
         module: "chat",
         routes: &["plain"],
         pinned: true,
-        admins: false,
         page: |_, cx| Box::new(cx.new(|_| Plain("app", String::new()))),
     }
 }
@@ -49,7 +47,6 @@ fn a_panel_beside_the_apps() {
     beside::add(Beside {
         id: "helper",
         name: "shell.settings",
-        icon: "settings",
         module: "chat",
         page: |_, cx| Box::new(cx.new(|_| Plain("panel", String::new()))),
     });

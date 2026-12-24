@@ -101,11 +101,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "chat",
         name: "chat.name",
-        icon: "chat",
         module: "chat",
         routes: &["chat"],
         pinned: true,
-        admins: false,
         page: page!(Chat),
     }
 }

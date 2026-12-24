@@ -82,11 +82,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "drive",
         name: "drive.name",
-        icon: "hard_drive",
         module: "files",
         routes: place::ROUTES,
         pinned: true,
-        admins: false,
         page: page!(Drive),
     }
 }

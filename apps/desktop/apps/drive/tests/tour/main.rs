@@ -141,11 +141,9 @@ fn stand_in() -> Entry {
     Entry {
         id: "files",
         name: "drive.name",
-        icon: ows_drive::entry().icon,
         module: "files",
         routes: &["file"],
         pinned: false,
-        admins: false,
         page: page!(StandIn),
     }
 }

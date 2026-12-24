@@ -26,8 +26,7 @@ use ows_ui::{
     fields::problem,
     open_link,
     parts::{
-        avatar, card, column, empty, failed, glyph, icon_button, quiet, row, small_button,
-        waiting_rows,
+        avatar, card, column, empty, failed, icon_button, quiet, row, small_button, waiting_rows,
     },
     passage::FILE,
     people::person,
@@ -351,10 +350,10 @@ impl Activity {
         }
         let drive = self.drive.upgrade()?;
         let file = drive.read(cx).get(file_of(notice)?)?.clone();
-        let (icon, color) = file.icon(cx);
+        let icon = file.mark(18., cx);
         let name = file.name.clone();
         let button = small_button(SharedString::from(format!("file of {}", notice.id)))
-            .icon(glyph(icon).text_color(color))
+            .child(icon)
             .label(name.clone())
             .on_click(move |_, window, cx| {
                 drive.update(cx, |drive, cx| drive.open_file(&file, window, cx));

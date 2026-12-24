@@ -198,7 +198,6 @@ impl Preview {
         let paint = cx.paint();
         let file = &self.file;
         let format = file.extension().to_uppercase();
-        let (icon, color) = file.icon(cx);
         let made: Vec<&'static str> = match self.seen.version {
             None => editors(file).to_vec(),
             Some(_) => vec![],
@@ -272,7 +271,7 @@ impl Preview {
                     }))
                     .named("close-preview"),
             )
-            .child(symbol(icon).size(px(20.)).text_color(color))
+            .child(file.mark(20., cx))
             .child(div().min_w_0().truncate().child(heading(file.name.clone())))
             .children(version)
             .when(!editors(file).is_empty(), |bar| {
@@ -315,13 +314,12 @@ impl Preview {
 
     /// In place of what cannot be shown: what it is, and what else can be done with it.
     fn draw_card(&self, title: &str, action: Option<AnyElement>, cx: &App) -> AnyElement {
-        let (icon, color) = self.file.icon(cx);
         column()
             .size_full()
             .items_center()
             .justify_center()
             .gap(px(12.))
-            .child(symbol(icon).size(px(56.)).text_color(color))
+            .child(self.file.mark(56., cx))
             .child(heading(cx.text(title)))
             .child(quiet(when::size(self.file.bytes()), cx))
             .children(action)

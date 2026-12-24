@@ -39,12 +39,10 @@ pub fn entry() -> Entry {
     Entry {
         id: "notifications",
         name: "notices.title",
-        icon: "notifications",
         // Requests are there without the module that tells people of them.
         module: "",
         routes: &["notifications", "requests"],
         pinned: false,
-        admins: false,
         page: page!(Notices),
     }
 }

@@ -54,11 +54,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "mail",
         name: "mail.name",
-        icon: "mail",
         module: "mail",
         routes: &["mail"],
-        pinned: false,
-        admins: false,
+        pinned: true,
         page: page!(Mail),
     }
 }

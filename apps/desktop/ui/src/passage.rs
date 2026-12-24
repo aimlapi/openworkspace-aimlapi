@@ -5,7 +5,8 @@
 use crate::{
     cut::{self, Cut},
     look::Paints,
-    parts::{quiet, row, symbol},
+    parts::{quiet, row},
+    pieces::app_mark,
     route::Route,
     when::When,
     workspace::{Words, open},
@@ -41,19 +42,19 @@ pub struct Resource {
 /// The kind of resource a file of Drive is.
 pub const FILE: &str = "drive.file";
 
-/// An app's icon by the module a passage comes from.
-const ICONS: [(&str, &str); 11] = [
-    ("automation", "database"),
-    ("calendar", "calendar_month"),
-    ("chat", "chat"),
-    ("contacts", "contacts"),
-    ("drive", "hard_drive"),
-    ("mail", "mail"),
-    ("minutes", "notes"),
-    ("projects", "account_tree"),
-    ("sites", "web"),
-    ("todos", "task_alt"),
-    ("transcription", "videocam"),
+/// The modules whose apps search looks in, each with a name in the texts.
+const SOURCES: [&str; 11] = [
+    "automation",
+    "calendar",
+    "chat",
+    "contacts",
+    "drive",
+    "mail",
+    "minutes",
+    "projects",
+    "sites",
+    "todos",
+    "transcription",
 ];
 
 impl Passage {
@@ -188,21 +189,6 @@ impl Passage {
     }
 }
 
-/// The name of an app that search looks in.
-pub fn source_name(module: &str, cx: &App) -> SharedString {
-    if ICONS.iter().any(|(known, _)| *known == module) {
-        cx.text(&format!("ui.source.{module}"))
-    } else {
-        SharedString::from(module.to_owned())
-    }
-}
-pub fn source_icon(module: &str) -> &'static str {
-    ICONS
-        .iter()
-        .find(|(known, _)| *known == module)
-        .map_or("article", |(_, icon)| icon)
-}
-
 /// The letters over a sheet's column: 0 is A, 26 is AA.
 fn column_name(column: i64) -> String {
     let (mut name, mut rest) = (String::new(), column + 1);
@@ -211,6 +197,15 @@ fn column_name(column: i64) -> String {
         rest = (rest - 1) / 26;
     }
     name
+}
+
+/// The name of an app that search looks in.
+pub fn source_name(module: &str, cx: &App) -> SharedString {
+    if SOURCES.contains(&module) {
+        cx.text(&format!("ui.source.{module}"))
+    } else {
+        SharedString::from(module.to_owned())
+    }
 }
 
 /// Where the words of a search stand in a text, for marking them.
@@ -314,7 +309,7 @@ pub fn source_line(
             row()
                 .gap(px(8.))
                 .children(number.map(|number| quiet(format!("[{number}]"), cx).flex_none()))
-                .child(symbol(source_icon(passage.module())).size(px(18.)))
+                .child(app_mark(passage.module(), 18., cx))
                 .child(
                     div()
                         .min_w_0()

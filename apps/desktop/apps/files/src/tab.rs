@@ -2,7 +2,10 @@
 
 use crate::Files;
 use gpui::{App, AppContext, Context, Entity, Hsla, SharedString, Subscription, Window};
-use ows_ui::Route;
+use ows_ui::{
+    Route,
+    kind::{look, of},
+};
 use ows_web::{Happened, Part, WebPage};
 
 pub struct Tab {
@@ -80,6 +83,6 @@ impl Tab {
 
     /// The icon of its kind, filled, and its color, both as Drive shows them.
     pub fn look(&self, cx: &App) -> (&'static str, Hsla) {
-        ows_ui::kind::look(&self.kind, cx)
+        look(of(&self.kind, &self.name), cx)
     }
 }

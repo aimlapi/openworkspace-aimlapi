@@ -84,11 +84,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "calendar",
         name: "calendar.name",
-        icon: "calendar_month",
         module: "calendar",
         routes: &["calendar"],
         pinned: true,
-        admins: false,
         page: page!(Calendar),
     }
 }

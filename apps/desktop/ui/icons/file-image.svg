@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+    <defs>
+      <linearGradient id="image-ink" x1="0" y1="0" x2=".82" y2="1" gradientUnits="objectBoundingBox">
+        <stop stop-color="#22A2B2"/>
+        <stop offset="1" stop-color="#097F96"/>
+      </linearGradient>
+    </defs>
+    <rect x="4" y="8" width="36" height="28" rx="5" fill="url(#image-ink)"/>
+    <circle cx="14" cy="16" r="3.1" fill="#E4FFED"/>
+    <path d="M7 31l8-9 5 4 7-10 10 15Z" fill="#C4F4F0"/>
+  </svg>

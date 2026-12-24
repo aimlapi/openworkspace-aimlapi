@@ -2,7 +2,9 @@
 //! signing out. The page's is `AccountPanel` of `platform/client-core`.
 
 use crate::{settings::Settings, shell::Appearance};
-use gpui::{App, BoxShadow, Context, Entity, FontWeight, Role, SharedString, div, prelude::*, px};
+use gpui::{
+    App, BoxShadow, Context, Entity, FontWeight, Pixels, Role, SharedString, div, prelude::*, px,
+};
 use gpui_component::{
     button::{Button, ButtonCustomVariant, ButtonVariants},
     popover::{Popover, PopoverState},
@@ -16,11 +18,18 @@ use ows_ui::{
     workspace::open_in_browser,
 };
 
-/// How far the menu stands from the picture: beside the rail, whose places stay in sight.
-const AWAY: f32 = 25.;
+/// How far the menu stands from the rail, whose places stay in sight.
+const AWAY: f32 = 8.;
 
-/// The person's picture on the bar, with a moon on it while nothing disturbs them.
-pub fn account_button(own: &Entity<Settings>, cx: &mut App) -> impl IntoElement + use<> {
+/// The person's picture at the foot of the rail, with a moon on it while nothing disturbs them. It is `wide` where the
+/// person's name stands beside it.
+pub fn account_button(
+    own: &Entity<Settings>,
+    administers: bool,
+    wide: Option<Pixels>,
+    rail: Pixels,
+    cx: &mut App,
+) -> impl IntoElement + use<> {
     let own = own.clone();
     let me = Workspace::of(cx).me.user.clone();
     let quiet = Quiet::of(cx);
@@ -45,7 +54,11 @@ pub fn account_button(own: &Entity<Settings>, cx: &mut App) -> impl IntoElement 
     });
     let on = paint.on_chrome;
     let keys = own.read(cx).menu.clone();
-    let picture = person(&me.id, me.name, me.picture, 30., cx).square();
+    let size = if wide.is_some() { 26. } else { 30. };
+    let picture = person(&me.id, me.name.clone(), me.picture, size, cx).square();
+    let picture = div().relative().child(picture).children(moon);
+    // It stands in the middle of the rail.
+    let away = (rail - wide.unwrap_or(px(36.))) / 2. + px(AWAY);
     let button = Button::new("me")
         .custom(
             ButtonCustomVariant::new(cx)
@@ -53,15 +66,26 @@ pub fn account_button(own: &Entity<Settings>, cx: &mut App) -> impl IntoElement 
                 .hover(on.opacity(0.14))
                 .active(on.opacity(0.24)),
         )
-        .size(px(36.))
+        .h(px(36.))
+        .w(wide.unwrap_or(px(36.)))
         .p(px(3.))
         .rounded(px(8.))
         .accessibility_label(SharedString::from(label))
-        .child(div().relative().child(picture).children(moon));
+        .child(match wide {
+            None => picture,
+            Some(wide) => row().w(wide - px(14.)).gap(px(8.)).child(picture).child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(14.))
+                    .child(ows_ui::cut::cut(me.name)),
+            ),
+        });
     div().relative().named("me").child(
         Popover::new("me-menu")
             .anchor(gpui::Anchor::LeftCenter)
-            .offset(px(AWAY))
+            .offset(away)
             .p(px(0.))
             .rounded(px(10.))
             // In the dark a shadow alone does not end it.
@@ -79,12 +103,16 @@ pub fn account_button(own: &Entity<Settings>, cx: &mut App) -> impl IntoElement 
                     Quiet::of(cx).update(cx, |quiet, cx| quiet.read(cx));
                 }
             })
-            .content(move |_, _, cx| menu(&own, cx)),
+            .content(move |_, _, cx| menu(&own, administers, cx)),
     )
 }
 
 /// What stands in the menu. The arrows go from line to line, as in every menu.
-fn menu(own: &Entity<Settings>, cx: &mut Context<PopoverState>) -> impl IntoElement + use<> {
+fn menu(
+    own: &Entity<Settings>,
+    administers: bool,
+    cx: &mut Context<PopoverState>,
+) -> impl IntoElement + use<> {
     let line = |id: &'static str, content: gpui::Div, cx: &App| {
         let paint = cx.paint();
         content
@@ -119,7 +147,22 @@ fn menu(own: &Entity<Settings>, cx: &mut Context<PopoverState>) -> impl IntoElem
             menu.dismiss(window, cx);
             open(Route::of(["settings", "look"]), window, cx);
         }));
-    let help = line("help", plain("help", "shell.help", cx), cx)
+    let away = |cx: &App| {
+        symbol("open_in_new")
+            .size(px(16.))
+            .text_color(cx.paint().on_surface_variant)
+    };
+    // What is about the whole organization is done on its own page.
+    let admin = administers.then(|| {
+        let shown = plain("admin_panel_settings", "shell.admin", cx).child(away(cx));
+        line("admin", shown, cx)
+            .named("account-admin")
+            .on_click(cx.listener(|menu, _, window, cx| {
+                menu.dismiss(window, cx);
+                open_in_browser(&Route::of(["admin"]), cx);
+            }))
+    });
+    let help = line("help", plain("help", "shell.help", cx).child(away(cx)), cx)
         .named("account-help")
         .on_click(cx.listener(|menu, _, window, cx| {
             menu.dismiss(window, cx);
@@ -153,6 +196,7 @@ fn menu(own: &Entity<Settings>, cx: &mut Context<PopoverState>) -> impl IntoElem
         .child(look)
         .child(modes(cx))
         .child(apart)
+        .children(admin)
         .child(help)
         .child(leave)
 }

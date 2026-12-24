@@ -179,6 +179,24 @@ pub fn bar_button(
     on_ground(icon_button(id, icon, label), cx.paint().on_chrome, cx)
 }
 
+/// The same with a mark that has colors of its own, such as the star of the agents.
+pub fn bar_mark(
+    id: impl Into<ElementId>,
+    mark: impl IntoElement,
+    label: impl Into<SharedString>,
+    cx: &App,
+) -> Button {
+    let label = label.into();
+    let button = Button::new(id)
+        .size(px(28.))
+        .p_0()
+        .child(mark)
+        .accessibility_label(label.clone())
+        .tooltip(label)
+        .tooltip_placement(gpui_component::Placement::Bottom);
+    on_ground(button, cx.paint().on_chrome, cx)
+}
+
 /// The same in the list on the left, in its colors.
 pub fn side_button(
     id: impl Into<ElementId>,

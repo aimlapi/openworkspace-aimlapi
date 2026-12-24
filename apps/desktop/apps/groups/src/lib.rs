@@ -24,11 +24,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "groups",
         name: "groups.app.title",
-        icon: "group",
         module: "organization",
         routes: &["groups"],
         pinned: false,
-        admins: false,
         page: page!(app::Groups),
     }
 }

@@ -281,7 +281,7 @@ impl Detail {
             let prompt = cx.text_with("notices.detail.askSecretaryPrompt", &given);
             buttons.push(
                 small_button("secretary")
-                    .icon(glyph("smart_toy"))
+                    .icon(glyph("app-agent"))
                     .label(cx.text("notices.detail.askSecretary"))
                     .on_click(move |_, window, cx| {
                         let route = Route::of(["copilot"]).with("prompt", prompt.to_string());

@@ -21,7 +21,7 @@ use ows_ui::{
     open,
     parts::{Parts, card, column, glyph, quiet, row, symbol, toast_problem},
     pick::small_choice_button,
-    pieces::{app_color, soft_tile},
+    pieces::{app_color, app_tile, soft_tile},
 };
 use serde_json::Value;
 use std::{collections::HashMap, ops::Deref};
@@ -411,13 +411,12 @@ fn rail(mark: impl IntoElement, above: f32, first: bool, last: bool, cx: &App) -
 }
 
 fn row_of(task: &Told, first: bool, last: bool, cx: &mut Context<Board<Activity>>) -> AnyElement {
-    let (icon, app) = if task.agent.kind == "app" {
-        ("apps", "agents")
-    } else {
-        ("smart_toy", "copilot")
-    };
     let paint = cx.paint();
-    let mark = soft_tile(icon, app_color(app), 28., cx);
+    let mark = if task.agent.kind == "app" {
+        soft_tile("apps", app_color("connect"), 28., cx)
+    } else {
+        app_tile("copilot", 28., cx)
+    };
     let time = cx.clock().time(task.ended_at as i64);
     let under = format!("{} \u{00b7} {}", task.agent.name, counted(task, cx));
     let sentence = lead(task, cx);

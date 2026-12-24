@@ -27,7 +27,7 @@ use ows_ui::{
         Parts, button, column, empty, failed, heading, icon_button, main_head, quiet, row,
         side_row, symbol, toast_problem, waiting,
     },
-    pieces::{app_color, soft_tile},
+    pieces::{app_shape, app_tile},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -43,7 +43,6 @@ const GLANCE: Duration = Duration::from_millis(600);
 pub struct Teller {
     id: &'static str,
     module: &'static str,
-    icon: &'static str,
     name: &'static str,
     sources: &'static [(&'static str, Option<&'static str>)],
 }
@@ -52,21 +51,18 @@ const TELLERS: [Teller; 6] = [
     Teller {
         id: "approvals",
         module: "approvals",
-        icon: "approval",
         name: "chat.feed.approvals",
         sources: &[("approvals", None)],
     },
     Teller {
         id: "calendar",
         module: "calendar",
-        icon: "calendar_month",
         name: "chat.feed.calendar",
         sources: &[("calendar", None)],
     },
     Teller {
         id: "drive",
         module: "drive",
-        icon: "folder",
         name: "chat.feed.drive",
         sources: &[
             ("drive", None),
@@ -77,21 +73,18 @@ const TELLERS: [Teller; 6] = [
     Teller {
         id: "flows",
         module: "automation",
-        icon: "account_tree",
         name: "chat.feed.flows",
         sources: &[("automation", None)],
     },
     Teller {
         id: "forms",
         module: "forms",
-        icon: "list_alt",
         name: "chat.feed.forms",
         sources: &[("forms", None)],
     },
     Teller {
         id: "tasks",
         module: "todos",
-        icon: "check_circle",
         name: "chat.feed.tasks",
         sources: &[("todos", None)],
     },
@@ -184,7 +177,7 @@ impl Chat {
                 .flex_none()
                 .size(px(24.))
                 .justify_center()
-                .child(symbol(teller.icon).size(px(18.)));
+                .child(symbol(app_shape(teller.id)).size(px(18.)));
             let line = side_row(teller.name, here, cx)
                 .pl(px(FACES))
                 .child(icon)
@@ -231,7 +224,7 @@ pub fn card(
     let paint = cx.paint();
     let new = notice.read_at.is_none();
     let teller = tellers(cx).find(|teller| teller.told(&notice.app, &notice.category));
-    let icon = teller.map_or("notifications", |teller| teller.icon);
+    let app = teller.map_or(notice.app.as_str(), |teller| teller.id);
     let name = teller.map(|teller| cx.text(teller.name));
     let name = name.unwrap_or_else(|| notice.app.clone().into());
     let mark = {
@@ -261,7 +254,7 @@ pub fn card(
     });
     let head = row()
         .gap(px(8.))
-        .child(soft_tile(icon, app_color(&notice.app), 24., cx))
+        .child(app_tile(app, 24., cx))
         .child(quiet(name, cx).font_weight(FontWeight::MEDIUM))
         .child(quiet(cx.short(notice.at), cx))
         .children(dot)

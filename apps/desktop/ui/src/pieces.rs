@@ -2,9 +2,11 @@
 //! tiles, and the ground, the head and the rows of its content. They have the measures of the interface packs, so that
 //! an app that takes them looks like the others without counting pixels.
 
+pub use crate::marks::{
+    app_color, app_mark, app_shape, app_symbol, app_tile, mark, soft_tile, star, tile,
+};
 use crate::{
-    look::{Look, Paints, hsla, over},
-    palette::AVATARS,
+    look::{Look, Paints, over},
     parts::{card, column, lifted, quiet, resting, row, small_input, symbol},
 };
 use gpui::{
@@ -160,20 +162,6 @@ pub fn filter(
         .child(label.into())
 }
 
-/// An app's own color, out of the pack's set for faces: apps are told apart at a glance.
-pub fn app_color(app: &str) -> Hsla {
-    let at = match app {
-        "chat" | "company" | "groups" => 2,
-        "mail" | "security" | "my-learning" => 1,
-        "calendar" | "drive" | "workbench" | "contacts" => 0,
-        "meet" | "sync" | "files" | "connect" => 5,
-        "flows" | "forms" | "copilot" | "agent" => 4,
-        "approvals" | "projects" | "knowledge" => 3,
-        "sites" | "notifications" | "tasks" => 6,
-        _ => 7,
-    };
-    hsla(AVATARS[at])
-}
 /// A color as ink on the content or on a tint of itself. The set is made for a light ground, and is lifted on a dark.
 pub fn ink_of(color: Hsla, cx: &App) -> Hsla {
     if is_dark(cx) {
@@ -189,27 +177,6 @@ pub fn tint_of(color: Hsla, cx: &App) -> Hsla {
         if is_dark(cx) { 0.32 } else { 0.12 },
         cx.paint().surface,
     )
-}
-/// A white icon on a full color: what stands for an app or a thing of its own.
-pub fn tile(icon: &str, color: Hsla, size: f32) -> Div {
-    square(size)
-        .bg(color)
-        .text_color(gpui::white())
-        .child(symbol(icon).size(px(size * 0.55)))
-}
-/// An icon on a tint of its color: what stands at the head of a row or of a card.
-pub fn soft_tile(icon: &str, color: Hsla, size: f32, cx: &App) -> Div {
-    square(size)
-        .bg(tint_of(color, cx))
-        .text_color(ink_of(color, cx))
-        .child(symbol(icon).size(px(size * 0.55)))
-}
-fn square(size: f32) -> Div {
-    row()
-        .flex_none()
-        .justify_center()
-        .size(px(size))
-        .rounded(px(if size < 30. { 6. } else { 8. }))
 }
 fn is_dark(cx: &App) -> bool {
     cx.global::<Look>().dark

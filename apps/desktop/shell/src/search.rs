@@ -56,13 +56,13 @@ struct Found {
 }
 #[derive(Clone)]
 enum Face {
-    /// An app, by its id and its icon.
-    App(&'static str, &'static str),
+    /// An app, by its id.
+    App(&'static str),
     /// A thing of an app: the icon, and the app.
     Icon(&'static str, &'static str),
     Person(String, Option<String>),
-    /// A file, by its kind.
-    File(String),
+    /// A file, by its kind and its name.
+    File(String, String),
 }
 
 /// A message as one line: what it says, without the marks it is written with.
@@ -73,6 +73,7 @@ fn one_line(text: &str) -> String {
 
 pub struct Search {
     entries: Rc<Vec<Entry>>,
+    administers: bool,
     input: Entity<InputState>,
     here: Vec<Found>,
     /// The answer of each part of the workspace, in the order they are shown.
@@ -86,7 +87,12 @@ pub struct Search {
 }
 
 impl Search {
-    pub fn new(entries: Rc<Vec<Entry>>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        entries: Rc<Vec<Entry>>,
+        administers: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let placeholder = cx.text("shell.find.placeholder");
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let _subscription = cx.subscribe_in(
@@ -100,6 +106,7 @@ impl Search {
         );
         Self {
             entries,
+            administers,
             input,
             here: vec![],
             there: vec![],
@@ -186,7 +193,7 @@ impl Search {
                 group: "shell.find.apps",
                 title: cx.text(entry.name),
                 lead: SharedString::default(),
-                face: Face::App(entry.id, entry.icon),
+                face: Face::App(entry.id),
                 act: Act::Go(Route::of([entry.routes[0]])),
             })
             .collect();
@@ -195,7 +202,7 @@ impl Search {
                 group: "shell.find.apps",
                 title: cx.text("shell.settings"),
                 lead: SharedString::default(),
-                face: Face::App("settings", "settings"),
+                face: Face::App("settings"),
                 act: Act::Go(Route::of(["settings"])),
             });
         }
@@ -454,7 +461,7 @@ fn files(api: &Api, query: String, clock: &ows_ui::when::Clock) -> Vec<Found> {
     let found = answer.files.into_iter().map(|file| Found {
         group: "shell.find.files",
         lead: clock.long(file.modified_at as i64).into(),
-        face: Face::File(file.kind.clone()),
+        face: Face::File(file.kind.clone(), file.name.clone()),
         act: Act::Go(Route::of(["file", file.id.as_str()])),
         title: file.name.into(),
     });
@@ -524,10 +531,7 @@ impl Render for Search {
             });
             group = found.group;
             let face = match &found.face {
-                Face::App(app, icon) => {
-                    pieces::tile(&format!("{icon}-fill"), pieces::app_color(app), 28.)
-                        .into_any_element()
-                }
+                Face::App(app) => pieces::app_tile(app, 28., cx).into_any_element(),
                 Face::Icon(icon, app) => {
                     pieces::soft_tile(icon, pieces::app_color(app), 28., cx).into_any_element()
                 }
@@ -536,11 +540,11 @@ impl Render for Search {
                         .square()
                         .into_any_element()
                 }
-                Face::File(kind) => row()
+                Face::File(kind, name) => row()
                     .flex_none()
                     .size(px(28.))
                     .justify_center()
-                    .child(ows_ui::kind::mark(kind, 22., cx))
+                    .child(ows_ui::kind::mark(ows_ui::kind::of(kind, name), 22., cx))
                     .into_any_element(),
             };
             let chosen = self.chosen == at;

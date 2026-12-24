@@ -1,17 +1,19 @@
 //! What the person answers for in each app, read as them.
 
 use crate::{
-    activity::Kind,
     data::{each, listed, room_name, waiting_requests},
     file::{self, File},
-    rows::{of_flows, of_groups, of_projects, tone},
 };
 use gpui::Hsla;
 use ows_api::{
     OrId, admin, approvals, automation, calendar, chat, identity, organization, projects,
 };
 use ows_client::Api;
-use ows_ui::{Answer, pieces::app_color, route::encode};
+use ows_ui::{
+    Answer,
+    pieces::{app_color, app_symbol},
+    route::encode,
+};
 use serde::Deserialize;
 
 /// The apps that have something to answer for.
@@ -43,33 +45,19 @@ impl Source {
     ];
     /// The end of its text's id, its icon, its color, and the module that answers.
     pub fn face(self) -> (&'static str, &'static str, Hsla, &'static str) {
-        match self {
-            Self::Requests => (
-                "requests",
-                "verified_user",
-                app_color("drive"),
-                "authorization",
-            ),
-            Self::Agents => ("agents", "smart_toy", app_color("agent"), "identity"),
-            Self::Groups => ("groups", "group", of_groups(), "organization"),
-            Self::Chat => ("chat", "forum", tone(Kind::Chat), "chat"),
-            Self::Calendar => (
-                "calendar",
-                "calendar_month",
-                tone(Kind::Calendar),
-                "calendar",
-            ),
-            Self::Drive => ("drive", "folder_shared", tone(Kind::Drive), "drive"),
-            Self::Approvals => (
-                "approvals",
-                "assignment",
-                tone(Kind::Approvals),
-                "approvals",
-            ),
-            Self::Flows => ("flows", "account_tree", of_flows(), "automation"),
-            Self::Projects => ("projects", "folder", of_projects(), "projects"),
-            Self::Admin => ("admin", "admin_panel_settings", app_color("admin"), "admin"),
-        }
+        let (id, module) = match self {
+            Self::Requests => ("requests", "authorization"),
+            Self::Agents => ("agents", "identity"),
+            Self::Groups => ("groups", "organization"),
+            Self::Chat => ("chat", "chat"),
+            Self::Calendar => ("calendar", "calendar"),
+            Self::Drive => ("drive", "drive"),
+            Self::Approvals => ("approvals", "approvals"),
+            Self::Flows => ("flows", "automation"),
+            Self::Projects => ("projects", "projects"),
+            Self::Admin => ("admin", "admin"),
+        };
+        (id, app_symbol(id), app_color(id), module)
     }
     pub fn id(self) -> &'static str {
         self.face().0

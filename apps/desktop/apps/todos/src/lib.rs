@@ -40,11 +40,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "tasks",
         name: "todos.name",
-        icon: "task_alt",
         module: "todos",
         routes: &["tasks"],
         pinned: false,
-        admins: false,
         page: page!(Todos),
     }
 }

@@ -4,6 +4,7 @@
 use crate::period::Range;
 use jiff::civil::Date;
 use ows_api::todos::item_list::Item;
+use ows_ui::pieces::app_symbol;
 use ows_ui::when::Clock;
 use std::collections::{HashMap, HashSet};
 
@@ -37,15 +38,9 @@ impl Kind {
             Self::Approvals => "approvals",
         }
     }
+    /// Its mark.
     pub fn icon(self) -> &'static str {
-        match self {
-            Self::Tasks => "check",
-            Self::Calendar => "calendar_month",
-            Self::Drive => "description",
-            Self::Mail => "mail",
-            Self::Chat => "forum",
-            Self::Approvals => "assignment",
-        }
+        app_symbol(self.id())
     }
     /// The module of the workspace it needs.
     pub fn module(self) -> &'static str {

@@ -44,11 +44,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "sites",
         name: "sites.name",
-        icon: "web",
         module: "sites",
         routes: &["sites"],
-        pinned: false,
-        admins: false,
+        pinned: true,
         page: page!(Sites),
     }
 }

@@ -22,7 +22,7 @@ use ows_ui::{
     Calls, Named, Paints, When, Words, Workspace, enter, open, open_link,
     parts::{Parts, column, quiet, row, small_button, symbol, tiny_button},
     people,
-    pieces::{app_color, ink_of, soft_tile, wash},
+    pieces::{app_color, app_tile, ink_of, wash},
     voice::Player,
     when,
 };
@@ -305,7 +305,7 @@ pub fn invitation(id: &str, link: String, cx: &App) -> AnyElement {
                 .h(px(120.))
                 .justify_center()
                 .bg(wash(color, paint.surface))
-                .child(soft_tile("videocam-fill", color, 56., cx)),
+                .child(app_tile("meet", 56., cx)),
         )
         .child(
             row()

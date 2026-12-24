@@ -250,10 +250,7 @@ impl Notices {
                 Some(actor) => person(&actor.id, actor.name, actor.picture, 36., cx)
                     .square()
                     .into_any_element(),
-                None => {
-                    let ink = pieces::app_color(&notice.app);
-                    pieces::soft_tile(icon_of(&notice.app), ink, 36., cx).into_any_element()
-                }
+                None => pieces::app_tile(&notice.app, 36., cx).into_any_element(),
             })
             .child(
                 column()
@@ -316,28 +313,6 @@ impl Notices {
                     open_link(link, window, cx);
                 }
             }))
-    }
-}
-
-/// The icon of the app that tells something no person did.
-fn icon_of(app: &str) -> &'static str {
-    match app {
-        "chat" => "chat",
-        "mail" => "mail",
-        "calendar" => "calendar_month",
-        "approvals" => "approval",
-        "forms" => "list_alt",
-        "drive" | "files" | "office" => "folder",
-        "sites" => "web",
-        "meet" => "videocam",
-        "automation" | "flows" => "account_tree",
-        "knowledge" => "menu_book",
-        "copilot" | "models" => "smart_toy",
-        "todos" | "tasks" => "task_alt",
-        "projects" => "checklist",
-        "identity" | "admin" => "admin_panel_settings",
-        "organization" | "groups" => "group",
-        _ => "notifications",
     }
 }
 

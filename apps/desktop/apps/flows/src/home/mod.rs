@@ -524,7 +524,7 @@ fn joined(definition: &Value, cx: &gpui::App) -> Div {
         let line = div().w(px(28.)).h(px(2.)).bg(paint.outline_variant);
         row()
             .when(at > 0, |shown| shown.child(line))
-            .child(soft_tile(icon, color_of(icon), 56., cx))
+            .child(soft_tile(icon, color_of(icon, cx), 56., cx))
     }))
 }
 

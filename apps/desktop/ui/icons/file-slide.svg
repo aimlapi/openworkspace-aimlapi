@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+    <defs>
+      <linearGradient id="slide-ink" x1="0" y1="0" x2=".82" y2="1" gradientUnits="objectBoundingBox">
+        <stop stop-color="#EB9D23"/>
+        <stop offset="1" stop-color="#BC7510"/>
+      </linearGradient>
+    </defs>
+    <rect x="9.5" y="7.0" width="32" height="23" rx="3.5" fill="#FFDA87"/>
+    <rect x="4.0" y="12.5" width="32" height="23" rx="3.5" fill="url(#slide-ink)" stroke="white" stroke-width="1.55"/>
+    <rect x="8.3" y="17.0" width="4.3" height="3.7" rx="0.65" fill="white"/>
+    <rect x="8.3" y="22.0" width="4.3" height="3.7" rx="0.65" fill="white"/>
+    <rect x="8.3" y="27.0" width="4.3" height="3.7" rx="0.65" fill="white"/>
+    <rect x="14.8" y="17.0" width="17.4" height="13.7" rx="1.3" fill="white"/>
+    <rect x="16.5" y="19.9" width="7.8" height="1.6" rx="0.6" fill="#BC7510"/>
+  </svg>

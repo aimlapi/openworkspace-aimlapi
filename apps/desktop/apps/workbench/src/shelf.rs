@@ -18,11 +18,10 @@ use ows_ui::{
     kind::look,
     open, open_link,
     parts::{
-        column, icon_button, lifted, menu_item, quiet, row, small_button, symbol, toast_problem,
+        column, icon_button, lifted, menu_item, quiet, row, small_button, toast_problem,
         waiting_rows,
     },
     picture::picture,
-    pieces::ink_of,
 };
 use std::collections::HashMap;
 
@@ -89,7 +88,7 @@ impl Overview {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let paint = cx.paint();
-        let (icon, color) = look(file.sort(), cx);
+        let (icon, color) = look(file.mark(), cx);
         let cover = file.cover().and_then(|path| picture(&path, window, cx));
         let to = file.link();
         let opened = file.opened_at.map(|at| cx.short(at as i64));
@@ -136,12 +135,7 @@ impl Overview {
             .child(
                 row()
                     .gap(px(8.))
-                    .child(
-                        symbol(icon)
-                            .size(px(18.))
-                            .flex_none()
-                            .text_color(ink_of(color, cx)),
-                    )
+                    .child(ows_ui::pieces::mark(icon, color, 18., cx))
                     .child(
                         div()
                             .flex_1()

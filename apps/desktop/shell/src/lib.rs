@@ -46,6 +46,7 @@ mod tests {
                 include_str!("search.rs"),
                 include_str!("settings.rs"),
                 include_str!("shell.rs"),
+                include_str!("shell/rail.rs"),
                 include_str!("updates.rs"),
             ],
             &["shell."],

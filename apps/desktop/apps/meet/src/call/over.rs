@@ -216,7 +216,7 @@ impl Over {
             div().relative().child(
                 answers(
                     "send-agent",
-                    "smart_toy",
+                    "app-agent",
                     text,
                     paint.secondary_container,
                     paint.on_secondary_container,

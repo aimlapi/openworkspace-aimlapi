@@ -8,7 +8,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use gpui::{
     AnyElement, App, AppContext, Div, Hsla, IntoElement, SharedString, Window, div, prelude::*, px,
 };
-use gpui_component::{Icon, WindowExt, menu::DropdownMenu};
+use gpui_component::{WindowExt, menu::DropdownMenu};
 use look::Look;
 use ows_api::mail::{AttachmentGet, AttachmentGetInput};
 use ows_client::{
@@ -17,8 +17,8 @@ use ows_client::{
 };
 use ows_ui::{
     Answer, Named, Paints, Route, Words, Workspace, kind, open_link,
-    parts::{column, icon_button, menu_item, quiet, row, symbol, toast, toast_problem, toast_with},
-    pieces::{app_color, ink_of, soft_tile},
+    parts::{column, icon_button, menu_item, quiet, row, toast, toast_problem, toast_with},
+    pieces::{app_color, app_symbol, soft_tile},
     when, work,
 };
 use std::path::{Path, PathBuf};
@@ -83,7 +83,7 @@ impl Wanted {
     /// Its icon and its color.
     pub fn sign(&self, cx: &App) -> (&'static str, Hsla) {
         if self.is_message() {
-            ("mail-fill", app_color("mail"))
+            (app_symbol("mail"), app_color("mail"))
         } else {
             sign(&self.kind, &self.name, cx)
         }
@@ -92,17 +92,14 @@ impl Wanted {
 /// The icon and the color of what a letter carries, by its media type and its name.
 pub fn sign(media: &str, name: &str, cx: &App) -> (&'static str, Hsla) {
     if name.to_lowercase().ends_with(".ics") {
-        ("calendar_month-fill", app_color("calendar"))
+        ("file-calendar", app_color("calendar"))
     } else {
         kind::look(kind::of_media(media, name), cx)
     }
 }
 /// The same as it stands before a name.
-pub fn mark((icon, color): (&'static str, Hsla), size: f32, cx: &App) -> Icon {
-    symbol(icon)
-        .size(px(size))
-        .flex_none()
-        .text_color(ink_of(color, cx))
+pub fn mark((icon, color): (&'static str, Hsla), size: f32, cx: &App) -> AnyElement {
+    ows_ui::pieces::mark(icon, color, size, cx)
 }
 /// The bytes of what an answer carries.
 pub fn bytes(content: &str) -> Answer<Vec<u8>> {
@@ -228,7 +225,7 @@ pub fn pills(message: &Listed, key: &Key, cx: &App) -> Vec<AnyElement> {
     let cards: Vec<_> = cards.iter().filter(|card| card.access == "open").collect();
     let many = files.len() + cards.len();
     let paint = cx.paint();
-    let pill = |icon: Icon, name: String| {
+    let pill = |icon: AnyElement, name: String| {
         row()
             .id(SharedString::from(format!("file {name}")))
             .relative()

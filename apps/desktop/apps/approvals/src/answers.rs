@@ -15,8 +15,9 @@ use ows_ui::{
     kind::{mark, of},
     money::{money, number},
     open,
-    parts::{column, quiet, row, symbol},
+    parts::{column, quiet, row},
     people::person,
+    pieces::app_mark,
 };
 
 const NOTHING: &str = "\u{2014}";
@@ -293,7 +294,7 @@ impl Reader<'_> {
             .child(
                 file_line(
                     "reference",
-                    symbol("approval"),
+                    app_mark("approvals", 16., cx),
                     cx.text("approvals.detail.openReference"),
                     cx,
                 )

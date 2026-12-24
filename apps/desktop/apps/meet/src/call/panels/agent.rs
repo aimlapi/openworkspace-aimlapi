@@ -225,7 +225,7 @@ impl Agent {
             .children(skills)
             .child(row().child(self.button(
                 "appoint-agent",
-                "smart_toy",
+                "app-agent",
                 "meet.hosting.appoint",
                 off,
                 cx,

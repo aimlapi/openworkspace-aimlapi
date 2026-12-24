@@ -325,7 +325,7 @@ impl Answers {
         let paint = cx.paint();
         let link = self.notice.link.clone().unwrap_or_default();
         let open = small_button("open-file")
-            .icon(mark(kind, 16., cx))
+            .child(mark(kind, 16., cx))
             .label(name.to_owned())
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.seen(window, cx);

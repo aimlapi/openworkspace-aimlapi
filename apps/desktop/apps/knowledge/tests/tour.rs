@@ -22,11 +22,9 @@ fn part(app: &'static str, id: &'static str, routes: &'static [&'static str]) ->
     Entry {
         id: app,
         name: "knowledge.search.title",
-        icon: "smart_toy",
         module: "knowledge",
         routes,
         pinned: true,
-        admins: false,
         page: inside::page(app, id).expect("the part is offered"),
     }
 }

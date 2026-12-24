@@ -320,7 +320,7 @@ impl Managing {
                     .justify_center()
                     .rounded_full()
                     .bg(paint.surface_container_high)
-                    .child(symbol("smart_toy").size(px(18.)))
+                    .child(symbol("app-agent").size(px(18.)))
                     .into_any_element()
             } else {
                 person(&member.user_id, name.clone(), None, 32., cx).into_any_element()

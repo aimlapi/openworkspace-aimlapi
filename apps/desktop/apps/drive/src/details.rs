@@ -364,7 +364,7 @@ fn notes(file: &File, cx: &App) -> Vec<(&'static str, SharedString)> {
         .as_ref()
         .is_some_and(|made| made.contains_ai_generated)
     {
-        out.push(("smart_toy", cx.text("drive.aiMade")));
+        out.push(("app-agent", cx.text("drive.aiMade")));
     }
     out
 }

@@ -358,7 +358,7 @@ impl Chat {
                 };
                 let label = question_title(&room, &agent.name, cx);
                 let name = format!("ask {}", agent.name);
-                item(name, "smart_toy", label, move |_, window, cx| {
+                item(name, "app-agent", label, move |_, window, cx| {
                     open(place.route(), window, cx)
                 })
             })

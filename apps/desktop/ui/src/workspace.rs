@@ -288,16 +288,12 @@ pub struct Entry {
     pub id: &'static str,
     /// The text id of its name.
     pub name: &'static str,
-    /// Its icon, by its name in `icons/`. The one with `-fill` shows that the app is open.
-    pub icon: &'static str,
     /// The module of the workspace it belongs to. The app is there where the module is on.
     pub module: &'static str,
     /// The first parts of the routes it takes: `chat` for `#/chat/…`.
     pub routes: &'static [&'static str],
-    /// Whether it stands in the rail, or in "All apps" alone.
+    /// Whether it stands on the rail before the person chose what does. "All apps" has every one.
     pub pinned: bool,
-    /// Whether only administrators have it.
-    pub admins: bool,
     pub page: fn(&mut Window, &mut App) -> Box<dyn Opened>,
 }
 

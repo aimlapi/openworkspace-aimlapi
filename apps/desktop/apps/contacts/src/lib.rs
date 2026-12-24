@@ -44,11 +44,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "contacts",
         name: "contacts.name",
-        icon: "contacts",
         module: "contacts",
         routes: &["contacts"],
-        pinned: false,
-        admins: false,
+        pinned: true,
         page: page!(Contacts),
     }
 }

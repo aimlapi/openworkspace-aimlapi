@@ -14,7 +14,7 @@ use ows_ui::{
     Named, Paints, Words,
     cards::{Tone, block, line, note},
     parts::{column, glyph, quiet, row, small_button},
-    pieces::{app_color, soft_tile},
+    pieces::app_tile,
 };
 use std::path::{Path, PathBuf};
 
@@ -93,7 +93,7 @@ impl SyncFolder {
                 row()
                     .gap(px(12.))
                     .pb(px(4.))
-                    .child(soft_tile("cloud_sync", app_color("sync"), 44., cx))
+                    .child(app_tile("sync", 44., cx))
                     .child(
                         column()
                             .flex_1()

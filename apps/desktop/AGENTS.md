@@ -26,8 +26,8 @@ What two apps need goes into `ui`. An app opens another only by a route: `open(R
 ```rust
 pub fn entry() -> Entry {
     ows_ui::texts::add(include_str!("../texts/en.json"), include_str!("../texts/zh-CN.json"));
-    Entry { id: "tasks", name: "todos.name", icon: "task_alt", module: "todos", routes: &["tasks"],
-        pinned: false, admins: false, page: page!(Todos) }
+    Entry { id: "tasks", name: "todos.name", module: "todos", routes: &["tasks"], pinned: false,
+        page: page!(Todos) }
 }
 ```
 
@@ -42,7 +42,7 @@ pub fn entry() -> Entry {
 - **Colors by role, from `cx.paint()`.** Nothing names a color. Both modes and all five palettes come from there.
 - **Every button has a name**: an icon alone is `icon_button(id, icon, label)`, whose label is read aloud and shown on hover. Give rows a `Role`. Everything works by keyboard.
 - **Sizes come from the constructors**: `button`, `input(…, cx)` and `pick::Day::new` are 36 high, `small_button`, `small_input(…, cx)`, `small_choice_button` and `.small()` 28, for heads, toolbars, cards and lines. `icon_button` and `tiny_icon_button` for an icon alone, `glyph` for one inside a button, `side_input` for the search of a list on the left. `area(…, cx)` is a field of several lines, `pick::choice_field` a choice as wide as the fields around it. Never `.h(…)` of the component on a field of one line: it does nothing there.
-- **A page of cards** is `Board`, or `pieces::ground(cx)` with `pieces::page(width)`, whose content begins under the title in the head; `pieces::middle(width)` is for a place without such a title. `pieces::group` with `pieces::choice` for lines of settings, `cards::listed` for a list of things, `pieces::tab` for tabs, `pieces::segment` for two to four choices, `pieces::tile` and `soft_tile` for an icon in its app's color. Look there before drawing one.
+- **A page of cards** is `Board`, or `pieces::ground(cx)` with `pieces::page(width)`, whose content begins under the title in the head; `pieces::middle(width)` is for a place without such a title. `pieces::group` with `pieces::choice` for lines of settings, `cards::listed` for a list of things, `pieces::tab` for tabs, `pieces::segment` for two to four choices, `pieces::app_tile` for an app, `pieces::tile` and `soft_tile` for another icon on a ground of its color. Look there before drawing one.
 - **Look at the page before drawing a function**: what no button, link or menu of the newest page leads to is not carried over.
 - **Over the list on the left** the one filled button is `side_main(id, cx)`, which stands out on every palette's color. A row's own menu is `on_row(id, group, …)`: it is seen under the pointer and with the keyboard's focus. A search in the head of the content is `pieces::finder`.
 - **A button of no variant is the outlined one**, `.primary()` the one action of a place, `.danger()` what destroys. Never `.outline()`: the components mix its colors too dark. A field that cannot be written in is `field.off(…, cx)`, not `.disabled(…)`.
@@ -80,4 +80,6 @@ A function is done when the tour has done it, the server has it, and someone has
 
 ## Icons
 
-Names of Google Material Symbols: those every app uses in `ui/icons/names.txt`, an app's own in `apps/<name>/icons.txt`. `node scripts/desktop-icons.mjs` copies them. An app's own icon needs its `-fill` form too.
+Names of Google Material Symbols: those every app uses in `ui/icons/names.txt`, an app's own in `apps/<name>/icons.txt`. `node scripts/desktop-icons.mjs` copies them.
+
+**An app and a kind of file have the page's own artwork**, never a symbol: the same script cuts it out of the page's sources into `ui/icons/app-*.svg` and `file-*.svg`. `pieces::app_mark` draws it in its colors, `app_tile` on a ground, `app_shape` names its one-color form for the rail and the lists on the left, and `kind::mark` is a file's. The four-pointed star, `pieces::star`, is the agents' and stands for nothing else.

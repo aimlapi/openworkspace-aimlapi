@@ -33,11 +33,9 @@ pub fn agents() -> Entry {
     Entry {
         id: "agents",
         name: "agents.own.name",
-        icon: "verified_user",
         module: "identity",
         routes: &["agents"],
         pinned: false,
-        admins: false,
         page: page!(agents::Agents),
     }
 }
@@ -48,11 +46,9 @@ pub fn connect() -> Entry {
     Entry {
         id: "connect",
         name: "agents.connect.title",
-        icon: "link",
         module: "identity",
         routes: &["connect"],
         pinned: false,
-        admins: false,
         page: |window, cx| {
             Box::new(cx.new(|cx| Board::new(window, cx, |_, _| connect::Connect::default())))
         },
@@ -65,11 +61,9 @@ pub fn learning() -> Entry {
     Entry {
         id: "my-learning",
         name: "agents.own.learning",
-        icon: "school",
         module: "models",
         routes: &["my-learning"],
         pinned: false,
-        admins: false,
         page: |window, cx| Box::new(cx.new(|cx| Board::new(window, cx, |_, _| learning::Learning))),
     }
 }

@@ -64,11 +64,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "approvals",
         name: "approvals.name",
-        icon: "approval",
         module: "approvals",
         routes: &["approvals"],
         pinned: false,
-        admins: false,
         page: page!(Approvals),
     }
 }

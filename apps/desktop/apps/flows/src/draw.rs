@@ -13,6 +13,7 @@ use gpui_component::{
 use ows_ui::{
     CallError, Named, Paints, Words,
     cut::cut,
+    kind,
     parts::{
         column, empty, failed, glyph, heading, main_head, row, small_button, small_input, symbol,
     },
@@ -147,25 +148,19 @@ pub fn state(kind: &str, cx: &App) -> Div {
 }
 
 /// The color of the app a step is of, by its icon. What a flow does by itself has the color of flows.
-pub fn color_of(icon: &str) -> Hsla {
-    app_color(match icon {
-        "chat" => "chat",
-        "mail" => "mail",
-        "calendar_month" => "calendar",
-        "contacts" => "contacts",
-        "folder" | "description" => "drive",
-        "table" | "task_alt" => "tasks",
-        "slideshow" | "assignment" | "approval" | "back_hand" => "approvals",
-        "videocam" | "hub" | "database" => "meet",
-        "smart_toy" | "wand_stars" | "play_arrow" | "schedule" | "notifications" | "webhook" => {
-            "flows"
-        }
-        _ => "",
-    })
+pub fn color_of(icon: &str, cx: &App) -> Hsla {
+    match icon {
+        "app-sheets" => kind::look("sheet", cx).1,
+        "app-tables" => kind::look("base", cx).1,
+        "app-slides" => kind::look("slide", cx).1,
+        "app-whiteboard" => kind::look("board", cx).1,
+        "description-fill" => kind::look("doc", cx).1,
+        _ => app_color(icon.strip_prefix("app-").unwrap_or("flows")),
+    }
 }
 /// An icon of a step or of an app, on a tint of its color.
 pub fn mark(icon: &str, size: f32, cx: &App) -> Div {
-    soft_tile(icon, color_of(icon), size, cx)
+    soft_tile(icon, color_of(icon, cx), size, cx)
 }
 
 /// The icons of what starts a flow and of its first steps.

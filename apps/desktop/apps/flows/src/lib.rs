@@ -48,11 +48,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "flows",
         name: "flows.nav.studio",
-        icon: "account_tree",
         module: "automation",
         routes: &["flows"],
-        pinned: false,
-        admins: false,
+        pinned: true,
         page: page!(Flows),
     }
 }

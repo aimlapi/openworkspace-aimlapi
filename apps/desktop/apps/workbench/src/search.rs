@@ -3,14 +3,14 @@
 use crate::{
     activity::Kind,
     overview::Overview,
-    rows::{card, copy, head, line, note, of_flows, of_groups, of_projects, tone},
+    rows::{card, copy, head, line, note},
 };
 use gpui::{Context, Div, Hsla, SharedString, prelude::*, px};
 use ows_api::knowledge::{Search, SearchInput};
 use ows_ui::{
     Calls, Loaded, Named, When, Words,
     parts::{column, quiet, waiting_rows},
-    pieces::{app_color, soft_tile},
+    pieces::{app_color, app_symbol, soft_tile},
 };
 use std::time::Duration;
 
@@ -196,17 +196,13 @@ impl Overview {
 
 /// What stands for the card something was found in.
 fn face(place: &str) -> (&'static str, Hsla) {
-    match place {
-        "tasks" => ("check", tone(Kind::Tasks)),
-        "approvals" => ("assignment", tone(Kind::Approvals)),
-        "calendar" => ("calendar_month", tone(Kind::Calendar)),
-        "chat" => ("forum", tone(Kind::Chat)),
-        "mail" => ("mail", tone(Kind::Mail)),
-        "projects" => ("folder", of_projects()),
-        "flows" => ("account_tree", of_flows()),
-        "groups" => ("group", of_groups()),
-        _ => ("description", tone(Kind::Drive)),
-    }
+    let app = match place {
+        "tasks" | "approvals" | "calendar" | "chat" | "mail" | "projects" | "flows" | "groups" => {
+            place
+        }
+        _ => "drive",
+    };
+    (app_symbol(app), app_color(app))
 }
 
 /// Where something of the workspace is opened, by its type.

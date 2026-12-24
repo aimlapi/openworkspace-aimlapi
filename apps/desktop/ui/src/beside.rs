@@ -17,7 +17,6 @@ pub struct Beside {
     pub id: &'static str,
     /// The text id of its name.
     pub name: &'static str,
-    pub icon: &'static str,
     /// The module of the workspace it belongs to.
     pub module: &'static str,
     pub page: fn(&mut Window, &mut App) -> Box<dyn Opened>,

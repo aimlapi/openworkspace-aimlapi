@@ -12,7 +12,7 @@ use ows_ui::{
     parts::{
         card, chip, column, empty, failed, heading, main_head, quiet, row, symbol, waiting_rows,
     },
-    pieces::{app_color, ground, page, soft_tile},
+    pieces::{app_tile, ground, page},
 };
 
 /// The most the page lists.
@@ -80,7 +80,7 @@ impl Notes {
             .child(
                 row()
                     .gap(px(12.))
-                    .child(soft_tile("smart_toy", app_color("copilot"), 36., cx))
+                    .child(app_tile("copilot", 36., cx))
                     .child(
                         column()
                             .flex_1()
@@ -114,7 +114,7 @@ impl Render for Notes {
                 failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx).into_any_element()
             }
             Loaded::Ready(notes) if notes.is_empty() => empty(
-                "smart_toy",
+                "app-agent",
                 cx.text("meet.attend.noNotes"),
                 Some(cx.text("meet.attend.lobbyLine")),
                 cx,

@@ -1,9 +1,8 @@
 //! A file as Drive lists it, and the kinds of files there are. The list is the page's own route, `/workspace-api/files`:
 //! it says what the person may do to each file, which the capabilities' lists leave out.
 
-use gpui::{App, Hsla};
-use gpui_component::Icon;
-use ows_ui::kind::{look, mark};
+use gpui::{AnyElement, App, Hsla};
+use ows_ui::kind::{look, mark, of_media};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -169,12 +168,15 @@ impl File {
         look(self.sort(), cx)
     }
     /// The icon as it stands before a name.
-    pub fn mark(&self, size: f32, cx: &App) -> Icon {
+    pub fn mark(&self, size: f32, cx: &App) -> AnyElement {
         mark(self.sort(), size, cx)
     }
+    /// What its icon shows: an uploaded file has the mark of its format.
     fn sort(&self) -> &str {
         if self.is_drive() {
             "drive"
+        } else if self.kind == "upload" {
+            of_media(self.media_type.as_deref().unwrap_or_default(), &self.name)
         } else {
             self.type_of()
         }

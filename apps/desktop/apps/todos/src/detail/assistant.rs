@@ -412,7 +412,7 @@ impl Detail {
                 .child(
                     row()
                         .gap(px(6.))
-                        .child(symbol("smart_toy").size(px(18.)))
+                        .child(symbol("app-agent").size(px(18.)))
                         .child(cx.text(&format!("todos.work.{state}"))),
                 )
                 .children(work.error.clone().map(|error| quiet(error, cx)))

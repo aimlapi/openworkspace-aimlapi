@@ -319,7 +319,7 @@ impl Overview {
             let sort = (*sort).to_owned();
             let named = format!("sort {sort}");
             filter(SharedString::from(named.clone()), "", on, cx)
-                .child(symbol(icon).size(px(16.)).text_color(ink_of(color, cx)))
+                .child(ows_ui::pieces::mark(icon, color, 16., cx))
                 .child(name)
                 .child(quiet(grouped(*count as i64), cx))
                 .on_click(cx.listener(move |this, _, _, cx| {

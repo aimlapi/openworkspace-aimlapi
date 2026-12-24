@@ -12,7 +12,7 @@ use ows_ui::{
     Loaded, Named, Paints, Route, When, Words,
     look::over,
     open,
-    parts::{card, column, empty, glyph, quiet, row, small_button, symbol},
+    parts::{card, column, empty, glyph, quiet, row, small_button},
     passage::{Passage, marked, source_name},
     pieces::{app_color, soft_tile},
     report::report_button,
@@ -126,26 +126,19 @@ fn hit(passage: &Passage, file: Option<&NamedFile>, cx: &App) -> Hit {
     let snippet = rest.split_whitespace().collect::<Vec<_>>().join(" ");
     Hit {
         icon: match file {
-            Some(file) => mark(&file.kind, cx),
+            Some(file) => ows_ui::kind::mark(ows_ui::kind::of(&file.kind, &file.name), 20., cx),
             None => filters::mark(passage.module(), 20., cx).into_any_element(),
         },
         title,
         position: passage.position(cx),
         snippet: (!snippet.is_empty()).then_some(snippet),
         kind: match file {
-            Some(file) => kind::name(&file.kind, cx),
+            Some(file) => kind::name(ows_ui::kind::of(&file.kind, &file.name), cx),
             None => passage.source(cx),
         },
         changed: passage.updated_at,
         route: passage.route(),
     }
-}
-fn mark(of: &str, cx: &App) -> AnyElement {
-    let (icon, ink) = kind::look(of, cx);
-    symbol(icon)
-        .size(px(20.))
-        .text_color(ink)
-        .into_any_element()
 }
 
 impl Search {
@@ -163,11 +156,11 @@ impl Search {
         let words = results.request["query"].as_str().unwrap_or_default();
         let lines = files.iter().take(self.names).enumerate().map(|(at, file)| {
             Hit {
-                icon: mark(&file.kind, cx),
+                icon: ows_ui::kind::mark(ows_ui::kind::of(&file.kind, &file.name), 20., cx),
                 title: file.name.clone().into(),
                 position: None,
                 snippet: None,
-                kind: kind::name(&file.kind, cx),
+                kind: kind::name(ows_ui::kind::of(&file.kind, &file.name), cx),
                 changed: file.changed,
                 route: Some(Route::of(["file", &file.id])),
             }

@@ -8,7 +8,7 @@ use crate::model::{
     tree::{Filter, Kind, Node},
 };
 use gpui::{App, SharedString};
-use ows_ui::{Language, Words};
+use ows_ui::{Language, Words, pieces::app_symbol};
 use serde_json::Value;
 use std::sync::Once;
 
@@ -468,8 +468,9 @@ pub fn condition(when: &str, cx: &App) -> String {
 /// A Material Symbol for a capability or an event, by what it belongs to.
 pub fn icon(id: &str) -> &'static str {
     let mut parts = id.split('.');
-    let (module, noun) = (parts.next(), parts.next().unwrap_or_default());
-    match module.unwrap_or_default() {
+    let module = parts.next().unwrap_or_default();
+    let noun = parts.next().unwrap_or_default();
+    match module {
         "automation" => match noun {
             "ai" => "wand_stars",
             "decision" | "announcement" => "back_hand",
@@ -477,32 +478,27 @@ pub fn icon(id: &str) -> &'static str {
             "connection" | "connector" => "hub",
             "datanode" | "datasync" | "dataconnection" => "database",
             "table" => "table",
-            "agent" => "smart_toy",
-            _ => "account_tree",
+            "agent" => "app-agent-color",
+            _ => "app-flows",
         },
-        "copilot" | "agent" | "agents" => "smart_toy",
-        "chat" => "chat",
-        "mail" | "outbound" => "mail",
-        "calendar" => "calendar_month",
-        "contacts" => "contacts",
-        "todos" => "task_alt",
-        "drive" | "files" | "nextcloud" => "folder",
+        "copilot" | "agent" | "agents" => "app-agent-color",
+        "outbound" => "app-mail",
+        "nextcloud" => "app-drive",
+        "decisions" => "app-approvals",
+        "chat" | "mail" | "calendar" | "contacts" | "todos" | "drive" | "files" | "meet"
+        | "rtc" | "recording" | "minutes" | "projects" | "approvals" | "sites" | "forms"
+        | "notifications" | "organization" => app_symbol(module),
         "office" => match noun {
-            "sheet" | "range" | "base" => "table",
-            "slide" | "presentation" => "slideshow",
-            "board" => "dashboard",
-            _ => "description",
+            "sheet" | "range" => "app-sheets",
+            "base" => "app-tables",
+            "slide" | "presentation" => "app-slides",
+            "board" => "app-whiteboard",
+            _ => "description-fill",
         },
-        "meet" | "rtc" | "recording" | "minutes" => "videocam",
         "transcription" | "translation" | "localization" => "language",
-        "projects" => "assignment",
-        "approvals" | "decisions" => "approval",
-        "sites" => "web",
-        "forms" => "list_alt",
         "knowledge" => "menu_book",
         "models" => "wand_stars",
-        "notifications" => "notifications",
-        "organization" | "identity" => "group",
+        "identity" => "app-security",
         "workspace" | "admin" | "authorization" | "region" | "security" => "settings",
         "media" => "image",
         _ => "bolt",
@@ -511,12 +507,12 @@ pub fn icon(id: &str) -> &'static str {
 
 pub fn starter_icon(definition: &Value) -> &'static str {
     match Start::of(definition) {
-        Start::Agent => "smart_toy",
+        Start::Agent => "app-agent-color",
         Start::Webhook => "webhook",
         Start::Timed => "schedule",
         Start::Event => event(definition)
             .filter(|kind| !kind.is_empty())
-            .map_or("notifications", icon),
+            .map_or("app-notifications", icon),
         Start::ByHand => "play_arrow",
     }
 }

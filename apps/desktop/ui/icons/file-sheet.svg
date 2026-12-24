@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+    <defs>
+      <linearGradient id="sheet-ink" x1="0" y1="0" x2=".82" y2="1" gradientUnits="objectBoundingBox">
+        <stop stop-color="#1AAB73"/>
+        <stop offset="1" stop-color="#148B5B"/>
+      </linearGradient>
+    </defs>
+    <rect x="10.5" y="5.5" width="30" height="26" rx="3.5" fill="#9CE9BF"/>
+    <rect x="5.0" y="11.0" width="30" height="26" rx="3.5" fill="url(#sheet-ink)" stroke="white" stroke-width="1.55"/>
+    <rect x="9.4" y="15.1" width="21.3" height="2.7" rx="1.2" fill="#CFFFE6"/>
+    <rect x="9.4" y="20.4" width="6" height="3.9" rx="0.5" fill="white"/>
+    <rect x="17.05" y="20.4" width="6" height="3.9" rx="0.5" fill="white"/>
+    <rect x="24.7" y="20.4" width="6" height="3.9" rx="0.5" fill="white"/>
+    <rect x="9.4" y="26.2" width="6" height="3.9" rx="0.5" fill="white"/>
+    <rect x="17.05" y="26.2" width="6" height="3.9" rx="0.5" fill="white"/>
+    <rect x="24.7" y="26.2" width="6" height="3.9" rx="0.5" fill="white"/>
+  </svg>

@@ -105,11 +105,9 @@ fn entry() -> Entry {
     Entry {
         id: "beside",
         name: "web.opening",
-        icon: "task_alt",
         module: "drive",
         routes: &["file"],
         pinned: true,
-        admins: false,
         page: page!(Beside),
     }
 }

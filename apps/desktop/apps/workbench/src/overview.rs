@@ -31,7 +31,7 @@ use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Loaded, Named, News, Paints, Route, When, Words, Workspace, beside,
     parts::{column, glyph, input, quiet, row},
-    pieces::{app_color, filter, soft_tile},
+    pieces::{app_tile, filter},
 };
 use std::{
     cell::Cell,
@@ -621,7 +621,7 @@ impl Overview {
             .child(
                 row()
                     .gap(px(8.))
-                    .child(soft_tile("smart_toy", app_color("copilot"), 36., cx))
+                    .child(app_tile("copilot", 36., cx))
                     .child(
                         div()
                             .flex_1()

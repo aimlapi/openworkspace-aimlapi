@@ -184,7 +184,8 @@ impl Panel {
                 None => symbol("link")
                     .size(px(18.))
                     .flex_none()
-                    .text_color(paint.on_surface_variant),
+                    .text_color(paint.on_surface_variant)
+                    .into_any_element(),
             };
             row()
                 .id(SharedString::from(format!("offer {message}")))

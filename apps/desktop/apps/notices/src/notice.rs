@@ -1,37 +1,14 @@
 //! One attention item as it stands in the list, and the parts of it the card and the details show too.
 
 use crate::words::{app, text, title, waits};
-use gpui::{AnyElement, App, Div, FontWeight, Hsla, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, FontWeight, SharedString, div, prelude::*, px};
 use ows_api::notifications::attention_list::{Item, PersonalAgent};
 use ows_ui::{
     Named, Paints, When, Words,
     parts::{chip, column, quiet, row, symbol},
     people::{self, person},
-    pieces::{app_color, soft_tile, tile},
+    pieces::{app_color, app_symbol, app_tile, tile},
 };
-
-/// The picture of an app that tells people something.
-fn icon(app: &str) -> &'static str {
-    match app {
-        "admin" => "admin_panel_settings",
-        "approvals" => "approval",
-        "automation" => "account_tree",
-        "calendar" => "calendar_month",
-        "chat" => "chat",
-        "copilot" => "smart_toy",
-        "drive" | "exchange" => "folder",
-        "forms" => "list_alt",
-        "knowledge" => "menu_book",
-        "mail" => "mail",
-        "meet" | "minutes" | "recording" => "videocam",
-        "office" => "description",
-        "projects" => "assignment",
-        "requests" | "identity" => "verified_user",
-        "sites" => "web",
-        "todos" => "task_alt",
-        _ => "notifications",
-    }
-}
 
 pub fn agent_face(agent: &PersonalAgent, size: f32) -> impl IntoElement + use<> {
     let face = agent.face.as_ref();
@@ -45,18 +22,6 @@ pub fn agent_face(agent: &PersonalAgent, size: f32) -> impl IntoElement + use<> 
     people::agent(&agent.id, agent.name.clone(), face, &agent.state, size)
 }
 
-/// An app's own color. Some apps are told by another name than the one they are opened by.
-fn color(app: &str) -> Hsla {
-    app_color(match app {
-        "automation" => "flows",
-        "office" | "exchange" => "drive",
-        "minutes" | "recording" => "meet",
-        "requests" | "identity" => "security",
-        "todos" => "tasks",
-        app => app,
-    })
-}
-
 /// Who or what tells: the person's agent, whoever did it, or the app.
 pub fn face(item: &Item, size: f32, cx: &App) -> AnyElement {
     if let Some(agent) = &item.personal_agent {
@@ -66,7 +31,7 @@ pub fn face(item: &Item, size: f32, cx: &App) -> AnyElement {
         let picture = actor.picture.clone();
         return person(&actor.id, actor.name.clone(), picture, size, cx).into_any_element();
     }
-    soft_tile(icon(&item.app), color(&item.app), size, cx).into_any_element()
+    app_tile(&item.app, size, cx).into_any_element()
 }
 /// The same for a row: whoever did it carries the mark of the app it was done in.
 fn marked_face(item: &Item, cx: &App) -> AnyElement {
@@ -74,7 +39,7 @@ fn marked_face(item: &Item, cx: &App) -> AnyElement {
     if item.personal_agent.is_none() && item.actor.is_none() {
         return face;
     }
-    let mark = tile(icon(&item.app), color(&item.app), 16.);
+    let mark = tile(app_symbol(&item.app), app_color(&item.app), 16.);
     div()
         .relative()
         .flex_none()

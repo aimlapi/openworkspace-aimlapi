@@ -16,7 +16,7 @@ use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace,
     cited::Answered,
     parts::{column, glyph, icon_button, menu_item, quiet, row, small_button},
-    passage::{Passage, source_icon, source_line, source_name},
+    passage::{Passage, source_line, source_name},
     report::{SUBMIT, report_button},
 };
 use serde_json::{Value, json};
@@ -180,7 +180,11 @@ impl Render for Overview {
                             let hint = PopupMenuItem::label(cx.text("drive.find.sourcesHint"));
                             available.iter().fold(menu.item(hint), |menu, app| {
                                 let on = !left_out.contains(app);
-                                let icon = if on { "check" } else { source_icon(app) };
+                                let icon = if on {
+                                    "check"
+                                } else {
+                                    ows_ui::pieces::app_symbol(app)
+                                };
                                 let (view, chosen) = (view.clone(), app.clone());
                                 menu.item(
                                     menu_item(format!("draw-on {app}"), icon, source_name(app, cx))

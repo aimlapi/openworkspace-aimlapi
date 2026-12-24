@@ -20,6 +20,7 @@ pub mod inside;
 pub mod kind;
 pub mod look;
 pub mod markdown;
+pub mod marks;
 pub mod money;
 pub mod offer;
 pub mod palette;

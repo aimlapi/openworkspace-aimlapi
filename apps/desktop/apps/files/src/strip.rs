@@ -12,8 +12,8 @@ use gpui_component::{
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{icon_button, menu_item, row, symbol, tiny_icon_button},
-    pieces::ink_of,
+    parts::{icon_button, menu_item, row, tiny_icon_button},
+    pieces::mark,
     workspace::open_in_browser,
 };
 use ows_web::{WebPage, Zoom};
@@ -102,12 +102,7 @@ impl Files {
                 let line = div().absolute().left(px(-1.5)).top(px(9.));
                 tab.child(line.w(px(1.)).h(px(16.)).bg(paint.outline_variant))
             })
-            .child(
-                symbol(icon)
-                    .flex_none()
-                    .size(px(18.))
-                    .text_color(ink_of(color, cx)),
-            )
+            .child(mark(icon, color, 18., cx))
             .child(
                 div()
                     .min_w_0()

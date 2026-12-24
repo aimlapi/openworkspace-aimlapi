@@ -46,11 +46,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "forms",
         name: "forms.name",
-        icon: "list_alt",
         module: "forms",
         routes: &["forms", "public-forms"],
-        pinned: false,
-        admins: false,
+        pinned: true,
         page: page!(Forms),
     }
 }

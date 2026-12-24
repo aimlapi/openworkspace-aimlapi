@@ -12,6 +12,7 @@ use ows_ui::{
     Named, Route, Words, kind,
     look::over,
     parts::{button, column, glyph, row, symbol},
+    pieces::mark,
     when::length,
     workspace::open_in_browser,
 };
@@ -184,11 +185,7 @@ impl Presented {
             .min_w(px(280.))
             .flex_1()
             .gap(px(8.))
-            .child(symbol(icon).size(px(18.)).flex_none().text_color(over(
-                gpui::white(),
-                0.5,
-                color,
-            )))
+            .child(mark(icon, over(gpui::white(), 0.5, color), 18., cx))
             .child(
                 div()
                     .min_w_0()

@@ -2,7 +2,7 @@
 
 use crate::{
     asked,
-    request::{asker, icon, state},
+    request::{app, asker, state},
 };
 use gpui::{
     AnyElement, Context, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
@@ -16,7 +16,7 @@ use ows_api::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open,
     parts::{column, empty, failed, heading, main_head, quiet, row, waiting_rows},
-    pieces::{app_color, soft_tile},
+    pieces::app_tile,
 };
 use std::collections::HashMap;
 
@@ -159,7 +159,6 @@ impl Requests {
         let name = SharedString::from(format!("request {}", request.id));
         let id = request.id.clone();
         let when = request.decided_at.unwrap_or(request.created_at);
-        let (icon, app) = icon(request);
         let picture = self.pictures.get(&request.asker.id).cloned().flatten();
         // What it is about, so that two from one person are told apart before either is opened.
         let about = asked::about(request)
@@ -180,7 +179,7 @@ impl Requests {
                 row.bg(paint.item_highlight)
             })
             .hover(|row| row.bg(paint.state_hover))
-            .child(soft_tile(icon, app_color(app), 36., cx))
+            .child(app_tile(app(request), 36., cx))
             .child(
                 column()
                     .flex_1()

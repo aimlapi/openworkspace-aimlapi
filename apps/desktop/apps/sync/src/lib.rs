@@ -18,11 +18,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "sync",
         name: "sync.name",
-        icon: "cloud_sync",
         module: "drive",
         routes: &["sync"],
         pinned: false,
-        admins: false,
         page: page!(SyncFolder),
     }
 }

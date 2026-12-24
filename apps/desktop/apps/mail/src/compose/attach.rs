@@ -4,14 +4,13 @@ use super::Composer;
 use crate::known::{Attachment, NewFile};
 use crate::{list, reading::files};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use gpui::{Context, Div, Image, Window, div, prelude::*, px};
-use gpui_component::Icon;
+use gpui::{AnyElement, Context, Div, Image, Window, div, prelude::*, px};
 use ows_client::transfer::media_type;
 use ows_ui::{
     Calls, Named, Paints, When, Words,
     files::choose,
     parts::{column, icon_button, quiet, row},
-    pieces::app_color,
+    pieces::{app_color, app_symbol},
     when::size,
 };
 use std::{
@@ -264,7 +263,7 @@ impl Composer {
             .named(format!("take-out {name}"));
             let kind = cx.text("mail.compose.attachment").to_string();
             chip(
-                files::mark(("mail-fill", app_color("mail")), 20., cx),
+                files::mark((app_symbol("mail"), app_color("mail")), 20., cx),
                 &name,
                 kind,
                 cx,
@@ -283,7 +282,7 @@ impl Composer {
     }
 }
 
-pub(super) fn chip(icon: Icon, name: &str, about: String, cx: &gpui::App) -> Div {
+pub(super) fn chip(icon: AnyElement, name: &str, about: String, cx: &gpui::App) -> Div {
     let words = column()
         .flex_1()
         .min_w_0()

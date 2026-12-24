@@ -35,11 +35,9 @@ pub fn entry() -> Entry {
     Entry {
         id: "workbench",
         name: "workbench.title",
-        icon: "dashboard",
         module: "workbench",
         routes: &["workbench"],
         pinned: true,
-        admins: false,
         page: page!(Workbench),
     }
 }

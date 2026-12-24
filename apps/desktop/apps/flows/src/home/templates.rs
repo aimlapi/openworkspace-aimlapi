@@ -275,7 +275,7 @@ impl Discover {
             .accessibility_label(named)
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
             .named(id);
-        let joins = row().child(mark("approval", 32., cx));
+        let joins = row().child(mark("app-approvals", 32., cx));
         offer(joins, approval.name.clone(), approval.lead.clone(), cx)
             .child(row().justify_end().child(button))
     }

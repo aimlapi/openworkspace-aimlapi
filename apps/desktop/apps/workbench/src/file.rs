@@ -1,6 +1,6 @@
 //! The files a person opened, as far as an overview shows them. Drive has the rest.
 
-use ows_ui::route::encode;
+use ows_ui::{kind::of_media, route::encode};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
@@ -72,6 +72,13 @@ impl File {
             .iter()
             .find(|(_, ends)| end.as_deref().is_some_and(|end| ends.contains(&end)));
         known.map_or("upload", |(sort, _)| sort)
+    }
+    /// What its icon shows: an uploaded file has the mark of its format.
+    pub fn mark(&self) -> &str {
+        match self.kind.as_str() {
+            "upload" => of_media(self.media_type.as_deref().unwrap_or_default(), &self.name),
+            kind => kind,
+        }
     }
     /// Its first page or its picture, where the workspace keeps one.
     pub fn cover(&self) -> Option<String> {

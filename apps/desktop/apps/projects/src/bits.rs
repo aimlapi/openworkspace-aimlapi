@@ -9,7 +9,7 @@ use ows_api::projects::project_get::Project;
 use ows_ui::{
     Named, Paints, Route, Words, open,
     parts::{Pressed, chip, column, empty, glyph, icon_button, row, small_button},
-    pieces::{app_color, soft_tile},
+    pieces::app_tile,
 };
 use serde_json::json;
 
@@ -32,7 +32,7 @@ pub fn assistant(words: impl Into<String>) -> Route {
 
 /// The mark of a project, in the color of the app. One of its own for each would say nothing, as nobody chose it.
 pub fn project_tile(size: f32, cx: &App) -> Div {
-    soft_tile("folder_special", app_color("projects"), size, cx)
+    app_tile("projects", size, cx)
 }
 
 /// The title of a part with what leads on from it.
