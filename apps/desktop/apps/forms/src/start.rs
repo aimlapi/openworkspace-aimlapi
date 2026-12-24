@@ -8,7 +8,7 @@ use gpui::{
     AnyElement, App, Context, Div, FontWeight, Hsla, SharedString, Stateful, Window, div, hsla,
     prelude::*, px, rgb,
 };
-use gpui_component::{button::ButtonVariants, scroll::ScrollableElement};
+use gpui_component::scroll::ScrollableElement;
 use ows_api::forms::{
     FormCreate, FormCreateInput, TemplatesList, TemplatesListInput, TemplatesListOutput,
 };
@@ -206,10 +206,8 @@ impl Forms {
         } else {
             "forms.startNew"
         };
-        // The ways beside the first one are quiet: one button of the page is filled.
         let does = |name: &'static str, icon: &str, text| {
             small_button(name)
-                .ghost()
                 .icon(symbol(icon).size(px(16.)))
                 .label(cx.text(text))
         };
@@ -220,9 +218,7 @@ impl Forms {
         let has_more = self.whole_gallery || self.offered().count() >= grid.tiles;
         row()
             .h(px(28.))
-            // The last word ends where the templates do.
-            .mr(px(-10.))
-            .gap(px(4.))
+            .gap(px(8.))
             .child(
                 div()
                     .flex_1()
@@ -245,7 +241,6 @@ impl Forms {
             )
             .children(has_more.then(|| {
                 small_button("gallery")
-                    .ghost()
                     .label(cx.text(text))
                     .child(symbol(icon).size(px(16.)))
                     .on_click(cx.listener(|this, _, _, cx| {

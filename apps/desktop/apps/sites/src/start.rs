@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, Context, Div, FontWeight, Image, ImageFormat, IntoElement, ObjectFit, Role,
     SharedString, Stateful, Window, div, img, prelude::*, px,
 };
-use gpui_component::{button::ButtonVariants, scroll::ScrollableElement};
+use gpui_component::scroll::ScrollableElement;
 use ows_api::sites::{ProjectCreate, ProjectCreateInput};
 use ows_ui::{
     Calls, Named, Paints, Route, Words,
@@ -203,8 +203,6 @@ impl Sites {
         };
         row()
             .h(px(28.))
-            // The last word ends where the templates do.
-            .mr(px(-10.))
             .gap(px(8.))
             .child(
                 div()
@@ -216,7 +214,6 @@ impl Sites {
             )
             .child(
                 small_button("gallery")
-                    .ghost()
                     .label(cx.text(text))
                     .child(symbol(icon).size(px(16.)))
                     .on_click(cx.listener(|this, _, _, cx| {
