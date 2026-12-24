@@ -364,9 +364,9 @@ impl Engine {
     ) -> Result<(), Stop> {
         let Job::Give {
             key,
-            path,
             seen,
             to,
+            going,
             ..
         } = job
         else {
@@ -392,13 +392,20 @@ impl Engine {
                 };
                 self.agreed(known)
             }
-            To::New { folder, name } => {
+            To::New { .. } => {
+                let Some((going, (folder, name))) = going
+                    .as_ref()
+                    .and_then(|going| Some((going, going.makes()?)))
+                else {
+                    return Ok(());
+                };
                 let bytes = (revision, sha256);
                 let agreed = Agreed {
-                    // The name it was sent with. Where it has another one by now, that is still to be brought here.
-                    name: name.clone(),
+                    // The name and the place it was sent with. What it got since on one side is still to be brought to
+                    // the other.
+                    name: name.to_owned(),
                     numbered: false,
-                    ..self.agreement(&entry, folder, path, bytes, seen, false)
+                    ..self.agreement(&entry, folder, &going.path, bytes, seen, false)
                 };
                 self.agreed(agreed)?;
                 self.gone_with(key)

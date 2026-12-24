@@ -81,11 +81,18 @@ pub struct Going {
     pub to: String,
     pub sha256: String,
     pub sending: Sending,
+    /// Where it was in the synced folder when it set out, and what it was like: by this it is found under another name.
+    pub path: String,
+    pub seen: Seen,
 }
 impl Going {
     /// It makes a file in Drive, instead of changing one.
     pub fn is_new(&self) -> bool {
-        self.to.starts_with("new ")
+        self.makes().is_some()
+    }
+    /// The folder a new file was sent to, and the name it was sent with.
+    pub fn makes(&self) -> Option<(&str, &str)> {
+        self.to.strip_prefix("new ")?.split_once(' ')
     }
 }
 

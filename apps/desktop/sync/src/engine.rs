@@ -16,7 +16,7 @@ use crate::{
     plan::{Facts, Patience, Plan, plan},
     remote::{Entry, Id, MINE, Remote, Sort},
     report::{Answer, Question, State, Status, Trouble, Weight},
-    tree::{Found, Inner, Node, Nodes, Tree, identify, on_disk},
+    tree::{Found, Inner, Node, Nodes, Tree, identify, is_same, on_disk},
     view::View,
 };
 use ows_client::CallError;
@@ -73,6 +73,8 @@ pub struct Engine {
     pub(crate) patience: Patience,
     pub(crate) later: HashMap<String, Later>,
     busy: HashSet<String>,
+    /// New files that are on their way under the name they had before. They do not set out a second time.
+    followed: HashSet<Inner>,
     queue: VecDeque<Job>,
     /// Uploads that began, by the id or the path of what they carry.
     pub(crate) going: HashMap<String, Going>,
@@ -162,6 +164,7 @@ impl Engine {
             patience: Patience::default(),
             later: HashMap::new(),
             busy: HashSet::new(),
+            followed: HashSet::new(),
             queue: VecDeque::new(),
             not_shifted: HashSet::new(),
             largest: None,
@@ -485,6 +488,7 @@ impl Engine {
             let hash = |node: &Node| self.hashes.get(&hashed(&node.path, &node.seen)).cloned();
             let busy = |key: &str| {
                 self.busy.contains(key)
+                    || self.followed.contains(key)
                     || self.unmended.contains(key)
                     || self.later.get(key).is_some_and(|later| later.until > now)
             };
@@ -623,26 +627,47 @@ impl Engine {
         });
     }
 
-    /// Gives up uploads whose file is no longer the one that was sent. What did arrive comes here as any other file.
+    /// An upload stays with its file when that gets another name: what of it arrived in Drive is this file, and no
+    /// other. Without its file it is given up, and what did arrive comes here as any other file.
     fn tidy_going(&mut self, nodes: &Nodes, found: &Found) -> Result<(), Stop> {
-        let fresh: HashSet<&str> = nodes
+        // Where nothing sets out, a file would hold back for ever what arrived of it.
+        let sets_out = |node: &Node| {
+            let folder = found.parent(node).and_then(|id| self.all.get(id));
+            !node.over && node.parent.is_some() && folder.is_none_or(|folder| folder.rights.add)
+        };
+        let fresh: HashMap<&str, &Seen> = nodes
             .all
             .iter()
             .enumerate()
-            .filter(|(at, _)| !found.id_of.contains_key(at))
-            .map(|(_, node)| node.path.as_str())
+            .filter(|(at, node)| !found.id_of.contains_key(at) && sets_out(node))
+            .map(|(_, node)| (node.path.as_str(), &node.seen))
             .collect();
         let entries = self.known.entries();
-        let over = |(key, going): (&String, &Going)| {
-            let wanted = if going.is_new() {
-                fresh.contains(key.as_str())
+        let is_wanted = |key: &str, going: &Going| {
+            if going.is_new() {
+                fresh.contains_key(key)
             } else {
                 entries.contains_key(key)
-            };
-            (!wanted && !self.busy.contains(key)).then(|| key.clone())
+            }
         };
-        let over: Vec<String> = self.going.iter().filter_map(over).collect();
+        let going = self.going.iter();
+        let over = going.filter(|(key, going)| !is_wanted(key, going));
+        let over: Vec<String> = over.map(|(key, _)| key.clone()).collect();
+        self.followed.clear();
         for key in over {
+            let going = self.going[&key].clone();
+            let same = fresh.iter().filter(|(path, seen)| {
+                going.is_new() && is_same(&going.seen, seen) && !self.going.contains_key(**path)
+            });
+            let path = same.map(|(path, _)| (*path).to_owned()).min();
+            if self.busy.contains(&key) {
+                self.followed.extend(path);
+                continue;
+            }
+            if let Some(path) = path {
+                self.known.goes(&path, &going)?;
+                self.going.insert(path, going);
+            }
             self.gone_with(&key)?;
         }
         Ok(())

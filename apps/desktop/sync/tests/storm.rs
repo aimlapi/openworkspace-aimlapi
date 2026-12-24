@@ -487,28 +487,19 @@ fn storm(seed: u64) -> Result<(), String> {
             return Err(told(format!("<{number}> is lost")));
         }
     }
-    // Nobody here copies anything. A new file that got another name while the answer about its upload was lost comes
-    // back once under the first one. More than that is the engine's doing. Counted in Drive: what a person takes out of
-    // what is synced comes back too, where Drive keeps it.
+    // Nobody here copies anything. One copy can come of what a person does all the same: a file that was changed and got
+    // another name is a new one where the disk does not say when a file was made, and so is one that got another name
+    // before something else was written under its own. Drive keeps the first one then. More is the engine's doing.
     let mut words: HashMap<Vec<u8>, usize> = HashMap::new();
-    for item in desk
-        .cloud
-        .items()
-        .into_values()
-        .filter(|item| !item.trashed)
-    {
-        if let Some(last) = item.versions.last().filter(|last| !last.bytes.is_empty()) {
+    for (id, item) in desk.cloud.items() {
+        let last = item.versions.last().filter(|last| !last.bytes.is_empty());
+        if let Some(last) = last.filter(|_| !desk.cloud.is_gone(&id)) {
             *words.entry(last.bytes.to_vec()).or_default() += 1;
         }
     }
     if let Some((token, times)) = words.iter().find(|(_, times)| **times > 2) {
         let token = String::from_utf8_lossy(token);
         return Err(told(format!("{token} is in Drive {times} times")));
-    }
-    if std::env::var_os("TWICE").is_some()
-        && let Some((token, _)) = words.iter().find(|(_, times)| **times > 1)
-    {
-        println!("TWICE {seed} {}", String::from_utf8_lossy(token));
     }
     let (status, here) = (desk.status(), desk.here());
     let known: Vec<_> = desk

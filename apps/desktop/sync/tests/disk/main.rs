@@ -219,6 +219,25 @@ fn nobody_waits_for_a_transfer_that_hangs() {
 }
 
 #[test]
+fn a_file_that_is_renamed_on_its_way_sets_out_once() {
+    let at = life::Synced::new("renamed", &[]);
+    at.cloud.options.lock().unwrap().part = 4;
+    let (hangs, over) = hanging(&at.cloud, "send");
+    fs::write(at.mine.join("Draft.txt"), "0123456789".repeat(10)).unwrap();
+    at.wait("an upload", || hangs.load(Ordering::SeqCst) == 1);
+    fs::rename(at.mine.join("Draft.txt"), at.mine.join("Plan.txt")).unwrap();
+    // Long enough for the engine to look at the new name while the upload goes on under the old one.
+    std::thread::sleep(Duration::from_secs(5));
+    over.store(true, Ordering::SeqCst);
+    at.wait("the new name in Drive", || {
+        let items = at.cloud.items();
+        items.values().any(|item| item.name == "Plan.txt")
+    });
+    at.rests();
+    assert_eq!(at.cloud.items().len(), 1);
+}
+
+#[test]
 fn some_folders_do_not_become_the_synced_one() {
     let place = Place::new("unfit");
     let cloud = Arc::new(Cloud::new(Arc::new(Fuse::new()), 1));

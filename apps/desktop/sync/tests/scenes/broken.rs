@@ -76,3 +76,63 @@ fn a_file_that_breaks_every_time_is_left_alone_for_a_while() {
     assert_eq!(desk.text("My files/new.txt").unwrap(), "new");
     assert_eq!(desk.there("new.txt"), Some(new));
 }
+
+/// All of a new file arrived in Drive, and nobody here heard of it. Meanwhile it is called something else.
+#[test]
+fn an_upload_stays_with_its_file() {
+    type Act = fn(&mut Desk);
+    let meanwhile: [(Act, &str, &str); 5] = [
+        (|_| {}, "Team/Draft.txt", "draft"),
+        (
+            |desk| desk.rename("My files/Team/Draft.txt", "My files/Plan.txt"),
+            "Plan.txt",
+            "draft",
+        ),
+        (
+            |desk| {
+                desk.rename("My files/Team/Draft.txt", "My files/Team/Plan.txt");
+                desk.save("My files/Team/Plan.txt", "the whole plan");
+            },
+            "Team/Plan.txt",
+            "the whole plan",
+        ),
+        (
+            |desk| desk.rename("My files/Team", "My files/Crew"),
+            "Crew/Draft.txt",
+            "draft",
+        ),
+        (
+            |desk| {
+                desk.rename("My files/Team/Draft.txt", "My files/Team/Plan.txt");
+                desk.restart();
+            },
+            "Team/Plan.txt",
+            "draft",
+        ),
+    ];
+    for (act, path, bytes) in meanwhile {
+        let mut desk = with(&[("Team/Other.txt", "other")]);
+        let cloud = desk.cloud.clone();
+        *desk.fuse.meanwhile.lock().unwrap() = Some(Box::new(move |now| {
+            // What is asked for right after the last part.
+            if now == "revision_of" {
+                cloud.options.lock().unwrap().offline = true;
+            }
+        }));
+        desk.save("My files/Team/Draft.txt", "draft");
+        for _ in 0..10 {
+            desk.round();
+        }
+        assert_eq!(desk.status().state, State::Offline);
+        let sent = desk.there("Team/Draft.txt").unwrap();
+        *desk.fuse.meanwhile.lock().unwrap() = None;
+        act(&mut desk);
+        desk.cloud.options.lock().unwrap().offline = false;
+        even(&mut desk);
+        assert_eq!(desk.there(path), Some(sent));
+        assert_eq!(drive(&desk, path).unwrap(), bytes);
+        assert_eq!(desk.text(&format!("My files/{path}")).unwrap(), bytes);
+        // The folder and the other file.
+        assert_eq!(desk.cloud.items().len(), 3);
+    }
+}

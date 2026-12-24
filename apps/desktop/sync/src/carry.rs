@@ -509,6 +509,8 @@ impl Carrier {
                 sending: self.remote.send_begin(to, seen.size, &sha256)?,
                 to: aim,
                 sha256: sha256.clone(),
+                path: path.clone(),
+                seen: *seen,
             };
             let mut job = job.clone();
             if let Job::Give {
@@ -576,7 +578,7 @@ impl Carrier {
     }
 }
 
-/// Where an upload goes, as it is kept (`Going::is_new` reads it).
+/// Where an upload goes, as it is kept (`Going::makes` reads it).
 fn aim(to: &To) -> String {
     match to {
         To::File(id) => format!("file {id}"),

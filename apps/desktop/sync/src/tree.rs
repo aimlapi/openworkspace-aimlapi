@@ -268,12 +268,14 @@ fn same_sort(entry: &Agreed, seen: &Seen) -> bool {
     }
 }
 
-/// Whether this is the file that was agreed on, under whatever name. Without the time a file was made, a number the
-/// system gave again would pass for it; then its bytes must look untouched too.
+/// Whether this is the file that was agreed on, under whatever name.
 fn is(entry: &Agreed, seen: &Seen) -> bool {
-    let known = &entry.seen;
-    same_sort(entry, seen)
-        && known.identity.is_some()
+    same_sort(entry, seen) && is_same(&entry.seen, seen)
+}
+/// Whether two looks were at one file, whatever its name was. Without the time a file was made, a number the system
+/// gave again would pass for it; then its bytes must look untouched too.
+pub(crate) fn is_same(known: &Seen, seen: &Seen) -> bool {
+    known.identity.is_some()
         && known.identity == seen.identity
         && (known.identity.is_some_and(|identity| identity.born != 0)
             || (known.size, known.modified) == (seen.size, seen.modified))
