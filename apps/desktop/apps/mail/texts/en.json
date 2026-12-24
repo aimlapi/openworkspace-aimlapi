@@ -195,6 +195,7 @@
   "mail.delivery.delivered": "Delivered to a local mailbox",
   "mail.delivery.queued": "Queued",
   "mail.delivery.retrying": "Retrying",
+  "mail.delivery.unavailable": "Delivery information unavailable",
   "mail.evidence.paragraphNumber": "Paragraph {index}",
   "mail.evidence.pickParagraph": "Choose a paragraph to add to the project",
   "mail.evidence.useAsEvidence": "Add to project…",

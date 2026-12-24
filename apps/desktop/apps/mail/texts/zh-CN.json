@@ -195,6 +195,7 @@
   "mail.delivery.delivered": "已投递到本地邮箱",
   "mail.delivery.queued": "排队中",
   "mail.delivery.retrying": "重试中",
+  "mail.delivery.unavailable": "无法获取投递信息",
   "mail.evidence.paragraphNumber": "第 {index} 段",
   "mail.evidence.pickParagraph": "选择要添加到项目的段落",
   "mail.evidence.useAsEvidence": "添加到项目…",
