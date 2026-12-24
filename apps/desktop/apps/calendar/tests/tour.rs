@@ -101,11 +101,7 @@ fn found(tour: &mut Tour, title: &str) -> Vec<Occurrence> {
 fn at(tour: &mut Tour, day: i32, hour: f32) -> Point<Pixels> {
     let today = tour.update(|_, cx| ows_ui::When::clock(cx).now().date());
     // The week has room on one side of today at least.
-    let day = if today.weekday().to_sunday_zero_offset() == 6 {
-        -day
-    } else {
-        day
-    };
+    let day = within(tour, day);
     let date = today.saturating_add(jiff::Span::new().days(day));
     let column = tour.wait(&format!("day {date}"));
     point(column.center().x, column.top() + px(48. * hour))
