@@ -79,7 +79,9 @@ impl Engine {
 
     /// The synced folder is somewhere else now, moved there by the person. Answers whether it is the same one.
     pub fn moved_to(&mut self, folder: &Path) -> Result<bool, Fault> {
-        if read_mark(self.files.as_ref(), folder).as_deref() != Some(&self.mark) {
+        if !is_folder(self.files.as_ref(), folder)
+            || read_mark(self.files.as_ref(), folder).as_deref() != Some(&self.mark)
+        {
             return Ok(false);
         }
         self.root = folder.to_owned();
@@ -112,25 +114,33 @@ impl Engine {
     }
 
     pub(crate) fn folder_is_there(&mut self) -> bool {
+        // A link in its place may lead to the very folder, and what is there is not looked at as it was before.
+        if !is_folder(self.files.as_ref(), &self.root) {
+            return false;
+        }
         match read_mark(self.files.as_ref(), &self.root) {
             Some(mark) => mark == self.mark,
             None => {
                 // Somebody tidied up the hidden folder. What was synced says whether this is the same folder.
-                let is_there = self.files.look(&self.root).is_ok()
-                    && self.known.entries().values().any(|entry| {
-                        entry.parent == TOP
-                            && entry.seen.identity.is_some()
-                            && self
-                                .files
-                                .look(&self.root.join(&entry.here))
-                                .is_ok_and(|seen| seen.identity == entry.seen.identity)
-                    });
+                let is_there = self.known.entries().values().any(|entry| {
+                    entry.parent == TOP
+                        && entry.seen.identity.is_some()
+                        && self
+                            .files
+                            .look(&self.root.join(&entry.here))
+                            .is_ok_and(|seen| seen.identity == entry.seen.identity)
+                });
                 is_there
                     && write_mark(self.files.as_ref(), &self.root)
                         .is_ok_and(|mark| self.set_folder(mark).is_ok())
             }
         }
     }
+}
+
+/// Whether a folder itself is there, and no link to one.
+fn is_folder(files: &dyn Files, path: &Path) -> bool {
+    files.look(path).is_ok_and(|seen| seen.kind == Kind::Folder)
 }
 
 /// The program that already keeps a folder in step with something else, as far as its path says so.

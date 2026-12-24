@@ -132,6 +132,19 @@ pub fn asked<'a>(question: &'a Question, cx: &App) -> Asked<'a> {
                 (Answer::Go, "sync.answer.toTrash"),
             ],
         ),
+        Question::LinkHere { path, files } => {
+            let given = [("name", path.into()), ("count", (*files).into())];
+            Asked {
+                title: cx.text_with("sync.question.linkHere", &given),
+                lead: cx.text_with("sync.question.linkHere.lead", &given),
+                some: &[],
+                more: 0,
+                answers: vec![
+                    (Answer::Back, cx.text("sync.answer.bringBack")),
+                    (Answer::Go, cx.text("sync.answer.toTrash")),
+                ],
+            }
+        }
         Question::ManyGoneThere { files, some } => many(
             "sync.question.goneThere",
             files,

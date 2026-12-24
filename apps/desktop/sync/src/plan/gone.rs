@@ -5,9 +5,10 @@ use crate::{
     decide::Do,
     files,
     known::{Agreed, Kind, TOP},
+    names,
     remote::{Entry, Id, Sort},
     report::{Question, Why},
-    tree::Inner,
+    tree::{Inner, Node},
     view::Where,
 };
 use std::collections::HashSet;
@@ -109,6 +110,16 @@ impl<'a> Planner<'a, '_> {
             !self.facts.agreed_to_go.contains(*id) && self.facts.known[*id].sort != Kind::Folder
         });
         let unasked: Vec<&Id> = unasked.collect();
+        if from_drive && let Some((question, of_it)) = self.behind_link(&unasked) {
+            // The folders too, so that an answer is about all of it.
+            let asked = tops
+                .iter()
+                .filter(|(_, with, _)| with.iter().any(|id| of_it.contains(id)))
+                .flat_map(|(_, with, _)| with.iter().cloned());
+            self.plan.asked = asked.collect();
+            self.plan.question = Some(question);
+            return;
+        }
         let files = self.facts.known.values();
         let all = files.filter(|entry| entry.sort != Kind::Folder).count();
         let count = unasked.len();
@@ -135,6 +146,37 @@ impl<'a> Planner<'a, '_> {
         }
     }
 
+    /// The question about the first link, or other disk, that is where some of these files were, and which ones.
+    fn behind_link<'b>(&self, gone: &[&'b Id]) -> Option<(Question, HashSet<&'b Id>)> {
+        let links = self.facts.nodes.all.iter();
+        let links: Vec<&Node> = links.filter(|node| node.seen.kind.is_passed()).collect();
+        let behind = gone.iter().copied();
+        let behind = behind.filter_map(|id| Some((self.link_over(id, &links)?, id)));
+        let behind: Vec<(Inner, &Id)> = behind.collect();
+        let path = behind.iter().map(|(path, _)| path).min()?.clone();
+        let of_it = behind.iter().filter(|(other, _)| *other == path);
+        let of_it: HashSet<&Id> = of_it.map(|(_, id)| *id).collect();
+        let files = of_it.len();
+        Some((Question::LinkHere { path, files }, of_it))
+    }
+
+    /// The path of the one of these links, or other disks, that is where a missing entry or a folder it was in had its
+    /// place.
+    fn link_over(&self, id: &str, links: &[&Node]) -> Option<Inner> {
+        let entry = self.facts.known.get(id)?;
+        let folder = match entry.parent.as_str() {
+            TOP => None,
+            parent => match self.node(parent) {
+                Some((at, _)) => Some(at),
+                None => return self.link_over(parent, links),
+            },
+        };
+        let key = |name: &str| names::key(name, self.facts.system);
+        let mut there = links.iter().filter(|node| node.parent == folder);
+        let there = there.find(|node| key(&node.name) == key(&entry.here));
+        there.map(|node| node.path.clone())
+    }
+
     /// Whether everything in a folder here can go to the trash with it.
     fn clear_here(&self, folder: usize) -> Clear {
         let facts = self.facts;
@@ -148,7 +190,7 @@ impl<'a> Planner<'a, '_> {
                 continue;
             }
             // Links and what the system left are nobody's work, and the trash keeps them.
-            if node.over || matches!(node.seen.kind, files::Kind::Link | files::Kind::Other) {
+            if node.over || node.seen.kind.is_passed() {
                 continue;
             }
             let Some(id) = facts.found.id_of.get(&at) else {

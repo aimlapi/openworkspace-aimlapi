@@ -322,6 +322,44 @@ fn the_disk_does_what_the_engine_counts_on() {
     }
 }
 
+/// The person moves the whole folder to another place, or to another disk, and leaves a link.
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_place_of_the_folder_is_asked_about() {
+    use ows_sync::report::Question;
+    use std::os::unix::fs::symlink;
+    let place = Place::new("link");
+    let cloud = Arc::new(Cloud::new(Arc::new(Fuse::new()), 1));
+    let team = cloud.folder(MINE, "Team");
+    cloud.file(&team, "a.txt", b"a");
+    let sync = begin(&place, &cloud, || {});
+    let folder = place.at("Open Workspace");
+    wait("the file", || {
+        read(&folder.join("My files/Team/a.txt")) == "a"
+    });
+    wait("rest", || sync.shown().status.state == State::Even);
+    let moved = place.at("Moved");
+    fs::rename(&folder, &moved).unwrap();
+    symlink(&moved, &folder).unwrap();
+    let asks = |question: Question| {
+        wait("the question", || {
+            sync.shown().status.state == State::Asking(question.clone())
+        });
+    };
+    asks(Question::FolderGone);
+    assert!(!sync.moved_to(&folder).recv().unwrap());
+    assert!(sync.moved_to(&moved).recv().unwrap());
+    wait("rest", || sync.shown().status.state == State::Even);
+    let away = place.at("Team");
+    fs::rename(moved.join("My files/Team"), &away).unwrap();
+    symlink(&away, moved.join("My files/Team")).unwrap();
+    asks(Question::LinkHere {
+        path: "My files/Team".into(),
+        files: 1,
+    });
+    assert!(cloud.items().values().all(|item| !item.trashed));
+}
+
 /// Programs on Windows open a file so that nobody can rename or remove it, unless they say otherwise.
 #[cfg(windows)]
 #[test]

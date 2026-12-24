@@ -1,5 +1,6 @@
 //! What a person sees happen, one scene at a time, against a Drive and a disk in memory.
 
+mod links;
 mod open;
 
 use ows_sync::{

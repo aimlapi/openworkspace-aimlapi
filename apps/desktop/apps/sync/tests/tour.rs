@@ -306,6 +306,28 @@ fn answers(look: &str, language: Language) {
     at.tour.wait("state even");
     at.tour.shot("trashed");
 
+    #[cfg(unix)]
+    {
+        // Moved to another place, with a link where it was.
+        let brand = mine.join("Brand assets");
+        fs::create_dir(&brand).unwrap();
+        for name in ["Logo.svg", "Colors.txt", "Fonts.txt"] {
+            fs::write(brand.join(name), name).unwrap();
+        }
+        at.until("the new folder", |at| at.drive("Fonts.txt").is_some());
+        at.tour.wait("state even");
+        let away = at.home.join("Brand assets");
+        fs::rename(&brand, &away).unwrap();
+        std::os::unix::fs::symlink(&away, &brand).unwrap();
+        at.tour.wait("question");
+        at.tour.shot("link");
+        fs::remove_file(&brand).unwrap();
+        fs::rename(&away, &brand).unwrap();
+        at.tour.wait_gone("question");
+        at.tour.wait("state even");
+        assert!(at.drive("Logo.svg").is_some());
+    }
+
     let moved = at.home.join("Elsewhere");
     fs::rename(at.folder(), &moved).unwrap();
     at.tour.wait("question");
@@ -367,10 +389,10 @@ fn dark_in_english() {
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn answers_in_english() {
-    answers("slack:light", Language::English);
+    answers("slack.emerald:dark", Language::English);
 }
 #[test]
 #[ignore = "needs a workspace that runs"]
 fn answers_in_chinese() {
-    answers("slack.emerald:dark", Language::Chinese);
+    answers("slack:light", Language::Chinese);
 }

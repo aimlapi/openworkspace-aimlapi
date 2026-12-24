@@ -60,6 +60,8 @@
   "sync.question.goneHere.lead": "Drive still has them. Should they go to Drive's trash too, or come back to this computer?",
   "sync.question.goneThere": "{count, plural, one {# file is} other {# files are}} gone from Drive",
   "sync.question.goneThere.lead": "This computer still has them. Should they go to this computer's trash too, or stay and be uploaded again?",
+  "sync.question.linkHere": "“{name}” is a link now",
+  "sync.question.linkHere.lead": "What is behind a link or on another disk is not synced. Drive still has {count, plural, one {# file} other {# files}} from there. Should they go to Drive's trash, or come back to this computer beside the link?",
   "sync.question.more": "and {count} more",
   "sync.question.placeGone": "{name} was removed from the synced folder",
   "sync.question.placeGone.lead": "It is still in Drive. Stop keeping it on this computer, or bring it back?",

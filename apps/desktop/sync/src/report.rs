@@ -108,6 +108,9 @@ pub struct Trouble {
 pub enum Question {
     /// Many files are gone from this computer. `Go` moves them to Drive's trash, `Back` brings them here again.
     ManyGoneHere { files: usize, some: Vec<Inner> },
+    /// Where a folder or a file was is a link now, or another disk, which is not looked into. What was there may be as
+    /// well as ever somewhere else. `Go` moves it to Drive's trash, `Back` brings it here again, beside the link.
+    LinkHere { path: Inner, files: usize },
     /// Many files are gone from Drive. `Go` moves them to this computer's trash, `Back` keeps them as new files.
     ManyGoneThere { files: usize, some: Vec<Inner> },
     /// A folder that is kept here was removed from the synced folder. `Go` stops keeping it, `Back` brings it here.

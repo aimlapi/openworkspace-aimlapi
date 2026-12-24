@@ -60,6 +60,8 @@
   "sync.question.goneHere.lead": "云端硬盘中还有这些文件。要把它们也移到云端硬盘回收站，还是恢复到这台电脑？",
   "sync.question.goneThere": "云端硬盘中少了 {count, plural, other {# 个文件}}",
   "sync.question.goneThere.lead": "这台电脑上还有这些文件。要把它们也移到这台电脑的回收站，还是保留并重新上传？",
+  "sync.question.linkHere": "“{name}”现在是一个链接",
+  "sync.question.linkHere.lead": "链接指向的内容和其他磁盘上的内容不会同步。云端硬盘中还有其中的 {count, plural, other {# 个文件}}。要把它们移到云端硬盘回收站，还是恢复到这台电脑上、放在链接旁边？",
   "sync.question.more": "还有 {count} 个",
   "sync.question.placeGone": "“{name}”已从同步文件夹中移除",
   "sync.question.placeGone.lead": "它仍在云端硬盘中。不再保留在这台电脑，还是恢复？",
