@@ -61,14 +61,14 @@ mod tests {
         assert!(has("PeerConnectionFactory"));
         // Its functions and its sources, which every part of it brings along. Its headers do not count: where a
         // program keeps what helps to debug it, WebRTC's own decoder names those that it was made with. The names are
-        // put together here, so that this test does not find itself.
+        // written backwards, so that this test does not find itself.
         let own = [
-            ("av_", "mallocz"),
-            ("av_", "freep"),
-            ("libavutil/", "mem.c"),
-            ("libavcodec/", "decode.c"),
+            "zcollam_va",
+            "peerf_va",
+            "c.mem/lituvabil",
+            "c.edoced/cedocvabil",
         ];
-        let own = own.map(|(begin, end)| format!("{begin}{end}"));
+        let own = own.map(|name| name.chars().rev().collect::<String>());
         let found: Vec<_> = own.iter().filter(|name| has(name)).collect();
         assert!(found.is_empty(), "FFmpeg is in the program: {found:?}");
     }
