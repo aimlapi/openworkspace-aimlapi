@@ -388,6 +388,7 @@
   "chat.historyQuestion": "What can they read of earlier messages?",
   "chat.home": "Home",
   "chat.home.earlier": "Earlier",
+  "chat.home.resize": "Resize Home list. Double-click to reset.",
   "chat.home.today": "Today",
   "chat.huddle.ended": "Huddle ended",
   "chat.huddle.join": "Join huddle",

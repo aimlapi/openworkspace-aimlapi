@@ -49,6 +49,7 @@ mod sections;
 mod sending;
 mod settings;
 mod side;
+mod split;
 mod stickers;
 mod survey;
 mod task_card;
@@ -133,6 +134,8 @@ pub struct Chat {
     branches: Entity<Branches>,
     /// Conversations open beside the list of Home.
     split: bool,
+    /// The part of the room the list has there, once the person drew it.
+    home_share: Option<f32>,
     _follows: Vec<Subscription>,
     /// What a link led to that is not there any more, in words.
     gone: Option<SharedString>,
@@ -181,6 +184,7 @@ impl Chat {
             drawn: None,
             branches,
             split: false,
+            home_share: split::kept(cx),
             _follows: vec![follows, asked, counted, unfolded],
             gone: None,
             rules: None,
@@ -362,8 +366,9 @@ impl Chat {
         let pane = (free * 0.43).clamp(px(320.), px(400.));
         let left = if beside { free - pane } else { free };
         let home = !self.apart && left >= HOME + LEAST;
+        let list = split::width(self.home_share, left);
         let room = if self.split && home {
-            left - HOME
+            left - list
         } else {
             left
         };
@@ -375,7 +380,8 @@ impl Chat {
             covers: beside && (left < LEAST || (self.wide && self.thread.is_none())),
             little: left < LEAST,
             home,
-            narrow: room < px(if agent { 620. } else { 480. }),
+            list,
+            narrow: room < px(if agent { 660. } else { 520. }),
         }
     }
 
@@ -470,7 +476,7 @@ impl Chat {
                 return words.named("not-set-up").into_any_element();
             }
             Place::Home | Place::Threads if self.split && shares.home => {
-                return self.beside_home(Self::nothing_open(cx), cx);
+                return self.beside_home(Self::nothing_open(cx), shares.list, cx);
             }
             Place::Home | Place::Threads => return self.home.clone().into_any_element(),
             Place::Room(place) => place,
@@ -504,26 +510,10 @@ impl Chat {
             }
         };
         if place.beside_home && self.split && shares.home {
-            self.beside_home(conversation, cx)
+            self.beside_home(conversation, shares.list, cx)
         } else {
             conversation
         }
-    }
-    /// The list of Home with something beside it.
-    fn beside_home(&self, view: AnyElement, cx: &App) -> AnyElement {
-        let list = div()
-            .w(HOME)
-            .flex_none()
-            .h_full()
-            .border_r_1()
-            .border_color(cx.paint().outline_variant)
-            .child(self.home.clone());
-        row()
-            .items_start()
-            .size_full()
-            .child(list)
-            .child(div().flex_1().min_w_0().h_full().child(view))
-            .into_any_element()
     }
 }
 
@@ -541,8 +531,9 @@ struct Shares {
     /// or the conversation's place, where there is no room for both.
     covers: bool,
     little: bool,
-    /// The list of Home has room beside a conversation.
+    /// The list of Home has room beside a conversation, and is this wide there.
     home: bool,
+    list: Pixels,
     /// The conversation has too little room for all of its buttons.
     narrow: bool,
 }
@@ -635,12 +626,13 @@ impl Render for Chat {
 mod tests {
     /// What begins like the id of a text and is none, apart from the capabilities the client calls: names the server
     /// gives, and names under which something is kept.
-    const NO_TEXTS: [&str; 12] = [
+    const NO_TEXTS: [&str; 13] = [
         "chat.agent.decision",
         "chat.agent.welcome",
         "chat.externalMessaging",
         "chat.externalSpaces",
         "chat.groups",
+        "chat.homeShare",
         "chat.join.admit",
         "chat.message",
         "chat.secretary.prepare",

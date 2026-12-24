@@ -1,7 +1,7 @@
 //! Everything that happened, the mentions, the stars, the threads and the search.
 
 use crate::{Sample, ask, open, tours};
-use ows_ui::Language;
+use ows_ui::{Language, tour::Tour};
 use serde_json::{Value, json};
 
 tours!(lists);
@@ -31,6 +31,12 @@ fn lists(look: &str, language: Language, mark: &str) {
     tour.wait("go home");
     tour.wait(&format!("home {}", sample.name));
     tour.shot("home");
+    // The notice of the mention comes in its own time and lies over the buttons of Home: it comes and goes first.
+    tour.until("the mention", |_| {
+        let mentions = ask(&sample.me, "chat.mention.list", json!({ "limit": 5 }));
+        mentions.to_string().contains(&sample.room).then_some(())
+    });
+    tour.pass(std::time::Duration::from_secs(8));
     tour.click("only-threads");
     tour.wait(&format!("home-thread {}", sample.name));
     tour.wait_gone(&format!("home {}", sample.name));
@@ -100,4 +106,17 @@ fn lists(look: &str, language: Language, mark: &str) {
     tour.wait("timeline");
     tour.pass(std::time::Duration::from_millis(500));
     tour.shot("split");
+    // The line between the two is drawn, and stands where it was after two clicks.
+    let line = |tour: &mut Tour| f32::from(tour.wait("home-grip").center().x);
+    let stood = line(&mut tour);
+    tour.take_up("home-grip");
+    tour.carry_by(90., 0.);
+    tour.let_go();
+    tour.pass(std::time::Duration::from_millis(400));
+    let stands = line(&mut tour);
+    assert!((60. ..120.).contains(&(stands - stood)), "{stood} {stands}");
+    tour.shot("wider");
+    tour.double_click("home-grip");
+    tour.pass(std::time::Duration::from_millis(400));
+    assert_eq!(line(&mut tour), stood);
 }

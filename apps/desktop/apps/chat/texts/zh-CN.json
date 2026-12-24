@@ -388,6 +388,7 @@
   "chat.historyQuestion": "他们可以阅读哪些之前的消息？",
   "chat.home": "首页",
   "chat.home.earlier": "更早",
+  "chat.home.resize": "调整首页列表宽度，双击恢复默认宽度",
   "chat.home.today": "今天",
   "chat.huddle.ended": "语音讨论已结束",
   "chat.huddle.join": "加入语音讨论",
