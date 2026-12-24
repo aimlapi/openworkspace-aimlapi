@@ -34,6 +34,9 @@ use std::time::{Duration, Instant};
 /// What a new item gets when nothing is said, as on the page.
 const MINUTES: i64 = 10;
 const LONGEST: i64 = 480;
+/// So many seconds after the last time the agenda of a meeting that runs is read again. The workspace tells nobody that
+/// somebody else, or the agent that hosts, went on to the next item.
+const PAUSE: u32 = 4;
 
 pub struct AgendaPane {
     /// Whose agenda it is: a meeting's, or a call's, which is that of the time it was held.
@@ -112,11 +115,14 @@ impl AgendaPane {
             cx.follow(&["meet.agenda."], |this, cx| this.read_soon(cx)),
         ];
         let ticks = cx.spawn(async move |this, cx| {
-            loop {
+            for second in 1_u32.. {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 let ticks = this.update(cx, |this: &mut Self, cx| {
                     if this.runs && this.left().is_some() {
                         cx.notify();
+                    }
+                    if this.runs && second.is_multiple_of(PAUSE) {
+                        this.read_soon(cx);
                     }
                 });
                 if ticks.is_err() {
@@ -201,7 +207,12 @@ impl AgendaPane {
     fn read_soon(&mut self, cx: &mut Context<Self>) {
         let input = self.of.clone();
         cx.call::<AgendaGet>(input, |this, answer, cx| {
-            if let Ok(answer) = answer {
+            // What the person did meanwhile is newer than what was asked for before it.
+            let known = this.agenda.ready();
+            let newer = |now: &Agenda| {
+                known.is_none_or(|it| it.call != now.call || it.revision <= now.revision)
+            };
+            if let Some(answer) = answer.ok().filter(|answer| newer(&answer.agenda)) {
                 this.keep_time(answer.timekeeping, answer.missing);
                 this.take(answer.agenda, cx);
             }
@@ -226,6 +237,7 @@ impl AgendaPane {
         cx: &mut Context<Self>,
     ) {
         let mut input = AgendaUpdateInput {
+            call: self.of.call.clone(),
             meeting: self.of.meeting.clone(),
             ..Default::default()
         };
@@ -322,6 +334,7 @@ impl AgendaPane {
             return;
         }
         let input = AgendaParkInput {
+            call: self.of.call.clone(),
             meeting: self.of.meeting.clone(),
             text,
             ..Default::default()
@@ -338,6 +351,7 @@ impl AgendaPane {
 
     fn advance(&mut self, action: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         let input = AgendaAdvanceInput {
+            call: self.of.call.clone(),
             meeting: self.of.meeting.clone(),
             action: Some(action.into()),
             ..Default::default()
@@ -372,7 +386,7 @@ impl AgendaPane {
                     return false;
                 };
                 this.update(cx, |this, cx| {
-                    input.meeting = this.of.meeting.clone();
+                    (input.call, input.meeting) = (this.of.call.clone(), this.of.meeting.clone());
                     input.item_id = Some(id.clone());
                     cx.call_in::<AgendaDecide>(window, input, |this, answer, window, cx| {
                         match answer {

@@ -31,7 +31,7 @@ use ows_ui::{
 pub struct Agenda {
     room: Entity<Room>,
     hosting: Entity<Hosting>,
-    /// There is none before the meeting is known.
+    /// There is none before the call is known.
     pane: Option<Entity<AgendaPane>>,
     instruction: Entity<InputState>,
     doing: Doing,
@@ -82,12 +82,13 @@ impl Agenda {
             }
             Some(_) => {}
             None => {
-                let Some(meeting) = room.meeting.ready().map(|meeting| meeting.id.clone()) else {
+                // Whoever came by the link is in the call, and the meeting itself may be unknown to them.
+                let Some(call) = room.id().filter(|_| room.is_meeting()) else {
                     return;
                 };
                 let of = AgendaGetInput {
-                    meeting: Some(meeting),
-                    call: None,
+                    call: Some(call.to_owned()),
+                    meeting: None,
                 };
                 let names = cx.new(|_| Names::default());
                 let pane = cx.new(|cx| AgendaPane::new(of, hosts, true, names, window, cx));
