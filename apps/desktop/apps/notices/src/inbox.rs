@@ -18,7 +18,7 @@ use gpui_component::{
 use ows_api::notifications::{
     AttentionDigest, AttentionDigestInput, AttentionDismiss, AttentionDismissInput, AttentionList,
     AttentionListInput, AttentionRestore, AttentionRestoreInput, NotificationRead,
-    NotificationReadInput, NotificationRemove, NotificationRemoveInput, attention_list::Item,
+    NotificationReadInput, attention_list::Item,
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open, open_link,
@@ -234,17 +234,6 @@ impl Inbox {
         });
         cx.notify();
     }
-    fn remove(&mut self, id: String, window: &Window, cx: &mut Context<Self>) {
-        self.take(&id);
-        let input = NotificationRemoveInput { ids: vec![id] };
-        cx.call_in::<NotificationRemove>(window, input, |this, answer, window, cx| {
-            if let Err(error) = answer {
-                toast_problem(&error, window, cx);
-            }
-            this.read(cx);
-        });
-        cx.notify();
-    }
     fn digest(&mut self, window: &Window, cx: &mut Context<Self>) {
         let input = AttentionDigestInput::default();
         cx.call_in::<AttentionDigest>(window, input, |this, answer, window, cx| {
@@ -315,7 +304,6 @@ impl Inbox {
             icon_button(icon, icon, cx.text(label))
         };
         let (read, gone, back) = (item.id.clone(), item.id.clone(), item.id.clone());
-        let removed = item.id.clone();
         let (icon, label) = if new {
             ("check", "notices.markRead")
         } else {
@@ -351,17 +339,7 @@ impl Inbox {
             });
             [Some(mark), dismiss].into_iter().flatten().collect()
         };
-        row()
-            .children(actions)
-            .child(
-                button("delete", "notices.remove", cx)
-                    .named(format!("remove {}", item.id))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.remove(removed.clone(), window, cx);
-                    })),
-            )
-            .into_any_element()
+        row().children(actions).into_any_element()
     }
 
     fn entry(&self, item: &Item, cx: &mut Context<Self>) -> AnyElement {

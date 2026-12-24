@@ -374,7 +374,6 @@
   "notices.noneDone": "Nothing was decided or done yet.",
   "notices.noneUnread": "You're all caught up.",
   "notices.off": "Notifications are not part of this workspace.",
-  "notices.remove": "Remove",
   "notices.request.actionFailed": "That did not work. Check the request's state and try again.",
   "notices.request.addReason": "Add a reason for declining",
   "notices.request.all": "All requests",

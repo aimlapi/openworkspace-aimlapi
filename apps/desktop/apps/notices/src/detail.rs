@@ -25,7 +25,7 @@ use ows_api::notifications::{
     AttentionSnoozeInput, attention_list::Item,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
+    Calls, Loaded, Named, Paints, Route, When, Words, Workspace, beside,
     parts::{
         column, failed, glyph, icon_button, quiet, row, small_button, symbol, toast, waiting_rows,
     },
@@ -284,7 +284,7 @@ impl Detail {
                     .label(cx.text("notices.detail.askSecretary"))
                     .on_click(move |_, window, cx| {
                         let route = Route::of(["copilot"]).with("prompt", prompt.to_string());
-                        open(route, window, cx);
+                        beside::ask(route, window, cx);
                     })
                     .named("secretary")
                     .into_any_element(),

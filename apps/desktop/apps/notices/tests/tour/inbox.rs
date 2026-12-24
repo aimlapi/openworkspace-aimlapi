@@ -96,13 +96,6 @@ fn list(how: How) {
 
     tour.click("list all");
     tour.wait(&row(2));
-    tour.hover(&row(2));
-    tour.wait(&act("remove", 2));
-    tour.click(&act("remove", 2));
-    tour.wait_gone(&row(2));
-    let gone = json!({ "id": ids[2] });
-    let gone = ada.call_value("notifications.attention.get", &gone);
-    assert!(gone.is_err(), "what was removed is gone");
 }
 #[test]
 #[ignore = "needs a workspace that runs"]

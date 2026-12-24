@@ -374,7 +374,6 @@
   "notices.noneDone": "还没有已处理的事项。",
   "notices.noneUnread": "已全部读完。",
   "notices.off": "这个工作区没有通知功能。",
-  "notices.remove": "删除",
   "notices.request.actionFailed": "操作未成功。请查看申请状态后重试。",
   "notices.request.addReason": "添加拒绝原因",
   "notices.request.all": "全部申请",
