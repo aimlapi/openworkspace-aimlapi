@@ -193,6 +193,8 @@ pub struct Shell {
     besides: Vec<Beside>,
     panels: HashMap<&'static str, Box<dyn Opened>>,
     beside: Option<&'static str>,
+    /// What is clicked in the panel has its keys, also where no field is: Escape closes it.
+    beside_focus: FocusHandle,
     width: Pixels,
     /// What stands under every app, such as a call that goes on.
     over: Vec<AnyView>,
@@ -324,6 +326,7 @@ impl Shell {
             besides: beside::all(cx),
             panels: HashMap::new(),
             beside: None,
+            beside_focus: cx.focus_handle(),
             width: beside::kept(cx),
             over: vec![],
             focus,
@@ -447,6 +450,7 @@ impl Shell {
             if new {
                 panel.go(&Route::of([id]), window, cx);
             }
+            self.beside_focus.focus(window, cx);
             panel.shown(true, window, cx);
         }
         cx.notify();
@@ -466,7 +470,7 @@ impl Shell {
         Search::open(&self.search, window, cx);
     }
 
-    fn bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn bar(&self, room: Pixels, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let online = Workspace::hub(cx).read(cx).online;
         let unread = self.notices.read(cx).unread;
@@ -513,9 +517,9 @@ impl Shell {
                     .role(Role::Search)
                     .aria_label(cx.text("shell.find"))
                     .relative()
-                    .flex_shrink(1.)
-                    .min_w(px(220.))
-                    .w(px(643.))
+                    .flex_none()
+                    // What stands on both sides of it needs its place: the window's own buttons, and the bell.
+                    .w((room - px(360.)).max(px(220.)).min(px(643.)))
                     .h(px(28.))
                     .px(px(8.))
                     .gap(px(6.))
@@ -939,6 +943,7 @@ impl Shell {
             .named("beside-grip");
         let panel = div()
             .key_context(BESIDE)
+            .track_focus(&self.beside_focus)
             .on_action(cx.listener(|_, _: &CloseBeside, window, cx| beside::close(window, cx)))
             .relative()
             .flex()
@@ -1025,7 +1030,7 @@ impl Render for Shell {
             .line_height(px(20.))
             // A place of its own, without a size: a click beside a field leaves the focus where it is.
             .child(div().absolute().track_focus(&self.focus))
-            .child(self.bar(cx))
+            .child(self.bar(window.viewport_size().width, cx))
             .child(
                 self.with_panel(room, cx)
                     .child(self.rail(cx))

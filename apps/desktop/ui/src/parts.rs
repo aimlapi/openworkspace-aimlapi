@@ -209,20 +209,42 @@ fn on_ground(button: Button, on: Hsla, cx: &App) -> Button {
 }
 
 /// The field that searches in the list on the left. It lies in the list's own color until it is written in.
-pub fn side_input(state: &Entity<InputState>, window: &Window, cx: &App) -> Input {
+pub fn side_input(
+    state: &Entity<InputState>,
+    hint: impl Into<SharedString>,
+    window: &Window,
+    cx: &App,
+) -> Div {
     let paint = cx.paint();
     let on = paint.on_chrome_container;
     let writes = state.read(cx).focus_handle(cx).is_focused(window);
     let icon = symbol("search").size(px(16.));
-    let field = small_input(state, cx);
+    let field = small_input(state, cx).cleanable(true);
+    let place = div().relative();
     if writes {
-        return field.prefix(icon.text_color(paint.on_surface_variant));
+        return place.child(field.prefix(icon.text_color(paint.on_surface_variant)));
     }
-    field
-        .bg(on.opacity(0.12))
+    let ground = over(on, 0.12, paint.chrome_container);
+    let field = field
+        .bg(ground)
         .border_color(on.opacity(0.2))
         .text_color(on)
-        .prefix(icon.text_color(on.opacity(0.86)))
+        .prefix(icon.text_color(on.opacity(0.86)));
+    // The component draws its own hint in the content's grey, which cannot be read on the chrome.
+    let hint = state.read(cx).value().is_empty().then(|| {
+        div()
+            .absolute()
+            .top(px(2.))
+            .bottom(px(2.))
+            .left(px(30.))
+            .right(px(4.))
+            .flex()
+            .items_center()
+            .bg(ground)
+            .text_color(on.opacity(0.86))
+            .child(div().truncate().child(hint.into()))
+    });
+    place.child(field).children(hint)
 }
 
 /// The workspace's own mark.

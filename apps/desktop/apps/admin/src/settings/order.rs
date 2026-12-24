@@ -13,7 +13,7 @@ use ows_api::admin::{
 };
 use ows_ui::{
     Named, Words,
-    cards::lines,
+    cards::listed,
     parts::{Ask, Parts, column, icon_button, quiet, row, toast},
     pick::choice_button,
 };
@@ -91,7 +91,7 @@ impl Render for Order {
                     .is_empty()
                     .then(|| quiet(cx.text("admin.exceptionOrderEmpty"), cx)),
             )
-            .child(lines(rows, cx))
+            .child(listed(rows, cx))
             .child(row().child(choice_button(
                 "add-group",
                 &String::new(),

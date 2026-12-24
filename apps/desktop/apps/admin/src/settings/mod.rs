@@ -21,7 +21,7 @@ use gpui_component::{input::InputState, menu::DropdownMenu};
 use ows_api::admin::{SettingList, SettingListInput, setting_list::Setting};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
-    cards::lines,
+    cards::listed,
     parts::{
         Parts, column, failed, icon_button, input, menu_item, quiet, row, small_button, symbol,
         waiting_rows,
@@ -687,7 +687,7 @@ impl Render for Settings {
                     .child(quiet(count, cx))
             }))
             .children(empty)
-            .child(lines(rows, cx))
+            .children((count > 0).then(|| listed(rows, cx)))
             .named("settings")
             .into_any_element()
     }

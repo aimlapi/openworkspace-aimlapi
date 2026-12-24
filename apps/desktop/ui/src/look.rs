@@ -168,6 +168,8 @@ impl Look {
             // buttons, and at the right of its foot the one that sends what is being written. It leaves the rail free.
             theme.notification.placement = Anchor::BottomLeft;
             theme.notification.margins.left = px(70. + 16.);
+            // A new notification comes up under the bell, and under the head whose buttons it would lie on.
+            theme.notification.margins.top = px(40. + 49. + 8.);
             theme.selection = hsla(colors.primary).opacity(0.22);
         });
         cx.set_global(self);

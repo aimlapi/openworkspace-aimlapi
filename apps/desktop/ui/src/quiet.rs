@@ -5,7 +5,7 @@
 use crate::{
     Calls, Named, Paints, When, Words, Workspace,
     parts::{Ask, column, quiet, row, small_button},
-    pick::{date_field, time_button},
+    pick::{Day, date_field, time_button},
     when::Clock,
 };
 use gpui::{
@@ -13,7 +13,7 @@ use gpui::{
 };
 use gpui_component::{
     Disableable, WindowExt,
-    date_picker::{DatePicker, DatePickerState},
+    date_picker::DatePickerState,
     radio::{Radio, RadioGroup},
 };
 use jiff::civil::{Date, Time};
@@ -311,7 +311,7 @@ impl Render for Asking {
                                     div()
                                         .relative()
                                         .w(px(180.))
-                                        .child(DatePicker::new(&self.date))
+                                        .child(Day::new(&self.date))
                                         .named("quiet-date"),
                                 )
                                 .child(time),

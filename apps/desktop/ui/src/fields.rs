@@ -4,6 +4,7 @@
 use crate::{
     look::Paints,
     parts::{Named, column, field, menu_item, quiet, row, small_button},
+    pick::Day,
     workspace::Words,
 };
 use gpui::{
@@ -11,10 +12,7 @@ use gpui::{
     prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable, WindowExt,
-    checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerState},
-    menu::DropdownMenu,
+    Disableable, WindowExt, checkbox::Checkbox, date_picker::DatePickerState, menu::DropdownMenu,
 };
 use jiff::civil::Date;
 use std::rc::Rc;
@@ -196,7 +194,7 @@ impl Days {
     }
     pub fn draw(&self, cx: &App) -> Div {
         let picker = |text: &str, state, name| {
-            let picker = DatePicker::new(state).small().cleanable(true);
+            let picker = Day::new(state).small().cleanable(true);
             let picker = div().relative().child(picker).named(name);
             field(cx.text(text), picker, cx).flex_1()
         };

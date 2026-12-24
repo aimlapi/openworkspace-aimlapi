@@ -311,7 +311,12 @@ impl Console {
                     .relative()
                     .px(px(10.))
                     .pb(px(8.))
-                    .child(side_input(&self.search, window, cx).cleanable(true))
+                    .child(side_input(
+                        &self.search,
+                        cx.text("admin.searchSettings"),
+                        window,
+                        cx,
+                    ))
                     .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                         if event.keystroke.key == "escape" {
                             this.forget(window, cx);
@@ -324,7 +329,7 @@ impl Console {
                     div()
                         .size_full()
                         .overflow_y_scrollbar()
-                        .child(column().px(px(8.)).pb(px(16.)).children(rows)),
+                        .child(column().pb(px(16.)).children(rows)),
                 ),
             )
             .child(

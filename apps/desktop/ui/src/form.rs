@@ -4,7 +4,7 @@
 use crate::{
     look::Paints,
     parts::{Ask, Named, button, column, glyph, input, quiet, row, switch, symbol},
-    pick::{People, Someone, choice_button},
+    pick::{Day, People, Someone, choice_button},
     work::{self, Found, found},
     workspace::{Calls, Words, Workspace},
 };
@@ -16,7 +16,7 @@ use gpui_component::{
     WindowExt,
     calendar::Date as Chosen,
     checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerState},
+    date_picker::DatePickerState,
     input::{InputState, Textarea, TextareaState},
     radio::Radio,
     scroll::ScrollableElement,
@@ -632,7 +632,7 @@ impl Form {
                 .into_any_element(),
             Kind::Day(state) => div()
                 .relative()
-                .child(DatePicker::new(state).cleanable(true))
+                .child(Day::new(state).cleanable(true))
                 .named(name)
                 .into_any_element(),
             Kind::File(path) => {

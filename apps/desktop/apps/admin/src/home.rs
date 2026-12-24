@@ -152,7 +152,10 @@ impl Sheet for Home {
                     }),
             )
         });
-        let cards: Vec<_> = cards.collect();
+        let mut cards: Vec<_> = cards.map(IntoElement::into_any_element).collect();
+        // The last row is as wide as the others: what is not there keeps its place.
+        let gaps = || div().w(px(280.)).flex_grow_1().h(px(0.)).into_any_element();
+        cards.extend([gaps(), gaps()]);
         parts.push(
             row()
                 .items_stretch()
