@@ -5,7 +5,7 @@ use super::{
     Desk, Room, Stand, devices,
     joining::Way,
     led::who_hears,
-    look::{self, Tone, dark, round},
+    look::{self, dark, filled, icon_of},
     panels::mark,
     picture::{Manner, Picture},
     room::There,
@@ -15,19 +15,22 @@ use gpui::{
     App, AppContext, Context, Div, Entity, FontWeight, Render, SharedString, Task, Window, div,
     prelude::*, px,
 };
-use gpui_component::{Disableable, button::ButtonVariants, menu::DropdownMenu};
+use gpui_component::{Disableable, Sizable, button::ButtonVariants, menu::DropdownMenu};
 use ows_calls::{
-    engine::{Camera, DeviceKind, Failure, Microphone, Track, Watch},
+    engine::{Camera, Device, DeviceKind, Failure, Microphone, Track, Watch},
     local::{Choice, Control},
 };
 use ows_ui::{
     Loaded, Named, Paints, Words, Workspace,
-    parts::{avatar, button, column, failed, glyph, row, toast, waiting},
+    parts::{avatar, button, column, failed, glyph, row, small_button, symbol, toast, waiting},
     people::{agent, person},
 };
 use std::{sync::Arc, time::Duration};
 
 const NARROW: f32 = 900.;
+/// The column beside the picture: what is entered, who is there, and the way in.
+const SIDE: f32 = 320.;
+const APART: f32 = 48.;
 /// The level is drawn this often while the microphone is on.
 const LEVELS: Duration = Duration::from_millis(80);
 
@@ -106,8 +109,9 @@ impl Lobby {
             row()
                 .relative()
                 .gap(px(8.))
-                .p(px(10.))
-                .rounded(px(12.))
+                .px(px(12.))
+                .py(px(8.))
+                .rounded(px(8.))
                 .bg(paint.surface_container)
                 .child(agent(&ear.participant, name, ear.face, "listening", 24.))
                 .child(mark(cx))
@@ -183,7 +187,7 @@ impl Lobby {
                             let manner = Manner {
                                 mirrored: true,
                                 whole: false,
-                                corner: 16.,
+                                corner: 12.,
                             };
                             lobby.picture = Some(cx.new(|cx| Picture::new(&track, manner, cx)));
                         } else {
@@ -280,30 +284,14 @@ impl Lobby {
             .as_ref()
             .filter(|picture| picture.read(cx).shows());
         let face = person(&id, name.clone(), me.picture.clone(), height * 0.32, cx);
-        let toggle = |control, on: bool, cx: &mut Context<Self>| {
-            let (icon, text, id) = match (control, on) {
-                (Control::Camera, true) => ("videocam-fill", "meet.control.cameraOff", "camera"),
-                (Control::Camera, false) => {
-                    ("videocam_off-fill", "meet.control.cameraOn", "camera")
-                }
-                (_, true) => ("mic-fill", "meet.control.micOff", "microphone"),
-                (_, false) => ("mic_off-fill", "meet.control.micOn", "microphone"),
-            };
-            let tone = if on { Tone::Plain } else { Tone::Off };
-            div().relative().child(
-                round(id, icon, cx.text(text), tone, (56., 48.), cx)
-                    .on_click(cx.listener(move |lobby, _, _, cx| lobby.toggle(control, cx)))
-                    .named(id),
-            )
-        };
-        let (microphone, camera) = (self.microphone.on, self.camera.on);
+        let camera = self.camera.on;
         let level = self.microphone.track.as_ref().map(|track| track.level());
         div()
             .relative()
             .flex_none()
             .w(px(width))
             .h(px(height))
-            .rounded(px(16.))
+            .rounded(px(12.))
             .overflow_hidden()
             .bg(paint.surface_container)
             .text_color(paint.on_surface)
@@ -326,44 +314,33 @@ impl Lobby {
                 ),
             })
             .child(
-                div()
-                    .absolute()
-                    .top(px(16.))
-                    .left(px(16.))
-                    .px(px(8.))
-                    .py(px(2.))
-                    .rounded(px(12.))
-                    .bg(gpui::black().opacity(0.5))
-                    .text_color(gpui::white())
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(name),
-            )
-            .child(
                 row()
                     .absolute()
-                    .bottom(px(16.))
-                    .w_full()
-                    .justify_center()
-                    .gap(px(16.))
-                    .child(toggle(Control::Microphone, microphone, cx))
-                    .child(toggle(Control::Camera, camera, cx)),
+                    .bottom(px(12.))
+                    .left(px(12.))
+                    .h(px(28.))
+                    .px(px(8.))
+                    .gap(px(8.))
+                    .rounded(px(4.))
+                    .bg(gpui::black().opacity(0.6))
+                    .text_color(gpui::white())
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(
+                        level.map(|level| meter(level, paint.primary, gpui::white().opacity(0.3))),
+                    )
+                    .child(name),
             )
-            .children(level.map(|level| {
-                div().absolute().left(px(16.)).bottom(px(28.)).child(meter(
-                    level,
-                    paint.primary,
-                    paint.surface_container_high,
-                ))
-            }))
     }
 
+    /// A device with what turns it on and what it is: one group for each, under the picture.
     fn device(
         &self,
         id: &'static str,
         icon: &'static str,
         kind: DeviceKind,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    ) -> Div {
+        let paint = cx.paint();
         let now = match kind {
             DeviceKind::Microphone => &self.choice.microphone,
             DeviceKind::Camera => &self.choice.camera,
@@ -371,21 +348,33 @@ impl Lobby {
         }
         .clone();
         let desk = Desk::of(cx);
-        let mut found = desk.read(cx).devices(kind);
-        let name = found.find(|device| Some(&device.id) == now.as_ref());
+        let chosen = |device: &&Device| Some(&device.id) == now.as_ref();
+        let name = desk.read(cx).devices(kind).find(chosen);
         let name = name.map(|device| device.name.clone().into());
         let name: SharedString = name.unwrap_or_else(|| cx.text("meet.devices.system"));
+        let turns = match kind {
+            DeviceKind::Microphone => {
+                Some(self.draw_toggle(Control::Microphone, self.microphone.on, cx))
+            }
+            DeviceKind::Camera => Some(self.draw_toggle(Control::Camera, self.camera.on, cx)),
+            DeviceKind::Speaker => None,
+        };
+        let front = turns.unwrap_or_else(|| {
+            row()
+                .size(px(40.))
+                .justify_center()
+                .text_color(paint.on_surface_variant)
+                .child(symbol(icon).size(px(20.)))
+        });
         let lobby = cx.entity();
-        div()
+        let choice = div()
             .relative()
             .child(
-                button(id)
+                small_button(id)
                     .ghost()
-                    .rounded_full()
-                    .icon(glyph(icon).size(px(18.)))
                     .label(name)
                     .dropdown_caret(true)
-                    .max_w(px(220.))
+                    .max_w(px(160.))
                     .dropdown_menu(move |menu, _, cx| {
                         let lobby = lobby.clone();
                         let chosen = move |device, cx: &mut App| {
@@ -394,7 +383,47 @@ impl Lobby {
                         devices::list(menu, kind, now.as_deref(), chosen, cx)
                     }),
             )
-            .named(id)
+            .named(id);
+        row()
+            .flex_none()
+            .h(px(48.))
+            .pl(px(4.))
+            .pr(px(8.))
+            .gap(px(4.))
+            .rounded_full()
+            .bg(paint.surface)
+            .border_1()
+            .border_color(paint.outline_variant)
+            .child(front)
+            .child(choice)
+    }
+
+    fn draw_toggle(&self, control: Control, on: bool, cx: &mut Context<Self>) -> Div {
+        let paint = cx.paint();
+        let (icon, text, id) = match (control, on) {
+            (Control::Camera, true) => ("videocam-fill", "meet.control.cameraOff", "camera"),
+            (Control::Camera, false) => ("videocam_off-fill", "meet.control.cameraOn", "camera"),
+            (_, true) => ("mic-fill", "meet.control.micOff", "microphone"),
+            (_, false) => ("mic_off-fill", "meet.control.micOn", "microphone"),
+        };
+        let (ground, ink) = if on {
+            (paint.primary_container, paint.on_primary_container)
+        } else {
+            (paint.error_container, paint.on_error_container)
+        };
+        let label = cx.text(text);
+        div().relative().child(
+            filled(button(id), ground, ink, cx)
+                .with_size(icon_of(20.))
+                .icon(glyph(icon))
+                .p_0()
+                .size(px(40.))
+                .rounded_full()
+                .accessibility_label(label.clone())
+                .tooltip(label)
+                .on_click(cx.listener(move |lobby, _, _, cx| lobby.toggle(control, cx)))
+                .named(id),
+        )
     }
 
     /// Who is there already, in a sentence and their faces.
@@ -425,13 +454,12 @@ impl Lobby {
         let faces = first
             .iter()
             .map(|it| avatar(it.0.clone(), it.1.clone(), 32.));
-        let there = column()
-            .items_center()
-            .gap(px(8.))
-            .children((!first.is_empty()).then(|| row().gap(px(4.)).children(faces)))
+        let there = row()
+            .gap(px(12.))
+            .children((!first.is_empty()).then(|| row().flex_none().gap(px(4.)).children(faces)))
             .child(
                 div()
-                    .text_center()
+                    .min_w_0()
                     .text_color(paint.on_surface_variant)
                     .child(text),
             );
@@ -454,10 +482,8 @@ impl Lobby {
             |id: &'static str, text: &str, way: Way, first: bool, cx: &mut Context<Self>| {
                 let button = button(id)
                     .label(cx.text(text))
-                    .w(px(246.))
-                    .h(px(56.))
-                    .rounded(px(28.))
-                    .text_size(px(16.))
+                    .w_full()
+                    .h(px(40.))
                     .loading(joins && first)
                     .disabled(joins)
                     .on_click(cx.listener(move |lobby, _, _, cx| lobby.join(way.clone(), cx)));
@@ -474,12 +500,10 @@ impl Lobby {
                 ..Way::default()
             };
             column()
-                .items_center()
-                .gap(px(12.))
+                .gap(px(8.))
                 .child(
                     div()
-                        .text_center()
-                        .max_w(px(300.))
+                        .pb(px(4.))
                         .text_color(paint.on_surface_variant)
                         .child(cx.text("meet.lobby.elsewhere")),
                 )
@@ -494,24 +518,24 @@ impl Lobby {
             column().child(button("join", text, Way::default(), true, cx))
         };
         column()
-            .w(px(330.))
-            .items_center()
+            .w(px(SIDE))
+            .flex_none()
             .gap(px(20.))
             .child(
                 column()
-                    .items_center()
                     .gap(px(4.))
                     .child(
                         div()
-                            .text_size(px(28.))
-                            .line_height(px(36.))
+                            .text_size(px(24.))
+                            .line_height(px(32.))
+                            .font_weight(FontWeight::BOLD)
                             .child(cx.text("meet.lobby.ready")),
                     )
                     .child(
                         div()
-                            .max_w(px(320.))
                             .truncate()
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_size(px(16.))
+                            .line_height(px(22.))
                             .child(title),
                     ),
             )
@@ -520,7 +544,6 @@ impl Lobby {
             .child(ways)
             .children(problem.map(|problem| {
                 div()
-                    .text_center()
                     .text_color(paint.error)
                     .child(problem)
                     .named("lobby-problem")
@@ -532,11 +555,11 @@ impl Lobby {
 fn meter(level: f32, on: gpui::Hsla, off: gpui::Hsla) -> Div {
     // The ear hears a tenth of the loudest as about half of it.
     let filled = (level.clamp(0., 1.).sqrt() * 5.).ceil() as usize;
-    row().gap(px(3.)).children((0..5).map(|at| {
+    row().gap(px(2.)).children((0..5).map(|at| {
         div()
-            .w(px(5.))
-            .h(px(24.))
-            .rounded(px(3.))
+            .w(px(3.))
+            .h(px(12.))
+            .rounded_full()
             .bg(if at < filled { on } else { off })
     }))
 }
@@ -560,7 +583,7 @@ impl Render for Lobby {
         let wide = if narrow {
             (self.width - 48.).clamp(240., 560.)
         } else {
-            (self.width - 330. - 160.).clamp(360., 740.)
+            (self.width - SIDE - 160.).clamp(360., 760.)
         };
         let problems = [&self.microphone.problem, &self.camera.problem];
         let problems: Vec<_> = problems
@@ -573,42 +596,42 @@ impl Render for Lobby {
         } else {
             "meet.lobby.named"
         };
-        // In a narrow window what one came for, joining, stands above them.
+        // What one came for, joining, stands above them.
         let agents = self.agents.clone();
-        let agents = agents.map(|agents| div().w(px(wide)).child(agents));
-        let (beside, under) = if narrow {
-            (None, agents)
-        } else {
-            (agents, None)
-        };
+        let agents = agents.map(|agents| {
+            let both = wide + if narrow { 0. } else { APART + SIDE };
+            div().w(px(both)).child(agents)
+        });
         let left = column()
             .items_center()
             .gap(px(12.))
             .child(self.preview(wide, cx))
             .child(
                 row()
+                    .w(px(wide))
                     .flex_wrap()
                     .justify_center()
-                    .gap(px(4.))
+                    .gap(px(8.))
                     .child(self.device("microphones", "mic", DeviceKind::Microphone, cx))
-                    .child(self.device("speakers", "volume_up", DeviceKind::Speaker, cx))
                     .child(self.device("cameras", "videocam", DeviceKind::Camera, cx))
                     .child(
-                        div().relative().child(
-                            button("chime")
-                                .ghost()
-                                .rounded_full()
-                                .label(cx.text(if self.chimes {
-                                    "meet.devices.testing"
-                                } else {
-                                    "meet.devices.test"
-                                }))
-                                .disabled(self.chimes)
-                                .on_click(cx.listener(|lobby, _, window, cx| {
-                                    lobby.chime(window, cx);
-                                }))
-                                .named("chime"),
-                        ),
+                        self.device("speakers", "volume_up", DeviceKind::Speaker, cx)
+                            .child(
+                                div().relative().child(
+                                    small_button("chime")
+                                        .ghost()
+                                        .label(cx.text(if self.chimes {
+                                            "meet.devices.testing"
+                                        } else {
+                                            "meet.devices.test"
+                                        }))
+                                        .disabled(self.chimes)
+                                        .on_click(cx.listener(|lobby, _, window, cx| {
+                                            lobby.chime(window, cx);
+                                        }))
+                                        .named("chime"),
+                                ),
+                            ),
                     ),
             )
             .children(problems.into_iter().map(|problem| {
@@ -623,25 +646,30 @@ impl Render for Lobby {
                     .max_w(px(wide))
                     .text_center()
                     .text_size(px(12.))
+                    .line_height(px(18.))
                     .text_color(paint.on_surface_variant)
                     .child(cx.text(seen)),
-            )
-            .children(beside);
+            );
         let both = if narrow { column() } else { row() };
         div()
             .id("lobby")
             .size_full()
             .overflow_y_scroll()
             .child(
-                both.min_h_full()
+                column()
+                    .min_h_full()
                     .w_full()
                     .items_center()
                     .justify_center()
-                    .gap(px(if narrow { 24. } else { 56. }))
+                    .gap(px(24.))
                     .p(px(24.))
-                    .child(left)
-                    .child(self.enter(cx))
-                    .children(under),
+                    .child(
+                        both.items_center()
+                            .gap(px(if narrow { 24. } else { APART }))
+                            .child(left)
+                            .child(self.enter(cx)),
+                    )
+                    .children(agents),
             )
             .named("lobby")
             .into_any_element()

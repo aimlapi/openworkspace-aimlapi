@@ -326,12 +326,12 @@ impl Render for Questions {
             }
             Loaded::Ready(all) => {
                 let all: Vec<_> = all.iter().map(|it| self.draw(it, hosts, cx)).collect();
-                column().gap(px(10.)).children(all).into_any_element()
+                column().gap(px(8.)).children(all).into_any_element()
             }
         };
         let problem = self.doing.problem.clone();
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .children(problem.map(|problem| trouble(problem, cx)))
             .child(self.asks(cx))
             .child(

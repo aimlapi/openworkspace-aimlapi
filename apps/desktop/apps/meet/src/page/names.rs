@@ -1,8 +1,12 @@
 //! Who the ids in meetings, transcripts and minutes belong to. They are asked for together, once each.
 
-use gpui::{App, Context, Div, Entity, ParentElement, SharedString, Styled, div, px};
+use gpui::{App, Context, Div, Entity, ParentElement, SharedString, Styled, div, prelude::*, px};
 use ows_api::organization::{MemberList, MemberListInput, member_list::Member};
-use ows_ui::{Calls, Words, Workspace, parts::row, people::person};
+use ows_ui::{
+    Calls, Paints, Words, Workspace,
+    parts::{quiet, row},
+    people::person,
+};
 use std::{collections::HashMap, time::Duration};
 
 /// How many are asked for in one call.
@@ -88,14 +92,38 @@ impl Names {
     }
 }
 
+/// The faces of a few people, one laid over the next, and how many more there are.
+pub fn faces(names: &Entity<Names>, ids: &[String], most: usize, cx: &App) -> Div {
+    let names = names.read(cx);
+    let shown = ids.iter().take(most).enumerate().map(|(at, id)| {
+        let picture = names.member(id).and_then(|member| member.picture.clone());
+        div()
+            .flex_none()
+            .p(px(2.))
+            .when(at > 0, |face| face.ml(px(-8.)))
+            .rounded(px(6.))
+            .bg(cx.paint().surface)
+            .child(person(id, names.name(id, cx), picture, 24., cx))
+    });
+    let more = ids.len().saturating_sub(most);
+    row()
+        .flex_none()
+        .children(shown.collect::<Vec<_>>())
+        .children((more > 0).then(|| quiet(format!("+{more}"), cx).pl(px(4.))))
+}
+
 /// A person in a line of text: their picture and their name.
 pub fn chip(names: &Entity<Names>, id: &str, cx: &App) -> Div {
+    line(names, id, 20., cx)
+}
+/// The same with a picture of this size, as a list of people has it.
+pub fn line(names: &Entity<Names>, id: &str, size: f32, cx: &App) -> Div {
     let names = names.read(cx);
     let name = names.name(id, cx);
     let picture = names.member(id).and_then(|member| member.picture.clone());
     row()
-        .gap(px(6.))
+        .gap(px(if size < 24. { 6. } else { 8. }))
         .min_w_0()
-        .child(person(id, name.clone(), picture, 20., cx))
+        .child(person(id, name.clone(), picture, size, cx))
         .child(div().min_w_0().truncate().child(name))
 }

@@ -20,9 +20,8 @@ use crate::{
 };
 use code::code_of;
 use gpui::{
-    App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, InteractiveElement,
-    IntoElement, KeyDownEvent, ParentElement, Render, ScrollHandle, SharedString, Styled,
-    Subscription, Window, div, px,
+    App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight, IntoElement,
+    KeyDownEvent, Render, ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
@@ -33,8 +32,12 @@ use gpui_component::{
 use jiff::{ToSpan, civil::Date};
 use ows_api::meet::{MeetingGet, MeetingGetInput, meeting_get::Meeting};
 use ows_ui::{
-    CallError, Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{banner, button, column, glyph, heading, input, main_head, menu_item, row, symbol},
+    CallError, Calls, Named, Paints, Route, When, Words, Workspace,
+    look::hsla,
+    open,
+    palette::AVATARS,
+    parts::{banner, column, glyph, heading, main_head, menu_item, row, small_button, small_input},
+    pieces::{app_color, finder, open_card, soft_tile},
 };
 
 pub struct Home {
@@ -80,6 +83,7 @@ impl Home {
                 }
                 _ => {}
             }),
+            cx.observe(&names, |_, _, cx| cx.notify()),
             cx.subscribe(&search, |_, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
                     cx.notify();
@@ -269,9 +273,9 @@ impl Home {
         let schedules = Workspace::of(cx).has("calendar");
         let begins = Self::calls_on(cx);
         div().relative().named("new-meeting").child(
-            button("new-meeting")
+            small_button("new-meeting")
                 .primary()
-                .icon(glyph("add").size(px(18.)))
+                .icon(glyph("add").size(px(16.)))
                 .label(cx.text("meet.home.newMeeting"))
                 .dropdown_caret(true)
                 .dropdown_menu(move |menu, _, cx| {
@@ -305,6 +309,77 @@ impl Home {
         )
     }
 
+    /// The ways into a meeting of one's own, over the day: the same as in the menu, without opening it.
+    fn draw_ways(&self, cx: &mut Context<Self>) -> Div {
+        let way = |name: &'static str, icon: &str, color, label: &str, on: bool, cx: &App| {
+            open_card(name, cx)
+                .flex_1()
+                .min_w_0()
+                .child(
+                    row()
+                        .gap(px(12.))
+                        .p(px(12.))
+                        .child(soft_tile(icon, color, 36., cx))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(cx.text(label)),
+                        ),
+                )
+                .when(!on, |card| card.opacity(0.5).cursor_default())
+        };
+        let (begins, plans) = (Self::calls_on(cx), Workspace::of(cx).has("calendar"));
+        let [blue, _, _, orange, ..] = AVATARS;
+        let teal = app_color("meet");
+        row()
+            .flex_none()
+            .gap(px(12.))
+            .px(px(16.))
+            .pt(px(16.))
+            .pb(px(8.))
+            .child(
+                way("way-now", "videocam", teal, "meet.home.instant", begins, cx)
+                    .when(begins, |card| {
+                        card.on_click(cx.listener(|this, _, window, cx| this.start_now(window, cx)))
+                    })
+                    .named("way now"),
+            )
+            .child(
+                way(
+                    "way-planned",
+                    "calendar_add_on",
+                    hsla(orange),
+                    "meet.home.schedule",
+                    plans,
+                    cx,
+                )
+                .when(plans, |card| {
+                    card.on_click(|_, window, cx| {
+                        open(
+                            Route::of(["calendar"]).with("create", "meeting"),
+                            window,
+                            cx,
+                        );
+                    })
+                })
+                .named("way planned"),
+            )
+            .child(
+                way(
+                    "way-later",
+                    "link",
+                    hsla(blue),
+                    "meet.home.forLater",
+                    true,
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.make_link(window, cx)))
+                .named("way later"),
+            )
+    }
+
     /// `tight` says that there is no room for the weekday, which the week under it says as well.
     fn draw_head(&self, tight: bool, cx: &mut Context<Self>) -> Div {
         let empty = self.code.read(cx).value().trim().is_empty();
@@ -321,11 +396,11 @@ impl Home {
                 div()
                     .relative()
                     .w(px(if tight { 150. } else { 220. }))
-                    .child(input(&self.code, cx))
+                    .child(small_input(&self.code, cx))
                     .named("code"),
             )
             .child(
-                button("join-code")
+                small_button("join-code")
                     .label(cx.text("meet.home.join"))
                     .disabled(empty || !Self::calls_on(cx))
                     .on_click(cx.listener(|this, _, window, cx| this.enter(window, cx)))
@@ -370,18 +445,24 @@ impl Render for Home {
                 .named("trouble")
         });
         let over = if self.all {
-            div()
-                .relative()
+            row()
                 .flex_none()
+                .h(px(44.))
                 .px(px(16.))
-                .pt(px(12.))
-                .child(input(&self.search, cx).prefix(symbol("search").size(px(18.))))
-                .named("search")
+                .border_b_1()
+                .border_color(paint.divider_soft)
+                .child(
+                    div()
+                        .relative()
+                        .child(finder(&self.search, cx).w(px(320.)))
+                        .named("search"),
+                )
         } else {
             self.draw_week(cx)
         };
         // In a narrow window a meeting's details stand in place of the list, and closing them leads back to it.
         let (details, narrow) = (self.open.is_some(), is_narrow(window));
+        let ways = (!self.all && !details && !narrow).then(|| self.draw_ways(cx));
         let list = (!details || !narrow).then(|| {
             column()
                 .flex_1()
@@ -389,6 +470,7 @@ impl Render for Home {
                 .child(self.draw_head(details || narrow, cx))
                 .children(off)
                 .children(trouble)
+                .children(ways)
                 .child(over)
                 .child(div().flex_1().min_h_0().child(self.draw_list(cx)))
         });

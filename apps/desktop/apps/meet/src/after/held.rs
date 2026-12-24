@@ -22,8 +22,9 @@ use crate::{
     },
 };
 use gpui::{
-    AnyElement, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, IntoElement,
-    ParentElement, Render, Role, SharedString, Styled, Subscription, Window, div, prelude::*, px,
+    AnyElement, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight,
+    IntoElement, ParentElement, Render, Role, SharedString, Styled, Subscription, Window, div,
+    prelude::*, px,
 };
 use gpui_component::{button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::{
@@ -41,6 +42,7 @@ use ows_ui::{
         button, card, chip, column, heading, icon_button, main_head, quiet, row, small_button,
         symbol, toast_problem, waiting_rows,
     },
+    pieces::{app_color, soft_tile},
     when::length,
 };
 
@@ -214,6 +216,7 @@ impl Held {
             .filter(|_| recording.state == "failed");
         let by = [("name", (&recording.started_by.name).into())];
         let video = recording.tracks.iter().any(|track| track.kind == "video");
+        let icon = if video { "movie" } else { "graphic_eq" };
         row()
             .id(SharedString::from(id.clone()))
             .role(Role::Button)
@@ -225,17 +228,22 @@ impl Held {
             .border_1()
             .border_color(paint.outline_variant)
             .cursor_pointer()
-            .hover(|row| row.bg(paint.surface_container))
-            .child(symbol(if video { "movie" } else { "graphic_eq" }).size(px(22.)))
+            .bg(paint.card)
+            .hover(|row| row.bg(paint.state_hover))
+            .child(soft_tile(icon, app_color("meet"), 36., cx))
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(2.))
-                    .child(div().truncate().child(title.clone()))
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(title.clone()),
+                    )
                     .child(
                         row()
-                            .gap(px(10.))
+                            .gap(px(8.))
                             .child(quiet(cx.text_with("meet.detail.startedBy", &by), cx))
                             .children(lasted.map(|lasted| quiet(lasted, cx))),
                     )
@@ -314,7 +322,7 @@ impl Held {
         card(cx)
             .relative()
             .p(px(12.))
-            .gap(px(10.))
+            .gap(px(8.))
             .child(state)
             .children(preview)
             .child(
@@ -379,8 +387,7 @@ fn draw_preview(preview: &Preview, cx: &gpui::App) -> Div {
     let asked = asked.map(|item| line("help", item.question.clone()));
     let lines: Vec<_> = decided.chain(acted).chain(parked).chain(asked).collect();
     column()
-        .gap(px(6.))
-        .text_size(px(13.))
+        .gap(px(8.))
         .child(section(preview.title.clone()))
         .children(lines)
         .text_color(cx.paint().on_surface)
@@ -429,7 +436,7 @@ impl Render for Held {
             || !self.sources.read(cx).is_empty();
         let beside = any.then(|| {
             column()
-                .gap(px(20.))
+                .gap(px(24.))
                 .children(self.attendance.clone())
                 .child(self.files.clone())
                 .child(self.sources.clone())
@@ -479,7 +486,7 @@ impl Render for Held {
                             column()
                                 .size_full()
                                 .overflow_y_scrollbar()
-                                .gap(px(20.))
+                                .gap(px(24.))
                                 .p(px(16.))
                                 .children(left)
                                 .child(self.draw_recordings(cx))

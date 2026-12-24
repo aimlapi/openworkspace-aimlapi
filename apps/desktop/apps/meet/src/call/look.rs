@@ -26,13 +26,14 @@ pub enum Tone {
     /// A device that is off.
     Off,
     Leave,
-    /// On the ground itself, as the buttons for the panels are.
+    /// On the ground of what it stands in, as on the bar.
     Bare,
 }
 
 fn colours(tone: Tone, paint: &Paint, cx: &App) -> (Hsla, Hsla) {
     match tone {
         Tone::Plain => (paint.surface_container_high, paint.on_surface),
+        Tone::Bare => (gpui::transparent_black(), paint.on_surface),
         Tone::On => (paint.primary, paint.on_primary),
         Tone::Off => (paint.error_container, paint.on_error_container),
         // The red one hangs up with is the same in light and dark. In the dark, the role itself is a pale one for text.
@@ -40,7 +41,6 @@ fn colours(tone: Tone, paint: &Paint, cx: &App) -> (Hsla, Hsla) {
             let light: Paint = cx.global::<Look>().palette.colors(false).into();
             (light.error, light.surface)
         }
-        Tone::Bare => (gpui::transparent_black(), paint.on_surface),
     }
 }
 
@@ -58,7 +58,11 @@ pub fn icon_of(points: f32) -> Size {
     Size::Size(px(points / 0.75))
 }
 
-/// A control of the call: an icon in a pill, with its name on hover and for a screen reader.
+/// A control on the bar, which is a circle, and the choice of a device beside one.
+pub const CONTROL: (f32, f32) = (40., 40.);
+pub const CHOICE: (f32, f32) = (24., 40.);
+
+/// A control of the call: an icon in a circle or a pill, with its name on hover and for a screen reader.
 pub fn round(
     id: &'static str,
     icon: &str,
@@ -69,13 +73,13 @@ pub fn round(
 ) -> Button {
     let paint = dark(cx);
     let (ground, ink) = colours(tone, &paint, cx);
-    let corner = if tone == Tone::On { 12. } else { height / 2. };
     filled(button(id), ground, ink, cx)
         .with_size(icon_of(if height < 44. { 20. } else { 24. }))
         .icon(glyph(icon))
+        .p_0()
         .w(px(width))
         .h(px(height))
-        .rounded(px(corner))
+        .rounded(px(height / 2.))
         .accessibility_label(label.clone())
         .tooltip(label)
 }

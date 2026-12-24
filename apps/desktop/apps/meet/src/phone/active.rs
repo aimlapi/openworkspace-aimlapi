@@ -207,7 +207,8 @@ impl Active {
                 div()
                     .max_w_full()
                     .text_center()
-                    .text_size(px(13.))
+                    .text_size(px(12.))
+                    .line_height(px(18.))
                     .text_color(dark(cx).on_surface)
                     .child(name),
             )
@@ -271,7 +272,7 @@ impl Active {
             .px(px(16.))
             .py(px(pad))
             .gap(px(gap))
-            .rounded(px(28.))
+            .rounded(px(12.))
             .bg(ground)
     }
 
@@ -402,7 +403,7 @@ impl Active {
         let second = |id, icon, name: &str, ground, ink, cx: &App| {
             filled(button(id), ground, ink, cx)
                 .h(px(42.))
-                .px(px(18.))
+                .px(px(20.))
                 .rounded_full()
                 .disabled(busy)
                 .icon(glyph(icon).size(px(18.)))
@@ -433,7 +434,7 @@ impl Active {
         });
         Some(
             row()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(div().relative().child(hold.named("phone-hold")))
                 .children(transfer),
         )
@@ -529,7 +530,7 @@ impl Render for Active {
             .max_w(px(460.))
             .h_full()
             .max_h(px(700.))
-            .rounded(px(28.))
+            .rounded(px(12.))
             .overflow_hidden()
             .bg(paint.surface)
             .text_color(paint.on_surface)
@@ -643,10 +644,10 @@ impl Render for Details {
             row()
                 .justify_between()
                 .gap(px(16.))
-                .child(quiet(cx.text(label), cx).text_size(px(13.)))
+                .child(quiet(cx.text(label), cx))
                 .child(div().min_w_0().text_right().child(value))
         });
-        column().pt(px(8.)).gap(px(14.)).children(facts)
+        column().pt(px(8.)).gap(px(16.)).children(facts)
     }
 }
 
@@ -699,7 +700,7 @@ impl Render for Transfer {
         let to = select("transfer-to", &self.to, offers, false, set);
         column()
             .gap(px(16.))
-            .child(quiet(cx.text("meet.phone.transferHint"), cx).text_size(px(13.)))
+            .child(quiet(cx.text("meet.phone.transferHint"), cx))
             .child(field(cx.text("meet.phone.target"), to, cx))
             .child(
                 row().justify_end().child(

@@ -145,7 +145,7 @@ pub fn draw(
         row()
             .relative()
             .w_full()
-            .gap(px(10.))
+            .gap(px(8.))
             .p(px(10.))
             .rounded(px(8.))
             .border_1()

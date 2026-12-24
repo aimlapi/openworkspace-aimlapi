@@ -11,14 +11,15 @@ use super::{
     stage::Stage,
 };
 use gpui::{
-    App, Context, Div, Entity, FocusHandle, FontWeight, Render, Window, actions, canvas, div,
-    prelude::*, px,
+    App, Context, Div, Entity, FocusHandle, FontWeight, Render, SharedString, Window, actions,
+    canvas, div, prelude::*, px,
 };
 use gpui_component::{Sizable, WindowExt, button::ButtonVariants, spinner::Spinner};
 use ows_calls::local::{Choice, Control};
 use ows_ui::{
     Named, Paints, Route, Words, open,
-    parts::{button, column, icon_button, row},
+    parts::{button, column, heading, icon_button, row},
+    pieces::{app_color, soft_tile},
 };
 
 actions!(call, [Microphone, Camera, Hand]);
@@ -208,25 +209,20 @@ impl CallView {
                         frame.w(px(PANEL))
                     }
                 })
-                .rounded(px(20.))
+                .rounded(px(8.))
                 .overflow_hidden()
-                .border_1()
-                .border_color(paint.outline_variant)
-                .bg(paint.surface)
+                .bg(paint.card)
                 .text_color(paint.on_surface)
                 .child(
                     row()
                         .flex_none()
-                        .h(px(56.))
-                        .pl(px(20.))
+                        .h(px(49.))
+                        .pl(px(16.))
                         .pr(px(12.))
                         .justify_between()
-                        .child(
-                            div()
-                                .text_size(px(18.))
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(cx.text(title)),
-                        )
+                        .border_b_1()
+                        .border_color(paint.outline_variant)
+                        .child(heading(cx.text(title)))
                         .child(
                             div().relative().child(
                                 icon_button("close-panel", "close", cx.text("meet.close"))
@@ -242,6 +238,8 @@ impl CallView {
                         .relative()
                         .flex_1()
                         .min_h_0()
+                        // Its places stand right under the head, everything else a little apart from it.
+                        .when(panel != Panel::Activities, |place| place.pt(px(12.)))
                         .child(body)
                         .named("panel"),
                 ),
@@ -268,9 +266,9 @@ impl CallView {
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .p(px(if over { 8. } else { 16. }))
+                    .p(px(8.))
                     .pb_0()
-                    .gap(px(16.))
+                    .gap(px(8.))
                     .items_start()
                     .child(
                         column()
@@ -308,18 +306,18 @@ impl CallView {
     fn waits(&self, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
         self.quiet_middle(cx)
-            .child(Spinner::new().large())
+            .child(Spinner::new().large().color(paint.primary))
             .child(
-                div()
-                    .text_size(px(22.))
-                    .line_height(px(28.))
-                    .child(cx.text("meet.waiting.title")),
-            )
-            .child(
-                div()
-                    .max_w(px(420.))
-                    .text_color(paint.on_surface_variant)
-                    .child(cx.text("meet.waiting.lead")),
+                column()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(large(cx.text("meet.waiting.title")))
+                    .child(
+                        div()
+                            .max_w(px(420.))
+                            .text_color(paint.on_surface_variant)
+                            .child(cx.text("meet.waiting.lead")),
+                    ),
             )
             .child(
                 div().relative().child(
@@ -349,12 +347,8 @@ impl CallView {
         let again =
             again && (room.is_meeting() || ending == Ending::Left || ending == Ending::Failed);
         self.quiet_middle(cx)
-            .child(
-                div()
-                    .text_size(px(if self.width < BESIDE { 24. } else { 36. }))
-                    .line_height(px(if self.width < BESIDE { 32. } else { 44. }))
-                    .child(cx.text(ending.text())),
-            )
+            .child(soft_tile("call_end-fill", app_color("meet"), 56., cx).rounded_full())
+            .child(large(cx.text(ending.text())))
             .children(problem)
             .child(
                 row()
@@ -389,6 +383,15 @@ impl CallView {
             open(Route::of(["meet"]), window, cx);
         }
     }
+}
+
+/// The title of a state that has the whole view for itself.
+fn large(text: SharedString) -> Div {
+    div()
+        .text_size(px(24.))
+        .line_height(px(32.))
+        .font_weight(FontWeight::BOLD)
+        .child(text)
 }
 
 impl Render for CallView {

@@ -154,14 +154,14 @@ impl Over {
             .w(px(340.))
             .p(px(20.))
             .gap(px(16.))
-            .rounded(px(24.))
+            .rounded(px(12.))
             .shadow_xl()
             .occlude()
             .bg(paint.surface_container_high)
             .text_color(paint.on_surface)
             .child(
                 row()
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .child(
                         row()
                             .justify_center()

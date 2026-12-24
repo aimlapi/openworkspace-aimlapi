@@ -59,7 +59,7 @@ impl Stage {
                         .mx(px(16.))
                         .p(px(12.))
                         .gap(px(8.))
-                        .rounded(px(16.))
+                        .rounded(px(8.))
                         .bg(gpui::black().opacity(0.72))
                         .text_color(gpui::white())
                         .children(head)
@@ -75,10 +75,10 @@ impl Stage {
             .h(px(24.))
             .px(px(8.))
             .gap(px(4.))
-            .rounded(px(12.))
+            .rounded(px(4.))
             .bg(gpui::white().opacity(0.16))
             .text_size(px(12.))
-            .child(symbol(icon).size(px(14.)))
+            .child(symbol(icon).size(px(16.)))
             .child(text)
     }
 
@@ -91,7 +91,7 @@ impl Stage {
         );
         let face = person.map(|person| {
             let user = &person.user;
-            people::person(&user.id, user.name.clone(), user.picture.clone(), 40., cx)
+            people::person(&user.id, user.name.clone(), user.picture.clone(), 32., cx)
         });
         let said = line.translation.as_ref().map_or(&line.text, |it| &it.text);
         let shows = self.originals.contains(&line.id);

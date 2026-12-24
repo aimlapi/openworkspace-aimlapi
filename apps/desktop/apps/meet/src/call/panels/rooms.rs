@@ -202,11 +202,11 @@ impl Rooms {
             .named("open-rooms")
         });
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(
                 row()
                     .items_end()
-                    .gap(px(10.))
+                    .gap(px(8.))
                     .child(field("room-count", count, &self.count, cx))
                     .child(field("room-minutes", minutes, &self.minutes, cx)),
             )
@@ -257,7 +257,7 @@ impl Rooms {
             .danger()
             .named("close-rooms");
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(
                 row()
                     .gap(px(8.))
@@ -384,11 +384,11 @@ impl Render for Rooms {
             nothing(cx.text("meet.interaction.breakoutEmpty"), cx).into_any_element()
         } else {
             let parts: Vec<_> = parts.iter().map(|part| self.draw(part, cx)).collect();
-            column().gap(px(10.)).children(parts).into_any_element()
+            column().gap(px(8.)).children(parts).into_any_element()
         };
         let problem = self.doing.problem.clone();
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .children(problem.map(|problem| trouble(problem, cx)))
             .children(form)
             .child(list)

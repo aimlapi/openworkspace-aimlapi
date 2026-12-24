@@ -14,7 +14,7 @@ use ows_api::transcription::transcript_get::Transcript;
 use ows_ui::{
     Loaded, Named, Route, When, Words, Workspace, open,
     parts::{
-        button, column, empty, failed, icon_button, input, menu_item, quiet, row, symbol,
+        button, column, empty, failed, icon_button, menu_item, quiet, row, small_input, symbol,
         waiting_rows,
     },
 };
@@ -186,7 +186,7 @@ impl Speech {
             .named("clear-search")
         });
         column()
-            .gap(px(6.))
+            .gap(px(8.))
             .child(
                 row()
                     .gap(px(4.))
@@ -195,7 +195,10 @@ impl Speech {
                             .relative()
                             .flex_1()
                             .min_w_0()
-                            .child(input(&self.search, cx).prefix(symbol("search").size(px(18.))))
+                            .child(
+                                small_input(&self.search, cx)
+                                    .prefix(symbol("search").size(px(18.))),
+                            )
                             .named("find"),
                     )
                     .children(clears),
@@ -331,13 +334,11 @@ impl Render for Speech {
             .child(
                 column()
                     .flex_none()
-                    .gap(px(8.))
                     .px(px(16.))
-                    .pt(px(12.))
                     .pb(px(8.))
                     .child(
                         row()
-                            .h(px(32.))
+                            .h(px(44.))
                             .child(
                                 div()
                                     .flex_1()

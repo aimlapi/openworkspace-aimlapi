@@ -3,11 +3,12 @@
 use gpui::{
     AnyElement, App, ClickEvent, ClipboardItem, Div, ElementId, FontWeight, InteractiveElement,
     IntoElement, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
-    Window, div, prelude::*, px,
+    Window, div, px,
 };
 use ows_ui::{
     Named, Paints, Words,
     parts::{column, quiet, row, switch, symbol, toast},
+    pieces,
 };
 
 /// Whether the window has no room for two columns beside the app's list. The client may be as narrow as 860.
@@ -22,35 +23,14 @@ pub fn tab(
     open: bool,
     cx: &App,
 ) -> Stateful<Div> {
-    let paint = cx.paint();
-    row()
-        .id(id)
-        .role(Role::Tab)
-        .aria_selected(open)
-        .relative()
-        .h(px(40.))
-        .px(px(10.))
-        .cursor_pointer()
-        .border_b_2()
-        .map(|tab| {
-            if open {
-                tab.border_color(paint.primary)
-                    .text_color(paint.primary)
-                    .font_weight(FontWeight::MEDIUM)
-            } else {
-                tab.border_color(gpui::transparent_black())
-                    .text_color(paint.on_surface_variant)
-                    .hover(|tab| tab.bg(paint.surface_container))
-            }
-        })
-        .child(label.into())
-        .named(format!("tab {id}"))
+    pieces::tab(id, label, open, cx).named(format!("tab {id}"))
 }
 
 /// The head of a part of a pane.
 pub fn section(title: impl Into<SharedString>) -> Div {
     div()
-        .text_size(px(13.))
+        .text_size(px(15.))
+        .line_height(px(22.))
         .font_weight(FontWeight::BOLD)
         .child(title.into())
 }
@@ -93,7 +73,8 @@ pub fn fact(icon: &str, value: impl IntoElement, cx: &App) -> Div {
         .gap(px(12.))
         .child(
             symbol(icon)
-                .size(px(20.))
+                .size(px(18.))
+                .mt(px(1.))
                 .flex_none()
                 .text_color(cx.paint().on_surface_variant),
         )
@@ -124,18 +105,25 @@ pub fn note(icon: &str, text: impl Into<SharedString>, cx: &App) -> Div {
     row()
         .items_start()
         .gap(px(8.))
-        .p(px(10.))
+        .px(px(12.))
+        .py(px(8.))
         .rounded(px(8.))
         .bg(paint.surface_container)
-        .text_size(px(13.))
-        .child(symbol(icon).size(px(18.)).flex_none())
+        .child(
+            symbol(icon)
+                .size(px(18.))
+                .mt(px(1.))
+                .flex_none()
+                .text_color(paint.on_surface_variant),
+        )
         .child(div().min_w_0().child(text.into()))
 }
 
 /// Something small that went wrong, in its place.
 pub fn trouble(text: impl Into<SharedString>, cx: &App) -> AnyElement {
     div()
-        .text_size(px(13.))
+        .text_size(px(12.))
+        .line_height(px(18.))
         .text_color(cx.paint().error)
         .child(text.into())
         .into_any_element()

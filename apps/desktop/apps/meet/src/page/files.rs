@@ -67,7 +67,7 @@ impl Render for FileCards {
                 let card = row()
                     .id(SharedString::from(id.clone()))
                     .relative()
-                    .gap(px(10.))
+                    .gap(px(8.))
                     .p(px(10.))
                     .rounded(px(8.))
                     .border_1()

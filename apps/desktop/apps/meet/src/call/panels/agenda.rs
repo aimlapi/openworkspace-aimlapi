@@ -145,7 +145,7 @@ impl Agenda {
             let user = &person.user;
             row()
                 .relative()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(quiet((at + 1).to_string(), cx).w(px(16.)).flex_none())
                 .child(people::person(
                     &user.id,

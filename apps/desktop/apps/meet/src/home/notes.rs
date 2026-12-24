@@ -3,7 +3,7 @@
 use crate::page::parts::section;
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement, Render, SharedString, Styled, Subscription,
-    Window, div, px,
+    Window, px,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_api::meet::{AttendeeNotesList, AttendeeNotesListInput, attendee_notes_list::Note};
@@ -12,6 +12,7 @@ use ows_ui::{
     parts::{
         card, chip, column, empty, failed, heading, main_head, quiet, row, symbol, waiting_rows,
     },
+    pieces::{app_color, ground, page, soft_tile},
 };
 
 /// The most the page lists.
@@ -58,7 +59,7 @@ impl Notes {
             let speaker = item.speaker.clone().map(|speaker| quiet(speaker, cx));
             row()
                 .items_start()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(chip(
                     kind,
                     paint.surface_container_high,
@@ -75,19 +76,28 @@ impl Notes {
         card(cx)
             .relative()
             .p(px(16.))
-            .gap(px(10.))
-            .child(
-                row()
-                    .gap(px(8.))
-                    .child(div().flex_1().min_w_0().child(section(title)))
-                    .child(quiet(cx.long(note.created_at), cx)),
-            )
+            .gap(px(12.))
             .child(
                 row()
                     .gap(px(12.))
-                    .child(quiet(cx.text_with("meet.attend.notesAgent", &agent), cx))
-                    .children(spoke)
-                    .children(left),
+                    .child(soft_tile("smart_toy", app_color("copilot"), 36., cx))
+                    .child(
+                        column()
+                            .flex_1()
+                            .min_w_0()
+                            .child(section(title).truncate())
+                            .child(
+                                row()
+                                    .gap(px(12.))
+                                    .child(quiet(
+                                        cx.text_with("meet.attend.notesAgent", &agent),
+                                        cx,
+                                    ))
+                                    .children(spoke)
+                                    .children(left),
+                            ),
+                    )
+                    .child(quiet(cx.long(note.created_at), cx)),
             )
             .child(note.summary.clone())
             .children(items.collect::<Vec<_>>())
@@ -117,9 +127,7 @@ impl Render for Notes {
                 column()
                     .size_full()
                     .overflow_y_scrollbar()
-                    .gap(px(12.))
-                    .p(px(16.))
-                    .children(notes)
+                    .child(page(760.).gap(px(12.)).children(notes))
                     .into_any_element()
             }
         };
@@ -131,6 +139,6 @@ impl Render for Notes {
                     .child(symbol("lock").size(px(16.)))
                     .child(quiet(cx.text("meet.attend.notesPrivacy"), cx)),
             )
-            .child(div().flex_1().min_h_0().child(body))
+            .child(ground(cx).child(body))
     }
 }

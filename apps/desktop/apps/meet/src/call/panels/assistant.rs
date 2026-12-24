@@ -192,7 +192,7 @@ impl Render for Assistant {
         let quick = QUICK.map(|(mode, icon)| {
             div().relative().child(
                 button(mode)
-                    .rounded(px(16.))
+                    .rounded(px(12.))
                     .icon(glyph(icon).size(px(16.)))
                     .label(cx.text(&format!("meet.assistant.mode.{mode}")))
                     .loading(self.asked == Some(mode))
@@ -207,7 +207,7 @@ impl Render for Assistant {
             .then(|| nothing(cx.text("meet.assistant.empty"), cx));
         let problem = self.problem.clone();
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(quiet(cx.text("meet.assistant.intro"), cx))
             .child(row().flex_wrap().gap(px(8.)).children(quick))
             .child(self.asks(cx))

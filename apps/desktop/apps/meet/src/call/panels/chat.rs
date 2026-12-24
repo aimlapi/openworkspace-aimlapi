@@ -222,7 +222,7 @@ fn draw(chat: &Entity<Chat>, at: usize, window: &mut Window, cx: &mut App) -> An
         .child(quiet(cx.short(message.at), cx));
     row()
         .items_start()
-        .px(px(20.))
+        .px(px(16.))
         .py(px(8.))
         .gap(px(12.))
         .child(person(&id, name, picture, 32., cx))

@@ -281,7 +281,7 @@ impl Polls {
             .on_click(cx.listener(|this, _, window, cx| this.create(window, cx)))
             .named("start-poll");
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(row().child(place(&new.question, "question".into())))
             .children(choices)
             .children(more.map(|more| row().child(div().relative().child(more))))
@@ -462,8 +462,8 @@ impl Polls {
         card(cx)
             .id(SharedString::from(poll.id.clone()))
             .relative()
-            .p(px(14.))
-            .gap(px(10.))
+            .p(px(16.))
+            .gap(px(8.))
             .child(
                 row()
                     .items_start()
@@ -541,7 +541,7 @@ impl Render for Polls {
         };
         let problem = self.doing.problem.clone();
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .children(problem.map(|problem| trouble(problem, cx)))
             .children(starts)
             .children(new)

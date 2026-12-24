@@ -117,14 +117,14 @@ impl CallView {
                 .max_w_full()
                 .p(px(16.))
                 .gap(px(12.))
-                .rounded(px(20.))
+                .rounded(px(12.))
                 .border_1()
                 .border_color(paint.outline_variant)
                 .bg(paint.surface)
                 .text_color(paint.on_surface)
                 .child(
                     row()
-                        .gap(px(10.))
+                        .gap(px(8.))
                         .children(private.face(32.))
                         .child(
                             div()
@@ -143,7 +143,8 @@ impl CallView {
                 )
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(px(12.))
+                        .line_height(px(18.))
                         .text_color(paint.on_surface_variant)
                         .child(note),
                 )
@@ -280,9 +281,9 @@ impl CallView {
             .relative()
             .w(px(560.))
             .max_w_full()
-            .p(px(14.))
+            .p(px(16.))
             .gap(px(8.))
-            .rounded(px(16.))
+            .rounded(px(12.))
             .border_1()
             .border_color(paint.outline_variant)
             .bg(paint.surface)

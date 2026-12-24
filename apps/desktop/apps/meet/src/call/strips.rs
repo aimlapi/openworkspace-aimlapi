@@ -36,15 +36,16 @@ impl CallView {
         row()
             .flex_none()
             .max_w_full()
-            .min_h(px(36.))
-            .px(px(14.))
-            .py(px(4.))
-            .gap(px(10.))
-            .rounded(px(18.))
+            .min_h(px(40.))
+            .pl(px(12.))
+            .pr(px(6.))
+            .py(px(6.))
+            .gap(px(8.))
+            .rounded(px(8.))
             .bg(paint.surface_container_high)
             .text_color(paint.on_surface)
             .child(icon)
-            .child(div().min_w_0().child(text))
+            .child(div().min_w_0().pr(px(6.)).child(text))
             .children(actions)
     }
 
@@ -68,7 +69,7 @@ impl CallView {
             .child(
                 button
                     .h(px(28.))
-                    .rounded(px(14.))
+                    .rounded(px(6.))
                     .label(cx.text(text))
                     .on_click(cx.listener(move |view, _, window, cx| then(view, window, cx)))
                     .named(id),

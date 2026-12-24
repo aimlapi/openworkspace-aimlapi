@@ -8,7 +8,7 @@ use gpui::{
 };
 use gpui_component::{
     checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
     input::{InputEvent, InputState},
 };
 use jiff::civil::Date;
@@ -19,7 +19,7 @@ use ows_api::meet::{
 use ows_ui::{
     Named, Paints, When, Words,
     parts::{card, chip, column, field, input, quiet, row, small_button, symbol},
-    pick::{People, Someone, choice_button},
+    pick::{Day, People, Someone, choice_button},
 };
 
 /// A day as the capabilities write it, as the reader reads it.
@@ -91,7 +91,7 @@ impl AgendaPane {
             .child(
                 row()
                     .flex_wrap()
-                    .gap(px(10.))
+                    .gap(px(8.))
                     .child(chip(
                         cx.text(&format!("meet.agenda.status.{}", item.status)),
                         ground,
@@ -131,12 +131,12 @@ fn draw_came(icon: &str, text: &str, about: Vec<AnyElement>, confirmed: bool, cx
             column()
                 .flex_1()
                 .min_w_0()
-                .gap(px(3.))
+                .gap(px(4.))
                 .child(text.to_owned())
                 .child(
                     row()
                         .flex_wrap()
-                        .gap(px(10.))
+                        .gap(px(8.))
                         .children(about)
                         .children(confirmed),
                 ),
@@ -262,7 +262,7 @@ impl Render for Outcome {
                     cx.text("meet.agenda.dueDateLabel"),
                     div()
                         .relative()
-                        .child(DatePicker::new(&self.due))
+                        .child(Day::new(&self.due))
                         .named("outcome-due"),
                     cx,
                 ))

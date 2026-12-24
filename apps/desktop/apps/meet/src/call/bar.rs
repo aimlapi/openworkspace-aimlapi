@@ -2,7 +2,7 @@
 
 use super::{
     CallView, Room, bring_back, devices,
-    look::{Tone, dark, round},
+    look::{CHOICE, CONTROL, Tone, dark, icon_of, round},
     open_apart,
     panels::Panel,
     present::{self, Presented},
@@ -13,7 +13,7 @@ use gpui::{
     Anchor, App, Context, Div, Entity, FontWeight, SharedString, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, WindowExt,
+    Disableable, Sizable, WindowExt,
     button::{Button, ButtonCustomVariant, ButtonVariants},
     menu::{DropdownMenu, PopupMenu, PopupMenuItem},
 };
@@ -66,7 +66,7 @@ fn shown_item(
     PopupMenuItem::element(move |_, cx| {
         row()
             .relative()
-            .gap(px(10.))
+            .gap(px(8.))
             .py(px(4.))
             .child(symbol(icon).size(px(18.)))
             .child(
@@ -112,9 +112,8 @@ impl CallView {
         };
         let why = room.why_not(control).filter(|_| !on);
         let label = cx.text(why.unwrap_or(text));
-        let tone = if on { Tone::Plain } else { Tone::Off };
+        let tone = if on { Tone::Bare } else { Tone::Off };
         let busy = own.busy.contains(&control);
-        let paint = dark(cx);
         let choose = if camera {
             "choose-camera"
         } else {
@@ -144,27 +143,9 @@ impl CallView {
             entry(DeviceKind::Speaker, chosen.speaker, of, cx)
         };
         row()
-            .rounded(px(24.))
-            .bg(paint.surface_container)
-            .child(
-                div()
-                    .relative()
-                    .child(
-                        round(
-                            choose,
-                            "keyboard_arrow_up",
-                            title,
-                            Tone::Bare,
-                            (36., 48.),
-                            cx,
-                        )
-                        .dropdown_menu_with_anchor(Anchor::BottomLeft, list),
-                    )
-                    .named(choose),
-            )
             .child(
                 div().relative().child(
-                    round(id, icon, label, tone, (52., 48.), cx)
+                    round(id, icon, label, tone, CONTROL, cx)
                         .loading(busy)
                         .on_click(cx.listener(move |view, _, _, cx| {
                             view.toggle(control, cx);
@@ -175,6 +156,16 @@ impl CallView {
                             format!("{id} off")
                         }),
                 ),
+            )
+            .child(
+                div()
+                    .relative()
+                    .child(
+                        round(choose, "keyboard_arrow_up", title, Tone::Bare, CHOICE, cx)
+                            .with_size(icon_of(16.))
+                            .dropdown_menu_with_anchor(Anchor::BottomLeft, list),
+                    )
+                    .named(choose),
             )
     }
 
@@ -290,20 +281,22 @@ impl CallView {
     pub(super) fn emojis(&self, cx: &mut Context<Self>) -> Div {
         let paint = dark(cx);
         row()
-            .h(px(44.))
-            .px(px(6.))
-            .gap(px(2.))
-            .rounded(px(36.))
-            .bg(paint.surface_container)
+            .h(px(48.))
+            .px(px(4.))
+            .gap(px(4.))
+            .rounded_full()
+            .bg(paint.surface_container_high)
             .children(EMOJIS.into_iter().map(|emoji| {
                 div().relative().child(
                     button(SharedString::from(format!("react {emoji}")))
                         .custom(
                             ButtonCustomVariant::new(cx)
-                                .hover(paint.surface_container_high)
-                                .active(paint.surface_container_high),
+                                .foreground(paint.on_surface)
+                                .hover(paint.on_surface.opacity(0.12))
+                                .active(paint.on_surface.opacity(0.2)),
                         )
-                        .size(px(36.))
+                        .p_0()
+                        .size(px(40.))
                         .rounded_full()
                         .label(emoji)
                         .text_size(px(20.))
@@ -401,8 +394,8 @@ impl CallView {
                     "more",
                     "more_vert",
                     cx.text("meet.control.more"),
-                    Tone::Plain,
-                    (36., 48.),
+                    Tone::Bare,
+                    CONTROL,
                     cx,
                 )
                 .dropdown_menu_with_anchor(Anchor::BottomRight, menu),
@@ -441,8 +434,7 @@ impl CallView {
         tone: Tone,
         cx: &mut Context<Self>,
     ) -> Button {
-        let size = if tone == Tone::Bare { 48. } else { 52. };
-        round(id, icon, text, tone, (size, 48.), cx)
+        round(id, icon, text, tone, CONTROL, cx)
             .on_click(cx.listener(move |view, _, window, cx| view.command(id, window, cx)))
     }
 
@@ -483,16 +475,17 @@ impl CallView {
             let mark = mark.map(|mark| {
                 row()
                     .absolute()
-                    .top(px(2.))
-                    .right(px(0.))
-                    .h(px(18.))
-                    .min_w(px(18.))
-                    .px(px(5.))
+                    .top_0()
+                    .right(px(-2.))
+                    .h(px(16.))
+                    .min_w(px(16.))
+                    .px(px(4.))
                     .justify_center()
                     .rounded_full()
                     .bg(paint.primary)
                     .text_color(paint.on_primary)
-                    .text_size(px(11.))
+                    .text_size(px(12.))
+                    .line_height(px(16.))
                     .font_weight(FontWeight::MEDIUM)
                     .child(mark)
             });
@@ -500,13 +493,12 @@ impl CallView {
                 .relative()
                 .child(
                     self.command_button(id, icon, cx.text(text), tone, cx)
-                        .w(px(48.))
                         .named(id),
                 )
                 .children(mark)
         });
         let buttons: Vec<_> = buttons.collect();
-        row().children(buttons)
+        row().gap(px(4.)).children(buttons)
     }
 
     pub(super) fn bar(&self, width: f32, cx: &mut Context<Self>) -> Div {
@@ -519,7 +511,8 @@ impl CallView {
         let (captions_busy, reactions) = (room.captions_busy, room.reactions_on);
         let presents = self.presents(cx);
         let title = room.title(cx);
-        let on = |on| if on { Tone::On } else { Tone::Plain };
+        let paint = dark(cx);
+        let on = |on| if on { Tone::On } else { Tone::Bare };
         let shares = shares || presents;
         let share = cx.text(if shares {
             "meet.control.presentationOptions"
@@ -530,7 +523,11 @@ impl CallView {
 
         let mut middle = row()
             .flex_none()
-            .gap(px(8.))
+            .h(px(48.))
+            .p(px(4.))
+            .gap(px(4.))
+            .rounded_full()
+            .bg(paint.surface_container_high)
             .child(self.device(Control::Microphone, cx))
             .child(self.device(Control::Camera, cx))
             .child(
@@ -542,7 +539,7 @@ impl CallView {
                             icon(shares, "present_to_all", "present_to_all-fill"),
                             share,
                             on(shares),
-                            (52., 48.),
+                            CONTROL,
                             cx,
                         )
                         .dropdown_menu_with_anchor(Anchor::BottomCenter, self.sharing(cx)),
@@ -562,7 +559,6 @@ impl CallView {
                     "meet.captions.turnOn"
                 })
             });
-            let paint = dark(cx);
             let translates = translates.then(|| {
                 let label = cx.text("meet.translation.title");
                 div().relative().child(
@@ -571,9 +567,10 @@ impl CallView {
                         "keyboard_arrow_up",
                         label,
                         Tone::Bare,
-                        (36., 48.),
+                        CHOICE,
                         cx,
                     )
+                    .with_size(icon_of(16.))
                     .on_click(cx.listener(|view, _, window, cx| {
                         view.command("languages", window, cx);
                     }))
@@ -581,6 +578,15 @@ impl CallView {
                 )
             });
             middle = middle
+                // What one sends of oneself stands apart from what one does in the meeting.
+                .child(
+                    div()
+                        .flex_none()
+                        .mx(px(4.))
+                        .w(px(1.))
+                        .h(px(20.))
+                        .bg(paint.on_surface.opacity(0.2)),
+                )
                 .child(
                     div().relative().child(
                         self.command_button(
@@ -596,9 +602,6 @@ impl CallView {
                 )
                 .child(
                     row()
-                        .rounded(px(24.))
-                        .bg(paint.surface_container)
-                        .children(translates)
                         .child(
                             div().relative().child(
                                 self.command_button(
@@ -616,7 +619,8 @@ impl CallView {
                                     "captions off"
                                 }),
                             ),
-                        ),
+                        )
+                        .children(translates),
                 );
         }
         if width >= MIDDLE {
@@ -640,7 +644,7 @@ impl CallView {
                     "call_end-fill",
                     cx.text("meet.control.leave"),
                     Tone::Leave,
-                    (72., 48.),
+                    (56., 40.),
                     cx,
                 )
                 .on_click(cx.listener(|view, _, window, cx| view.hang_up(window, cx)))
@@ -648,14 +652,13 @@ impl CallView {
             ),
         );
         let side = || row().flex_1().min_w_0();
-        let bar = row().flex_none().h(px(80.)).px(px(16.)).gap(px(12.));
+        let bar = row().flex_none().h(px(72.)).px(px(16.)).gap(px(12.));
         if width < MIDDLE {
-            return bar.justify_center().px(px(8.)).child(middle.gap(px(6.)));
+            return bar.justify_center().px(px(8.)).child(middle);
         }
         let name = (width >= WIDE + 160.).then(|| {
             div()
                 .truncate()
-                .text_size(px(16.))
                 .font_weight(FontWeight::MEDIUM)
                 .child(title)
         });

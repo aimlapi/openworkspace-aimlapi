@@ -15,6 +15,7 @@ use ows_api::transcription::{TranscriptEdit, TranscriptEditInput, transcript_get
 use ows_ui::{
     Calls, Named, Paints, Words,
     parts::{chip, column, field, glyph, icon_button, quiet, row, small_button, toast_problem},
+    people::person,
     pick::{People, Someone},
 };
 
@@ -48,6 +49,16 @@ impl Speech {
                 cx.text_with("meet.transcript.endpoint", &endpoint)
             }
         }
+    }
+
+    /// Whose picture stands beside it. Who is not in the workspace has only a name.
+    fn face(&self, segment: &Segment) -> Option<String> {
+        if let Some(id) = &segment.speaker.confirmed_user_id {
+            return Some(id.clone());
+        }
+        let tracks = &self.recording.as_ref()?.tracks;
+        let track = tracks.iter().find(|it| it.id == segment.source_track)?;
+        Some(track.user.id.clone())
     }
 
     /// Whether the passages may be corrected: only in the latest revision.
@@ -149,6 +160,16 @@ impl Speech {
         let focused = self.focused.as_ref() == Some(&id);
         let correcting = self.correcting.as_ref().filter(|it| it.segment == id);
         let speaker = self.speaker(&segment, cx);
+        let who = self.face(&segment);
+        let member = who.as_ref().and_then(|id| self.names.read(cx).member(id));
+        let picture = member.and_then(|member| member.picture.clone());
+        let face = person(
+            who.as_deref().unwrap_or(""),
+            speaker.clone(),
+            picture,
+            28.,
+            cx,
+        );
         let marks = segment.evidence.as_ref().and_then(|it| it.marks.clone());
         let marks = marks.into_iter().flatten().map(|mark| {
             chip(
@@ -172,33 +193,28 @@ impl Speech {
                     .aria_label(segment.text.clone())
                     .relative()
                     .items_start()
-                    .gap(px(12.))
+                    .gap(px(8.))
                     .p(px(8.))
-                    .rounded(px(8.))
+                    .rounded(px(6.))
                     .cursor_pointer()
                     .map(|row| {
                         if focused {
-                            row.bg(paint.secondary_container)
+                            row.bg(paint.primary_container)
                         } else {
-                            row.hover(|row| row.bg(paint.surface_container))
+                            row.hover(|row| row.bg(paint.state_hover))
                         }
                     })
-                    .child(quiet(clock_of(segment.start_ms), cx).w(px(52.)).flex_none())
+                    .child(face)
                     .child(
                         column()
                             .flex_1()
                             .min_w_0()
-                            .gap(px(3.))
                             .child(
                                 row()
                                     .flex_wrap()
                                     .gap(px(8.))
-                                    .child(
-                                        div()
-                                            .text_size(px(13.))
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .child(speaker),
-                                    )
+                                    .child(div().font_weight(FontWeight::MEDIUM).child(speaker))
+                                    .child(quiet(clock_of(segment.start_ms), cx))
                                     .children(marks),
                             )
                             .child(words)
@@ -220,7 +236,7 @@ impl Speech {
     fn draw_about(&self, segment: &Segment, cx: &mut Context<Self>) -> Div {
         let confirmed = segment.speaker.confirmed_user_id.as_ref().map(|id| {
             row()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(quiet(cx.text("meet.transcript.confirmedSpeaker"), cx))
                 .child(person_chip(&self.names, id, cx))
         });

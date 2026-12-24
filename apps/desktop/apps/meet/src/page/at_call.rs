@@ -134,7 +134,7 @@ impl Meet {
         Some(
             row()
                 .flex_none()
-                .gap(px(10.))
+                .gap(px(8.))
                 .px(px(16.))
                 .py(px(8.))
                 .bg(paint.surface_container)

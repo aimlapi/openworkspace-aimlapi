@@ -1,6 +1,6 @@
 //! The times a meeting was held. Each leads to what it left behind.
 
-use crate::page::{Go, Session, parts::note};
+use crate::page::{Go, Session};
 use gpui::{
     AnyElement, Context, EventEmitter, IntoElement, ParentElement, Render, Role, SharedString,
     Styled, Subscription, Window, prelude::*, px,
@@ -8,7 +8,7 @@ use gpui::{
 use ows_api::meet::{SessionList, SessionListInput, session_list::Call};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{chip, column, failed, quiet, row, symbol, waiting_rows},
+    parts::{chip, column, empty, failed, quiet, row, symbol, waiting_rows},
     when::length,
 };
 
@@ -61,12 +61,13 @@ impl History {
             .role(Role::Button)
             .aria_label(when.clone())
             .relative()
-            .gap(px(10.))
-            .px(px(10.))
+            .gap(px(8.))
+            .mx(px(-8.))
+            .px(px(8.))
             .h(px(44.))
-            .rounded(px(8.))
+            .rounded(px(6.))
             .cursor_pointer()
-            .hover(|row| row.bg(paint.surface_container))
+            .hover(|row| row.bg(paint.state_hover))
             .child(symbol("history").size(px(18.)))
             .child(gpui::div().flex_1().min_w_0().child(when))
             .children(lasted.map(|lasted| quiet(lasted, cx)))
@@ -90,7 +91,7 @@ impl Render for History {
             Loaded::Waiting => waiting_rows(3),
             Loaded::Failed(error) => failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx),
             Loaded::Ready(calls) if calls.is_empty() => {
-                note("info", cx.text("meet.attendance.noCalls"), cx)
+                empty("history", cx.text("meet.attendance.noCalls"), None, cx).py(px(48.))
             }
             Loaded::Ready(calls) => {
                 let calls: Vec<_> = calls.iter().map(|call| self.draw_row(call, cx)).collect();

@@ -59,13 +59,17 @@ impl Detail {
             self.agents = Some(cx.new(|cx| Agents::new(meeting, window, cx)));
         }
         column()
-            .gap(px(18.))
+            .gap(px(24.))
             .child(self.draw_join(meeting, cx))
-            .child(self.draw_when(meeting, cx))
-            .child(self.draw_joining(meeting, cx))
+            .child(
+                column()
+                    .gap(px(12.))
+                    .child(self.draw_when(meeting, cx))
+                    .child(self.draw_joining(meeting, cx)),
+            )
             .child(self.draw_people(meeting, cx))
             .children(self.guests.as_ref().map(|(_, external)| external.clone()))
-            .child(self.files.clone())
+            .children((!self.files.read(cx).is_empty()).then(|| self.files.clone()))
             .children(host.then(|| self.draw_controls(meeting, cx)))
             .children(self.guests.as_ref().map(|(link, _)| link.clone()))
             .children((meeting.you == "host").then(|| self.after.clone()))
@@ -83,7 +87,7 @@ impl Detail {
             _ => None,
         };
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(
                 button("join-meeting")
                     .primary()
@@ -131,7 +135,7 @@ impl Detail {
         fact(
             "schedule",
             column()
-                .gap(px(3.))
+                .gap(px(4.))
                 .child(when)
                 .children(own)
                 .children(again)
@@ -182,9 +186,12 @@ impl Detail {
                     .gap(px(4.))
                     .child(div().flex_1().min_w_0().truncate().child(address))
                     .child(
-                        icon_button("copy-link", "content_copy", cx.text("meet.home.copyLink"))
-                            .on_click(move |_, window, cx| copy(whole.clone(), window, cx))
-                            .named("copy-link"),
+                        // It is higher than the line, and must not push it down from its icon.
+                        div().my(px(-4.)).child(
+                            icon_button("copy-link", "content_copy", cx.text("meet.home.copyLink"))
+                                .on_click(move |_, window, cx| copy(whole.clone(), window, cx))
+                                .named("copy-link"),
+                        ),
                     ),
                 cx,
             ))
@@ -199,9 +206,11 @@ impl Detail {
                             .child(cx.text_with("meet.detail.code", &code_line)),
                     )
                     .child(
-                        icon_button("copy-code", "content_copy", cx.text("meet.home.copyCode"))
-                            .on_click(move |_, window, cx| copy(copied.clone(), window, cx))
-                            .named("copy-code"),
+                        div().my(px(-4.)).child(
+                            icon_button("copy-code", "content_copy", cx.text("meet.home.copyCode"))
+                                .on_click(move |_, window, cx| copy(copied.clone(), window, cx))
+                                .named("copy-code"),
+                        ),
                     ),
                 cx,
             ))
@@ -246,7 +255,7 @@ fn draw_lobby(lobby: &Lobby, cx: &mut Context<Detail>) -> Div {
     let joined = names.join(&cx.text("meet.detail.comma"));
     let faces = lobby.people.iter().map(|one| {
         let (id, name) = (one.id.clone(), one.name.clone());
-        person(&id, name, one.picture.clone(), 26., cx).into_any_element()
+        person(&id, name, one.picture.clone(), 24., cx).into_any_element()
     });
     let faces: Vec<_> = faces.collect();
     row()

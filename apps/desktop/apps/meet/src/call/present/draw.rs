@@ -28,9 +28,10 @@ impl Presented {
             .h(px(28.))
             .px(px(10.))
             .gap(px(6.))
-            .rounded(px(14.))
+            .rounded(px(8.))
             .bg(paint.surface_container_high)
-            .text_size(px(13.))
+            .text_size(px(12.))
+            .line_height(px(18.))
             .child(symbol(icon).size(px(16.)))
             .child(text)
     }
@@ -53,7 +54,7 @@ impl Presented {
         };
         filled(button(id), ground, ink, cx)
             .h(px(28.))
-            .rounded(px(14.))
+            .rounded(px(8.))
             .icon(glyph(icon).size(px(16.)))
             .label(text)
             .on_click(cx.listener(move |this, _, window, cx| then(this, window, cx)))
@@ -194,7 +195,8 @@ impl Presented {
                 div()
                     .relative()
                     .flex_none()
-                    .text_size(px(13.))
+                    .text_size(px(12.))
+                    .line_height(px(18.))
                     .text_color(paint.on_surface_variant)
                     .child(who)
                     .named(if self.follows || mine {
@@ -294,7 +296,7 @@ impl Presented {
                 .px(px(12.))
                 .pb(px(8.))
                 .gap(px(6.))
-                .text_size(px(13.))
+                .text_size(px(12.))
                 .line_height(px(18.))
                 .text_color(paint.on_surface_variant)
                 .child(symbol(icon).size(px(16.)).flex_none())
@@ -450,7 +452,8 @@ impl Presented {
             .child(
                 row()
                     .gap(px(6.))
-                    .text_size(px(13.))
+                    .text_size(px(12.))
+                    .line_height(px(18.))
                     .text_color(paint.on_surface_variant)
                     .child(symbol("lock").size(px(14.)))
                     .child(cx.text("meet.present.speakerNotesPrivate")),

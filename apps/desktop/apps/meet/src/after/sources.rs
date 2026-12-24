@@ -85,7 +85,7 @@ impl Sources {
         card(cx)
             .id(SharedString::from(answer.id.clone()))
             .p(px(12.))
-            .gap(px(6.))
+            .gap(px(8.))
             .child(
                 row()
                     .flex_wrap()
@@ -101,7 +101,11 @@ impl Sources {
                     ))
                     .child(quiet(answer.asked_by.name.clone(), cx)),
             )
-            .child(section(answer.question.clone()))
+            .child(
+                gpui::div()
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .child(answer.question.clone()),
+            )
             .child(answer.answer.clone())
             .children(citations)
             .children(keeps)
@@ -128,7 +132,7 @@ impl Render for Sources {
         let Some(found) = self.found.ready().cloned() else {
             return column();
         };
-        let mut parts = column().gap(px(10.));
+        let mut parts = column().gap(px(8.));
         let private = found.private_answers.unwrap_or_default();
         for (title, answers) in [
             ("meet.sources.publicHeading", found.answers),

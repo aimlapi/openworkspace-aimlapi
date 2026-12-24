@@ -257,7 +257,7 @@ impl Pick {
         });
         Some(
             column()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(first)
                 .children(voice)
                 .children(resumes),
@@ -285,7 +285,7 @@ impl Render for Pick {
             cx,
         );
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .children(instead)
             .child(self.kinds(cx))
             .child(self.shelf.clone())

@@ -60,7 +60,7 @@ fn show_link(meeting: &Meeting, window: &mut Window, cx: &mut Context<Home>) {
             move |_, cx| {
                 let copied = address.clone();
                 column()
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .child(quiet(cx.text("meet.home.linkText"), cx))
                     .child(
                         row()

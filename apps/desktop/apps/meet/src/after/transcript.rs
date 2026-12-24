@@ -205,6 +205,11 @@ impl Speech {
     fn take(&mut self, transcript: Transcript, cx: &mut Context<Self>) {
         let speakers = transcript.segments.iter();
         let speakers = speakers.filter_map(|one| one.speaker.confirmed_user_id.clone());
+        let heard = self
+            .recording
+            .iter()
+            .flat_map(|recording| &recording.tracks);
+        let speakers = speakers.chain(heard.map(|track| track.user.id.clone()));
         let people: Vec<_> = speakers
             .chain(transcript.edited.as_ref().map(|edited| edited.by.clone()))
             .collect();

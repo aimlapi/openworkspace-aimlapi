@@ -193,7 +193,7 @@ impl People {
         row()
             .relative()
             .min_h(px(48.))
-            .px(px(20.))
+            .px(px(16.))
             .gap(px(12.))
             .child(face)
             .child(
@@ -208,7 +208,7 @@ impl People {
     fn head(title: SharedString, actions: Option<AnyElement>) -> Div {
         row()
             .h(px(36.))
-            .px(px(20.))
+            .px(px(16.))
             .justify_between()
             .child(div().font_weight(FontWeight::MEDIUM).child(title))
             .children(actions)
@@ -309,8 +309,8 @@ impl People {
         let form = self.invites.then_some(outside);
         Some(
             column()
-                .px(px(20.))
-                .gap(px(10.))
+                .px(px(16.))
+                .gap(px(8.))
                 .child(row().child(div().relative().child(opens)))
                 .children(form),
         )
@@ -483,7 +483,7 @@ impl Render for People {
                 .child(
                     div()
                         .relative()
-                        .px(px(20.))
+                        .px(px(16.))
                         .child(
                             input(&self.search, cx)
                                 .prefix(symbol("search").size(px(18.)))
@@ -499,7 +499,7 @@ impl Render for People {
                         .child(Self::head(title, None))
                         .children(lines)
                         .children(
-                            nobody.then(|| quiet(cx.text("meet.people.noMatches"), cx).px(px(20.))),
+                            nobody.then(|| quiet(cx.text("meet.people.noMatches"), cx).px(px(16.))),
                         ),
                 )
                 .children((!rung.is_empty()).then(|| {

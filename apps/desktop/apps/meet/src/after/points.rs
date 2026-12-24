@@ -15,7 +15,7 @@ use gpui::{
 use gpui_component::{
     Disableable,
     button::ButtonVariants,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
     input::{Textarea, TextareaState},
 };
 use jiff::civil::Date;
@@ -26,7 +26,7 @@ use ows_api::minutes::{
 use ows_ui::{
     Calls, Named, Paints, Route, Words, open,
     parts::{card, chip, column, field, icon_button, quiet, row, small_button, toast_problem},
-    pick::{People, Someone},
+    pick::{Day, People, Someone},
 };
 
 /// A point that is being changed.
@@ -153,10 +153,16 @@ impl Minutes {
         let paint = cx.paint();
         let chosen = self.chosen == Some(at);
         let acts = item.kind == "action";
+        // What was decided and what somebody has to do are what a reader looks for.
+        let (ground, ink) = match item.kind.as_str() {
+            "decision" => (paint.success_container, paint.on_success_container),
+            "action" => (paint.primary_container, paint.on_primary_container),
+            _ => (paint.surface_container_high, paint.on_surface_variant),
+        };
         let kind = chip(
             cx.text(&format!("meet.minutes.kind.{}", item.kind)),
-            paint.surface_container_high,
-            paint.on_surface_variant,
+            ground,
+            ink,
         );
         let edited = item
             .edited
@@ -178,20 +184,27 @@ impl Minutes {
                     this.edit(at, &known, window, cx);
                 }))
                 .named(format!("edit point {at}"))
+                // Whom a task still needs is asked for at once, anything else on hover.
+                .when(!acts || owner_of(item).is_some(), |edits| {
+                    edits
+                        .opacity(0.)
+                        .group_hover("point", |edits| edits.opacity(1.))
+                })
         });
         let body = match drafting {
             Some(draft) => self.draw_draft(draft, item, cx),
             None => column()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(item.text.clone())
                 .children(acts.then(|| self.draw_doing(item, cx)))
                 .children(self.draw_cited(item, cx)),
         };
         card(cx)
             .id(("point", at))
+            .group("point")
             .relative()
             .p(px(12.))
-            .gap(px(6.))
+            .gap(px(8.))
             .when(chosen, |card| card.border_color(paint.primary))
             .child(
                 row()
@@ -213,7 +226,7 @@ impl Minutes {
         let suggested = item.suggested_owner.as_ref();
         let named = |id: &str, label: &str, cx: &mut Context<Self>| {
             row()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(quiet(cx.text(label), cx))
                 .child(person_chip(&self.names, id, cx))
         };
@@ -222,7 +235,7 @@ impl Minutes {
             (None, Some(owner)) => match &owner.user {
                 Some(id) => named(id, "meet.minutes.proposedOwner", cx),
                 None => row()
-                    .gap(px(6.))
+                    .gap(px(8.))
                     .child(quiet(cx.text("meet.minutes.proposedOwner"), cx))
                     .child(owner.name.clone()),
             },
@@ -251,12 +264,7 @@ impl Minutes {
                 .named("open-todo"),
             )
         });
-        column()
-            .gap(px(3.))
-            .text_size(px(13.))
-            .child(owner)
-            .child(due)
-            .children(todo)
+        column().gap(px(4.)).child(owner).child(due).children(todo)
     }
 
     /// The passages a point rests on. Each leads to its place in the transcript.
@@ -280,14 +288,21 @@ impl Minutes {
                 .cursor_pointer()
                 .bg(paint.surface_container)
                 .hover(|row| row.bg(paint.surface_container_high))
-                .text_size(px(13.))
+                .text_size(px(12.))
+                .line_height(px(18.))
                 .child(
                     div()
                         .flex_none()
                         .text_color(paint.primary)
                         .child(clock_of(segment.start_ms)),
                 )
-                .child(div().min_w_0().truncate().child(segment.text.clone()))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(segment.text.clone()),
+                )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.speech.update(cx, |speech, cx| speech.focus(&id, cx));
                 }))
@@ -342,7 +357,7 @@ impl Minutes {
                 .named("clear-owner")
             });
             column()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(field(
                     cx.text("meet.minutes.owner"),
                     row()
@@ -366,7 +381,7 @@ impl Minutes {
                         .child(
                             div()
                                 .relative()
-                                .child(DatePicker::new(&draft.due).cleanable(true))
+                                .child(Day::new(&draft.due).cleanable(true))
                                 .named("point-due"),
                         )
                         .children(uses),
@@ -375,7 +390,7 @@ impl Minutes {
         });
         let unsaid = draft.text.read(cx).value().trim().is_empty();
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(
                 div()
                     .relative()

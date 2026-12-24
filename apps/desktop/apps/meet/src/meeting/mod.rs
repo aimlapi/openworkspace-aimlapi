@@ -23,7 +23,7 @@ pub use agenda::AgendaPane;
 pub use agents::Agents;
 use gpui::{
     AnyElement, AppContext, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render,
-    Styled, Subscription, Window, div, prelude::*, px,
+    Stateful, Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
 pub use guests::External;
@@ -37,6 +37,7 @@ use ows_ui::{
     CallError, Calls, Loaded, Named, Paints, Words, Workspace,
     parts::{column, empty, failed, heading, icon_button, main_head, toast_problem, waiting_rows},
     pick::{Chosen, People},
+    pieces,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -209,7 +210,7 @@ impl Detail {
         }
     }
 
-    fn draw_tabs(&self, cx: &mut Context<Self>) -> Div {
+    fn draw_tabs(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let tabs = [
             (Tab::About, "about", "meet.detail.about"),
             (Tab::Agenda, "agenda", "meet.panel.agenda"),
@@ -223,13 +224,7 @@ impl Detail {
                 },
             ))
         });
-        gpui::div()
-            .flex()
-            .flex_none()
-            .px(px(6.))
-            .border_b_1()
-            .border_color(cx.paint().outline_variant)
-            .children(tabs)
+        pieces::tabs(cx).children(tabs)
     }
 
     fn draw_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -275,7 +270,7 @@ impl Render for Detail {
         column()
             .relative()
             .when(whole, |pane| pane.flex_1().min_w_0())
-            .when(!whole, |pane| pane.w(px(400.)).flex_none())
+            .when(!whole, |pane| pane.w(px(380.)).flex_none())
             .h_full()
             .border_l_1()
             .border_color(cx.paint().outline_variant)

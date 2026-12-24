@@ -52,7 +52,8 @@ impl CallView {
         let (why, silent) = (self.why_not_translated(cx), self.why_not_spoken(cx));
         let quiet = |text: SharedString| {
             div()
-                .text_size(px(13.))
+                .text_size(px(12.))
+                .line_height(px(18.))
                 .text_color(paint.on_surface_variant)
                 .child(text)
         };
@@ -87,7 +88,7 @@ impl CallView {
             .max_w_full()
             .p(px(16.))
             .gap(px(12.))
-            .rounded(px(20.))
+            .rounded(px(12.))
             .border_1()
             .border_color(paint.outline_variant)
             .bg(paint.surface)

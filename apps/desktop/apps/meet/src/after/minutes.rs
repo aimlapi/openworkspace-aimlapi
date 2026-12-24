@@ -546,13 +546,13 @@ impl Minutes {
         let count = [("count", parked.len().into())];
         let parked = (!parked.is_empty()).then(|| {
             column()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(section(cx.text_with("meet.agenda.parkedHeading", &count)))
                 .children(parked)
         });
         let asked = (!asked.is_empty()).then(|| {
             column()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(section(cx.text("meet.sources.openQuestionsHeading")))
                 .children(asked)
         });
@@ -602,7 +602,7 @@ impl Render for Minutes {
             }
             _ if self.id.is_none() && !self.looked => waiting_rows(3).into_any_element(),
             _ if self.id.is_none() && self.may_generate => column()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(quiet(cx.text("meet.minutes.destination"), cx))
                 .child(
                     div().flex().child(
@@ -638,7 +638,6 @@ impl Render for Minutes {
                     .flex_none()
                     .h(px(44.))
                     .px(px(16.))
-                    .pt(px(8.))
                     .child(div().flex_1().child(section(cx.text("meet.minutes.title"))))
                     .children(menu),
             )

@@ -161,7 +161,7 @@ impl Panels {
         Some(match panel {
             Panel::Chat | Panel::People => place.child(view.clone()).into_any_element(),
             _ => {
-                let inner = column().px(px(20.)).pb(px(20.)).child(view.clone());
+                let inner = column().px(px(16.)).pb(px(20.)).child(view.clone());
                 let body = body.overflow_y_scrollbar().child(inner);
                 place.child(body).into_any_element()
             }

@@ -446,7 +446,7 @@ impl AgendaPane {
                 .child(text)
         });
         row()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(chip(
                 cx.text(&format!("meet.agenda.phase.{}", agenda.phase)),
                 paint.secondary_container,
@@ -626,7 +626,7 @@ impl AgendaPane {
             .is_empty()
             .then(|| quiet(cx.text("meet.agenda.noItems"), cx));
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(section(cx.text_with("meet.agenda.itemsHeading", &count)))
             .children(none)
             .children(items)
@@ -716,7 +716,7 @@ impl Render for AgendaPane {
         let phase = (!over).then(|| self.draw_phase(&agenda, cx));
         let previous = agenda.previous_open.as_ref();
         column()
-            .gap(px(18.))
+            .gap(px(20.))
             .children(phase)
             .children(self.draw_leading(&agenda, cx))
             .child(self.draw_goal(&agenda, cx))

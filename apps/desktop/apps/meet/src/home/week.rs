@@ -5,7 +5,7 @@ use gpui::{Context, Div, FontWeight, ParentElement, Role, Styled, div, prelude::
 use jiff::{ToSpan, civil::Date, civil::Weekday};
 use ows_ui::{
     Named, Paints, Route, When, Words, Workspace, open,
-    parts::{button, icon_button, row},
+    parts::{icon_button, row, small_button},
 };
 
 /// The first day of the week a day is in.
@@ -45,33 +45,34 @@ impl Home {
                     .flex_1()
                     .items_center()
                     .gap(px(4.))
-                    .py(px(6.))
+                    .py(px(4.))
                     .rounded(px(8.))
                     .cursor_pointer()
-                    .hover(|row| row.bg(paint.surface_container))
+                    .hover(|row| row.bg(paint.state_hover))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
+                            .line_height(px(16.))
                             .text_color(paint.on_surface_variant)
                             .child(cx.clock().weekday(day.weekday(), false)),
                     )
                     .child(
                         row()
                             .justify_center()
-                            .size(px(30.))
+                            .size(px(28.))
                             .rounded_full()
                             .when(open, |day| day.bg(paint.primary))
                             .text_color(ink)
                             .font_weight(if open || day == today {
                                 FontWeight::BOLD
                             } else {
-                                FontWeight::NORMAL
+                                FontWeight::MEDIUM
                             })
                             .child(day.day().to_string()),
                     )
                     .child(
                         div()
-                            .size(px(5.))
+                            .size(px(4.))
                             .rounded_full()
                             .when(some, |dot| dot.bg(paint.primary)),
                     )
@@ -94,7 +95,7 @@ impl Home {
             .px(px(12.))
             .py(px(8.))
             .border_b_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider_soft)
             .child(
                 icon_button(
                     "week-before",
@@ -115,7 +116,7 @@ impl Home {
                     .named("week-after"),
             )
             .child(
-                button("today")
+                small_button("today")
                     .label(cx.text("ui.today"))
                     .on_click(cx.listener(move |this, _, _, cx| this.look_at_day(today, cx)))
                     .named("today"),

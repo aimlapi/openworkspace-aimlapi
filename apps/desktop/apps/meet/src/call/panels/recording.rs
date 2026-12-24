@@ -414,7 +414,7 @@ impl Render for Recording {
         let main = div().relative().child(main);
         let upgrades = upgrades.map(|button| div().relative().child(button));
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(div().child(cx.text(lead)))
             .children(quality)
             .children(said)

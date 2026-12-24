@@ -129,7 +129,7 @@ impl Dialer {
                     .overflow_y_scroll()
                     .occlude()
                     .p(px(6.))
-                    .rounded(px(16.))
+                    .rounded(px(12.))
                     .bg(paint.surface)
                     .shadow_lg()
                     .border_1()
@@ -161,9 +161,9 @@ impl Dialer {
         let line = self.ready.as_ref().and_then(|ready| ready.line.clone());
         let line = line.and_then(|line| status.line(&line).cloned());
         let known = self.known(cx);
-        let way = row().flex_wrap().gap_x(px(9.)).gap_y(px(3.)).min_w_0();
+        let way = row().flex_wrap().gap_x(px(8.)).gap_y(px(4.)).min_w_0();
         let way = if centered { way.justify_center() } else { way };
-        let quietly = |id: &str, cx: &App| quiet(cx.text(id), cx).text_size(px(13.));
+        let quietly = |id: &str, cx: &App| quiet(cx.text(id), cx);
         match (&self.ready, member, line) {
             _ if !status.ready => way.child(quietly("meet.phone.down", cx)),
             _ if self.phone.read(cx).busy => way.child(quietly("meet.phone.calling", cx)),
@@ -183,8 +183,8 @@ impl Dialer {
                 ];
                 let written = (ready.number != self.digits).then(|| ready.number.clone());
                 way.children(contact.map(strong))
-                    .children(written.map(|number| quiet(number, cx).text_size(px(13.))))
-                    .child(quiet(cx.text_with("meet.phone.company", &from), cx).text_size(px(13.)))
+                    .children(written.map(|number| quiet(number, cx)))
+                    .child(quiet(cx.text_with("meet.phone.company", &from), cx))
                     .child(
                         div()
                             .w_full()
@@ -258,7 +258,8 @@ impl Dialer {
         let text = cx.text_with("meet.phone.me", &[("number", number.into())]);
         row()
             .gap(px(6.))
-            .text_size(px(13.))
+            .text_size(px(12.))
+            .line_height(px(18.))
             .text_color(cx.paint().on_surface_variant)
             .child(symbol("call").size(px(16.)))
             .child(text)
@@ -371,7 +372,7 @@ impl Render for Dialer {
             .px(px(20.))
             .pt(px(if low { 6. } else { 12. }))
             .pb(px(if low { 10. } else { 18. }))
-            .rounded(px(28.))
+            .rounded(px(12.))
             .border_1()
             .border_color(paint.outline_variant)
             .bg(paint.surface)

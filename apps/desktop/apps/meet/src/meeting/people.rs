@@ -1,11 +1,8 @@
 //! Who a meeting is for: its host, those who host it together, those invited, and what the host may do about each.
 
 use super::Detail;
-use crate::page::{meetings::hosts, names::chip as person_chip, parts::section};
-use gpui::{
-    AnyElement, Context, Div, InteractiveElement, IntoElement, ParentElement, SharedString, Styled,
-    Window, div, px,
-};
+use crate::page::{meetings::hosts, names::line as person_line, parts::section};
+use gpui::{AnyElement, Context, Div, IntoElement, SharedString, Window, div, prelude::*, px};
 use gpui_component::menu::DropdownMenu;
 use ows_api::meet::{HostDelegate, HostDelegateInput, meeting_get::Meeting};
 use ows_ui::{
@@ -72,7 +69,7 @@ impl Detail {
                 .named("invite-people")
         });
         column()
-            .gap(px(6.))
+            .gap(px(4.))
             .child(section(cx.text("meet.panel.people")))
             .children(rows)
             .children(adds)
@@ -94,15 +91,19 @@ impl Detail {
             .then(|| self.draw_choices(id.to_owned(), name.clone(), role, leads, may_remove, cx));
         row()
             .id(SharedString::from(id.to_owned()))
-            .h(px(32.))
+            .h(px(40.))
             .gap(px(8.))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(person_chip(&self.names, id, cx)),
+                    .child(person_line(&self.names, id, 28., cx)),
             )
             .child(quiet(cx.text(role), cx))
+            // Whoever has no menu keeps its place, so that the words stand in one column.
+            .when(menu.is_none() && hosts(meeting), |row| {
+                row.child(div().flex_none().w(px(28.)))
+            })
             .children(menu)
             .into_any_element()
     }

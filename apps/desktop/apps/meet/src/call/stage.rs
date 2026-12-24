@@ -10,14 +10,15 @@ use super::{
 };
 use crate::page::names::{agent_of, said};
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, Context, Div, Entity, FontWeight, Render, Role,
+    Animation, AnimationExt, AnyElement, App, Context, Div, Entity, FontWeight, Hsla, Render, Role,
     SharedString, Size, Window, canvas, div, prelude::*, px, size,
 };
 use ows_api::rtc::call_get::Participant;
 use ows_calls::{contract::Source, engine::Track, session::Problem};
 use ows_ui::{
     Named, Words,
-    palette::Paint,
+    look::{hsla, over},
+    palette::{AVATARS, Paint},
     parts::{column, row, symbol},
     people,
 };
@@ -30,14 +31,18 @@ use std::{
 const STRIP: f32 = 0.25;
 const NARROW: f32 = 560.;
 const FLOATING: (f32, f32) = (234., 132.);
-/// How much the captions take under a presented file.
-const UNDER: f32 = 120.;
+/// How much the captions take under the tiles, and from which height of the window on they do.
+const UNDER: f32 = 112.;
+const TALL: f32 = 560.;
+
+/// How round a tile is, with the picture in it.
+const CORNER: f32 = 8.;
 
 /// How a shared screen stands in its tile.
 const PAGE: Manner = Manner {
     mirrored: false,
     whole: true,
-    corner: 8.,
+    corner: CORNER,
 };
 
 /// Whose tile, and what it shows.
@@ -101,7 +106,7 @@ impl Stage {
         let camera = |mirrored| Manner {
             mirrored,
             whole: false,
-            corner: 24.,
+            corner: CORNER,
         };
         for remote in &room.media.remote {
             let (Some(track), who) = (&remote.track, remote.producer.participant.clone()) else {
@@ -182,7 +187,6 @@ impl Stage {
         let picture = picture.filter(|picture| picture.read(cx).shows());
         let speaks = room.speaking.contains(id);
         let name = Self::name(room, person, cx);
-        let small = width < 260. || height < 170.;
         let muted = room.talks(id) == Some(false);
         let connected = person.endpoints.iter().any(|it| it.state != "reconnecting");
         let lost = !person.endpoints.is_empty() && !connected;
@@ -217,6 +221,8 @@ impl Stage {
         ];
         let label = label.into_iter().flatten().collect::<Vec<_>>().join(", ");
         let shows = picture.is_some();
+        // Without a picture the tile takes a little of the color the person has everywhere.
+        let ground = over(color_of(&person.user.id), 0.16, paint.surface_container);
         let whose = id.to_owned();
         Some(
             div()
@@ -227,9 +233,9 @@ impl Stage {
                 .flex_none()
                 .w(px(width))
                 .h(px(height))
-                .rounded(px(24.))
+                .rounded(px(CORNER))
                 .overflow_hidden()
-                .bg(paint.surface_container)
+                .bg(ground)
                 .child(row().absolute().size_full().justify_center().child(face))
                 .children(picture.map(|picture| div().absolute().size_full().child(picture)))
                 .when(speaks, |tile| {
@@ -238,66 +244,52 @@ impl Stage {
                         div()
                             .absolute()
                             .size_full()
-                            .rounded(px(24.))
-                            .border(px(3.))
+                            .rounded(px(CORNER))
+                            .border_2()
                             .border_color(paint.primary),
                     )
                 })
                 .child(
-                    row()
-                        .absolute()
-                        .left(px(if small { 8. } else { 12. }))
-                        .bottom(px(if small { 6. } else { 10. }))
-                        .max_w(px((width - 24.).max(40.)))
-                        .gap(px(6.))
-                        .when(shows, |name| {
-                            // A name stays readable over any picture.
-                            name.px(px(8.))
-                                .py(px(2.))
-                                .rounded(px(12.))
-                                .bg(gpui::black().opacity(0.5))
-                                .text_color(gpui::white())
+                    label_of(width)
+                        .when(muted, |label| {
+                            let off = symbol("mic_off-fill").size(px(16.)).text_color(paint.error);
+                            label.child(
+                                div()
+                                    .relative()
+                                    .flex_none()
+                                    .child(off)
+                                    .named(format!("muted {whose}")),
+                            )
                         })
-                        .when(hand, |name| {
-                            name.child(symbol("back_hand-fill").size(px(16.)))
-                        })
-                        .child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .text_size(px(if small { 13. } else { 16. }))
-                                .line_height(px(if small { 18. } else { 24. }))
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(name),
-                        )
+                        .child(div().min_w_0().truncate().child(name))
                         .children(
                             agent.map(|state| mark(cx.text("meet.agent.mark"), state, paint, cx)),
                         ),
                 )
-                .when(muted, |tile| {
+                .when(hand, |tile| {
+                    // A raised hand is what a host looks for among many tiles.
                     tile.child(
                         row()
                             .absolute()
-                            .top(px(if small { 6. } else { 12. }))
-                            .right(px(if small { 6. } else { 12. }))
+                            .top(px(8.))
+                            .right(px(8.))
                             .size(px(28.))
                             .justify_center()
                             .rounded_full()
-                            .bg(gpui::black().opacity(0.5))
-                            .text_color(gpui::white())
-                            .child(symbol("mic_off-fill").size(px(18.)))
-                            .named(format!("muted {whose}")),
+                            .bg(paint.warning_container)
+                            .text_color(paint.on_warning_container)
+                            .child(symbol("back_hand-fill").size(px(16.))),
                     )
                 })
                 .children(why.map(|why| {
                     div()
                         .absolute()
-                        .top(px(12.))
-                        .left(px(12.))
+                        .top(px(8.))
+                        .left(px(8.))
                         .max_w(px((width - 64.).max(60.)))
                         .px(px(8.))
-                        .py(px(2.))
-                        .rounded(px(8.))
+                        .py(px(4.))
+                        .rounded(px(4.))
                         .bg(paint.warning_container)
                         .text_color(paint.on_warning_container)
                         .text_size(px(12.))
@@ -351,19 +343,9 @@ impl Stage {
                     .child(cx.text(why))
             }))
             .child(
-                div()
-                    .absolute()
-                    .left(px(12.))
-                    .bottom(px(10.))
-                    .max_w(px((width - 24.).max(40.)))
-                    .truncate()
-                    .px(px(8.))
-                    .py(px(2.))
-                    .rounded(px(12.))
-                    .bg(gpui::black().opacity(0.5))
-                    .text_color(gpui::white())
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(name),
+                label_of(width)
+                    .child(symbol("present_to_all-fill").size(px(16.)))
+                    .child(div().min_w_0().truncate().child(name)),
             )
             .named(format!("screen {id}"))
             .into_any_element()
@@ -447,9 +429,9 @@ impl Stage {
                 .child(
                     div()
                         .absolute()
-                        .right(px(16.))
-                        .bottom(px(16.))
-                        .rounded(px(24.))
+                        .right(px(12.))
+                        .bottom(px(12.))
+                        .rounded(px(CORNER))
                         .shadow_lg()
                         .children(self.draw(&small, FLOATING, paint, cx)),
                 );
@@ -547,6 +529,31 @@ impl Stage {
     }
 }
 
+/// The line at the foot of a tile, which stays readable over any picture.
+fn label_of(width: f32) -> Div {
+    row()
+        .absolute()
+        .left(px(8.))
+        .bottom(px(8.))
+        .max_w(px((width - 16.).max(40.)))
+        .min_h(px(24.))
+        .px(px(6.))
+        .gap(px(4.))
+        .rounded(px(4.))
+        .bg(gpui::black().opacity(0.6))
+        .text_color(gpui::white())
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .font_weight(FontWeight::MEDIUM)
+}
+/// A color for somebody, always the same one.
+fn color_of(id: &str) -> Hsla {
+    let sum = id
+        .bytes()
+        .fold(7_u32, |sum, byte| sum.wrapping_mul(31) ^ u32::from(byte));
+    hsla(AVATARS[sum as usize % (AVATARS.len() - 1)])
+}
+
 /// The states the agents' pictures are drawn in are fewer than those a call knows.
 fn drawn_state(state: &str) -> &'static str {
     match state {
@@ -575,10 +582,11 @@ pub(super) fn badge(text: SharedString, paint: &Paint) -> Div {
         .flex_none()
         .h(px(18.))
         .px(px(6.))
-        .rounded(px(5.))
+        .rounded(px(4.))
         .bg(paint.secondary_container)
         .text_color(paint.on_secondary_container)
-        .text_size(px(11.))
+        .text_size(px(12.))
+        .line_height(px(16.))
         .font_weight(FontWeight::MEDIUM)
         .child(text)
 }
@@ -592,14 +600,21 @@ fn mark(ai: SharedString, state: &str, paint: &Paint, cx: &App) -> Div {
 }
 
 impl Render for Stage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.keep(cx);
         let paint = dark(cx);
         let stage = cx.weak_entity();
-        // A page of a system whose views stand in front of everything would hide what is said over it.
         let captions = self.captions(&paint, cx);
+        let room = self.room.read(cx);
+        // They would cover the names of the tiles above them. Where there is room they have a place of their own, for
+        // as long as they are on. A page of a system whose views stand in front of everything would even hide them.
+        let apart = room.captions_on
+            && window.viewport_size().height > px(TALL)
+            && room.people().count() > 2;
         let (over, under) = if self.file.is_some() {
             (None, captions)
+        } else if apart {
+            (None, Some(captions.unwrap_or_else(div)))
         } else {
             (captions, None)
         };

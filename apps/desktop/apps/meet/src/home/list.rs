@@ -6,12 +6,13 @@ use crate::{
     join::join,
     page::{
         meetings::{MOST, address_of, end_of, hosts, is_on, start_of, title_of},
+        names::faces,
         parts::copy,
     },
 };
 use gpui::{
-    AnyElement, Context, IntoElement, ParentElement, Role, SharedString, Styled, div, prelude::*,
-    px,
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, Role, SharedString, Styled, div,
+    prelude::*, px,
 };
 use gpui_component::{
     Disableable, button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement,
@@ -24,8 +25,12 @@ use ows_ui::{
         chip, column, empty, failed, icon_button, menu_item, quiet, row, small_button, symbol,
         waiting_rows,
     },
+    pieces::app_color,
     when::{Clock, offset},
 };
+
+/// How many of the people of a meeting are seen in its row.
+const FACES: usize = 4;
 
 /// The meetings of a day, by their time. One without a time comes last.
 pub fn of_day(all: &[Meeting], day: Date, clock: &Clock) -> Vec<Meeting> {
@@ -74,10 +79,19 @@ pub fn own_time(meeting: &Meeting, clock: &Clock) -> Option<String> {
     Some(format!("{time} {}", offset(&zone, start)))
 }
 
+/// Who is in a meeting, its host first.
+fn people_of(meeting: &Meeting) -> Vec<String> {
+    let host = meeting.host.id.iter();
+    let invited = meeting.invitees.iter();
+    let invited = invited.filter(|id| Some(*id) != meeting.host.id.as_ref());
+    host.chain(invited).cloned().collect()
+}
+
 impl Home {
     fn draw_row(&self, meeting: &Meeting, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let clock = cx.clock().clone();
+        let now = clock.now().timestamp().as_millisecond();
         let id = meeting.id.clone();
         let title = title_of(meeting, cx);
         let chosen = self.open.as_ref().is_some_and(|(open, ..)| *open == id);
@@ -104,42 +118,74 @@ impl Home {
                 join(&at, window, cx);
             });
         let joins = if runs { joins.primary() } else { joins };
+        let over = end.or(start).is_some_and(|end| end < now);
+        // What runs now stands out, and what is over steps back.
+        let bar = match (runs, over) {
+            (true, _) => paint.error,
+            (_, true) => paint.outline_variant,
+            _ => app_color("meet"),
+        };
+        let people = people_of(meeting);
         row()
             .id(SharedString::from(id.clone()))
             .role(Role::Button)
             .aria_label(title.clone())
             .relative()
-            .gap(px(14.))
-            .px(px(12.))
-            .py(px(10.))
-            .rounded(px(8.))
+            .flex_none()
+            .h(px(64.))
+            .gap(px(12.))
+            .px(px(16.))
+            .border_b_1()
+            .border_color(paint.divider_soft)
             .cursor_pointer()
             .map(|row| {
                 if chosen {
                     row.bg(paint.primary_container)
                 } else {
-                    row.hover(|row| row.bg(paint.surface_container))
+                    row.hover(|row| row.bg(paint.state_hover))
                 }
             })
             .child(
                 column()
-                    .w(px(76.))
+                    .w(px(64.))
                     .flex_none()
-                    .child(time)
+                    .items_end()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .when(over && !runs, |time| {
+                                time.text_color(paint.on_surface_variant)
+                            })
+                            .child(time),
+                    )
                     .children(until.map(|until| quiet(until, cx))),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(4.))
+                    .h(px(36.))
+                    .rounded_full()
+                    .bg(bar),
             )
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(3.))
+                    .gap(px(2.))
                     .child(
                         row()
                             .gap(px(8.))
-                            .child(div().min_w_0().truncate().child(title.clone()))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(title.clone()),
+                            )
                             .children(meeting.recurrence.is_some().then(|| {
                                 symbol("repeat")
-                                    .size(px(14.))
+                                    .size(px(16.))
                                     .text_color(paint.on_surface_variant)
                             }))
                             .children(runs.then(|| {
@@ -152,7 +198,7 @@ impl Home {
                     )
                     .child(
                         row()
-                            .gap(px(10.))
+                            .gap(px(8.))
                             .child(quiet(host, cx).truncate())
                             .child(quiet(meeting.code.clone(), cx).flex_none())
                             .children(
@@ -160,6 +206,9 @@ impl Home {
                             ),
                     ),
             )
+            .when(self.open.is_none(), |row| {
+                row.child(faces(&self.names, &people, FACES, cx))
+            })
             .child(self.draw_menu(meeting, title.clone(), cx))
             .child(joins.named(format!("join {title}")))
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -233,6 +282,11 @@ impl Home {
             Loaded::Ready(_) => {}
         }
         let meetings = self.listed(cx);
+        let people: Vec<_> = meetings
+            .iter()
+            .flat_map(|meeting| people_of(meeting).into_iter().take(FACES))
+            .collect();
+        self.names.update(cx, |names, cx| names.want(people, cx));
         if meetings.is_empty() {
             let title = if self.all {
                 "meet.home.nothingFound"
@@ -257,11 +311,10 @@ impl Home {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
-            .p(px(8.))
             .children(rows)
             .children(whole.then(|| {
                 let count = [("count", MOST.into())];
-                quiet(cx.text_with("meet.home.newestOnly", &count), cx).p(px(12.))
+                quiet(cx.text_with("meet.home.newestOnly", &count), cx).p(px(16.))
             }));
         div()
             .relative()

@@ -3,12 +3,12 @@
 use crate::{
     call::At,
     join::join,
-    page::{Go, Session, names::Names},
+    page::{Go, Session, names::Names, parts::section},
     phone::Place,
 };
 use gpui::{
-    AnyElement, AppContext, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render,
-    Role, SharedString, Styled, Subscription, Window, div, prelude::*, px,
+    AnyElement, AppContext, Context, Div, Entity, EventEmitter, FontWeight, IntoElement,
+    ParentElement, Render, SharedString, Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::{
@@ -21,7 +21,9 @@ use ows_ui::{
         button, chip, column, empty, failed, glyph, heading, main_head, quiet, row, small_button,
         symbol, toast_problem, waiting_rows,
     },
+    people::person,
     pick::People,
+    pieces::{app_color, list_head, list_row, soft_tile},
     when::length,
 };
 
@@ -186,32 +188,38 @@ impl Calls {
                 })
                 .named(format!("join call {}", call.id))
         });
-        row()
-            .id(SharedString::from(call.id.clone()))
-            .role(Role::Button)
+        let caller = &call.created_by;
+        let known = self.names.read(cx);
+        let picture = known.member(caller).and_then(|it| it.picture.clone());
+        let way = if mine {
+            "arrow_upward"
+        } else {
+            "arrow_downward"
+        };
+        list_row(SharedString::from(call.id.clone()), cx)
             .aria_label(label.clone())
-            .relative()
-            .gap(px(12.))
-            .px(px(12.))
-            .py(px(10.))
-            .rounded(px(8.))
-            .cursor_pointer()
-            .hover(|row| row.bg(paint.surface_container))
-            .child(
-                symbol(if mine {
-                    "arrow_upward"
-                } else {
-                    "arrow_downward"
-                })
-                .size(px(18.))
-                .text_color(paint.on_surface_variant),
-            )
+            .h(px(56.))
+            .child(person(caller, known.name(caller, cx), picture, 32., cx))
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .child(label)
-                    .child(quiet(cx.long(started), cx)),
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(label),
+                    )
+                    .child(
+                        row()
+                            .gap(px(4.))
+                            .child(symbol(way).size(px(16.)).text_color(if live {
+                                paint.error
+                            } else {
+                                paint.on_surface_variant
+                            }))
+                            .child(quiet(cx.long(started), cx)),
+                    ),
             )
             .children(lasted.map(|lasted| quiet(lasted, cx)))
             .child(state)
@@ -240,14 +248,12 @@ impl Calls {
                 });
                 rows.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
                 if rows.is_empty() {
-                    let lead = Some(cx.text("meet.calls.noHistory"));
-                    let title = cx.text("meet.calls.heroTitle");
-                    return empty("call", title, lead, cx).into_any_element();
+                    let title = cx.text("meet.calls.noHistory");
+                    return empty("call", title, None, cx).into_any_element();
                 }
                 column()
                     .size_full()
                     .overflow_y_scrollbar()
-                    .px(px(8.))
                     .pb(px(16.))
                     .children(rows.into_iter().map(|(_, row)| row))
                     .into_any_element()
@@ -285,7 +291,6 @@ impl Calls {
         // A number can only be dialed once nobody is chosen.
         let clear = (self.telephone && chosen > 0).then(|| {
             let button = button("clear-people")
-                .outline()
                 .label(cx.text("meet.phone.clear"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.people
@@ -296,9 +301,19 @@ impl Calls {
         });
         column()
             .flex_none()
-            .gap(px(8.))
+            .gap(px(12.))
             .p(px(16.))
-            .child(quiet(cx.text("meet.calls.heroSubtitle"), cx))
+            .child(
+                row()
+                    .gap(px(12.))
+                    .child(soft_tile("call", app_color("meet"), 40., cx))
+                    .child(
+                        column()
+                            .min_w_0()
+                            .child(section(cx.text("meet.calls.heroTitle")))
+                            .child(quiet(cx.text("meet.calls.heroSubtitle"), cx)),
+                    ),
+            )
             .child(
                 row()
                     .items_start()
@@ -347,12 +362,7 @@ impl Render for Calls {
         }
         place
             .child(self.draw_field(cx))
-            .child(
-                div()
-                    .px(px(20.))
-                    .pb(px(6.))
-                    .child(crate::page::parts::section(cx.text("meet.calls.history"))),
-            )
+            .child(list_head(cx).child(cx.text("meet.calls.history")))
             .child(div().flex_1().min_h_0().child(self.draw_recent(cx)))
     }
 }

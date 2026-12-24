@@ -434,7 +434,7 @@ impl Reader {
         });
         row()
             .flex_none()
-            .gap(px(6.))
+            .gap(px(8.))
             .children(plays)
             .children(saves)
             .children(shares)

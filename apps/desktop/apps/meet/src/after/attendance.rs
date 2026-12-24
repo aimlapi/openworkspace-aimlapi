@@ -2,11 +2,12 @@
 
 use super::files::save_text;
 use crate::page::{
-    names::said,
+    names::{Names, said},
     parts::{section, switch_line, trouble},
 };
 use gpui::{
-    Context, Div, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px,
+    AppContext, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, Subscription,
+    Window, div, px,
 };
 use ows_api::meet::{
     AttendanceExport, AttendanceExportInput, AttendanceGet, AttendanceGetInput,
@@ -24,17 +25,24 @@ pub struct Attendance {
     call: String,
     live: bool,
     report: Loaded<AttendanceGetOutput>,
-    _followed: Subscription,
+    /// For the pictures: the report has only the names.
+    names: Entity<Names>,
+    _subscriptions: [Subscription; 2],
 }
 
 impl Attendance {
     pub fn new(meeting: String, call: String, live: bool, cx: &mut Context<Self>) -> Self {
+        let names = cx.new(|_| Names::default());
         let mut this = Self {
             meeting,
             call,
             live,
             report: Loaded::Waiting,
-            _followed: cx.follow(&["rtc.call.", "meet.attendance."], Self::read),
+            _subscriptions: [
+                cx.observe(&names, |_, _, cx| cx.notify()),
+                cx.follow(&["rtc.call.", "meet.attendance."], Self::read),
+            ],
+            names,
         };
         this.read(cx);
         this
@@ -45,8 +53,15 @@ impl Attendance {
             meeting: self.meeting.clone(),
             call: self.call.clone(),
         };
-        cx.read::<AttendanceGet>(&self.call.clone(), input, |this, answer, _| {
-            this.report.take(answer)
+        cx.read::<AttendanceGet>(&self.call.clone(), input, |this, answer, cx| {
+            this.report.take(answer);
+            let there = this.report.ready().map(|report| report.attendees.iter());
+            let there: Vec<_> = there
+                .into_iter()
+                .flatten()
+                .map(|one| one.user.clone())
+                .collect();
+            this.names.update(cx, |names, cx| names.want(there, cx));
         });
     }
 
@@ -94,18 +109,20 @@ impl Attendance {
                 paint.on_surface,
             )
         });
+        let member = self.names.read(cx).member(&one.user);
+        let picture = member.and_then(|member| member.picture.clone());
         row()
             .relative()
             .gap(px(8.))
-            .py(px(4.))
-            .child(person(&one.user, one.name.clone(), None, 26., cx))
+            .min_h(px(44.))
+            .child(person(&one.user, one.name.clone(), picture, 28., cx))
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
                     .child(
                         row()
-                            .gap(px(6.))
+                            .gap(px(8.))
                             .child(div().min_w_0().truncate().child(said(&one.name, cx)))
                             .children(mark),
                     )
@@ -153,7 +170,7 @@ impl Attendance {
             .children(people)
             .children(agents)
             .child(
-                div().pt(px(6.)).flex().child(
+                div().pt(px(8.)).flex().child(
                     small_button("attendance-csv")
                         .icon(glyph("download").size(px(16.)))
                         .label(cx.text("meet.attendance.export"))

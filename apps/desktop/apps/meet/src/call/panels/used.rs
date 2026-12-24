@@ -16,7 +16,7 @@ use gpui_component::{
 };
 use ows_api::meet::{AgentAsk, AgentAskInput};
 use ows_ui::{
-    Named, Route, Words, open,
+    Named, Route, Words, beside,
     parts::{button, column, input, quiet, row},
 };
 
@@ -110,7 +110,7 @@ impl Used {
             let own = link(
                 "own-agent",
                 cx.text("meet.sources.ownAgent"),
-                |_, window, cx| open(Route::of(["copilot"]), window, cx),
+                |_, window, cx| beside::ask(Route::of(["copilot"]), window, cx),
                 cx,
             );
             column()
@@ -161,7 +161,7 @@ impl Render for Used {
         let none = none.then(|| nothing(cx.text("meet.sources.empty"), cx));
         let problem = self.doing.problem.clone();
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(quiet(cx.text("meet.sources.intro"), cx))
             .child(self.asks(cx))
             .children(problem.map(|problem| trouble(problem, cx)))
