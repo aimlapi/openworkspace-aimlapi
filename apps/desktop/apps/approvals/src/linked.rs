@@ -2,13 +2,14 @@
 
 use crate::{
     answers,
-    model::{HubItem, HubList, Request},
+    model::{HubItem, HubList, Request, RequestGet},
 };
 use gpui::{
     App, AppContext, Context, Entity, IntoElement, Render, Role, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
 use gpui_component::{
+    Sizable, WindowExt,
     button::{Button, ButtonVariants},
     input::{Input, InputEvent, InputState},
 };
@@ -17,7 +18,10 @@ use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     money::money,
     open,
-    parts::{Ask, Pressed, column, empty, failed, heading, quiet, row, symbol, waiting_rows},
+    parts::{
+        Ask, Pressed, column, empty, failed, heading, icon_button, quiet, row, symbol,
+        toast_problem, waiting_rows,
+    },
     pick::choice_button,
 };
 use std::time::Duration;
@@ -85,6 +89,7 @@ pub fn show(request: Request, window: &mut Window, cx: &mut App) {
                 });
                 column()
                     .id("linked-request")
+                    .relative()
                     .gap(px(14.))
                     .max_h(px(420.))
                     .overflow_y_scroll()
@@ -92,11 +97,13 @@ pub fn show(request: Request, window: &mut Window, cx: &mut App) {
                     .child(answers::draw(&request, None, cx))
                     .child(heading(cx.text("approvals.detail.chainHeading")))
                     .child(column().gap(px(6.)).children(steps))
+                    .named("linked-request")
                     .into_any_element()
             },
             move |window, cx| {
+                window.close_all_dialogs(cx);
                 open(Route::of(["approvals", &id]), window, cx);
-                true
+                false
             },
             window,
             cx,
@@ -166,10 +173,18 @@ impl Linked {
             }
         });
     }
+    /// Shows a request before it is chosen.
+    fn look_into(&self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let input = api::RequestGetInput { id };
+        cx.call_in::<RequestGet>(window, input, |_, answer, window, cx| match answer {
+            Ok(request) => show(request, window, cx),
+            Err(error) => toast_problem(&error, window, cx),
+        });
+    }
     fn draw_item(&self, item: &HubItem, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let paint = cx.paint();
         let on = self.chosen.contains(&item.id);
-        let id = item.id.clone();
+        let (id, of) = (item.id.clone(), item.id.clone());
         let mut words = vec![
             cx.text(&format!("approvals.status.{}", item.status))
                 .to_string(),
@@ -211,6 +226,22 @@ impl Linked {
                             .opacity(0.8)
                             .child(words.join(" \u{b7} ")),
                     ),
+            )
+            .child(
+                icon_button(
+                    SharedString::from(format!("look {}", item.id)),
+                    "visibility",
+                    cx.text_with(
+                        "approvals.materials.preview",
+                        &[("name", item.title.clone().into())],
+                    ),
+                )
+                .small()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.look_into(of.clone(), window, cx);
+                }))
+                .named(format!("look {}", item.title)),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 match this.chosen.iter().position(|known| *known == id) {
