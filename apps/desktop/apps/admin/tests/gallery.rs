@@ -27,7 +27,7 @@ const APPS: &[(&str, &[&str])] = &[
     ("drive.labels", &[]),
     ("calendar.settings", &["abilities", "settings"]),
     ("calendar.resources", &["buildings"]),
-    ("rtc.settings", &[]),
+    ("rtc.settings", &["phone", "extensions"]),
     ("outbound.settings", &[]),
     ("projects.settings", &[]),
     ("automation.flows", &["times"]),

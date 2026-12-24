@@ -192,6 +192,9 @@ fn groups((look, language): (&str, Language)) {
     tour.wait("add-members");
     tour.shot("created");
     tour.click("all-groups");
+    // Other walks left theirs, and a list draws only what is in sight.
+    tour.wait("search");
+    tour.fill("search", &name);
     tour.wait(&format!("record {name}"));
     tour.later("list");
     tour.click(&format!("record {name}"));
