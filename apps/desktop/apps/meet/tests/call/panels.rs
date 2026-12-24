@@ -1,6 +1,6 @@
 //! What the people in a call do beside talking: files in their messages, and recording it.
 
-use super::*;
+use super::{activities::panel, *};
 use ows_client::transfer::{self, Destination, media_type};
 use std::path::Path;
 
@@ -177,7 +177,7 @@ fn recorded(look: &str, language: Language) {
     tour.click("microphone");
     tour.click("join");
     tour.wait(&format!("seen {}", grace.participant));
-    tour.click("recording");
+    panel(&mut tour, "recording");
     tour.wait("start-recording");
     tour.pass(Duration::from_millis(600));
     tour.shot("before");
@@ -217,7 +217,7 @@ fn recorded(look: &str, language: Language) {
     tour.click("close-panel");
     tour.pass(Duration::from_millis(500));
     tour.shot("told");
-    tour.click("recording");
+    panel(&mut tour, "recording");
     tour.click("stop-recording");
     tour.wait("confirm");
     tour.pass(Duration::from_millis(500));
@@ -227,9 +227,11 @@ fn recorded(look: &str, language: Language) {
     tour.wait_gone("recorded");
     tour.pass(Duration::from_millis(600));
     tour.shot("after");
+    // Once it is saved, which may be by now, the call has none any more.
     let now = state(&ada);
     let states = ["finalizing", "ready", "partial"];
-    assert!(states.contains(&now["state"].as_str().unwrap()), "{now}");
+    let saved = now["state"].as_str().is_none_or(|it| states.contains(&it));
+    assert!(saved, "{now}");
     end_for_all(&mut tour);
     tour.wait("over meet.ended.ended");
 }
@@ -258,7 +260,7 @@ fn a_recorder_that_is_not_there() {
     enter(&mut tour, &link);
     tour.click("join");
     tour.wait(&format!("seen {}", grace.participant));
-    tour.click("recording");
+    panel(&mut tour, "recording");
     tour.click("start-recording");
     tour.wait("include-video");
     tour.pass(Duration::from_millis(500));
