@@ -290,7 +290,7 @@ fn failed_at(failure: &Failure, name: &str, cx: &mut Context<Board<Tasks>>) -> A
 
 /// For a person who has no agent: guests, and members of a workspace without one.
 pub fn nobody(cx: &App) -> AnyElement {
-    empty("smart_toy", cx.text("copilot.work.proactiveOff"), None, cx).into_any_element()
+    empty("app-agent", cx.text("copilot.work.proactiveOff"), None, cx).into_any_element()
 }
 
 /// A line above the conversations while the agent works on its own.

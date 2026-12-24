@@ -1,2 +1,0 @@
-outbound.sender.get
-outbound.message.test

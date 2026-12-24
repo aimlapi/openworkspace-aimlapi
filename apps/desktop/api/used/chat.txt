@@ -1,10 +1,3 @@
-chat.admin.conversation.delete
-chat.admin.conversation.list
-chat.admin.department.set
-chat.admin.emoji.review
-chat.admin.manager.add
-chat.admin.member.remove
-chat.admin.overview.get
 chat.agent.catchup
 chat.agent.feedback
 chat.agent.get
@@ -51,7 +44,6 @@ chat.forwardrule.pause
 chat.forwardrule.preview
 chat.forwardrule.remove
 chat.forwardrule.resume
-chat.forwardrule.supervise
 chat.inactive.decide
 chat.inactive.list
 chat.inactive.scan
@@ -69,7 +61,6 @@ chat.member.list
 chat.member.remove
 chat.member.update
 chat.mention.list
-chat.message.cards
 chat.message.edit
 chat.message.forward
 chat.message.get
@@ -86,7 +77,6 @@ chat.message.unpin
 chat.message.unstar
 chat.pin.list
 chat.policy.get
-chat.policy.update
 chat.poll.close
 chat.poll.create
 chat.poll.get
@@ -98,7 +88,6 @@ chat.reaction.remove
 chat.read.mark
 chat.receipt.list
 chat.recipient.search
-chat.retention.sweep
 chat.section.assign
 chat.section.create
 chat.section.delete
@@ -119,7 +108,6 @@ chat.thread.list
 chat.thread.resolve
 chat.todos.board
 chat.todos.preferences.set
-chat.unread.get
 chat.unread.mark
 chat.upload.prepare
 chat.voice.get

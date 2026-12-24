@@ -9,7 +9,7 @@ use gpui::{
 use ows_api::copilot::{
     AgentGet, AgentGetInput, AgentStatus, AgentStatusInput, AgentStatusOutput, agent_get::Agent,
 };
-use ows_ui::{Answer, Calls, Paints, Words, Workspace, pieces::tile};
+use ows_ui::{Answer, Calls, Words, Workspace, pieces::app_tile};
 
 pub struct Who {
     pub agent: Option<Agent>,
@@ -80,7 +80,7 @@ impl Who {
         match &self.agent {
             Some(agent) => tasks::face(agent, state, size).into_any_element(),
             None if is_member(cx) => div().size(px(size)).flex_none().into_any_element(),
-            None => tile("smart_toy", cx.paint().primary, size).into_any_element(),
+            None => app_tile("copilot", size, cx).into_any_element(),
         }
     }
 

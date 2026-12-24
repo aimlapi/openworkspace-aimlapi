@@ -1,4 +1,0 @@
-exchange.collaboration.get
-exchange.license.status
-exchange.license.configure
-exchange.license.refresh

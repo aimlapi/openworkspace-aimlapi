@@ -7,7 +7,6 @@ use crate::{
     frame::{Frame, is_member},
     mode::Mode,
     past::Past,
-    set_up::{SetUp, administers},
     talk::Talk,
     welcome::Welcome,
     who::Who,
@@ -28,14 +27,10 @@ use ows_ui::{
     },
 };
 
-/// The address in Admin that asks for help with setting the organization up.
-const HELP: &str = "#/admin/p/copilot.setup";
-
 #[derive(Clone, Copy, PartialEq)]
 enum View {
     Conversation,
     History,
-    SetUp,
     /// One of the parts that work with the place beside the panel.
     Part,
 }
@@ -45,7 +40,6 @@ pub struct Panel {
     past: Entity<Past>,
     who: Entity<Who>,
     parts: Frame,
-    set_up: Option<Entity<SetUp>>,
     view: View,
     shown: bool,
     /// Whether the agent is being stopped.
@@ -64,51 +58,26 @@ impl Panel {
         let past = cx.new(|cx| Past::new(&talk, cx));
         let who = Who::here(cx);
         let now = Workspace::now(cx);
-        let mut this = Self {
+        Self {
             _observed: [
                 cx.observe(&past, |_, _, cx| cx.notify()),
                 cx.observe(&who, |_, _, cx| cx.notify()),
                 cx.observe(&talk, |_, _, cx| cx.notify()),
-                cx.observe_in(&now, window, |this, _, window, cx| {
-                    this.arrived(window, cx);
-                }),
+                cx.observe(&now, |_, _, cx| cx.notify()),
             ],
             talk,
             past,
             who,
             parts: Frame::new("copilot", PLACES),
-            set_up: None,
             view: View::Conversation,
             shown: false,
             stops: false,
-        };
-        this.arrived(window, cx);
-        this
-    }
-
-    /// Whether an administrator is in Admin, where the assistant also sets the organization up with them.
-    fn in_admin(cx: &gpui::App) -> bool {
-        let at = Workspace::at(cx);
-        at.is_some_and(|at| at.part(0) == Some("admin")) && administers(cx)
-    }
-
-    /// The person went somewhere else in the workspace.
-    fn arrived(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let help = Workspace::at(cx).is_some_and(|at| at.to_string().starts_with(HELP));
-        if help && self.shown && administers(cx) {
-            self.look(View::SetUp, window, cx);
-        } else if self.view == View::SetUp && !Self::in_admin(cx) {
-            self.look(View::Conversation, window, cx);
         }
-        cx.notify();
     }
 
     fn look(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         self.attend(false, window, cx);
         self.view = view;
-        if view == View::SetUp && self.set_up.is_none() {
-            self.set_up = Some(cx.new(|cx| SetUp::beside(window, cx)));
-        }
         self.attend(self.shown, window, cx);
         if view == View::Conversation {
             let composer = self.talk.read(cx).composer.clone();
@@ -122,11 +91,6 @@ impl Panel {
         match self.view {
             View::Conversation => self.talk.update(cx, |talk, cx| talk.attend(here, cx)),
             View::Part => self.parts.shown(here, window, cx),
-            View::SetUp => {
-                if let Some(set_up) = &self.set_up {
-                    set_up.update(cx, |set_up, cx| set_up.shown(here, window, cx));
-                }
-            }
             View::History => {}
         }
     }
@@ -157,7 +121,6 @@ impl Panel {
                 name.unwrap_or_else(|| cx.text("copilot.panelTitle"))
             }
             View::History => cx.text("copilot.conversations"),
-            View::SetUp => cx.text("copilot.setup.help.open"),
             View::Part => cx.text(self.parts.title().unwrap_or("copilot.panelTitle")),
         };
         let talks = self.view == View::Conversation;
@@ -336,34 +299,6 @@ impl Panel {
         cx.notify();
     }
 
-    /// The way to be helped with setting the organization up, while an administrator is in Admin.
-    fn help(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let paint = cx.paint();
-        Self::in_admin(cx).then(|| {
-            row()
-                .id("beside-setup")
-                .role(Role::Button)
-                .relative()
-                .h(px(36.))
-                .mx(px(12.))
-                .mt(px(8.))
-                .px(px(12.))
-                .gap(px(8.))
-                .rounded(px(8.))
-                .bg(paint.primary_container)
-                .text_color(paint.on_primary_container)
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .child(symbol("tune").size(px(18.)))
-                .child(cx.text("copilot.setup.help.open"))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.look(View::SetUp, window, cx);
-                }))
-                .named("beside-setup")
-                .into_any_element()
-        })
-    }
-
     fn history(&self, cx: &mut Context<Self>) -> AnyElement {
         let sessions = match &self.past.read(cx).sessions {
             Loaded::Waiting => return waiting_rows(6).into_any_element(),
@@ -449,7 +384,6 @@ impl Page for Panel {
                     .update(cx, |talk, cx| talk.converse(route, window, cx));
                 self.look(View::Conversation, window, cx);
             }
-            Some("setup") if administers(cx) => self.look(View::SetUp, window, cx),
             Some(_) if self.parts.go(route, window, cx) => self.look(View::Part, window, cx),
             Some(_) => {
                 beside::close(window, cx);
@@ -464,22 +398,16 @@ impl Page for Panel {
     fn shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.shown = shown;
         self.attend(shown, window, cx);
-        self.arrived(window, cx);
     }
 }
 
 impl Render for Panel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let talks = self.view == View::Conversation;
-        let over = talks.then(|| [self.help(cx), self.work(cx)]);
-        let over = over.into_iter().flatten().flatten();
+        let over = talks.then(|| self.work(cx)).flatten();
         let body = match self.view {
             View::Conversation => self.talk.clone().into_any_element(),
             View::History => self.history(cx),
-            View::SetUp => div()
-                .size_full()
-                .children(self.set_up.clone())
-                .into_any_element(),
             View::Part => div()
                 .size_full()
                 .children(self.parts.view(cx))

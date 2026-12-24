@@ -6353,24 +6353,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ows-admin"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "flate2",
- "gpui",
- "gpui-component",
- "jiff 1.1.1",
- "ows-api",
- "ows-client",
- "ows-shell",
- "ows-ui",
- "qrcodegen",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "ows-agents"
 version = "0.1.0"
 dependencies = [
@@ -6547,7 +6529,6 @@ dependencies = [
  "gpui-component",
  "gpui_platform",
  "gpui_platform_apple",
- "ows-admin",
  "ows-agents",
  "ows-approvals",
  "ows-calendar",
@@ -6567,6 +6548,7 @@ dependencies = [
  "ows-meet",
  "ows-notices",
  "ows-projects",
+ "ows-security",
  "ows-shell",
  "ows-sites",
  "ows-sound",
@@ -6768,6 +6750,18 @@ dependencies = [
  "ows-ui",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "ows-security"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui-component",
+ "ows-api",
+ "ows-client",
+ "ows-shell",
+ "ows-ui",
 ]
 
 [[package]]
@@ -7586,12 +7580,6 @@ checksum = "7f6d64c71eb498fe9eae14ce4ec935c555749aef511cca85b5568910d6e48001"
 dependencies = [
  "bytemuck",
 ]
-
-[[package]]
-name = "qrcodegen"
-version = "1.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4339fc7a1021c9c1621d87f5e3505f2805c8c105420ba2f2a4df86814590c142"
 
 [[package]]
 name = "quick-error"

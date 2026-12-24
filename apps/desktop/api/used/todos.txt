@@ -2,9 +2,6 @@ todos.list.list
 todos.list.create
 todos.list.update
 todos.list.delete
-todos.list.access
-todos.list.share
-todos.list.unshare
 todos.item.list
 todos.item.create
 todos.item.update

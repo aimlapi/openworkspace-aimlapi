@@ -191,45 +191,8 @@ fn remembers(look: &str, language: Language) {
     tour.shot("nothing");
 }
 
-/// Copilot is off: an administrator reads which model hears them, turns it on, and has the organization set up.
-fn sets_up(look: &str, language: Language) {
-    let Some(mut tour) = start("copilot-setup", look, language) else {
-        return;
-    };
-    let feature = || {
-        let list = call("models.feature.list", json!({}));
-        let all = list["features"].as_array().unwrap().iter();
-        let mut mine = all.filter(|one| one["id"] == "copilot.assistant");
-        mine.next().expect("the assistant").clone()
-    };
-    let is_on = |feature: &Value| feature["enabled"] == true;
-    let version = feature()["version"].clone();
-    let off = json!({ "feature": "copilot.assistant", "expectedVersion": version });
-    call("models.feature.disable", off);
-    go(&mut tour, "copilot/setup");
-    tour.wait("enable-copilot");
-    tour.pass(SOON);
-    tour.shot("off");
-    assert!(!is_on(&feature()), "looking turns nothing on");
-    tour.click("enable-copilot");
-    until("the assistant is on", || is_on(&feature()));
-    tour.wait("welcome");
-    tour.pass(SOON);
-    tour.shot("welcome");
-    let mark = stamp();
-    let plan = "Tell me three things first:\n\n1. What does your organization do?\n2. How many people will work here?\n3. Which language do they write in?";
-    answers(&mark, [json!({ "text": plan })]);
-    tour.click("field");
-    tour.write(&format!("Help me set up the workspace {mark}"));
-    tour.keys("enter");
-    tour.wait("copy-answer");
-    tour.pass(SOON);
-    tour.shot("asked");
-}
-
 looks! {
     beside_pdf: reads;
     beside_order: orders;
     beside_mail: remembers;
-    beside_setup: sets_up;
 }

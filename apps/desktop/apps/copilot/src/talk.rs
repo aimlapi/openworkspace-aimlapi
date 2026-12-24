@@ -283,8 +283,7 @@ impl Talk {
             .rows
             .first()
             .and_then(|row| row.turn.run.context.as_ref());
-        self.mode
-            .sets_up(first.and_then(|context| context.provider_id.as_deref()))
+        mode::sets_up(first.and_then(|context| context.provider_id.as_deref()))
     }
 
     /// The words in the empty field say what the next ones are for.

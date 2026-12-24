@@ -10,10 +10,7 @@ calendar.appointment.update
 calendar.appointment.withdraw
 calendar.booking.cancel
 calendar.booking.get
-calendar.building.create
-calendar.building.delete
 calendar.building.list
-calendar.building.update
 calendar.calendar.create
 calendar.calendar.delete
 calendar.calendar.discover
@@ -44,16 +41,9 @@ calendar.insights.get
 calendar.mail.preference.get
 calendar.mail.preference.set
 calendar.mail.sync
-calendar.provider.create
-calendar.provider.delete
 calendar.provider.list
-calendar.provider.update
 calendar.reminder.set
-calendar.resource.availability
-calendar.resource.create
-calendar.resource.delete
 calendar.resource.list
-calendar.resource.update
 calendar.scheduling.suggest
 calendar.timezone.list
 calendar.worklocation.clear

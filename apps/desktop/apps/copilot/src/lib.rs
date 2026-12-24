@@ -43,7 +43,6 @@ mod reviewed;
 mod rules;
 mod said;
 mod scheduled;
-mod set_up;
 mod shown;
 mod skill_text;
 mod skills;
@@ -87,18 +86,15 @@ pub fn copilot() -> Entry {
     ows_ui::beside::add(Beside {
         id: "copilot",
         name: "copilot.panelTitle",
-        icon: "smart_toy",
         module: "copilot",
         page: page!(beside::Panel),
     });
     Entry {
         id: "copilot",
         name: "copilot.name",
-        icon: "smart_toy",
         module: "copilot",
         routes: &["copilot"],
-        pinned: true,
-        admins: false,
+        pinned: false,
         page: page!(copilot::Copilot),
     }
 }
@@ -128,11 +124,9 @@ pub fn agent() -> Entry {
     Entry {
         id: "agent",
         name: "copilot.own.name",
-        icon: "psychology",
         module: "copilot",
         routes: &["agent"],
         pinned: false,
-        admins: false,
         page: page!(own::Own),
     }
 }

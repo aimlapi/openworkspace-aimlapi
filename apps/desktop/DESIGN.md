@@ -193,7 +193,7 @@ Light or dark follows the system until the person chooses. The choice is the com
 | DAT-19 | Nothing is deleted silently. A removal goes to the other side's trash; many at once, or a synced folder that is not there, are asked about first. After a crash at any step, a lost right or signing out, every byte that was written still exists |
 | DAT-20 | The Workspace Agent answers in the client and shows what it does, and what needs a yes waits for the person's |
 | DAT-21 | A person answers an approval, follows a project, and draws, tries and publishes a flow, by the rules of the page |
-| DAT-22 | An administrator finds and changes the settings of the organization. Who is none is not offered them, and the server refuses them |
+| DAT-22 | An administrator is offered Admin in the account menu and among all apps, and it opens in the browser. Who is none is not offered it. A person changes their own ways of signing in, second step and sessions in the client |
 | DAT-23 | A person calls from the client someone on the page: voice, cameras and a shared screen go both ways, with the layers the page uses |
 | DAT-24 | A lost connection comes back without a new call. Changing the microphone, the camera or the loudspeaker does not end it, and leaving frees all three |
 | DAT-25 | A person makes, joins and hosts a meeting: the waiting room, hands, captions, recording and the notes, as on the page |

@@ -34,6 +34,8 @@ fn every_app(look: &str, language: Language, part: usize, of: usize) {
         .names()
         .iter()
         .filter_map(|name| Some(name.strip_prefix("card ")?.to_owned()))
+        // It is the page's alone, and opens there.
+        .filter(|id| id != "admin")
         .collect();
     for id in ids.into_iter().skip(part).step_by(of) {
         tour.click("app all");
@@ -77,6 +79,82 @@ fn ways(look: &str, language: Language) {
     tour.shot("noticed");
 }
 
+/// The rail as wide as the person wants it: icons alone, a name under each, a name beside each. And the agents' star,
+/// which opens the assistant beside any app and takes its whole page back to the side.
+fn rail(look: &str, language: Language) {
+    let Some(mut tour) = all(look, language, (1320., 860.)) else {
+        return;
+    };
+    read(&mut tour);
+    let wide = |tour: &mut Tour| f32::from(tour.wait("app chat").size.width);
+    assert_eq!(wide(&mut tour), 66.);
+    tour.shot("rail-under");
+    let draw = |tour: &mut Tour, by: f32| {
+        tour.take_up("rail-edge");
+        tour.carry_by(by, 0.);
+        tour.let_go();
+        tour.hover("find");
+    };
+    draw(&mut tour, 110.);
+    assert!(wide(&mut tour) > 150., "{}", wide(&mut tour));
+    tour.shot("rail-beside");
+    draw(&mut tour, 900.);
+    assert_eq!(wide(&mut tour), 224.);
+    tour.click("me");
+    tour.wait("account-leave");
+    tour.shot("rail-widest-account");
+    tour.keys("escape");
+    draw(&mut tour, -600.);
+    assert_eq!(wide(&mut tour), 36.);
+    tour.hover("app calendar");
+    tour.pass(Duration::from_millis(900));
+    tour.shot("rail-icons");
+    // The arrows move it too, and two clicks take it back.
+    tour.click("rail-edge");
+    tour.keys("right");
+    assert!(wide(&mut tour) > 50.);
+    tour.double_click("rail-edge");
+    assert_eq!(wide(&mut tour), 66.);
+
+    // An app is put on the rail, carried to the head of it, and all is as it was at first.
+    tour.click("app all");
+    tour.right_click("card tasks");
+    tour.click("rail-put");
+    tour.wait("app tasks");
+    tour.hover("card tasks");
+    tour.shot("rail-pin");
+    tour.take_up("app tasks");
+    let up = tour.wait("app chat").origin.y - tour.wait("app tasks").origin.y;
+    tour.carry_by(0., f32::from(up));
+    tour.shot("rail-carried");
+    tour.let_go();
+    assert!(tour.wait("app tasks").origin.y < tour.wait("app chat").origin.y);
+    tour.right_click("app tasks");
+    tour.wait("rail-reset");
+    tour.shot("rail-menu");
+    tour.click("rail-reset");
+    tour.wait_gone("app tasks");
+
+    // The star is there on every page.
+    for place in ["app calendar", "app settings", "app all"] {
+        tour.click(place);
+        tour.wait("beside copilot");
+    }
+    tour.click("app calendar");
+    read(&mut tour);
+    tour.click("beside copilot");
+    read(&mut tour);
+    tour.shot("star-open");
+    tour.click("app all");
+    tour.click("card copilot");
+    read(&mut tour);
+    tour.shot("star-whole");
+    tour.click("beside copilot");
+    read(&mut tour);
+    tour.wait("app all");
+    tour.shot("star-back");
+}
+
 /// The first thing on the screen whose name begins like this and holds the word, once there is one.
 fn first(tour: &mut Tour, begin: &str, word: &str) -> String {
     let mut names = Vec::new();
@@ -114,4 +192,6 @@ tours! {
     apps_dark_3: every_app(DARK.0, DARK.1, 2, 3);
     ways_light: ways(LIGHT.0, LIGHT.1);
     ways_dark: ways(DARK.0, DARK.1);
+    rail_light: rail(LIGHT.0, LIGHT.1);
+    rail_dark: rail("slack.plum:dark", DARK.1);
 }

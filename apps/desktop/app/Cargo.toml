@@ -18,7 +18,6 @@ futures-util.workspace = true
 gpui-component.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
-ows-admin = { path = "../apps/admin" }
 ows-agents = { path = "../apps/agents" }
 ows-approvals = { path = "../apps/approvals" }
 ows-calendar = { path = "../apps/calendar" }
@@ -38,6 +37,7 @@ ows-mail = { path = "../apps/mail" }
 ows-meet = { path = "../apps/meet" }
 ows-notices = { path = "../apps/notices" }
 ows-projects = { path = "../apps/projects" }
+ows-security = { path = "../apps/security" }
 ows-shell = { path = "../shell" }
 ows-sites = { path = "../apps/sites" }
 ows-sound.workspace = true
@@ -53,6 +53,7 @@ url.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 gpui_platform = { workspace = true, features = ["test-support"] }
 ows-client = { path = "../client", features = ["testing"] }
+ows-security = { path = "../apps/security" }
 ows-shell = { path = "../shell", features = ["testing"] }
 ows-ui = { path = "../ui", features = ["testing"] }
 ows-web = { path = "../web", features = ["testing"] }

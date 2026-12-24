@@ -30,11 +30,9 @@ pub fn files() -> Entry {
     Entry {
         id: "files",
         name: "ui.done",
-        icon: "folder",
         module: "",
         routes: &["file", "files"],
         pinned: false,
-        admins: false,
         page: ows_ui::page!(File),
     }
 }

@@ -32,11 +32,11 @@ The packages and their order are in the [roadmap](../../docs/roadmap.md#the-desk
 1. **The engine.** `ows-sync`: what both sides last agreed on, the rules for every combination, and each step made so that it can be broken off. Storms of random changes and breaks test it. DAT-17 to DAT-19.
 2. **The folder of a person.** `apps/sync`: choosing it, what is kept in it, what waits and what went wrong, in Settings and in the first run.
 
-## DT7, the agent, work and administration
+## DT7, the agent and work
 
 1. **Copilot and the Workspace Agent.** DAT-20.
 2. **Approvals, Projects, Flows and Workbench.** DAT-21.
-3. **Admin and Groups.** DAT-22.
+3. **Groups, and the person's own sign-in and security.** Admin opens in the browser. DAT-22.
 
 ## DT8, calls and Meet
 

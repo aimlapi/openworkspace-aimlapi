@@ -338,7 +338,7 @@ fn show(cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use gpui::AssetSource;
-    use ows_ui::{Language, assets::Assets};
+    use ows_ui::{Language, assets::Assets, pieces::app_symbol};
     use std::{
         collections::{BTreeSet, HashSet},
         path::{Path, PathBuf},
@@ -350,10 +350,10 @@ mod tests {
         let (mut ids, mut routes) = (HashSet::new(), HashSet::new());
         for app in crate::apps::all() {
             assert!(ids.insert(app.id), "two apps are called {}", app.id);
-            for icon in [app.icon.to_owned(), format!("{}-fill", app.icon)] {
-                let drawn = Assets.load(&format!("symbols/{icon}.svg")).unwrap();
-                assert!(drawn.is_some(), "{} has no icon {icon}", app.id);
-            }
+            let icon = app_symbol(app.id);
+            assert_ne!(icon, "apps", "{} has no mark of its own", app.id);
+            let drawn = Assets.load(&format!("symbols/{icon}.svg")).unwrap();
+            assert!(drawn.is_some(), "{} has no icon {icon}", app.id);
             for route in app.routes {
                 assert!(routes.insert(*route), "two apps answer to {route}");
             }

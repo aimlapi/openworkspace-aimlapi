@@ -145,10 +145,6 @@ impl Welcome {
 
     /// What can be asked first, and what the parts of Copilot do with the place the person comes from.
     fn starts(&self, cx: &App) -> Vec<Start> {
-        if self.talk.read(cx).mode == Mode::SetUp {
-            let all = ["setupSite", "setupGroups", "setupPolicy"];
-            return all.map(|id| self.ask(id, None, None, cx)).into();
-        }
         let composer = self.talk.read(cx).composer.read(cx);
         let seen = composer.seen().cloned();
         let about = suggested(seen.as_ref()).into_iter();
@@ -179,9 +175,6 @@ impl Welcome {
     /// A skill is named in the field, for the person to say what it is used on.
     fn skills(&self, cx: &App) -> Vec<Start> {
         let talk = self.talk.read(cx);
-        if talk.mode == Mode::SetUp {
-            return vec![];
-        }
         let skills = talk.composer.read(cx).skills().iter().take(2);
         let skills = skills.map(|skill| {
             let (talk, said) = (self.talk.clone(), format!("@{} ", skill.name));
@@ -278,19 +271,11 @@ impl Render for Welcome {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let talk = self.talk.read(cx);
-        let (beside, sets_up) = (talk.beside, talk.mode == Mode::SetUp);
+        let beside = talk.beside;
         let size = if beside { 44. } else { 56. };
-        let (face, title, lead) = if sets_up {
-            (
-                tile("settings", paint.primary, size).into_any_element(),
-                cx.text("copilot.setup.help.open"),
-                cx.text("copilot.setup.help.intro"),
-            )
-        } else {
-            // Its name stands over the list at the side and over the panel already.
-            let face = self.who.read(cx).face(size, cx);
-            (face, greeting(cx), cx.text("copilot.howCanIHelp"))
-        };
+        // Its name stands over the list at the side and over the panel already.
+        let face = self.who.read(cx).face(size, cx);
+        let (title, lead) = (greeting(cx), cx.text("copilot.howCanIHelp"));
         let one = |start: Start| {
             let name = SharedString::from(format!("suggest {}", start.name));
             let start = draw(start, name.clone(), cx);

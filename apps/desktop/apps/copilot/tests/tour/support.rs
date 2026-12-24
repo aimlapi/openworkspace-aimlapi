@@ -28,6 +28,7 @@ pub fn start_with(
     let slow = Pretended::default().slowly(6);
     tour.update(|_, cx| use_sound(Arc::new(slow), cx));
     rest();
+    go(&mut tour, "copilot");
     Some(tour)
 }
 

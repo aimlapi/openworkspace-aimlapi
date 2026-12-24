@@ -27,6 +27,7 @@ Decision 0013 put native apps in repositories of their own, signed in as apps by
 10. **A crash report stays on the computer.** At the next start the client shows what it holds and asks whether to send it.
 11. **English and Chinese first.** Texts are ICU messages with the ids and rules of the page's catalogs, so that adding a language adds a file.
 12. **What the client keeps on the computer** is a cache and can be thrown away, except files of the sync folder that are not uploaded yet. The session is kept in the system's keychain. Protected files ([decision 0044](0044-protected-files-in-approved-browsers.md)) are never written to it.
+13. **The client is for a person's own work; administration stays on the page.** Admin concerns the whole organization, is used by few and seldom, and has to be in one place that is reviewed and kept current. The client offers it to administrators and opens it in the browser. What a person sets for themselves, such as their ways of signing in and their sessions, is in the client.
 
 ### Alternatives
 

@@ -9,7 +9,6 @@ use crate::{
     past::Past,
     pdf::Pdf,
     scheduled::Scheduled,
-    set_up::SetUp,
     talk::Talk,
     tasks::{self, Tasks},
     welcome::Welcome,
@@ -40,7 +39,7 @@ const LEFT: [&str; 7] = [
     "notebooks",
 ];
 
-const PARTS: [Part; 4] = [
+const PARTS: [Part; 3] = [
     Part::new("tasks", "checklist", "copilot.nav.tasks", board!(Tasks)).for_members(),
     Part::new(
         "approvals",
@@ -56,7 +55,6 @@ const PARTS: [Part; 4] = [
         board!(Scheduled),
     )
     .for_members(),
-    Part::new("setup", "settings", "copilot.setup.help.open", page!(SetUp)).by_address(),
 ];
 
 /// What works with the place the person comes from: a PDF or a folder in Drive, a mailbox. A new conversation offers

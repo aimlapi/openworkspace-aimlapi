@@ -1,11 +1,2 @@
 localization.preferences.get
 localization.preferences.update
-localization.resolution.explain
-localization.glossary.get
-localization.glossary.save
-localization.catalog.list
-localization.catalog.get
-localization.catalog.validate
-localization.catalog.publish
-localization.catalog.rollback
-localization.catalog.texts
