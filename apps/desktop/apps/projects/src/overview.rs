@@ -126,15 +126,23 @@ impl Overview {
         } else {
             open_ones.first().map(|task| {
                 let late = task.due.is_some_and(|due| due < now);
+                // An hour alone does not say of which day it is.
+                let when = |due| {
+                    let clock = cx.clock();
+                    if clock.at(due).date() == clock.now().date() {
+                        return format!("{} {}", cx.text("ui.today"), clock.time(due)).into();
+                    }
+                    cx.long(due)
+                };
                 let status = match task.due {
                     None => cx.text("projects.summary.openTask"),
                     Some(due) if late => format!(
                         "{} \u{b7} {}",
                         cx.text("projects.summary.overdue"),
-                        cx.short(due)
+                        when(due)
                     )
                     .into(),
-                    Some(due) => cx.short(due),
+                    Some(due) => when(due),
                 };
                 let who = task
                     .assignee
@@ -233,7 +241,7 @@ impl Overview {
                 linear_color_stop(over(paint.primary, 0.14, paint.card), 0.),
                 linear_color_stop(paint.card, 1.),
             ))
-            .child(rings(paint.primary.opacity(0.16)))
+            .child(rings(paint.primary))
             .child(body)
             .child(
                 row()
@@ -654,27 +662,22 @@ pub fn draw_report(report: &Report, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// Quiet rings in the corner of the card, as the page draws them: they fill what its few words leave free.
+/// Quiet rings in the corner of the card, as the page draws them: they fill what its few words leave free, and grow
+/// fainter the farther they are out.
 fn rings(color: gpui::Hsla) -> Div {
-    let rings = (1..18).map(|at| {
+    const RINGS: usize = 24;
+    let rings = (1..RINGS).map(|at| {
         let radius = at as f32 * 8.;
         div()
             .absolute()
-            .left(px(124. - radius))
+            .right(px(32. - radius))
             .top(px(32. - radius))
             .size(px(radius * 2.))
             .rounded_full()
             .border_1()
-            .border_color(color)
+            .border_color(color.opacity(0.18 * (1. - at as f32 / RINGS as f32)))
     });
-    div()
-        .absolute()
-        .top_0()
-        .right_0()
-        .w(px(156.))
-        .h(px(148.))
-        .overflow_hidden()
-        .children(rings)
+    div().absolute().inset_0().overflow_hidden().children(rings)
 }
 
 impl Render for Overview {

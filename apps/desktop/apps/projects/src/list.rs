@@ -174,11 +174,11 @@ impl List {
         list_row(gpui::SharedString::from(card.id.clone()), cx)
             .w_full()
             .h(px(68.))
-            .px(px(20.))
+            .px(px(16.))
             .pressed(paint.focus_ring)
             .when(on, |line| line.bg(paint.state_hover))
             .on_click(cx.listener(move |_, _, _, cx| cx.emit(Said::Open(id.clone()))))
-            .child(project_tile(&card.id, 40., cx))
+            .child(project_tile(40., cx))
             .child(
                 column()
                     .flex_1()
@@ -189,7 +189,7 @@ impl List {
                             .truncate()
                             .text_size(px(15.))
                             .line_height(px(22.))
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(FontWeight::SEMIBOLD)
                             .child(ows_ui::cut::cut(card.title.clone())),
                     )
                     .children((!about.is_empty()).then(|| quiet(about, cx).min_w_0().truncate())),

@@ -7,12 +7,9 @@ use gpui::{
 use gpui_component::{Sizable, button::ButtonVariants};
 use ows_api::projects::project_get::Project;
 use ows_ui::{
-    Named, Paints, Route, Words,
-    look::hsla,
-    open,
-    palette::AVATARS,
+    Named, Paints, Route, Words, open,
     parts::{Pressed, chip, column, empty, glyph, icon_button, row, small_button},
-    pieces::soft_tile,
+    pieces::{app_color, soft_tile},
 };
 use serde_json::json;
 
@@ -33,13 +30,9 @@ pub fn assistant(words: impl Into<String>) -> Route {
         .with("prompt", words)
 }
 
-/// What a project is known by at a glance: one and the same color wherever it is shown.
-pub fn project_tile(id: &str, size: f32, cx: &App) -> Div {
-    let sum = id
-        .bytes()
-        .fold(7_u32, |sum, byte| sum.wrapping_mul(31) ^ u32::from(byte));
-    let color = AVATARS[sum as usize % (AVATARS.len() - 1)];
-    soft_tile("folder_special", hsla(color), size, cx)
+/// The mark of a project, in the color of the app. One of its own for each would say nothing, as nobody chose it.
+pub fn project_tile(size: f32, cx: &App) -> Div {
+    soft_tile("folder_special", app_color("projects"), size, cx)
 }
 
 /// The title of a part with what leads on from it.
@@ -79,6 +72,8 @@ pub fn leads(id: &str, section: &'static str, label: &str, cx: &App) -> impl Int
         .text_color(cx.paint().primary)
         .label(cx.text(label))
         .child(glyph("chevron_right"))
+        // Its arrow ends where the card's content does.
+        .mr(px(-10.))
         .on_click(move |_, window, cx| open(to.clone(), window, cx))
         .named(format!("to {section}"))
 }

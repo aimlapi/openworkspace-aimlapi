@@ -322,6 +322,11 @@ impl Graph {
                 let key = item.key.clone();
                 let count = degree.get(item.key.as_str()).copied().unwrap_or_default();
                 let count = cx.text_with("projects.graph.edgeCount", &[("count", count.into())]);
+                // On the ground of the chosen line the quiet color is too weak to read.
+                let soft = |words: SharedString| {
+                    small(words, false, cx)
+                        .when(on, |words| words.text_color(paint.on_primary_container))
+                };
                 row()
                     .id(SharedString::from(key.clone()))
                     .relative()
@@ -349,15 +354,10 @@ impl Graph {
                             .shared
                             .then(|| plain_chip(cx.text("projects.graph.both"), cx)),
                     )
-                    .child(
-                        small(
-                            cx.text(&format!("projects.graph.{}", item.category)),
-                            false,
-                            cx,
-                        )
-                        .w(px(90.)),
-                    )
-                    .child(small(count, false, cx).w(px(80.)))
+                    .children([
+                        soft(cx.text(&format!("projects.graph.{}", item.category))).w(px(90.)),
+                        soft(count).w(px(80.)),
+                    ])
                     .named(format!("connection {}", item.title))
             });
         let lines = lines.collect::<Vec<_>>();

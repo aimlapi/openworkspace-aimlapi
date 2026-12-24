@@ -6,16 +6,16 @@ use gpui::{
     AnyView, App, AppContext, Context, Div, Entity, EventEmitter, IntoElement, KeyDownEvent,
     Render, Stateful, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{button::ButtonVariants, menu::DropdownMenu};
+use gpui_component::{button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement};
 use ows_api::projects::project_get::Project;
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, open,
     parts::{
-        button, chip, column, empty, failed, glyph, heading, icon_button, menu_item, pane, quiet,
-        row, small_button, symbol, waiting_rows,
+        button, chip, column, empty, failed, glyph, heading, icon_button, menu_item, quiet, row,
+        small_button, symbol, waiting_rows,
     },
     people::person,
-    pieces::{ground, tab, tabs},
+    pieces::{ground, page, tab, tabs},
 };
 
 use crate::{
@@ -285,12 +285,14 @@ impl Dashboard {
                 .truncate()
                 .child(ows_ui::cut::cut(words.replace('\n', " ")))
         });
+        let parts = due.is_some() && about.is_some();
         let under = row()
-            .gap(px(12.))
+            .gap(px(8.))
             .text_size(px(12.))
             .line_height(px(18.))
             .text_color(paint.on_surface_variant)
             .children(due)
+            .children(parts.then(|| div().flex_none().child("\u{b7}")))
             .children(about);
         row()
             .flex_none()
@@ -303,7 +305,7 @@ impl Dashboard {
                     .on_click(|_, window, cx| open(Route::of(["projects"]), window, cx))
                     .named("back-to-projects"),
             )
-            .child(project_tile(&goal.id, 40., cx))
+            .child(project_tile(40., cx))
             .child(
                 column()
                     .flex_1()
@@ -423,18 +425,24 @@ impl Render for Dashboard {
                     this.goal.update(cx, |goal, cx| goal.widen(false, cx));
                 }
             });
-            return page.on_key_down(narrow).child(pane(
-                format!("project {}", self.section),
-                f32::MAX,
-                column().children(section),
-            ));
+            return page
+                .on_key_down(narrow)
+                .child(sheet(self.section, f32::MAX, section));
         }
         page.child(self.draw_head(&goal, cx))
             .child(self.draw_sections(&goal, cx))
-            .child(ground(cx).child(pane(
-                format!("project {}", self.section),
-                1180.,
-                column().children(section),
-            )))
+            .child(ground(cx).child(sheet(self.section, 1180., section)))
     }
+}
+
+/// The section that is open, under the head: both begin at the same edge. Under its last line stays room, so that a
+/// message in the corner never lies over its buttons.
+fn sheet(name: &str, width: f32, section: Option<AnyView>) -> Div {
+    let page = page(width).pb(px(88.)).children(section);
+    div()
+        .relative()
+        .flex_1()
+        .min_h_0()
+        .child(div().size_full().overflow_y_scrollbar().child(page))
+        .named(format!("project {name}"))
 }

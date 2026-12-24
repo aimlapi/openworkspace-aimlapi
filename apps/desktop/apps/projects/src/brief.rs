@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
-    Window, canvas, div, prelude::*, px,
+    Window, canvas, div, prelude::*, px, relative,
 };
 use gpui_component::button::ButtonVariants;
 use ows_api::projects::{self as api, ProjectDigestOutput, project_digest::Signal};
@@ -41,6 +41,8 @@ const PARTS: [(&str, &str, &str); 3] = [
 const PAUSE: Duration = Duration::from_secs(300);
 /// What parts one of its columns from the next, on both sides of the line between them.
 const APART: f32 = 20.;
+/// How wide one is that has nothing to say, beside others that do.
+const EMPTY: f32 = 200.;
 
 pub struct Brief {
     goal: Entity<Goal>,
@@ -53,8 +55,9 @@ pub struct Brief {
     looked: i64,
     turn: usize,
     version: i64,
-    /// How wide its three parts are together, as they were drawn last.
+    /// How wide its parts are together, as they were drawn last, and how many of them share that.
     width: f32,
+    filled: usize,
     _heard: [Subscription; 2],
 }
 
@@ -102,6 +105,7 @@ impl Brief {
             turn: 0,
             version,
             width: 0.,
+            filled: PARTS.len(),
             _heard: heard,
         };
         brief.read(cx);
@@ -200,8 +204,10 @@ impl Brief {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let paint = cx.paint();
-        // The three parts share what the gaps between them leave, and all but the first have a hairline before them.
-        let width = px((self.width - 2. * APART) / 3. - APART - 1.);
+        // The parts share what the gaps and the empty ones leave, and all but the first have a hairline before them.
+        let empty = (PARTS.len() - self.filled) as f32 * EMPTY.min(self.width / 3.);
+        let gaps = (PARTS.len() - 1) as f32 * APART;
+        let width = px((self.width - gaps - empty) / self.filled.max(1) as f32 - APART - 1.);
         let body = |at: usize, words: SharedString| {
             div()
                 .id(("brief", at))
@@ -327,6 +333,10 @@ impl Render for Brief {
             Line::Fact(fact) => fact.kind.to_owned(),
             Line::Signal(signal) => signal.kind.clone(),
         };
+        // What waits may come to say something: it keeps its room, so that nothing moves aside then.
+        let says = |kind: &str| pending || lines.iter().any(|line| kind_of(line) == kind);
+        let filled = PARTS.iter().filter(|(kind, ..)| says(kind)).count();
+        self.filled = if filled == 0 { PARTS.len() } else { filled };
         let mut hidden = 0;
         let mut at = 0;
         let parts = PARTS.map(|(kind, icon, none)| {
@@ -362,8 +372,13 @@ impl Render for Brief {
             let count = (!these.is_empty()).then(|| quiet(these.len().to_string(), cx));
             // A hairline parts the three, and the first begins where the title does.
             column()
-                .flex_1()
-                .min_w_0()
+                .map(|part| {
+                    if says(kind) || filled == 0 {
+                        part.flex_1().min_w_0()
+                    } else {
+                        part.flex_none().w(px(EMPTY)).max_w(relative(1. / 3.))
+                    }
+                })
                 .gap(px(8.))
                 .when(kind != PARTS[0].0, |part| {
                     part.pl(px(APART))
