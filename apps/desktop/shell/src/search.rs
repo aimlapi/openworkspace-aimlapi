@@ -309,6 +309,7 @@ impl Search {
         let all = all.then(|| {
             small_button("everything")
                 .ghost()
+                .text_color(paint.primary)
                 .icon(glyph("search"))
                 .label(cx.text("shell.find.everything"))
                 .on_click(move |_, window, cx| {
@@ -597,11 +598,19 @@ impl Render for Search {
                     .gap(px(10.))
                     .border_b_1()
                     .border_color(paint.outline_variant)
-                    .child(symbol("search").size(px(20.)))
+                    // Over the pictures and the titles of what is found.
                     .child(
-                        div().flex_1().child(
+                        row()
+                            .flex_none()
+                            .size(px(28.))
+                            .justify_center()
+                            .child(symbol("search").size(px(20.))),
+                    )
+                    .child(
+                        div().flex_1().ml(px(-12.)).child(
                             Input::new(&self.input)
                                 .appearance(false)
+                                .cleanable(true)
                                 .aria_label(cx.text("shell.find")),
                         ),
                     )

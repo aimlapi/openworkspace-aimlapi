@@ -71,6 +71,7 @@
   "shell.notices.system": "Notifications on this computer",
   "shell.notices.system.lead": "Shows new notifications while Open Workspace is in the background.",
   "shell.notices.unread": "Mark as unread",
+  "shell.off": "Off",
   "shell.offline": "Offline",
   "shell.palette.google": "Google",
   "shell.palette.slack": "Blue",

@@ -7,8 +7,8 @@ use crate::{
     shell::{Appearance, Ended, palettes},
 };
 use gpui::{
-    AnyElement, AnyView, App, BoxShadow, Context, Div, Entity, EventEmitter, FontWeight, Render,
-    Role, SharedString, Window, div, prelude::*, px, rgba,
+    AnyElement, AnyView, App, Context, Div, Entity, EventEmitter, FontWeight, Render, Role,
+    SharedString, Window, div, prelude::*, px, relative, rgba,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_api::{
@@ -439,11 +439,15 @@ impl Settings {
             Part::Computer => div().child(self.computer.clone()),
             Part::Account => self.account_part(cx),
         };
+        let width = match self.part {
+            Part::Look => 1160.,
+            _ => WIDTH,
+        };
         div()
             .id(id)
             .size_full()
             .overflow_y_scrollbar()
-            .child(pieces::page(WIDTH).child(body))
+            .child(pieces::page(width).child(body))
     }
 }
 /// How wide the lines of the settings grow, with the room around them.
@@ -458,7 +462,6 @@ fn sample(
     cx: &App,
 ) -> gpui::Stateful<Div> {
     let paint = cx.paint();
-    let ring = BoxShadow::new(px(0.), px(0.), paint.primary).spread_radius(px(2.));
     column()
         .id(id)
         .role(Role::RadioButton)
@@ -470,15 +473,19 @@ fn sample(
         .rounded(px(8.))
         .pressed(paint.focus_ring)
         .child(
-            window
-                .h(px(88.))
-                .rounded(px(8.))
-                .overflow_hidden()
-                .border_1()
-                .border_color(paint.outline_variant)
-                .when(chosen, |window| {
-                    window.border_color(paint.primary).shadow(vec![ring])
-                }),
+            div()
+                .relative()
+                .child(window.h(px(132.)).rounded(px(8.)).overflow_hidden())
+                .child(
+                    // Over the window, so that the chosen one is no larger than the others.
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(8.))
+                        .border_1()
+                        .border_color(paint.outline_variant)
+                        .when(chosen, |rim| rim.border_2().border_color(paint.primary)),
+                ),
         )
         .child(
             row()
@@ -492,54 +499,135 @@ fn sample(
                 }),
         )
 }
-/// The client's window in a few strokes, or the part of it at one end. What lies in a round corner is round itself,
-/// since the renderer clips to rectangles alone.
+/// The client's window in small, or the part of it at one end. What lies in a round corner is round itself, since the
+/// renderer clips to rectangles alone.
 fn miniature(colors: &ows_ui::palette::Colors, begins: bool, ends: bool) -> Div {
-    let stroke = |width: f32, height: f32, color: u32| {
+    let stroke = |share: f32, height: f32, color: u32| {
         div()
-            .w(px(width))
+            .w(relative(share))
             .h(px(height))
-            .rounded(px(3.))
+            .rounded(px(height / 2.))
             .bg(rgba(color))
     };
-    row()
+    let app = |chosen: bool| {
+        div()
+            .size(px(8.))
+            .rounded(px(2.))
+            .bg(rgba(if chosen {
+                colors.chrome_selected
+            } else {
+                colors.on_chrome
+            }))
+            .when(!chosen, |app| app.opacity(0.4))
+    };
+    let place = |share: f32, chosen: bool| {
+        row()
+            .h(px(11.))
+            .px(px(4.))
+            .rounded(px(3.))
+            .when(chosen, |place| place.bg(rgba(colors.chrome_selected)))
+            .child(
+                stroke(
+                    share,
+                    3.,
+                    if chosen {
+                        colors.on_chrome_selected
+                    } else {
+                        colors.on_chrome_container
+                    },
+                )
+                .when(!chosen, |line| line.opacity(0.5)),
+            )
+    };
+    let line = |name: f32, text: f32| {
+        row()
+            .gap(px(6.))
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(12.))
+                    .rounded(px(3.))
+                    .bg(rgba(colors.primary_container)),
+            )
+            .child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(3.))
+                    .child(stroke(name, 3., colors.on_surface_variant))
+                    .child(stroke(text, 3., colors.outline_variant)),
+            )
+    };
+    let bar = row()
+        .flex_none()
+        .h(px(14.))
+        .justify_center()
+        .bg(rgba(colors.chrome))
+        .when(begins, |bar| bar.rounded_tl(px(7.)))
+        .when(ends, |bar| bar.rounded_tr(px(7.)))
+        .child(stroke(0.4, 6., colors.on_chrome).opacity(0.25));
+    let rail = column()
+        .flex_none()
+        .w(px(16.))
+        .h_full()
+        .items_center()
+        .gap(px(6.))
+        .pt(px(4.))
+        .bg(rgba(colors.chrome))
+        .when(begins, |rail| rail.rounded_bl(px(7.)))
+        .children([app(true), app(false), app(false), app(false)]);
+    let side = column()
+        .flex_none()
+        .w(relative(0.27))
+        .h_full()
+        .p(px(5.))
+        .gap(px(2.))
+        .bg(rgba(colors.chrome_container))
+        .child(place(0.7, false))
+        .child(place(0.8, true))
+        .child(place(0.6, false))
+        .child(place(0.75, false))
+        .child(place(0.5, false));
+    let head = row()
+        .flex_none()
+        .h(px(18.))
+        .px(px(8.))
+        .justify_between()
+        .border_b_1()
+        .border_color(rgba(colors.outline_variant))
+        .child(stroke(0.35, 4., colors.on_surface))
+        .child(stroke(0.2, 8., colors.primary).rounded(px(2.)));
+    let page = column()
         .flex_1()
         .min_w_0()
         .h_full()
-        .items_start()
         .overflow_hidden()
-        .when(begins, |window| window.rounded_l(px(7.)))
-        .when(ends, |window| window.rounded_r(px(7.)))
         .bg(rgba(colors.surface))
-        .child(
-            div()
-                .flex_none()
-                .w(px(14.))
-                .h_full()
-                .when(begins, |rail| rail.rounded_l(px(7.)))
-                .bg(rgba(colors.chrome)),
-        )
+        .when(ends, |page| page.rounded_br(px(7.)))
+        .child(head)
         .child(
             column()
-                .flex_none()
-                .w(px(36.))
-                .h_full()
-                .p(px(6.))
-                .gap(px(6.))
-                .bg(rgba(colors.chrome_container))
-                .child(stroke(24., 5., colors.on_chrome).opacity(0.7))
-                .child(stroke(18., 5., colors.on_chrome).opacity(0.35))
-                .child(stroke(20., 5., colors.on_chrome).opacity(0.35)),
-        )
+                .p(px(8.))
+                .gap(px(8.))
+                .child(line(0.4, 0.85))
+                .child(line(0.3, 0.7))
+                .child(line(0.45, 0.8))
+                .child(line(0.35, 0.6)),
+        );
+    column()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .overflow_hidden()
+        .child(bar)
         .child(
-            column()
-                .flex_none()
-                .p(px(10.))
-                .gap(px(6.))
-                .child(stroke(40., 6., colors.on_surface_variant))
-                .child(stroke(30., 6., colors.outline_variant))
-                .child(stroke(36., 6., colors.outline_variant))
-                .child(stroke(26., 13., colors.primary).mt(px(4.))),
+            row()
+                .flex_1()
+                .min_h_0()
+                .items_start()
+                .child(rail)
+                .child(side)
+                .child(page),
         )
 }
 

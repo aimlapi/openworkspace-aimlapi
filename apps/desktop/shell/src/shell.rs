@@ -898,14 +898,7 @@ impl Shell {
             (!cards.is_empty()).then(|| {
                 column()
                     .gap(px(8.))
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .line_height(px(20.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(paint.on_surface_variant)
-                            .child(cx.text(title)),
-                    )
+                    .child(div().font_weight(FontWeight::BOLD).child(cx.text(title)))
                     .child(div().grid().grid_cols(columns).gap(px(12.)).children(cards))
             })
         });

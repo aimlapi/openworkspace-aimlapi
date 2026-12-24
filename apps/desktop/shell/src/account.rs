@@ -2,7 +2,7 @@
 //! signing out. The page's is `AccountPanel` of `platform/client-core`.
 
 use crate::{settings::Settings, shell::Appearance};
-use gpui::{App, Context, Entity, FontWeight, Role, SharedString, div, prelude::*, px};
+use gpui::{App, BoxShadow, Context, Entity, FontWeight, Role, SharedString, div, prelude::*, px};
 use gpui_component::{
     button::{Button, ButtonCustomVariant, ButtonVariants},
     popover::{Popover, PopoverState},
@@ -16,8 +16,8 @@ use ows_ui::{
     workspace::open_in_browser,
 };
 
-/// How far the menu stands above the picture.
-const AWAY: f32 = 8.;
+/// How far the menu stands from the picture: beside the rail, whose places stay in sight.
+const AWAY: f32 = 25.;
 
 /// The person's picture on the bar, with a moon on it while nothing disturbs them.
 pub fn account_button(own: &Entity<Settings>, cx: &mut App) -> impl IntoElement + use<> {
@@ -60,10 +60,14 @@ pub fn account_button(own: &Entity<Settings>, cx: &mut App) -> impl IntoElement 
         .child(div().relative().child(picture).children(moon));
     div().relative().named("me").child(
         Popover::new("me-menu")
-            .anchor(gpui::Anchor::BottomLeft)
+            .anchor(gpui::Anchor::LeftCenter)
             .offset(px(AWAY))
             .p(px(0.))
             .rounded(px(10.))
+            .shadow(vec![
+                BoxShadow::new(px(0.), px(8.), gpui::black().opacity(0.22)).blur_radius(px(28.)),
+                BoxShadow::new(px(0.), px(1.), gpui::black().opacity(0.18)).blur_radius(px(4.)),
+            ])
             .trigger(button)
             .track_focus(&keys)
             .on_open_change(|open, _, cx| {
@@ -159,7 +163,7 @@ fn modes(cx: &mut App) -> impl IntoElement + use<> {
         ("shell.look.dark", "dark_mode", Some(true)),
     ];
     pieces::segments(cx)
-        .w_full()
+        .mx(px(10.))
         .mt(px(4.))
         .children(modes.map(|(label, icon, dark)| {
             let words = cx.text(label);
@@ -236,13 +240,7 @@ fn who(cx: &mut Context<PopoverState>) -> impl IntoElement + use<> {
             menu.dismiss(window, cx);
             open(Route::of(["settings", "account"]), window, cx);
         }))
-        .child(person(
-            &me.user.id,
-            me.user.name.clone(),
-            me.user.picture,
-            48.,
-            cx,
-        ))
+        .child(person(&me.user.id, me.user.name.clone(), me.user.picture, 48., cx).square())
         .child(
             column()
                 .flex_1()
@@ -277,7 +275,10 @@ fn disturb(cx: &mut App) -> gpui::Div {
         .relative()
         .child(symbol("bedtime").size(px(18.)))
         .child(div().flex_1().child(cx.text(label)))
-        .children(until.map(|until| small(quiet::left(cx, until), cx)))
+        .child(match until {
+            Some(until) => small(quiet::left(cx, until), cx),
+            None => small(cx.text("shell.off"), cx),
+        })
         .named(if until.is_some() {
             "account-quiet on"
         } else {

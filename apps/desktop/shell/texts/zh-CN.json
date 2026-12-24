@@ -71,6 +71,7 @@
   "shell.notices.system": "在这台电脑上通知",
   "shell.notices.system.lead": "Open Workspace 在后台时，用系统通知提醒你。",
   "shell.notices.unread": "标为未读",
+  "shell.off": "关",
   "shell.offline": "离线",
   "shell.palette.google": "Google",
   "shell.palette.slack": "蓝色",
