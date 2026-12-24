@@ -6368,7 +6368,6 @@ dependencies = [
  "qrcodegen",
  "serde",
  "serde_json",
- "sha1",
 ]
 
 [[package]]

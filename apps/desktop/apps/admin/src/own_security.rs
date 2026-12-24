@@ -1,41 +1,20 @@
 //! "Signing in and security": the person's own passkeys, password and second step, and the browsers in which they may
-//! open protected files. A passkey is made by a browser, which holds its key, so that part opens there.
+//! open protected files. The workspace takes a new way of signing in from its own page alone, so that no other program
+//! can bring one in: what is added or replaced opens there, and what is there is seen, renamed and removed here.
 
-use crate::{code::code, common::*};
-use gpui_component::ActiveTheme;
+use crate::common::*;
 use ows_api::identity::{
     AccountGet, AccountGetInput, AccountGetOutput as Account, BrowserList, BrowserListInput,
     PasskeyRemove, PasskeyRemoveInput, PasskeyRename, PasskeyRenameInput, PasswordRemove,
     PasswordRemoveInput, SecondstepDisable, SecondstepDisableInput, account_get::Passkey,
     browser_list::Browser,
 };
-use serde::Deserialize;
-use serde_json::json;
 
-/// What takes a secret of the person is a plain route and no capability, so that no program is offered it.
-const PASSWORD: &str = "/workspace-api/account/password";
-const SECOND_STEP: &str = "/workspace-api/account/second-step";
-
-#[derive(Default)]
-pub struct Security {
-    /// The key of a second step that is being set up. It is on this screen alone, until the first code proves it.
-    setup: Option<Setup>,
-}
+pub struct Security;
 pub struct Read {
     /// Nothing for an account that signs in another way, such as through the organization's own directory.
     account: Option<Account>,
     browsers: Option<Vec<Browser>>,
-}
-/// The key of a second step, which the workspace gives once.
-#[derive(Clone, Deserialize)]
-struct Setup {
-    secret: String,
-    uri: String,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Codes {
-    recovery_codes: Vec<String>,
 }
 type Page = Board<Security>;
 
@@ -56,7 +35,7 @@ fn if_any<T>(answer: Answer<T>) -> Answer<Option<T>> {
 
 impl Security {
     pub fn new(_: &mut Window, _: &mut Context<Page>) -> Self {
-        Self::default()
+        Self
     }
 }
 impl Sheet for Security {
@@ -81,7 +60,7 @@ impl Sheet for Security {
     fn tab_of<'a>(&self, _: &'a Route) -> &'a str {
         ""
     }
-    fn draw(board: &Page, read: &Read, _: &mut Window, cx: &mut Context<Page>) -> Body {
+    fn draw(_: &Page, read: &Read, _: &mut Window, cx: &mut Context<Page>) -> Body {
         let mut parts = vec![];
         match &read.account {
             Some(account) => {
@@ -92,7 +71,9 @@ impl Sheet for Security {
                 }));
                 parts.push(draw_passkeys(&account.passkeys, cx));
                 parts.push(draw_password(account, cx));
-                parts.push(draw_second_step(account, board.sheet.setup.as_ref(), cx));
+                parts.push(draw_second_step(account, cx));
+                let words = cx.text("admin.security.onlyOnPage");
+                parts.push(quiet(words, cx).into_any_element());
             }
             None => {
                 let words = text("notOwn", cx);
@@ -159,9 +140,7 @@ fn draw_passkeys(passkeys: &[Passkey], cx: &mut Context<Page>) -> AnyElement {
         let none = cx.text("admin.security.noPasskeys");
         rows.push(line(None, none, None, vec![], cx).into_any_element());
     }
-    let create = also("passkey", "admin.security.createPasskey", cx, |_, _, cx| {
-        open_in_browser(&Route::of(["security"]), cx);
-    });
+    let create = in_browser("passkey", "admin.security.createPasskey", cx);
     block(
         text("passkeys", cx),
         Some(text("passkeysLead", cx)),
@@ -169,8 +148,13 @@ fn draw_passkeys(passkeys: &[Passkey], cx: &mut Context<Page>) -> AnyElement {
         cx,
     )
     .child(lines(rows, cx))
-    .child(quiet(cx.text("admin.security.passkeyInBrowser"), cx))
     .into_any_element()
+}
+/// What the workspace takes from its own page alone.
+fn in_browser(id: &'static str, label: &str, cx: &mut Context<Page>) -> AnyElement {
+    also(id, label, cx, |_, _, cx| {
+        open_in_browser(&Route::of(["security"]), cx);
+    })
 }
 fn rename(board: &mut Page, passkey: &Passkey, window: &mut Window, cx: &mut Context<Page>) {
     let id = passkey.id.clone();
@@ -190,14 +174,11 @@ fn rename(board: &mut Page, passkey: &Passkey, window: &mut Window, cx: &mut Con
 fn draw_password(account: &Account, cx: &mut Context<Page>) -> AnyElement {
     let has = account.password.is_some();
     let label = if has {
-        "changePassword"
+        "admin.security.changePassword"
     } else {
-        "choosePassword"
+        "admin.security.choosePassword"
     };
-    let label = format!("admin.identity.security.{label}");
-    let mut actions = vec![also("password", &label, cx, move |board, window, cx| {
-        choose_password(board, has, window, cx);
-    })];
+    let mut actions = vec![in_browser("password", label, cx)];
     if has {
         let label = "admin.identity.security.removePassword";
         actions.push(also("no-password", label, cx, |board, window, cx| {
@@ -224,48 +205,7 @@ fn draw_password(account: &Account, cx: &mut Context<Page>) -> AnyElement {
     let said = changed.unwrap_or_else(|| text("noPassword", cx));
     block(text("password", cx), Some(said), actions, cx).into_any_element()
 }
-fn choose_password(board: &mut Page, has: bool, window: &mut Window, cx: &mut Context<Page>) {
-    let form = Form::new(window, cx, |form| {
-        if has {
-            form.secret("current", "admin.identity.security.currentPassword")
-                .needed();
-        }
-        form.secret("new", "admin.identity.security.newPassword")
-            .needed()
-            .help("admin.security.passwordHint")
-            .secret("again", "admin.security.passwordAgain")
-            .needed();
-    });
-    let wrong = cx.text("admin.security.passwordsDiffer");
-    let title = if has {
-        "changePassword"
-    } else {
-        "choosePassword"
-    };
-    let title = format!("admin.identity.security.{title}");
-    let ask = asking(&title, "ui.save", cx);
-    let said = "admin.security.passwordSaved";
-    board.ask(ask, form, said, window, cx, move |api, given| {
-        let new = given.text("new");
-        if new != given.text("again") {
-            return Err(gone(wrong.clone()));
-        }
-        let mut input = json!({ "password": new });
-        if let Some(current) = given.some("current") {
-            input["current"] = json!(current);
-        }
-        api.put::<Value>(PASSWORD, &input).map(|_| ())
-    });
-}
-
-fn draw_second_step(
-    account: &Account,
-    setup: Option<&Setup>,
-    cx: &mut Context<Page>,
-) -> AnyElement {
-    if let Some(setup) = setup {
-        return draw_setup(setup, cx);
-    }
+fn draw_second_step(account: &Account, cx: &mut Context<Page>) -> AnyElement {
     let (said, action) = match &account.second_step {
         Some(step) => {
             let given = [
@@ -290,77 +230,13 @@ fn draw_second_step(
         // The step belongs to a password: a passkey proves both at once.
         None if account.password.is_none() => (text("twoStepNeedsPassword", cx), None),
         None => {
-            let label = "admin.identity.security.setUp";
-            let set_up = also("second-step", label, cx, |board, window, cx| {
-                let work = |api: &Api| api.post::<Setup>(SECOND_STEP, &json!({}));
-                board.act_then(window, cx, work, |board, setup, _, cx| {
-                    board.sheet.setup = Some(setup);
-                    cx.notify();
-                });
-            });
+            let set_up = in_browser("second-step", "admin.security.setUpStep", cx);
             (text("twoStepOff", cx), Some(set_up))
         }
     };
     let actions = action.into_iter().collect();
     block(text("twoStep", cx), Some(said), actions, cx).into_any_element()
 }
-/// The key, as a picture for the phone and as text for a program on this computer.
-fn draw_setup(setup: &Setup, cx: &mut Context<Page>) -> AnyElement {
-    let uri = setup.uri.clone();
-    let actions = vec![
-        also("cancel-step", "ui.cancel", cx, |board, _, cx| {
-            board.sheet.setup = None;
-            cx.notify();
-        }),
-        also(
-            "open-step",
-            "admin.identity.security.openInApp",
-            cx,
-            move |_, _, cx| {
-                cx.open_url(&uri);
-            },
-        ),
-        first("code", "admin.security.enterCode", cx, confirm),
-    ];
-    let uri = covered(setup.uri.clone());
-    let picture = code(&uri, 200., cx.text("admin.security.scan"), cx);
-    block(text("twoStep", cx), Some(text("scanLead", cx)), actions, cx)
-        .children(picture.map(|picture| row().child(picture)))
-        .child(copied_secret("step-key", setup.secret.clone(), cx))
-        .into_any_element()
-}
-/// Asks for the first code the phone makes, which turns the step on, and shows the codes for the day it is lost.
-fn confirm(board: &mut Page, window: &mut Window, cx: &mut Context<Page>) {
-    let form = Form::new(window, cx, |form| {
-        form.line("code", "admin.security.enterCode", "").needed();
-    });
-    let ask = asking(
-        "admin.identity.security.twoStep",
-        "admin.identity.security.turnOn",
-        cx,
-    );
-    let work = |api: &Api, given: &Given| {
-        let input = json!({ "code": given.text("code").trim() });
-        api.put::<Codes>(SECOND_STEP, &input)
-    };
-    board.ask_then(ask, form, window, cx, work, |board, codes, window, cx| {
-        board.sheet.setup = None;
-        let title = text("backupCodes", cx);
-        let all = codes.recovery_codes.join("\n");
-        tell(
-            title,
-            520.,
-            move |_, cx| {
-                shown_once(text("backupCodesLead", cx), all.clone(), cx)
-                    .font_family(cx.theme().mono_font_family.clone())
-                    .into_any_element()
-            },
-            window,
-            cx,
-        );
-    });
-}
-
 fn draw_browsers(browsers: Option<&[Browser]>, cx: &mut Context<Page>) -> AnyElement {
     let manage = also(
         "browsers",
