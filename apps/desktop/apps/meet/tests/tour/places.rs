@@ -68,8 +68,9 @@ fn starting(style: Style) {
     tour.click("new-meeting");
     tour.wait("instant");
     tour.keys("down down enter");
-    tour.wait("lobby");
+    let join = tour.wait("join");
     moment(&mut tour);
+    assert_eq!(tour.wait("join"), join, "it stays under the pointer");
     tour.shot("lobby");
     assert_ne!(newest(&mut tour), later);
     tour.click("back");

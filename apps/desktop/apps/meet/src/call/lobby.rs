@@ -37,6 +37,10 @@ const NARROW: f32 = 900.;
 /// The column beside the picture: what is entered, who is there, and the way in.
 const SIDE: f32 = 320.;
 const APART: f32 = 48.;
+/// What the window's own frame takes of its height, and what stands under the picture as a rule: the devices, who sees
+/// what, and the agents.
+const FRAME: f32 = 95.;
+const BELOW: f32 = 230.;
 /// The level is drawn this often while the microphone is on.
 const LEVELS: Duration = Duration::from_millis(80);
 
@@ -608,7 +612,7 @@ fn meter(level: f32, on: gpui::Hsla, off: gpui::Hsla) -> Div {
 }
 
 impl Render for Lobby {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let room = self.room.clone();
         match &self.room.read(cx).is_known() {
             Loaded::Waiting => return div().size_full().child(waiting(cx)).into_any_element(),
@@ -705,6 +709,10 @@ impl Render for Lobby {
             let side = side.child(into).child(ways);
             (row().gap(px(APART)).child(left).child(side), None)
         };
+        // In the middle by what stands here as a rule, not by what is there already. The agents come a moment later, and
+        // the way in must not move from under the pointer then.
+        let free = f32::from(window.viewport_size().height) - FRAME - wide * 9. / 16. - BELOW;
+        let top = if narrow { 24. } else { (free / 2.).max(24.) };
         let all = div()
             .id("lobby")
             .flex_1()
@@ -713,12 +721,11 @@ impl Render for Lobby {
             .overflow_y_scroll()
             .child(
                 column()
-                    .min_h_full()
                     .w_full()
                     .items_center()
-                    .justify_center()
                     .gap(px(24.))
                     .p(px(24.))
+                    .pt(px(top))
                     .child(both.items_center())
                     .children(agents),
             )
