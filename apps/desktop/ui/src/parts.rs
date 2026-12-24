@@ -155,6 +155,8 @@ pub fn icon_button(id: impl Into<ElementId>, icon: &str, label: impl Into<Shared
         .icon(glyph(icon))
         .accessibility_label(label.clone())
         .tooltip(label)
+        // Over the button it would cover the title or the field the button belongs to.
+        .tooltip_placement(gpui_component::Placement::Bottom)
 }
 /// The same where there is little room, such as in a line of a list or in a chip.
 pub fn tiny_icon_button(
