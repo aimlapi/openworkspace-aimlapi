@@ -218,8 +218,48 @@ fn goes_wrong(look: &str, language: Language) {
     forbid();
 }
 
+/// A workspace without a model that speaks: the call is answered in the browser, which has a voice of its own.
+fn elsewhere(look: &str, language: Language) {
+    let Some(mut tour) = start("agent-call-elsewhere", look, language) else {
+        return;
+    };
+    let speaks = |on: bool| {
+        let uses = call("models.use.list", json!({}));
+        let mut uses = uses["uses"].as_array().expect("the uses").iter();
+        let speech = uses.find(|one| one["id"] == "copilot.speech").unwrap();
+        let input =
+            json!({ "use": "copilot.speech", "expectedVersion": speech["version"], "enabled": on });
+        call("models.use.update", input);
+    };
+    speaks(false);
+    go(&mut tour, "agent/talk");
+    tour.wait("call-settings");
+    soon();
+    tour.wait("answer-agent");
+    tour.pass(SOON);
+    tour.shot("rings");
+    tour.opened();
+    tour.click("answer-agent");
+    let opened = tour.opened();
+    assert!(
+        opened
+            .iter()
+            .any(|address| address.ends_with("#/chat/agent"))
+    );
+    assert_eq!(
+        talk()["invitation"]["state"],
+        "ringing",
+        "it is answered there"
+    );
+    tour.click("decline-agent");
+    tour.wait_gone("agent-rings");
+    speaks(true);
+    forbid();
+}
+
 looks! {
     agent_calls: rings;
+    agent_call_elsewhere: elsewhere;
     agent_call: holds;
     agent_call_again: goes_wrong;
 }
