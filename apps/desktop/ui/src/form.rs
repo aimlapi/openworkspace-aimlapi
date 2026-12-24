@@ -824,7 +824,8 @@ impl Form {
                         column()
                             .id(name)
                             .role(Role::Group)
-                            .max_h(px(220.))
+                            // The row that is cut off tells that there are more, of one line as of two.
+                            .max_h(px(236.))
                             .overflow_y_scroll()
                             .children(rows)
                             .children(none.then(|| quiet(cx.text("ui.nothingFound"), cx))),
