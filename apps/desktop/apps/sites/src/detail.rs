@@ -1,16 +1,18 @@
 //! What there is to know of one site, beside the list: where it is published, who sees it, how often it was visited,
 //! its releases and its draft's versions, and what was proposed for it.
 
-use crate::{Sites, access::is_open, by, copy_link, home::preview_of, published_at};
+use crate::{
+    Sites,
+    access::is_open,
+    by, copy_link, cover,
+    home::{cover_of, preview_of},
+    published_at,
+};
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement, Render, Styled,
-    Subscription, WeakEntity, Window, div, prelude::FluentBuilder, px,
+    AnyElement, App, Context, Div, FontWeight, IntoElement, ObjectFit, ParentElement, Render,
+    Styled, StyledImage, Subscription, WeakEntity, Window, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
-};
+use gpui_component::{Disableable, button::ButtonVariants, scroll::ScrollableElement};
 use ows_api::sites::{
     AnalyticsGet, AnalyticsGetInput, AnalyticsGetOutput, DraftVersions, DraftVersionsInput,
     ProjectGet, ProjectGetInput, ProposalAccept, ProposalAcceptInput, ProposalList,
@@ -22,11 +24,17 @@ use ows_api::sites::{
 };
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, Words,
+    cards::{Tone, state},
     parts::{
-        button, chip, column, confirm, failed, glyph, heading, icon_button, quiet, row, toast,
-        toast_problem, waiting,
+        HEAD, column, confirm, failed, heading, icon_button, quiet, row, small_button, symbol,
+        tiny_icon_button, toast, toast_problem, waiting,
     },
+    picture::picture,
 };
+
+/// How wide the details are, and the picture in them.
+const WIDTH: f32 = 340.;
+const PICTURE: f32 = WIDTH - 33.;
 
 /// How far back the visits are counted, as in the site's settings.
 const DAYS: i64 = 30;
@@ -177,29 +185,73 @@ impl Detail {
         cx.notify();
     }
 
+    /// The top of the site, and whether it is out, with its address to take along.
+    fn draw_top(&self, whole: &Whole, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let paint = cx.paint();
+        let project = &whole.project;
+        let high = (PICTURE * 0.56).round();
+        let version = project.updated_at as i64;
+        let sheet = match picture(&cover_of(&project.id, version), window, cx) {
+            Some(picture) => {
+                let picture = picture.size_full().rounded(px(7.));
+                let picture = picture.object_fit(ObjectFit::Cover);
+                div().size_full().child(picture)
+            }
+            None => cover::drawn(&project.id, &project.name, PICTURE),
+        };
+        let sheet = div()
+            .h(px(high))
+            .overflow_hidden()
+            .rounded(px(8.))
+            .border_1()
+            .border_color(paint.card_outline)
+            .child(sheet);
+        let (text, tone) = match (&project.published, project.unpublished_at) {
+            (Some(_), _) => ("sites.published", Tone::Good),
+            (None, Some(_)) => ("sites.takenDown", Tone::Look),
+            (None, None) => ("sites.draft", Tone::Plain),
+        };
+        let address = project.address.clone();
+        let address = address.filter(|_| project.published.is_some());
+        let copy = address.clone().map(|address| {
+            tiny_icon_button("copy", "content_copy", cx.text("sites.copyLink"))
+                .on_click(move |_, window, cx| copy_link(&address, window, cx))
+                .named("copy-link")
+        });
+        let shown = match address {
+            Some(address) => published_at(&address, cx).into(),
+            None => cx.text("sites.notPublished"),
+        };
+        column().gap(px(12.)).child(sheet).child(
+            row()
+                .gap(px(8.))
+                .child(state(cx.text(text), tone, cx).flex_none())
+                .child(quiet(shown, cx).flex_1().min_w_0().truncate())
+                .children(copy),
+        )
+    }
+
     fn draw_actions(&self, whole: &Whole, cx: &mut Context<Self>) -> Div {
         let project = &whole.project;
-        let to = |button: Button, route: Route| {
-            button.on_click(move |_, window, cx| ows_ui::open(route.clone(), window, cx))
+        let does = |name: &'static str, icon: &str, text: &str, route: Route| {
+            small_button(name)
+                .icon(symbol(icon).size(px(16.)))
+                .label(cx.text(text))
+                .on_click(move |_, window, cx| ows_ui::open(route.clone(), window, cx))
         };
         let edit = project.access.can_edit.then(|| {
-            let button = button("open-editor")
+            let route = Route::of(["file", &project.id]);
+            does("open-editor", "edit", "sites.edit", route)
                 .primary()
-                .icon(glyph("edit").size(px(18.)))
-                .label(cx.text("sites.edit"));
-            to(button, Route::of(["file", &project.id])).named("open-editor")
+                .named("open-editor")
         });
         let view = project.published.is_some().then(|| {
-            let button = button("view")
-                .icon(glyph("web").size(px(18.)))
-                .label(cx.text("sites.view"));
-            to(button, Route::of(["sites", "view", &project.id])).named("view-published")
+            let route = Route::of(["sites", "view", &project.id]);
+            does("view", "web", "sites.view", route).named("view-published")
         });
         let preview = (project.access.can_edit && project.version > 0).then(|| {
-            let button = button("preview")
-                .icon(glyph("visibility").size(px(18.)))
-                .label(cx.text("sites.preview"));
-            to(button, preview_of(&project.id, project.version)).named("preview")
+            let route = preview_of(&project.id, project.version);
+            does("preview", "visibility", "sites.preview", route).named("preview")
         });
         row()
             .flex_wrap()
@@ -211,36 +263,17 @@ impl Detail {
 
     fn draw_publishing(&self, whole: &Whole, cx: &mut Context<Self>) -> Div {
         let project = &whole.project;
-        let address = project
-            .address
-            .clone()
-            .filter(|_| project.published.is_some());
-        let state = match (&project.published, project.unpublished_at) {
-            (Some(release), _) => cx.text_with(
-                "sites.release",
-                &[
-                    ("number", release.number.into()),
-                    ("version", release.version.into()),
-                ],
-            ),
-            (None, Some(_)) => cx.text("sites.takenDown"),
-            (None, None) => cx.text("sites.notPublished"),
-        };
-        let link = address.map(|address| {
-            let shown = published_at(&address, cx);
-            row()
-                .gap(px(4.))
-                .child(div().flex_1().min_w_0().truncate().child(shown))
-                .child(
-                    icon_button("copy", "content_copy", cx.text("sites.copyLink"))
-                        .on_click(move |_, window, cx| copy_link(&address, window, cx))
-                        .named("copy-link"),
-                )
+        let release = project.published.as_ref().map(|release| {
+            let of = &[
+                ("number", release.number.into()),
+                ("version", release.version.into()),
+            ];
+            cx.text_with("sites.release", of)
         });
         let can = project.access.can_publish;
         let whole_of = whole.clone();
         let publish = (can && project.version > 0).then(|| {
-            button("publish")
+            small_button("publish")
                 .label(cx.text("sites.publishTo"))
                 .on_click(cx.listener(move |_, _, window, cx| {
                     crate::publish::ask(cx.entity(), &whole_of, window, cx);
@@ -249,7 +282,7 @@ impl Detail {
         });
         let name = project.name.clone();
         let unpublish = (can && project.published.is_some()).then(|| {
-            button("unpublish")
+            small_button("unpublish")
                 .ghost()
                 .label(cx.text("sites.unpublish"))
                 .on_click(cx.listener(move |this, _, window, cx| this.unpublish(&name, window, cx)))
@@ -257,10 +290,11 @@ impl Detail {
         });
         let refused = (project.access.can_edit && !can)
             .then(|| quiet(cx.text("sites.cannotPublish"), cx).whitespace_normal());
-        section(cx.text("sites.publishing"), cx)
-            .child(div().child(state))
-            .children(link)
-            .child(row().gap(px(8.)).children(publish).children(unpublish))
+        section(cx.text("sites.publishing"))
+            .children(release.map(|release| div().child(release)))
+            .when(can, |part| {
+                part.child(row().gap(px(4.)).children(publish).children(unpublish))
+            })
             .children(refused)
     }
 
@@ -273,10 +307,10 @@ impl Detail {
             None => None,
         };
         let lead = lead.map(|lead| quiet(cx.text(lead), cx).whitespace_normal());
-        section(cx.text("sites.access"), cx).children(lead).child(
+        section(cx.text("sites.access")).children(lead).child(
             row().child(
-                button("share")
-                    .icon(glyph("group_add").size(px(18.)))
+                small_button("share")
+                    .icon(symbol("group_add").size(px(16.)))
                     .label(
                         cx.text(if project.access.can_share || project.access.can_manage {
                             "sites.share"
@@ -319,7 +353,7 @@ impl Detail {
                 .child(quiet(page.views.to_string(), cx))
         });
         let chart = row().items_end().h(px(44.)).gap(px(2.)).children(bars);
-        section(cx.text("sites.visits"), cx)
+        section(cx.text("sites.visits"))
             .child(cx.text_with(
                 "sites.visitsIn",
                 &[
@@ -377,14 +411,13 @@ impl Detail {
             )
         });
         let lines: Vec<_> = lines.collect();
-        Some(section(cx.text("sites.proposals"), cx).children(lines))
+        Some(section(cx.text("sites.proposals")).children(lines))
     }
 
     fn draw_releases(&self, whole: &Whole, cx: &mut Context<Self>) -> Option<Div> {
         if whole.releases.is_empty() {
             return None;
         }
-        let paint = cx.paint();
         let live = whole.project.published.as_ref().map(|release| &release.id);
         let lines: Vec<_> = whole
             .releases
@@ -404,12 +437,7 @@ impl Detail {
                     ));
                 let id = release.id.clone();
                 let end = if live == Some(&release.id) {
-                    chip(
-                        cx.text("sites.live"),
-                        paint.primary_container,
-                        paint.on_primary_container,
-                    )
-                    .into_any_element()
+                    state(cx.text("sites.live"), Tone::Good, cx).into_any_element()
                 } else {
                     icon_button("restore", "history", cx.text("sites.restore"))
                         .disabled(!whole.project.access.can_publish || self.busy)
@@ -422,7 +450,7 @@ impl Detail {
                 row().gap(px(8.)).child(head).child(end)
             })
             .collect();
-        Some(section(cx.text("sites.releases"), cx).children(lines))
+        Some(section(cx.text("sites.releases")).children(lines))
     }
 
     fn draw_versions(&self, whole: &Whole, cx: &App) -> Option<Div> {
@@ -456,10 +484,10 @@ impl Detail {
                     )
             })
             .collect();
-        Some(section(cx.text("sites.versions"), cx).children(lines))
+        Some(section(cx.text("sites.versions")).children(lines))
     }
 
-    fn draw_whole(&self, whole: &Whole, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_whole(&self, whole: &Whole, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let edits = whole.project.access.can_edit;
         column()
             .size_full()
@@ -467,8 +495,10 @@ impl Detail {
             .child(
                 column()
                     .px(px(16.))
-                    .pb(px(20.))
-                    .gap(px(18.))
+                    .pt(px(16.))
+                    .pb(px(24.))
+                    .gap(px(20.))
+                    .child(self.draw_top(whole, window, cx))
                     .child(self.draw_actions(whole, cx))
                     .child(self.draw_publishing(whole, cx))
                     .children(self.draw_proposals(whole, cx))
@@ -496,14 +526,18 @@ fn described(proposal: &Proposal) -> Option<String> {
     Some(labels.collect::<Vec<_>>().join(" \u{b7} "))
 }
 
-fn section(title: impl Into<gpui::SharedString>, _: &App) -> Div {
-    column()
-        .gap(px(8.))
-        .child(div().font_weight(FontWeight::MEDIUM).child(title.into()))
+fn section(title: impl Into<gpui::SharedString>) -> Div {
+    column().gap(px(8.)).child(
+        div()
+            .text_size(px(15.))
+            .line_height(px(22.))
+            .font_weight(FontWeight::BOLD)
+            .child(title.into()),
+    )
 }
 
 impl Render for Detail {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let name = self
             .whole
@@ -531,23 +565,25 @@ impl Render for Detail {
             }
             Loaded::Ready(whole) => {
                 let whole = whole.clone();
-                self.draw_whole(&whole, cx)
+                self.draw_whole(&whole, window, cx)
             }
         };
         column()
             .flex_none()
-            .w(px(360.))
+            .w(px(WIDTH))
             .h_full()
             .bg(paint.surface)
             .border_l_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider_soft)
             .child(
                 row()
                     .flex_none()
-                    .h(px(52.))
+                    .h(px(HEAD))
                     .pl(px(16.))
-                    .pr(px(8.))
+                    .pr(px(10.))
                     .gap(px(8.))
+                    .border_b_1()
+                    .border_color(paint.divider_soft)
                     .child(div().flex_1().min_w_0().child(heading(name)))
                     .child(close),
             )

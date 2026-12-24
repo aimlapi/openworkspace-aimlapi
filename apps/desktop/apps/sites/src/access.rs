@@ -3,11 +3,11 @@
 
 use crate::{detail::Detail, place};
 use gpui::{
-    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, IntoElement, ParentElement,
+    Render, SharedString, Styled, Window, div, px,
 };
 use gpui_component::{
-    Disableable, WindowExt,
+    Disableable,
     button::ButtonVariants,
     checkbox::Checkbox,
     menu::{DropdownMenu, PopupMenuItem},
@@ -19,14 +19,17 @@ use ows_api::{
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Loaded, Named, Words, Workspace,
+    fields::panel,
     parts::{
-        button, column, failed, glyph, quiet, row, small_button, symbol, toast_problem,
-        waiting_rows,
+        button, column, failed, quiet, row, small_button, symbol, toast_problem, waiting_rows,
     },
     pick::{People, Someone},
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
+
+/// The size of a face before a name.
+const FACE: f32 = 28.;
 
 /// The people and groups that are kept by id only.
 #[derive(Clone, Default)]
@@ -65,22 +68,25 @@ impl Names {
     }
 }
 
-/// The icon and the name of a subject: a person, a group, or everyone in the organization.
+/// The face and the name of a subject: a person, a group, or everyone in the organization.
 pub fn name_of(
     kind: &str,
     id: Option<&str>,
     names: &Names,
     cx: &App,
-) -> (&'static str, SharedString) {
+) -> (AnyElement, SharedString) {
+    let sign = |icon: &str| {
+        let sign = row().flex_none().justify_center().size(px(FACE));
+        sign.child(symbol(icon).size(px(18.))).into_any_element()
+    };
     if kind == "members" {
-        return ("domain", organization(cx));
+        return (sign("domain"), organization(cx));
     }
-    let icon = if kind == "group" { "group" } else { "person" };
-    let known = id.and_then(|id| names.0.get(id));
-    (
-        icon,
-        known.map_or("\u{2026}".into(), |one| one.name.clone().into()),
-    )
+    match id.and_then(|id| names.0.get(id)) {
+        Some(one) => (one.face(FACE, cx), one.name.clone().into()),
+        None if kind == "group" => (sign("group"), "\u{2026}".into()),
+        None => (sign("person"), "\u{2026}".into()),
+    }
 }
 fn organization(cx: &App) -> SharedString {
     let organization = &Workspace::of(cx).me.workspace;
@@ -173,9 +179,7 @@ struct Access {
 pub fn open(detail: Entity<Detail>, project: Project, window: &mut Window, cx: &mut App) {
     let title = cx.text_with("sites.shareNamed", &[("name", (&project.name).into())]);
     let view = cx.new(|cx| Access::new(detail, project, window, cx));
-    window.open_dialog(cx, move |dialog, _, _| {
-        dialog.w(px(560.)).title(title.clone()).child(view.clone())
-    });
+    panel(move |_| title.clone(), 560., view, window, cx);
 }
 
 impl Access {
@@ -377,26 +381,24 @@ impl Access {
                         .named(format!("send {}", part.name())),
                 )
         });
+        let (face, name) = name_of("user", Some(&list.owner), &self.names, cx);
         let owner = row()
-            .gap(px(8.))
-            .child(symbol("person").size(px(18.)))
-            .child(
-                div()
-                    .flex_1()
-                    .truncate()
-                    .child(name_of("user", Some(&list.owner), &self.names, cx).1),
-            )
+            .h(px(36.))
+            .gap(px(10.))
+            .child(face)
+            .child(div().flex_1().truncate().child(name))
             .child(quiet(cx.text("sites.role.owner"), cx));
         let people: Vec<_> = list
             .grants
             .iter()
             .filter(|(kind, ..)| kind != "members")
             .map(|(kind, id, role)| {
-                let (icon, name) = name_of(kind, id.as_deref(), &self.names, cx);
+                let (face, name) = name_of(kind, id.as_deref(), &self.names, cx);
                 let subject = json!({ "kind": kind, "id": id });
                 row()
-                    .gap(px(8.))
-                    .child(symbol(icon).size(px(18.)))
+                    .h(px(36.))
+                    .gap(px(10.))
+                    .child(face)
                     .child(div().flex_1().truncate().child(name.clone()))
                     .child(self.draw_role(part, subject, role, &name, cx))
             })
@@ -405,7 +407,9 @@ impl Access {
             .gap(px(8.))
             .child(
                 div()
-                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(px(15.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::BOLD)
                     .child(cx.text(&format!("sites.part.{}", part.name()))),
             )
             .child(self.draw_general(part, list, cx))
@@ -431,7 +435,7 @@ impl Access {
         let button = small_button(SharedString::from(id.clone()))
             .ghost()
             .label(label)
-            .icon(glyph("keyboard_arrow_down").size(px(16.)))
+            .dropdown_caret(true)
             .dropdown_menu(move |mut menu, _, cx| {
                 for choice in part.roles() {
                     let (this, subject) = (this.clone(), subject.clone());
@@ -486,7 +490,7 @@ impl Access {
         let this = cx.entity();
         let button = small_button(SharedString::from(name.clone()))
             .label(say(at, cx))
-            .icon(glyph("keyboard_arrow_down").size(px(16.)))
+            .dropdown_caret(true)
             .disabled(!self.may_change(part))
             .dropdown_menu(move |mut menu, _, cx| {
                 for &whom in choices {
@@ -542,10 +546,7 @@ impl Render for Access {
             .on_click(cx.listener(|this, _, window, cx| this.let_editors_publish(window, cx)));
         body.child(
             column()
-                .id("lists")
-                .max_h(px(440.))
-                .gap(px(20.))
-                .overflow_y_scroll()
+                .gap(px(24.))
                 .child(self.draw_part(Part::Published, &published, cx))
                 .child(self.draw_part(Part::Draft, &draft, cx))
                 .child(place("editors-publish", editors)),

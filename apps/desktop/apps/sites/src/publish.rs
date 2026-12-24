@@ -24,8 +24,7 @@ use ows_api::sites::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words, Workspace,
     parts::{
-        Ask, banner, button, column, failed, field, glyph, input, quiet, row, symbol,
-        toast_problem, waiting_rows,
+        Ask, banner, button, column, failed, field, input, quiet, row, toast_problem, waiting_rows,
     },
 };
 
@@ -260,7 +259,7 @@ impl Publish {
         let (this, at) = (cx.entity(), self.version);
         let button = button("version")
             .label(label(at, cx))
-            .icon(glyph("keyboard_arrow_down").size(px(18.)))
+            .dropdown_caret(true)
             .dropdown_menu(move |mut menu, _, _| {
                 for (version, label) in choices.clone() {
                     let this = this.clone();
@@ -290,10 +289,10 @@ impl Publish {
             return div().into_any_element();
         };
         let seen = publication.audience.iter().map(|subject| {
-            let (icon, name) = name_of(&subject.kind, subject.id.as_deref(), &self.names, cx);
+            let (face, name) = name_of(&subject.kind, subject.id.as_deref(), &self.names, cx);
             row()
-                .gap(px(8.))
-                .child(symbol(icon).size(px(18.)))
+                .gap(px(10.))
+                .child(face)
                 .child(div().truncate().child(name))
         });
         let nobody = publication.audience.is_empty();

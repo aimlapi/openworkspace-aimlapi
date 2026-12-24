@@ -2,20 +2,37 @@
 
 use crate::Sites;
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, Image, ImageFormat, InteractiveElement, IntoElement,
-    ObjectFit, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
-    StyledImage, div, img, prelude::FluentBuilder, px,
+    AnyElement, App, Context, Div, FontWeight, Image, ImageFormat, IntoElement, ObjectFit, Role,
+    SharedString, Stateful, Window, div, img, prelude::*, px,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_api::sites::{ProjectCreate, ProjectCreateInput};
 use ows_ui::{
     Calls, Named, Paints, Route, Words,
-    parts::{button, column, glyph, quiet, row, symbol, toast_problem},
+    parts::{column, lifted, quiet, row, small_button, symbol, toast_problem},
 };
 use std::sync::{Arc, LazyLock};
 
-/// How many templates stand in the row before the whole gallery is opened.
-const FIRST: usize = 5;
+/// How the templates stand beside each other: as many as fit into the width there is, at most a blank site and five.
+pub const GAP: f32 = 16.;
+const MOST: usize = 6;
+const NARROWEST: f32 = 148.;
+
+/// How many cards fit beside each other into a width, and how wide each is then.
+pub fn columns(width: f32, narrowest: f32, most: usize) -> (usize, f32) {
+    let many = (((width + GAP) / (narrowest + GAP)) as usize).clamp(1, most);
+    // Whole pixels: a hair too much would send the last card of a line to the next one.
+    let card = (width - GAP * (many - 1) as f32) / many as f32;
+    (many, card.floor())
+}
+/// How high the picture of a template is: the pictures are four to three.
+fn high(card: f32) -> f32 {
+    (card * 0.72).round()
+}
+/// The height of the strip over the sites.
+pub fn strip(width: f32) -> f32 {
+    16. + 28. + 12. + high(columns(width, NARROWEST, MOST).1) + 46. + 12.
+}
 
 /// A template's id, its category and its picture. The names are the client's texts.
 macro_rules! templates {
@@ -63,7 +80,7 @@ impl Sites {
         &mut self,
         template: &'static str,
         name: SharedString,
-        window: &mut gpui::Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.making {
@@ -85,79 +102,108 @@ impl Sites {
         });
     }
 
-    pub(crate) fn draw_start(&self, cx: &mut Context<Self>) -> AnyElement {
-        let (icon, text) = if self.whole_gallery {
-            ("keyboard_arrow_up", "sites.fewerTemplates")
+    pub(crate) fn make_blank(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.make("blank", cx.text("sites.untitled"), window, cx);
+    }
+
+    /// A blank site and the first templates, over the person's own sites.
+    pub(crate) fn draw_start(&self, width: f32, cx: &mut Context<Self>) -> Div {
+        let (many, card) = columns(width, NARROWEST, MOST);
+        let first = TEMPLATES.iter().take(many - 1);
+        let cards: Vec<_> = first
+            .map(|template| self.draw_template(template, card, cx))
+            .collect();
+        column()
+            .w_full()
+            .h(px(strip(width)))
+            .pt(px(16.))
+            .gap(px(12.))
+            .child(self.draw_start_head(cx))
+            .child(
+                row()
+                    .items_start()
+                    .gap(px(GAP))
+                    .child(self.draw_blank(card, cx))
+                    .children(cards),
+            )
+    }
+
+    /// A blank site and every template, over the whole page.
+    pub(crate) fn draw_gallery(&self, width: f32, cx: &mut Context<Self>) -> AnyElement {
+        let (_, card) = columns(width, NARROWEST, MOST);
+        let cards: Vec<_> = TEMPLATES
+            .iter()
+            .map(|template| self.draw_template(template, card, cx))
+            .collect();
+        column()
+            .size_full()
+            .overflow_y_scrollbar()
+            .child(
+                column()
+                    .px(px(crate::home::EDGE))
+                    .pt(px(16.))
+                    .pb(px(32.))
+                    .gap(px(12.))
+                    .child(self.draw_start_head(cx))
+                    .child(
+                        row()
+                            .items_start()
+                            .flex_wrap()
+                            .gap(px(GAP))
+                            .child(self.draw_blank(card, cx))
+                            .children(cards),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn draw_start_head(&self, cx: &mut Context<Self>) -> Div {
+        let (title, icon, text) = if self.whole_gallery {
+            (
+                "sites.templateGallery",
+                "keyboard_arrow_up",
+                "sites.fewerTemplates",
+            )
         } else {
-            ("keyboard_arrow_down", "sites.templateGallery")
+            (
+                "sites.startNew",
+                "keyboard_arrow_down",
+                "sites.templateGallery",
+            )
         };
-        let gallery = button("gallery")
-            .icon(glyph(icon).size(px(18.)))
-            .label(cx.text(text))
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.whole_gallery = !this.whole_gallery;
-                cx.notify();
-            }))
-            .named("gallery");
-        let head = row()
+        row()
+            .h(px(28.))
             .gap(px(8.))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(cx.text("sites.startNew")),
+                    .truncate()
+                    .font_weight(FontWeight::BOLD)
+                    .child(cx.text(title)),
             )
-            .child(gallery);
-        let many = if self.whole_gallery {
-            TEMPLATES.len()
-        } else {
-            FIRST
-        };
-        let cards: Vec<_> = TEMPLATES
-            .iter()
-            .take(many)
-            .map(|template| self.draw_template(template, cx))
-            .collect();
-        let cards = row()
-            .items_start()
-            .gap(px(12.))
-            .when(self.whole_gallery, |row| row.flex_wrap())
-            .child(self.draw_blank(cx))
-            .children(cards);
-        column()
-            .flex_none()
-            .gap(px(12.))
-            .px(px(20.))
-            .py(px(14.))
-            .bg(cx.paint().surface_container)
-            .child(head)
-            .child(if self.whole_gallery {
-                div()
-                    .h(px(400.))
-                    .child(div().size_full().overflow_y_scrollbar().child(cards))
-            } else {
-                div().overflow_hidden().child(cards)
-            })
-            .into_any_element()
+            .child(
+                small_button("gallery")
+                    .icon(symbol(icon).size(px(16.)))
+                    .label(cx.text(text))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.whole_gallery = !this.whole_gallery;
+                        cx.notify();
+                    }))
+                    .named("gallery"),
+            )
     }
 
-    fn draw_blank(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_blank(&self, width: f32, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
-        let name = cx.text("sites.blank");
-        card("blank", name.clone(), cx)
-            .child(
-                column()
-                    .h(px(104.))
-                    .items_center()
-                    .justify_center()
-                    .bg(paint.surface)
-                    .child(symbol("add").size(px(36.)).text_color(paint.primary)),
-            )
-            .child(caption(name, cx.text("sites.blankLead"), cx))
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.make("blank", cx.text("sites.untitled"), window, cx);
-            }))
+        let sheet = column()
+            .size_full()
+            .items_center()
+            .justify_center()
+            .child(symbol("add").size(px(36.)).text_color(paint.primary));
+        let says = (cx.text("sites.blank"), cx.text("sites.blankLead"));
+        card("blank", sheet, says, width, cx)
+            .on_click(cx.listener(|this, _, window, cx| this.make_blank(window, cx)))
             .named("template blank")
             .into_any_element()
     }
@@ -165,19 +211,19 @@ impl Sites {
     fn draw_template(
         &self,
         (id, category, picture): &Template,
+        width: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = *id;
         let name = cx.text(&format!("sites.template.{id}"));
         let category = cx.text(&format!("sites.category.{category}"));
-        card(id, name.clone(), cx)
-            .child(
-                img(picture.clone())
-                    .w_full()
-                    .h(px(104.))
-                    .object_fit(ObjectFit::Cover),
-            )
-            .child(caption(name.clone(), category, cx))
+        // What overflows is cut off straight: the picture has the round corners itself.
+        let picture = img(picture.clone())
+            .size_full()
+            .rounded(px(7.))
+            .object_fit(ObjectFit::Cover);
+        let sheet = div().size_full().child(picture);
+        card(id, sheet, (name.clone(), category), width, cx)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.make(id, name.clone(), window, cx);
             }))
@@ -186,32 +232,54 @@ impl Sites {
     }
 }
 
-fn card(id: &'static str, name: SharedString, cx: &App) -> Stateful<Div> {
+/// A picture with its name under it, on the ground of the page.
+fn card(
+    id: &'static str,
+    sheet: Div,
+    (name, about): (SharedString, SharedString),
+    width: f32,
+    cx: &App,
+) -> Stateful<Div> {
     let paint = cx.paint();
     column()
         .id(id)
         .role(Role::Button)
-        .aria_label(name)
+        .aria_label(name.clone())
         .tab_index(0)
+        .group("template")
         .relative()
         .flex_none()
-        .w(px(168.))
-        .overflow_hidden()
-        .rounded(px(10.))
-        .border_1()
-        .border_color(paint.outline_variant)
-        .bg(paint.surface)
+        .w(px(width))
         .cursor_pointer()
-        .hover(|card| card.border_color(paint.primary))
-        .focus_visible(|card| card.border_color(paint.primary))
-}
-
-fn caption(name: SharedString, about: SharedString, cx: &App) -> Div {
-    column()
-        .px(px(10.))
-        .py(px(7.))
-        .child(div().truncate().text_size(px(13.)).child(name))
-        .child(div().truncate().child(quiet(about, cx)))
+        .child(
+            div()
+                .h(px(high(width)))
+                .overflow_hidden()
+                .rounded(px(8.))
+                .border_1()
+                .border_color(paint.card_outline)
+                .bg(paint.card)
+                .group_hover("template", |sheet| {
+                    sheet.border_color(paint.primary).shadow(lifted())
+                })
+                .child(sheet),
+        )
+        .child(
+            column()
+                .h(px(46.))
+                .pt(px(6.))
+                .px(px(2.))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(px(13.))
+                        .line_height(px(20.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(name),
+                )
+                .child(quiet(about, cx).truncate()),
+        )
+        .focus_visible(|card| card.rounded(px(8.)).bg(paint.state_hover))
 }
 
 #[cfg(test)]

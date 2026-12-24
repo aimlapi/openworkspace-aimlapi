@@ -11,6 +11,7 @@ draft
 edit
 edit_note
 fact_check
+grid_view
 group
 group_add
 history
@@ -21,11 +22,13 @@ lock
 more_vert
 open_in_new
 person
-warning
 public
 search
 send
 share
+view_list
 visibility
+wand_stars
+warning
 web
 web-fill

@@ -4,6 +4,7 @@
 
 mod access;
 mod company;
+mod cover;
 mod detail;
 mod home;
 mod publish;
@@ -14,9 +15,12 @@ pub use company::company_entry;
 use detail::Detail;
 use gpui::{
     AnyElement, App, AppContext, ClipboardItem, Context, Div, Entity, IntoElement, ParentElement,
-    Render, SharedString, Styled, Subscription, Window, div,
+    Pixels, Render, SharedString, Styled, Subscription, Window, div, px,
 };
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::{
+    VirtualListScrollHandle,
+    input::{InputEvent, InputState},
+};
 use ows_api::{
     drive::{FileTrash, FileTrashInput, FileUpdate, FileUpdateInput},
     sites::{ProjectList, ProjectListInput, project_list::Project as Site},
@@ -71,6 +75,10 @@ pub struct Sites {
     view: &'static str,
     search: Entity<InputState>,
     whole_gallery: bool,
+    /// Whether the sites stand in lines, and not as cards with their pictures.
+    in_lines: bool,
+    width: Pixels,
+    scroll: VirtualListScrollHandle,
     detail: Option<Entity<Detail>>,
     shown: Option<Shown>,
     /// A site is being made: a second click makes no second one.
@@ -97,6 +105,12 @@ impl Sites {
             view: "all",
             search,
             whole_gallery: false,
+            in_lines: Workspace::of(cx)
+                .store
+                .choice(home::IN_LINES)
+                .unwrap_or(false),
+            width: px(0.),
+            scroll: VirtualListScrollHandle::new(),
             detail: None,
             shown: None,
             making: false,
@@ -341,6 +355,7 @@ mod tests {
                 include_str!("lib.rs"),
                 include_str!("access.rs"),
                 include_str!("company.rs"),
+                include_str!("cover.rs"),
                 include_str!("detail.rs"),
                 include_str!("home.rs"),
                 include_str!("publish.rs"),
