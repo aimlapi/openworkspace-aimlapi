@@ -59,9 +59,17 @@ mod tests {
         let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
         let has = |name: &str| program.windows(name.len()).any(|at| at == name.as_bytes());
         assert!(has("PeerConnectionFactory"));
-        for part in ["codec/", "util/"] {
-            // Put together here, so that this test does not find itself.
-            assert!(!has(&format!("libav{part}")));
-        }
+        // Its functions and its sources, which every part of it brings along. Its headers do not count: where a
+        // program keeps what helps to debug it, WebRTC's own decoder names those that it was made with. The names are
+        // put together here, so that this test does not find itself.
+        let own = [
+            ("av_", "mallocz"),
+            ("av_", "freep"),
+            ("libavutil/", "mem.c"),
+            ("libavcodec/", "decode.c"),
+        ];
+        let own = own.map(|(begin, end)| format!("{begin}{end}"));
+        let found: Vec<_> = own.iter().filter(|name| has(name)).collect();
+        assert!(found.is_empty(), "FFmpeg is in the program: {found:?}");
     }
 }
