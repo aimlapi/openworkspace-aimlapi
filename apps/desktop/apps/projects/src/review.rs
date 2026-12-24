@@ -18,6 +18,7 @@ use ows_ui::{
         Ask, button, card, column, failed, field, glyph, quiet, row, small_button, symbol,
         toast_problem, waiting_rows,
     },
+    pieces::{app_color, soft_tile},
 };
 use serde_json::json;
 
@@ -153,23 +154,37 @@ impl Render for Review {
         };
         let counts = Counts::of(&goal).0;
         let totals = [
-            ("tasks", counts[4]),
-            ("files", counts[1]),
-            ("meetings", counts[2]),
-            ("approvals", counts[5]),
-            ("findings", goal.open_findings_count as usize),
+            ("tasks", "check_circle", "meet", counts[4]),
+            ("files", "folder", "drive", counts[1]),
+            ("meetings", "videocam", "chat", counts[2]),
+            ("approvals", "approval", "approvals", counts[5]),
+            (
+                "findings",
+                "lightbulb",
+                "flows",
+                goal.open_findings_count as usize,
+            ),
         ];
-        let totals = totals.map(|(name, count)| {
+        let totals = totals.map(|(name, icon, app, count)| {
             card(cx)
                 .flex_1()
-                .p(px(12.))
+                .p(px(16.))
+                .flex_row()
+                .items_center()
+                .gap(px(12.))
+                .child(soft_tile(icon, app_color(app), 36., cx))
                 .child(
-                    div()
-                        .text_size(px(22.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(count.to_string()),
+                    column()
+                        .min_w_0()
+                        .child(quiet(cx.text(&format!("projects.retro.totals.{name}")), cx))
+                        .child(
+                            div()
+                                .text_size(px(20.))
+                                .line_height(px(28.))
+                                .font_weight(FontWeight::BOLD)
+                                .child(count.to_string()),
+                        ),
                 )
-                .child(quiet(cx.text(&format!("projects.retro.totals.{name}")), cx))
         });
         let note = goal
             .archive_snapshot
@@ -209,7 +224,7 @@ impl Render for Review {
             };
             card(cx)
                 .p(px(16.))
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(field(cx.text("projects.panel.notes"), notes, cx))
                 .children(keeps)
                 .child(
@@ -238,7 +253,7 @@ impl Render for Review {
             let link = report.href.clone();
             row()
                 .relative()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(symbol("check_circle").size(px(18.)))
                 .child(div().min_w_0().child(cx.text(words)))
                 .child(
@@ -289,7 +304,8 @@ impl Render for Review {
                     .gap(px(4.))
                     .child(
                         div()
-                            .text_size(px(15.))
+                            .text_size(px(16.))
+                            .line_height(px(22.))
                             .font_weight(FontWeight::BOLD)
                             .child(cx.text("projects.head.reviewQuestion")),
                     )

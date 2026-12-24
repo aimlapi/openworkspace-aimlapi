@@ -406,9 +406,10 @@ impl Render for Gantt {
             .h(px(tall))
             .w_full()
             .overflow_hidden()
-            .rounded(px(10.))
+            .rounded(px(8.))
             .border_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.card_outline)
+            .bg(paint.card)
             .on_mouse_move(cx.listener(Self::drag))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::drop))
             .on_mouse_up_out(
@@ -447,7 +448,7 @@ impl Render for Gantt {
                     .top_0()
                     .h(px(high))
                     .overflow_hidden()
-                    .bg(paint.page)
+                    .bg(paint.card)
                     .border_b_1()
                     .border_color(paint.outline_variant)
                     .child(div().absolute().h_full().left(offset.x).child(head)),
@@ -460,7 +461,7 @@ impl Render for Gantt {
                     .bottom_0()
                     .w(px(NAMES))
                     .overflow_hidden()
-                    .bg(paint.page)
+                    .bg(paint.card)
                     .border_r_1()
                     .border_color(paint.outline_variant)
                     // The names go along with the lines beside them.
@@ -484,7 +485,7 @@ impl Render for Gantt {
                     .h(px(high))
                     .px(px(10.))
                     .gap(px(6.))
-                    .bg(paint.page)
+                    .bg(paint.card)
                     .border_r_1()
                     .border_b_1()
                     .border_color(paint.outline_variant)
@@ -496,7 +497,7 @@ impl Render for Gantt {
             empty("view_timeline", cx.text("projects.plan.inMonth"), None, cx).h(px(140.))
         });
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(self.draw_tools(&goal, cx))
             .child(chart)
             .children(nothing)

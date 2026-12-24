@@ -7,9 +7,8 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Sizable,
     button::ButtonVariants,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
 };
 use jiff::ToSpan;
 use ows_api::Value;
@@ -17,7 +16,7 @@ use ows_client::{Api, api::Answer};
 use ows_ui::{
     Calls, Named, Paints, When, Words,
     parts::{column, field, glyph, quiet, row, small_button, waiting_rows},
-    pick::choice_button,
+    pick::{Day, choice_button},
 };
 use serde_json::json;
 
@@ -465,7 +464,7 @@ impl Render for History {
             let day = div()
                 .relative()
                 .w(px(170.))
-                .child(DatePicker::new(day).small().cleanable(true))
+                .child(Day::new(day).small().cleanable(true))
                 .named("history-day");
             field(cx.text("projects.schedule.day"), day, cx)
         });
@@ -474,7 +473,7 @@ impl Render for History {
                 row()
                     .flex_wrap()
                     .items_end()
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .child(field(
                         cx.text("projects.panel.kind.event"),
                         row().child(which),

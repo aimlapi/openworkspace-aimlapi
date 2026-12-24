@@ -61,7 +61,7 @@ pub fn archive(goal: &Entity<Goal>, window: &mut Window, cx: &mut App) {
                     .child(Textarea::new(&shown))
                     .named("archive-note");
                 column()
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .child(div().child(cx.text("projects.head.archiveBody")))
                     .children(counts)
                     .child(field(cx.text("projects.head.archiveNote"), words, cx))

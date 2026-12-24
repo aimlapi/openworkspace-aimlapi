@@ -13,7 +13,7 @@ use gpui_component::{
     Disableable, WindowExt,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerState},
+    date_picker::DatePickerState,
     input::{InputEvent, InputState},
     progress::Progress,
 };
@@ -22,9 +22,11 @@ use ows_api::projects::project_get::{Dependency, Milestone, Plan, Project};
 use ows_ui::{
     Named, Paints, When, Words,
     parts::{
-        Ask, Pressed, button, column, field, glyph, icon_button, input, pointed, quiet, row,
+        Ask, Pressed, button, card, column, field, glyph, icon_button, input, pointed, quiet, row,
         small_input, symbol, toast,
     },
+    pick::Day,
+    pieces::{app_color, soft_tile},
 };
 
 use crate::{
@@ -65,9 +67,15 @@ pub fn summary(goal: &Project, tasks: &[Item], edit: Option<Button>, cx: &App) -
     let words = column()
         .flex_1()
         .min_w(px(220.))
-        .gap(px(4.))
+        .gap(px(2.))
         .child(quiet(cx.text(title), cx))
-        .children(objective.map(|text| div().font_weight(FontWeight::BOLD).child(text)))
+        .children(objective.map(|text| {
+            div()
+                .text_size(px(15.))
+                .line_height(px(22.))
+                .font_weight(FontWeight::BOLD)
+                .child(text)
+        }))
         .children(criteria.map(|text| {
             quiet(
                 format!("{} \u{b7} {text}", cx.text("projects.plan.criteria")),
@@ -85,7 +93,7 @@ pub fn summary(goal: &Project, tasks: &[Item], edit: Option<Button>, cx: &App) -
         let late = last > goal.deadline() && goal.deadline().is_some();
         column()
             .w(px(200.))
-            .gap(px(4.))
+            .gap(px(2.))
             .child(quiet(
                 format!(
                     "{} \u{b7} {}",
@@ -96,6 +104,9 @@ pub fn summary(goal: &Project, tasks: &[Item], edit: Option<Button>, cx: &App) -
             ))
             .child(
                 div()
+                    .truncate()
+                    .text_size(px(15.))
+                    .line_height(px(22.))
                     .font_weight(FontWeight::BOLD)
                     .child(mark.title.clone()),
             )
@@ -121,16 +132,31 @@ pub fn summary(goal: &Project, tasks: &[Item], edit: Option<Button>, cx: &App) -
                 format!("{} \u{b7} {}%", cx.text(what), share.round()),
                 cx,
             ))
-            .child(Progress::new("plan-share").value(share).h(px(6.)))
+            .child(
+                Progress::new("plan-share")
+                    .value(share)
+                    .color(paint.primary)
+                    .h(px(6.)),
+            )
     });
     Some(
-        row()
-            .items_start()
-            .flex_wrap()
-            .gap(px(24.))
-            .child(words)
-            .children(next)
-            .children(bar),
+        card(cx).p(px(16.)).child(
+            row()
+                .items_start()
+                .flex_wrap()
+                .gap(px(24.))
+                .child(
+                    row()
+                        .flex_1()
+                        .min_w(px(260.))
+                        .items_start()
+                        .gap(px(12.))
+                        .child(soft_tile("flag", app_color("projects"), 40., cx))
+                        .child(words),
+                )
+                .children(next)
+                .children(bar),
+        ),
     )
 }
 
@@ -368,14 +394,17 @@ impl Render for Mark {
             );
             field(
                 label,
-                column().gap(px(8.)).child(small_input(&self.find, cx)).child(
-                    column()
-                        .id("tasks of the milestone")
-                        .max_h(px(180.))
-                        .overflow_y_scroll()
-                        .gap(px(8.))
-                        .children(lines),
-                ),
+                column()
+                    .gap(px(8.))
+                    .child(small_input(&self.find, cx))
+                    .child(
+                        column()
+                            .id("tasks of the milestone")
+                            .max_h(px(180.))
+                            .overflow_y_scroll()
+                            .gap(px(8.))
+                            .children(lines),
+                    ),
                 cx,
             )
         });
@@ -390,7 +419,7 @@ impl Render for Mark {
             )
         });
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(
                 cx.text("projects.plan.name"),
                 written(&self.title, "milestone-name", false, cx),
@@ -401,7 +430,7 @@ impl Render for Mark {
                 div()
                     .relative()
                     .w(px(220.))
-                    .child(DatePicker::new(&self.day))
+                    .child(Day::new(&self.day))
                     .named("milestone-day"),
                 cx,
             ))
@@ -577,8 +606,12 @@ impl Render for Links {
         let tasks = self.goal.read(cx).tasks(cx);
         let (links, edits) = (goal.plan().dependencies, goal.editable());
         let wanted = self.find.read(cx).value().trim().to_lowercase();
-        let find = (links.len() > MANY)
-            .then(|| div().relative().child(input(&self.find, cx)).named("find-link"));
+        let find = (links.len() > MANY).then(|| {
+            div()
+                .relative()
+                .child(input(&self.find, cx))
+                .named("find-link")
+        });
         let lines = links
             .iter()
             .filter(|link| mentions(link, &tasks, &wanted))
@@ -607,7 +640,7 @@ impl Render for Links {
         });
         let needs = (tasks.len() < 2).then(|| quiet(cx.text("projects.plan.need"), cx));
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .children(find)
             .child(
                 column()

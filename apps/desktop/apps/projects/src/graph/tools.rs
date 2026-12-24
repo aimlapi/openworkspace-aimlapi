@@ -8,11 +8,11 @@ use gpui_component::{Selectable, button::ButtonVariants};
 use ows_ui::{
     Loaded, Named, Words,
     parts::{
-        card, column, failed, glyph, quiet, row, small_button, small_input, symbol, tiny_button,
-        waiting_rows,
+        card, column, failed, glyph, quiet, row, small_button, symbol, tiny_button, waiting_rows,
     },
     people::person,
-    pick::choice_button,
+    pick::small_choice_button,
+    pieces::{filter, finder, segment, segments},
 };
 use std::collections::HashMap;
 
@@ -23,9 +23,7 @@ impl Graph {
             (true, "graph-list", "projects.graph.list"),
         ];
         let views = views.map(|(list, id, label)| {
-            small_button(id)
-                .selected(self.list == list)
-                .label(cx.text(label))
+            segment(id, cx.text(label), self.list == list, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.list = list;
                     cx.notify();
@@ -34,8 +32,7 @@ impl Graph {
         });
         let find = div()
             .relative()
-            .w(px(200.))
-            .child(small_input(&self.find, cx).cleanable(true))
+            .child(finder(&self.find, cx).w(px(220.)).cleanable(true))
             .named("find-connection");
         let modes = [
             (Mode::Overview, "mode-overview", "projects.graph.overview"),
@@ -43,17 +40,14 @@ impl Graph {
             (Mode::Every, "mode-every", "projects.graph.every"),
         ];
         let modes = modes.map(|(mode, id, label)| {
-            small_button(id)
-                .selected(self.mode == mode)
-                .label(cx.text(label))
+            segment(id, cx.text(label), self.mode == mode, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.mode = mode;
                     this.arrange(cx);
                 }))
                 .named(id)
         });
-        let modes =
-            (!self.list && !shown.kinds.is_empty()).then(|| row().gap(px(4.)).children(modes));
+        let modes = (!self.list && !shown.kinds.is_empty()).then(|| segments(cx).children(modes));
         let compare = match &self.other {
             None => small_button("compare-projects")
                 .selected(self.offers.is_some())
@@ -70,8 +64,8 @@ impl Graph {
         row()
             .flex_wrap()
             .gap(px(8.))
-            .child(row().gap(px(4.)).children(views))
-            .children(modes)
+            .child(segments(cx).children(views))
+            .children(modes.map(|modes| modes.ml(px(8.))))
             .child(div().flex_1())
             .child(find)
             .child(compare)
@@ -89,7 +83,7 @@ impl Graph {
                       put: fn(&mut Self, &'static str),
                       cx: &mut Context<Self>| {
             let this = cx.entity().downgrade();
-            choice_button(id, &value, all, move |value: &'static str, _, cx| {
+            small_choice_button(id, &value, all, move |value: &'static str, _, cx| {
                 let _ = this.update(cx, |this, cx| {
                     put(this, value);
                     this.page = 0;
@@ -109,7 +103,7 @@ impl Graph {
         ];
         let times = times.map(|(days, label)| (days, cx.text(label))).to_vec();
         let this = cx.entity().downgrade();
-        let time = choice_button("graph-time", &self.days, times, move |days: i64, _, cx| {
+        let time = small_choice_button("graph-time", &self.days, times, move |days: i64, _, cx| {
             let _ = this.update(cx, |this, cx| {
                 (this.days, this.page) = (days, 0);
                 this.arrange(cx);
@@ -125,14 +119,17 @@ impl Graph {
             choose("graph-kind", kind, kinds, put, cx)
         });
         let common = self.other.is_some().then(|| {
-            small_button("graph-common")
-                .selected(self.common)
-                .label(cx.text("projects.graph.common"))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    (this.common, this.page) = (!this.common, 0);
-                    this.arrange(cx);
-                }))
-                .named("graph-common")
+            filter(
+                "graph-common",
+                cx.text("projects.graph.common"),
+                self.common,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                (this.common, this.page) = (!this.common, 0);
+                this.arrange(cx);
+            }))
+            .named("graph-common")
         });
         let narrowed = !self.category.is_empty()
             || !kind.is_empty()
@@ -251,13 +248,13 @@ impl Graph {
                     offer.owner_id.as_deref().unwrap_or_default(),
                     name,
                     None,
-                    22.,
+                    24.,
                     cx,
                 )
             });
             row()
-                .min_h(px(38.))
-                .gap(px(10.))
+                .min_h(px(44.))
+                .gap(px(12.))
                 .child(symbol("folder_open").size(px(18.)))
                 .child(div().min_w_0().truncate().child(offer.title.clone()))
                 .children(

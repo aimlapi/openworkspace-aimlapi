@@ -101,7 +101,7 @@ fn draw_people<V: 'static>(
             }));
         row()
             .gap(px(8.))
-            .py(px(3.))
+            .py(px(4.))
             .child(person(id, name.clone(), None, 22., cx))
             .child(pointed(tick, format!("invite {name}")))
     });
@@ -257,7 +257,7 @@ impl Render for Now {
             .is_some()
             .then(|| quiet(cx.text("projects.plan.roomReady"), cx));
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(
                 cx.text("projects.plan.subject"),
                 written(&self.title, "room-title", busy, cx),
@@ -460,7 +460,7 @@ impl Render for Event {
                 .child(cx.text("projects.plan.rangeError"))
         });
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(
                 cx.text("projects.event.title"),
                 written(&self.title, "event-title", self.busy, cx),

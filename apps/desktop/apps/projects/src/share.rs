@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, AppContext, ClipboardItem, Context, Entity, FontWeight, IntoElement, Render,
     SharedString, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{Disableable, Selectable, button::ButtonVariants};
+use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::{
     Value,
     projects::{self as api, project_share_list::Grant},
@@ -19,6 +19,7 @@ use ows_ui::{
     },
     people::person,
     pick::{Chosen, People, choice_button},
+    pieces::{segment, segments},
 };
 use serde_json::json;
 
@@ -260,10 +261,7 @@ impl Share {
 
     fn draw_give(&self, cx: &mut Context<Self>) -> AnyElement {
         let tabs = WHOM.map(|(whom, label)| {
-            small_button(whom)
-                .ghost()
-                .selected(self.whom == whom)
-                .label(cx.text(label))
+            segment(whom, cx.text(label), self.whom == whom, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     (this.whom, this.chosen, this.role) = (whom, String::new(), "viewer");
                     cx.notify();
@@ -337,8 +335,8 @@ impl Share {
             .on_click(cx.listener(|this, _, window, cx| this.give(window, cx)))
             .named("give-access");
         column()
-            .gap(px(10.))
-            .child(row().gap(px(4.)).children(tabs))
+            .gap(px(8.))
+            .child(row().child(segments(cx).children(tabs)))
             .child(
                 row()
                     .items_start()
@@ -379,7 +377,7 @@ impl Share {
         row()
             .flex_none()
             .h(px(40.))
-            .gap(px(10.))
+            .gap(px(8.))
             .child(row().w(px(28.)).justify_center().child(face))
             .child(div().flex_1().min_w_0().truncate().child(name.clone()))
             .children(role.map(|role| {
@@ -406,7 +404,7 @@ impl Render for Share {
             row()
                 .flex_none()
                 .h(px(36.))
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(row().w(px(28.)).justify_center().child(person(
                     &one.user_id,
                     name.clone(),
@@ -443,13 +441,12 @@ impl Render for Share {
         };
         let id = goal.id.clone();
         let copy = small_button("copy-link")
-            .ghost()
             .icon(glyph("link").size(px(16.)))
             .label(cx.text("projects.workspace.shareCopyLink"))
             .on_click(move |_, window, cx| copy_link(&id, window, cx))
             .named("copy-link");
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(quiet(cx.text("projects.workspace.shareLead"), cx))
             .children(manages.then(|| self.draw_give(cx)))
             .child(
@@ -457,7 +454,10 @@ impl Render for Share {
                     .id("who has access")
                     .max_h(px(340.))
                     .overflow_y_scroll()
-                    .gap(px(14.))
+                    .gap(px(16.))
+                    // Where more follows than fits, the line says that the list goes on below it.
+                    .border_b_1()
+                    .border_color(cx.paint().divider_soft)
                     .child(shared)
                     .child(team),
             )

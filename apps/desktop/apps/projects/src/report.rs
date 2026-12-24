@@ -283,14 +283,14 @@ impl Render for Draft {
             quiet(cx.text(words), cx)
         });
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(
                 div()
                     .font_weight(FontWeight::BOLD)
                     .child(cx.text("projects.head.progressQuestion")),
             )
             .child(quiet(cx.text("projects.workspace.reportsLead"), cx))
-            .child(row().items_stretch().gap(px(10.)).children(formats))
+            .child(row().items_stretch().gap(px(8.)).children(formats))
             .child(field(
                 cx.text("projects.workspace.reportAudienceLabel"),
                 written(&self.audience, "report-audience", self.busy, cx),

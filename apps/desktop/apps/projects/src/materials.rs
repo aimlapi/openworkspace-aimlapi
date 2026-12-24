@@ -1,22 +1,25 @@
-//! The files of the project as cards: what was linked, at which version, and what became of it.
+//! The files of the project: what was linked, at which version, and what became of it.
 
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, Image, ImageFormat, IntoElement,
-    Render, SharedString, Subscription, Window, div, img, prelude::*, px,
+    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, Hsla, Image, ImageFormat,
+    IntoElement, Render, SharedString, Subscription, Window, div, img, prelude::*, px,
 };
 use gpui_component::{WindowExt, button::ButtonVariants};
 use ows_api::{Value, projects::project_get::Binding};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     drive::{ask_files, kind_symbol},
+    look::hsla,
     open,
+    palette::AVATARS,
     parts::{
-        Ask, button, card, column, confirm, empty, field, glyph, quiet, row, small_button, symbol,
+        Ask, button, card, column, confirm, empty, field, glyph, quiet, row, small_button,
         tiny_button, waiting,
     },
     pick::choice_button,
+    pieces::soft_tile,
     workspace::open_in_browser,
 };
 
@@ -149,41 +152,36 @@ impl Materials {
                     .into_any_element(),
             );
         }
-        card(cx)
+        let kind = kind.as_deref().unwrap_or("upload");
+        // What can be done with a file stays quiet until the pointer is on its line.
+        let acts = row()
+            .flex_none()
+            .opacity(0.)
+            .group_hover("material", |acts| acts.opacity(1.))
+            .children(acts);
+        row()
+            .group("material")
             .relative()
-            .w(px(250.))
-            .p(px(12.))
-            .gap(px(8.))
+            .min_h(px(48.))
+            .mx(px(-8.))
+            .px(px(8.))
+            .gap(px(12.))
+            .rounded(px(6.))
+            .hover(|line| line.bg(paint.state_hover))
+            .child(soft_tile(kind_symbol(kind), kind_color(kind, cx), 32., cx))
             .child(
-                row()
-                    .gap(px(10.))
+                column()
+                    .flex_1()
+                    .min_w_0()
                     .child(
-                        row()
-                            .flex_none()
-                            .size(px(36.))
-                            .justify_center()
-                            .rounded(px(8.))
-                            .bg(paint.primary_container)
-                            .text_color(paint.on_primary_container)
-                            .child(
-                                symbol(kind_symbol(kind.as_deref().unwrap_or("upload")))
-                                    .size(px(20.)),
-                            ),
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(name.clone()),
                     )
-                    .child(
-                        column()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(name.clone()),
-                            )
-                            .child(small(detail, false, cx)),
-                    ),
+                    .child(small(detail, false, cx)),
             )
-            .child(row().flex_wrap().children(acts))
+            .child(acts)
             .named(format!("material {name}"))
             .into_any_element()
     }
@@ -231,18 +229,34 @@ impl Render for Materials {
         let body = if files.is_empty() {
             quiet(cx.text("projects.noFiles"), cx)
         } else {
-            row().items_start().flex_wrap().gap(px(12.)).children(
+            column().children(
                 files
                     .iter()
                     .map(|file| self.draw_card(file, held, cx))
                     .collect::<Vec<_>>(),
             )
         };
-        column()
-            .gap(px(10.))
+        card(cx)
+            .p(px(16.))
+            .gap(px(8.))
             .child(head(title, row().children(add)))
             .children(some.then(|| quiet(cx.text("projects.head.protected"), cx)))
             .child(body)
+    }
+}
+
+/// The color a kind of file has everywhere.
+fn kind_color(kind: &str, cx: &App) -> Hsla {
+    let paint = cx.paint();
+    match kind {
+        "doc" => paint.file_icon_document,
+        "sheet" => paint.file_icon_sheet,
+        "slide" => paint.file_icon_slide,
+        "base" => hsla(AVATARS[4]),
+        "board" => hsla(AVATARS[3]),
+        "pdf" => paint.file_icon_pdf,
+        "image" | "video" | "audio" => paint.file_icon_media,
+        _ => hsla(AVATARS[7]),
     }
 }
 
@@ -452,7 +466,7 @@ impl Render for Kept {
             }
         };
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(div().font_weight(FontWeight::BOLD).child(self.name.clone()))
             .child(body)
     }

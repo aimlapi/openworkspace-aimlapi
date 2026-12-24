@@ -108,7 +108,7 @@ impl Gantt {
             });
             bar.left(px(left + 1.))
                 .w(px(long - 2.))
-                .rounded(px(5.))
+                .rounded(px(4.))
                 .bg(ground)
                 .text_color(ink)
                 .flex()
@@ -159,7 +159,7 @@ impl Gantt {
                     .py(px(2.))
                     .rounded(px(4.))
                     .bg(paint.on_surface)
-                    .text_color(paint.page)
+                    .text_color(paint.card)
                     .text_size(px(11.))
                     .whitespace_nowrap()
                     .child(format!("{days:+} \u{b7} {dates}"))
@@ -197,7 +197,7 @@ impl Gantt {
                 .rounded_full()
                 .border_2()
                 .border_color(paint.outline)
-                .bg(paint.page)
+                .bg(paint.card)
                 .cursor(CursorStyle::Crosshair)
                 .on_mouse_down(
                     MouseButton::Left,

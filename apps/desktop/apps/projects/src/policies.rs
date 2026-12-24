@@ -5,9 +5,9 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Disableable, Sizable,
+    Disableable,
     button::ButtonVariants,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
     input::{InputEvent, InputState},
     scroll::ScrollableElement,
 };
@@ -18,6 +18,7 @@ use ows_ui::{
         Pressed, card, chip, column, empty, failed, glyph, heading, main_head, quiet, row,
         small_button, small_input, symbol, toast_problem, waiting_rows,
     },
+    pick::Day,
 };
 use serde_json::json;
 
@@ -152,7 +153,7 @@ impl Policies {
         Some(
             card(cx)
                 .relative()
-                .p(px(14.))
+                .p(px(16.))
                 .gap(px(8.))
                 .child(
                     row()
@@ -188,7 +189,7 @@ impl Policies {
         );
         let updated = (policy.updated_since_last_opened == Some(true)).then(|| {
             let words = cx.text("projects.policies.updatedPill");
-            chip(words, paint.primary, paint.on_primary)
+            chip(words, paint.tertiary_container, paint.on_tertiary_container)
         });
         let chosen = policy.clone();
         column()
@@ -196,13 +197,13 @@ impl Policies {
             .relative()
             .gap(px(4.))
             .p(px(12.))
-            .rounded(px(10.))
+            .rounded(px(6.))
             .pressed(paint.focus_ring)
             .when(on, |line| {
                 line.bg(paint.primary_container)
                     .text_color(paint.on_primary_container)
             })
-            .when(!on, |line| line.hover(|line| line.bg(paint.surface_hover)))
+            .when(!on, |line| line.hover(|line| line.bg(paint.state_hover)))
             .on_click(cx.listener(move |this, _, _, cx| this.choose(&chosen, cx)))
             .child(
                 row()
@@ -221,15 +222,19 @@ impl Policies {
             .child(
                 div()
                     .text_size(px(13.))
+                    .line_height(px(18.))
+                    .when(!on, |words| words.text_color(paint.on_surface_variant))
                     .line_clamp(2)
                     .text_ellipsis()
                     .child(policy.summary.clone()),
             )
             .child(
                 row()
-                    .gap(px(8.))
+                    .gap(px(4.))
                     .text_size(px(12.))
-                    .child(symbol("lock").size(px(13.)))
+                    .line_height(px(18.))
+                    .when(!on, |words| words.text_color(paint.on_surface_variant))
+                    .child(symbol("event_available").size(px(16.)))
                     .child(under)
                     .child("\u{b7}")
                     .child(cx.text(scope)),
@@ -269,26 +274,28 @@ impl Policies {
             .as_object()
             .filter(|limits| !limits.is_empty());
         let limits = limits.map(|limits| {
-            let lines = limits.iter().map(|(name, value)| {
+            let lines = limits.iter().enumerate().map(|(at, (name, value))| {
                 let value = value
                     .as_str()
                     .map_or_else(|| value.to_string(), str::to_owned);
                 row()
                     .gap(px(12.))
-                    .py(px(6.))
-                    .border_t_1()
-                    .border_color(paint.outline_variant)
+                    .py(px(8.))
+                    .px(px(16.))
+                    .when(at > 0, |line| {
+                        line.border_t_1().border_color(paint.divider_soft)
+                    })
                     .child(quiet(name.replace(['_', '-'], " "), cx).w(px(200.)))
                     .child(div().flex_1().child(value))
             });
             column()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
                         .child(cx.text("projects.policies.limitsHeading")),
                 )
-                .children(lines.collect::<Vec<_>>())
+                .child(card(cx).children(lines.collect::<Vec<_>>()))
         });
         column()
             .relative()
@@ -302,7 +309,13 @@ impl Policies {
                             .flex_1()
                             .min_w_0()
                             .gap(px(4.))
-                            .child(heading(policy.title.clone()))
+                            .child(
+                                div()
+                                    .text_size(px(20.))
+                                    .line_height(px(28.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(policy.title.clone()),
+                            )
                             .child(quiet(head, cx)),
                     )
                     .children(file),
@@ -325,13 +338,13 @@ impl Render for Policies {
             .named("ask-policy");
         let bar = row()
             .flex_wrap()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(quiet(cx.text("projects.policies.checkAsOfLabel"), cx))
             .child(
                 div()
                     .relative()
                     .w(px(170.))
-                    .child(DatePicker::new(&self.day).small().cleanable(true))
+                    .child(Day::new(&self.day).small().cleanable(true))
                     .named("policy-day"),
             )
             .child(
@@ -339,6 +352,7 @@ impl Render for Policies {
                     .relative()
                     .flex_1()
                     .min_w(px(220.))
+                    .max_w(px(560.))
                     .child(small_input(&self.question, cx))
                     .named("policy-question"),
             )
@@ -364,11 +378,11 @@ impl Render for Policies {
                     .size_full()
                     .child(
                         column()
-                            .w(px(340.))
+                            .w(px(320.))
                             .h_full()
                             .flex_none()
                             .gap(px(4.))
-                            .p(px(10.))
+                            .p(px(8.))
                             .border_r_1()
                             .border_color(paint.outline_variant)
                             .overflow_y_scrollbar()

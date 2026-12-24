@@ -333,7 +333,7 @@ impl Render for Checks {
         card(cx)
             .relative()
             .p(px(16.))
-            .gap(px(10.))
+            .gap(px(8.))
             .child(head(
                 title,
                 row().gap(px(6.)).children(urgent).children(run),

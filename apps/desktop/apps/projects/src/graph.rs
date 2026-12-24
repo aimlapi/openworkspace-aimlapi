@@ -23,7 +23,7 @@ use gpui_component::{
 use ows_api::projects::{self as api, project_get::Project, project_list::Suggestion};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
-    parts::{Pressed, column, empty, icon_button, quiet, row, small_button, waiting_rows},
+    parts::{Pressed, card, column, empty, icon_button, quiet, row, small_button, waiting_rows},
 };
 use side::draw_face;
 use std::{
@@ -325,16 +325,16 @@ impl Graph {
                 row()
                     .id(SharedString::from(key.clone()))
                     .relative()
-                    .min_h(px(38.))
-                    .gap(px(10.))
-                    .px(px(10.))
-                    .rounded(px(8.))
+                    .min_h(px(44.))
+                    .gap(px(12.))
+                    .px(px(12.))
+                    .rounded(px(6.))
                     .pressed(paint.focus_ring)
                     .when(on, |line| {
                         line.bg(paint.primary_container)
                             .text_color(paint.on_primary_container)
                     })
-                    .when(!on, |line| line.hover(|line| line.bg(paint.surface_hover)))
+                    .when(!on, |line| line.hover(|line| line.bg(paint.state_hover)))
                     .on_click(cx.listener(move |this, _, _, cx| this.choose(key.clone(), cx)))
                     .child(draw_face(item, 22., cx))
                     .child(
@@ -394,9 +394,9 @@ impl Graph {
                     cx,
                 ))
         });
-        column()
+        card(cx)
             .relative()
-            .gap(px(2.))
+            .p(px(4.))
             .children(lines)
             .children(turn)
             .named("connections")
@@ -466,7 +466,7 @@ impl Render for Graph {
             };
             row()
                 .items_start()
-                .gap(px(14.))
+                .gap(px(16.))
                 .child(div().flex_1().min_w_0().child(main))
                 .children(evidence)
                 .into_any_element()

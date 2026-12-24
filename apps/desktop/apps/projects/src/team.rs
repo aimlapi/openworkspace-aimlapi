@@ -104,13 +104,8 @@ impl Team {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let name = name_of(one);
-        let mut under = column();
-        if let Some(email) = one.email.as_ref().filter(|email| **email != name) {
-            under = under.child(small(email.clone(), false, cx));
-        }
-        if let Some(duty) = one.responsibility.as_ref().filter(|duty| !duty.is_empty()) {
-            under = under.child(quiet(duty.clone(), cx));
-        }
+        let email = one.email.clone().filter(|email| *email != name);
+        let duty = one.responsibility.clone().unwrap_or_default();
         let manages = goal.manages() && goal.active();
         let mine = me(cx);
         let edit = manages.then(|| {
@@ -129,22 +124,48 @@ impl Team {
                 .on_click(move |_, window, cx| transfer(&goal, &one, window, cx))
                 .named(format!("transfer {name}"))
         });
-        line(
-            format!("person {name}"),
-            person(&one.user_id, name.clone(), None, 32., cx),
-            name,
-            Some(under.into_any_element()),
-            Some(
+        // What changes a person stays quiet until the pointer is on their line.
+        let acts = row()
+            .justify_end()
+            .flex_none()
+            .w(px(200.))
+            .gap(px(4.))
+            .opacity(0.)
+            .group_hover("person", |acts| acts.opacity(1.))
+            .children(edit)
+            .children(hands);
+        row()
+            .group("person")
+            .relative()
+            .min_h(px(52.))
+            .gap(px(12.))
+            .mx(px(-8.))
+            .px(px(8.))
+            .rounded(px(6.))
+            .hover(|line| line.bg(cx.paint().state_hover))
+            .child(person(&one.user_id, name.clone(), None, 32., cx))
+            .child(
+                column()
+                    .w(px(220.))
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(name.clone()),
+                    )
+                    .children(email.map(|email| small(email, false, cx))),
+            )
+            .child(div().flex_1().min_w_0().truncate().child(duty))
+            .children(manages.then_some(acts))
+            .child(
                 row()
-                    .gap(px(6.))
-                    .child(plain_chip(role_text(&one.role, cx), cx))
-                    .children(edit)
-                    .children(hands)
-                    .into_any_element(),
-            ),
-            None,
-            cx,
-        )
+                    .w(px(72.))
+                    .justify_end()
+                    .child(plain_chip(role_text(&one.role, cx), cx)),
+            )
+            .named(format!("person {name}"))
+            .into_any_element()
     }
     fn draw_group(&self, binding: &Binding, manages: bool, cx: &mut Context<Self>) -> AnyElement {
         let id = binding.resource.id.clone();
@@ -225,7 +246,6 @@ impl Render for Team {
             .collect::<Vec<_>>();
         let people = card(cx)
             .p(px(16.))
-            .gap(px(6.))
             .child(head(cx.text("projects.team.title"), row().children(add)))
             .children(people);
         let links = goal.bindings.iter().filter(|binding| {
@@ -382,7 +402,7 @@ impl Render for Member {
         let owns = self.of.as_ref().is_some_and(|one| one.role == "owner");
         let who = match &self.of {
             Some(one) => row()
-                .gap(px(10.))
+                .gap(px(8.))
                 .child(person(&one.user_id, name_of(one), None, 32., cx))
                 .child(div().font_weight(FontWeight::MEDIUM).child(name_of(one)))
                 .into_any_element(),
@@ -422,7 +442,7 @@ impl Render for Member {
             .child(Textarea::new(&self.duty).off(self.busy, cx))
             .named("person-duty");
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(who)
             .children(role)
             .child(quiet(cx.text("projects.team.visibility"), cx))

@@ -49,7 +49,7 @@ pub fn checklist(counts: &Counts, cx: &App) -> Div {
     let paint = cx.paint();
     let lines = PARTS.iter().zip(counts.0).map(|((id, icon), count)| {
         row()
-            .gap(px(10.))
+            .gap(px(8.))
             .py(px(4.))
             .child(symbol(icon).size(px(18.)))
             .child(cx.text(&format!("projects.panel.check.{id}")))

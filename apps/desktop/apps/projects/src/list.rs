@@ -13,12 +13,16 @@ use ows_api::projects::{self as api, project_list::Card};
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words, Workspace, open,
     parts::{
-        Pressed, column, empty, failed, glyph, heading, main_head, quiet, row, small_button,
-        small_input, symbol, waiting_rows,
+        Pressed, button, column, empty, failed, glyph, heading, main_head, quiet, small_button,
+        waiting_rows,
     },
+    pieces::{finder, list_row},
 };
 
-use crate::{bits::assistant, sources::ms};
+use crate::{
+    bits::{assistant, project_tile},
+    sources::ms,
+};
 
 pub enum Said {
     Open(String),
@@ -166,36 +170,24 @@ impl List {
             .unwrap_or_default()
             .replace('\n', " ");
         let at = ms(&card.updated_at).unwrap_or_default();
-        row()
-            .id(gpui::SharedString::from(card.id.clone()))
-            .relative()
+        list_row(gpui::SharedString::from(card.id.clone()), cx)
             .w_full()
-            .h(px(64.))
-            .px(px(16.))
-            .gap(px(14.))
-            .border_b_1()
-            .border_color(paint.outline_variant)
+            .h(px(68.))
+            .px(px(20.))
             .pressed(paint.focus_ring)
-            .when(on, |line| line.bg(paint.surface_hover))
-            .hover(|line| line.bg(paint.surface_hover))
+            .when(on, |line| line.bg(paint.state_hover))
             .on_click(cx.listener(move |_, _, _, cx| cx.emit(Said::Open(id.clone()))))
-            .child(
-                row()
-                    .flex_none()
-                    .size(px(36.))
-                    .justify_center()
-                    .rounded(px(8.))
-                    .bg(paint.primary_container)
-                    .text_color(paint.on_primary_container)
-                    .child(symbol("folder_open").size(px(20.))),
-            )
+            .child(project_tile(&card.id, 40., cx))
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
+                    .gap(px(2.))
                     .child(
                         div()
                             .truncate()
+                            .text_size(px(15.))
+                            .line_height(px(22.))
                             .font_weight(FontWeight::MEDIUM)
                             .child(card.title.clone()),
                     )
@@ -267,7 +259,15 @@ impl Render for List {
                     (true, true) => "projects.noArchive",
                     (true, false) => "projects.empty",
                 };
-                empty("folder_open", cx.text(words), None, cx).into_any_element()
+                let begins = (none && self.begins && !archived).then(|| {
+                    button("first-project")
+                        .icon(glyph("add"))
+                        .label(cx.text("projects.create"))
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::New)))
+                });
+                empty("folder_special", cx.text(words), None, cx)
+                    .children(begins)
+                    .into_any_element()
             }
         };
         column()
@@ -281,8 +281,7 @@ impl Render for List {
                     .child(
                         div()
                             .relative()
-                            .w(px(260.))
-                            .child(small_input(&self.find, cx).cleanable(true))
+                            .child(finder(&self.find, cx).cleanable(true))
                             .named("find-project"),
                     )
                     .children(helped)

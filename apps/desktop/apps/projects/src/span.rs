@@ -6,7 +6,7 @@ use gpui::{
 };
 use gpui_component::{
     calendar::Date as Chosen,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
 };
 use jiff::{
     SignedDuration,
@@ -15,7 +15,7 @@ use jiff::{
 use ows_ui::{
     Named, Words,
     parts::{column, quiet, row},
-    pick::time_button,
+    pick::{Day, time_button},
 };
 
 /// Another time is chosen.
@@ -163,7 +163,7 @@ impl Render for Span {
                     div()
                         .relative()
                         .w(px(180.))
-                        .child(DatePicker::new(day).cleanable(true))
+                        .child(Day::new(day).cleanable(true))
                         .named(format!("{} {end} day", self.name)),
                 )
                 .child(

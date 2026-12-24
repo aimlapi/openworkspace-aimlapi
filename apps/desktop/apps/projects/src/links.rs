@@ -12,15 +12,16 @@ use ows_api::projects::project_get::Project;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
     parts::{
-        Ask, Pressed, card, column, confirm, empty, field, glyph, quiet, row, small_button, symbol,
-        toast, toast_problem, waiting_rows,
+        Ask, Pressed, card, column, confirm, field, glyph, quiet, row, small_button, symbol, toast,
+        toast_problem, waiting_rows,
     },
     people::person,
+    pieces::list_head,
 };
 use serde_json::json;
 
 use crate::{
-    bits::{assistant, head, plain_chip, small},
+    bits::{assistant, head, nothing, plain_chip, small},
     form::written,
     goal::{Goal, Record, bound, name_of, zone},
     link,
@@ -187,7 +188,7 @@ impl Links {
         });
     }
 
-    fn draw_line(&self, one: &Row, edits: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_line(&self, at: usize, one: &Row, edits: bool, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
         let Some(item) = &one.item else {
             let words = cx.text("projects.panel.unavailable");
@@ -227,7 +228,7 @@ impl Links {
                     &owner.id,
                     owner.name.clone(),
                     owner.picture.clone(),
-                    22.,
+                    24.,
                     cx,
                 ))
                 .child(div().truncate().child(owner.name.clone()))
@@ -242,12 +243,11 @@ impl Links {
         let line = row()
             .id(SharedString::from(format!("linked {}", one.binding.id)))
             .relative()
-            .gap(px(10.))
-            .px(px(8.))
-            .py(px(8.))
-            .rounded(px(8.))
+            .min_h(px(44.))
+            .gap(px(12.))
+            .px(px(16.))
             .pressed(paint.focus_ring)
-            .hover(|line| line.bg(paint.surface_hover))
+            .hover(|line| line.bg(paint.state_hover))
             .on_click(cx.listener(move |this, _, _, cx| this.unfold(&shown, cx)))
             .child(
                 symbol(if open {
@@ -271,8 +271,9 @@ impl Links {
             .named(format!("linked {}", item.title));
         let more = open.then(|| self.draw_more(one, item, edits, cx));
         column()
-            .border_t_1()
-            .border_color(paint.outline_variant)
+            .when(at > 0, |all| {
+                all.border_t_1().border_color(paint.divider_soft)
+            })
             .child(line)
             .children(more)
             .into_any_element()
@@ -341,10 +342,11 @@ impl Links {
         };
         let unlink = edits.then(|| self.draw_unlink(one, item.title.clone(), cx));
         column()
-            .pl(px(36.))
-            .pr(px(8.))
-            .pb(px(12.))
-            .gap(px(10.))
+            .pl(px(48.))
+            .pr(px(16.))
+            .pt(px(4.))
+            .pb(px(16.))
+            .gap(px(8.))
             .child(details)
             .child(row().gap(px(8.)).children(see).children(unlink))
             .into_any_element()
@@ -362,7 +364,7 @@ impl Links {
             .participants
             .iter()
             .take(12)
-            .map(|person_| person(&person_.user_id, name_of(person_), None, 22., cx));
+            .map(|person_| person(&person_.user_id, name_of(person_), None, 24., cx));
         let lines =
             PARTS
                 .iter()
@@ -387,7 +389,7 @@ impl Links {
                             .named(format!("prepare {id}"))
                     });
                     row()
-                        .gap(px(10.))
+                        .gap(px(8.))
                         .py(px(2.))
                         .child(symbol(icon).size(px(18.)))
                         .child(div().flex_1().child(title))
@@ -414,7 +416,7 @@ impl Links {
                         .named(format!("copy {}", flow.title))
                 });
                 row()
-                    .gap(px(10.))
+                    .gap(px(8.))
                     .child(symbol("account_tree").size(px(18.)))
                     .child(div().flex_1().child(flow.title.clone()))
                     .children(copy)
@@ -467,7 +469,7 @@ fn draw_project(project: &Project, cx: &App) -> AnyElement {
         .participants
         .iter()
         .take(12)
-        .map(|one| person(&one.user_id, name_of(one), None, 22., cx));
+        .map(|one| person(&one.user_id, name_of(one), None, 24., cx));
     column()
         .gap(px(8.))
         .children(project.summary.clone().map(|summary| div().child(summary)))
@@ -548,15 +550,13 @@ impl Render for Links {
             waiting_rows(3)
         } else if rows.is_empty() {
             let words = cx.text(&format!("projects.panel.empty.{}", self.which.id()));
-            empty(kind.icon(), words, None, cx).h(px(200.))
+            nothing(kind.icon(), words, cx).h(px(320.))
         } else {
-            let title = |label: &str, cx: &App| small(cx.text(label), false, cx);
-            column()
+            let title = |label: &str, cx: &App| div().truncate().child(cx.text(label));
+            card(cx)
+                .overflow_hidden()
                 .child(
-                    row()
-                        .gap(px(10.))
-                        .px(px(8.))
-                        .pb(px(6.))
+                    list_head(cx)
                         .child(div().w(px(18.)))
                         .child(title(first, cx).flex_1())
                         .child(title("projects.links.owner", cx).w(px(170.)))
@@ -565,18 +565,19 @@ impl Render for Links {
                 )
                 .children(
                     rows.iter()
-                        .map(|one| self.draw_line(one, edits, cx))
+                        .enumerate()
+                        .map(|(at, one)| self.draw_line(at, one, edits, cx))
                         .collect::<Vec<_>>(),
                 )
         };
         let title = cx.text(&format!("projects.panel.title.{}", self.which.id()));
-        column().child(
-            card(cx)
-                .p(px(16.))
-                .gap(px(10.))
-                .child(head(title, row().gap(px(6.)).children(flows).children(add)))
-                .child(quiet(cx.text(hint), cx))
-                .child(body),
-        )
+        column()
+            .gap(px(12.))
+            .child(
+                column()
+                    .child(head(title, row().gap(px(8.)).children(flows).children(add)))
+                    .child(quiet(cx.text(hint), cx)),
+            )
+            .child(body)
     }
 }

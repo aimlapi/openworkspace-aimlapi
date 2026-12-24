@@ -3,21 +3,22 @@
 
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render,
-    SharedString, Subscription, Window, div, prelude::*, px,
+    SharedString, Subscription, Window, div, linear_color_stop, linear_gradient, prelude::*, px,
 };
 use gpui_component::{Selectable, button::ButtonVariants};
 use ows_api::projects::{self as api, project_get::Project, project_report_list::Report};
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, When, Words, open, open_link,
+    Calls, Loaded, Named, Paints, Route, When, Words,
+    look::over,
+    open, open_link,
     parts::{
-        Pressed, button, card, column, failed, glyph, quiet, row, small_button, symbol,
-        waiting_rows,
+        Pressed, card, chip, column, failed, glyph, quiet, row, small_button, symbol, waiting_rows,
     },
     people::person,
 };
 
 use crate::{
-    bits::{event_ties, head, leads, line, plain_chip, request_chip, small},
+    bits::{event_ties, head, leads, line, place, plain_chip, request_chip, small},
     brief::Brief,
     checks::Checks,
     dashboard::change,
@@ -32,6 +33,8 @@ use crate::{
 };
 
 const DAY: i64 = 86_400_000;
+/// How wide the column at the right is.
+const SIDE: f32 = 336.;
 
 /// The tasks by how they stand, in the order of the band under them.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -147,13 +150,20 @@ impl Overview {
                 )
             })
         };
+        let label = row()
+            .gap(px(8.))
+            .text_size(px(13.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(paint.primary)
+            .child(symbol("checklist").size(px(18.)))
+            .child(cx.text("projects.summary.next"));
         let body = match next {
             Some((title, status, urgent, who, to, notes)) => {
                 let face = who.map(|(id, name)| {
                     row()
-                        .gap(px(6.))
-                        .child(person(&id, name.clone(), None, 22., cx))
-                        .child(small(name, false, cx))
+                        .gap(px(8.))
+                        .child(person(&id, name.clone(), None, 24., cx))
+                        .child(name)
                 });
                 let notes = notes
                     .filter(|notes| !notes.trim().is_empty())
@@ -168,16 +178,23 @@ impl Overview {
                             open(to.clone(), window, cx);
                         }
                     })
-                    .child(
-                        row()
-                            .justify_between()
-                            .gap(px(8.))
-                            .child(small(cx.text("projects.summary.next"), false, cx))
-                            .child(small(status, urgent, cx)),
-                    )
+                    .child(row().justify_between().gap(px(8.)).child(label).child(chip(
+                        status,
+                        if urgent {
+                            paint.error_container
+                        } else {
+                            paint.surface_container_high
+                        },
+                        if urgent {
+                            paint.on_error_container
+                        } else {
+                            paint.on_surface_variant
+                        },
+                    )))
                     .child(
                         div()
-                            .text_size(px(16.))
+                            .text_size(px(20.))
+                            .line_height(px(28.))
                             .font_weight(FontWeight::BOLD)
                             .child(title),
                     )
@@ -188,7 +205,7 @@ impl Overview {
             }
             None => column()
                 .gap(px(6.))
-                .child(small(cx.text("projects.summary.next"), false, cx))
+                .child(label)
                 .child(quiet(cx.text("projects.summary.noAction"), cx))
                 .into_any_element(),
         };
@@ -197,22 +214,31 @@ impl Overview {
         } else {
             "projects.summary.allTasks"
         };
+        let way = |section: &'static str, icon: &str, label: &str| {
+            let to = place(&goal.id, section);
+            small_button(SharedString::from(format!("to {section} {label}")))
+                .icon(glyph(icon))
+                .label(cx.text(label))
+                .on_click(move |_, window, cx| open(to.clone(), window, cx))
+                .named(format!("to {section}"))
+        };
+        // The one card with a color of its own: what is done next is seen first.
         card(cx)
             .p(px(16.))
-            .gap(px(12.))
-            .border_color(paint.primary)
+            .gap(px(16.))
+            .justify_between()
+            .bg(linear_gradient(
+                100.,
+                linear_color_stop(over(paint.primary, 0.14, paint.card), 0.),
+                linear_color_stop(paint.card, 1.),
+            ))
             .child(body)
             .child(
                 row()
                     .flex_wrap()
-                    .gap(px(6.))
-                    .child(leads(&goal.id, "progress", schedule, cx))
-                    .child(leads(
-                        &goal.id,
-                        "communication",
-                        "projects.summary.activity",
-                        cx,
-                    )),
+                    .gap(px(8.))
+                    .child(way("progress", "event_available", schedule))
+                    .child(way("communication", "forum", "projects.summary.activity")),
             )
     }
 
@@ -221,7 +247,7 @@ impl Overview {
         let now = cx.clock().now().timestamp().as_millisecond();
         let color = |state: State| match state {
             State::Done => paint.success,
-            State::Pending => paint.primary,
+            State::Pending => paint.warning,
             State::Late => paint.error,
         };
         let of = |state: State| {
@@ -236,21 +262,14 @@ impl Overview {
                 .id(name)
                 .relative()
                 .flex_1()
-                .px(px(10.))
+                .items_center()
+                .px(px(8.))
                 .py(px(8.))
-                .rounded(px(8.))
-                .border_1()
-                .border_color(if on {
-                    paint.primary
-                } else {
-                    paint.outline_variant
-                })
-                .when(on, |one| {
-                    one.bg(paint.primary_container)
-                        .text_color(paint.on_primary_container)
-                })
+                .rounded(px(6.))
+                .when(on, |one| one.bg(paint.primary_container))
                 .when(count > 0 || on, |one| {
                     one.pressed(paint.focus_ring)
+                        .when(!on, |one| one.hover(|one| one.bg(paint.state_hover)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.state = Some(state).filter(|state| this.state != Some(*state));
                             cx.notify();
@@ -258,13 +277,16 @@ impl Overview {
                 })
                 .child(
                     div()
-                        .text_size(px(20.))
+                        .text_size(px(24.))
+                        .line_height(px(32.))
                         .font_weight(FontWeight::BOLD)
+                        .when(count == 0, |none| none.text_color(paint.on_surface_muted))
                         .child(count.to_string()),
                 )
                 .child(
                     row()
                         .gap(px(6.))
+                        .text_size(px(13.))
                         .child(div().size(px(8.)).rounded_full().bg(color(state)))
                         .child(cx.text(&format!("projects.summary.{name}"))),
                 )
@@ -273,13 +295,19 @@ impl Overview {
         let band = (!tasks.is_empty()).then(|| {
             let parts = STATES.map(|(state, _)| {
                 let share = of(state).count() as f32 / tasks.len() as f32;
-                div().h_full().w(gpui::relative(share)).bg(color(state))
+                (share > 0.).then(|| {
+                    div()
+                        .h_full()
+                        .rounded_full()
+                        .flex_grow(share)
+                        .flex_basis(px(0.))
+                        .bg(color(state))
+                })
             });
             row()
-                .h(px(6.))
-                .rounded_full()
-                .overflow_hidden()
-                .children(parts)
+                .h(px(8.))
+                .gap(px(2.))
+                .children(parts.into_iter().flatten())
         });
         let left = tasks.iter().filter(|task| !task.done()).count();
         let words = (!tasks.is_empty()).then(|| {
@@ -315,7 +343,7 @@ impl Overview {
                 cx.text("projects.summary.tasks"),
                 leads(&goal.id, "progress", "projects.summary.manage", cx),
             ))
-            .child(row().gap(px(8.)).children(counts))
+            .child(row().gap(px(4.)).children(counts))
             .children(band)
             .children(words)
             .children(listed)
@@ -456,8 +484,9 @@ impl Overview {
     }
 
     fn draw_records(&self, goal: &Project, cx: &mut Context<Self>) -> Div {
-        let toggle = button("records")
+        let toggle = small_button("records")
             .ghost()
+            .ml(px(-10.))
             .icon(
                 glyph(if self.records {
                     "keyboard_arrow_down"
@@ -646,19 +675,28 @@ impl Render for Overview {
                 .on_click(move |_, window, cx| change(&entity, window, cx))
         });
         let checks = (goal.open_findings_count > 0).then(|| self.checks.clone());
+        // What is done next stands beside how the tasks stand. While these are listed the first keeps its height.
+        let first = row()
+            .items_stretch()
+            .when(self.state.is_some(), |first| first.items_start())
+            .gap(px(16.))
+            .child(
+                self.draw_next(&goal, &tasks, &asked, cx)
+                    .flex_1()
+                    .min_w(px(360.)),
+            )
+            .child(self.draw_tasks(&goal, &tasks, cx).flex_none().w(px(SIDE)));
         let left = column()
             .flex_1()
             .min_w(px(360.))
             .gap(px(16.))
             .children(checks)
-            .child(self.draw_next(&goal, &tasks, &asked, cx))
-            .child(self.draw_tasks(&goal, &tasks, cx))
             .children(self.draw_requests(&goal, &asked, cx))
             .children(self.draw_weeks(&goal, cx))
             .child(self.materials.clone())
             .child(self.draw_records(&goal, cx));
         let right = column()
-            .w(px(330.))
+            .w(px(SIDE))
             .flex_none()
             .gap(px(16.))
             .child(self.talk.clone())
@@ -669,6 +707,7 @@ impl Render for Overview {
             .child(self.brief.clone())
             .children(hidden)
             .children(plan::summary(&goal, &tasks, edit, cx))
+            .child(first)
             .child(row().items_start().gap(px(16.)).child(left).child(right))
     }
 }

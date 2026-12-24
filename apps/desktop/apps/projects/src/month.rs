@@ -162,7 +162,7 @@ impl Month {
             .left(relative(bar.first as f32 / 7.))
             .w(relative(bar.days as f32 / 7.))
             .h(px(LANE))
-            .px(px(3.))
+            .px(px(4.))
             .py(px(1.))
             .child(
                 row()
@@ -179,8 +179,8 @@ impl Month {
                     .bg(ground)
                     .text_color(ink)
                     .text_size(px(12.))
-                    .when(!bar.before, |bar| bar.rounded_l(px(5.)))
-                    .when(!bar.after, |bar| bar.rounded_r(px(5.)))
+                    .when(!bar.before, |bar| bar.rounded_l(px(4.)))
+                    .when(!bar.after, |bar| bar.rounded_r(px(4.)))
                     .pressed(paint.focus_ring)
                     // A click on a bar is not one on the day below it.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -232,7 +232,8 @@ impl Month {
                 .child(day.day().to_string());
             let due = (deadline == Some(day)).then(|| {
                 div()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
+                    .line_height(px(18.))
                     .text_color(paint.error)
                     .truncate()
                     .child(cx.text("projects.plan.deadline"))
@@ -244,10 +245,11 @@ impl Month {
                 .h_full()
                 .px(px(4.))
                 .py(px(2.))
-                .border_r_1()
-                .border_color(paint.outline_variant)
+                .when(at < 6, |cell| {
+                    cell.border_r_1().border_color(paint.divider_soft)
+                })
                 .when(!within, |cell| {
-                    cell.bg(paint.surface_container).opacity(0.7)
+                    cell.bg(paint.content).text_color(paint.on_surface_variant)
                 })
                 .child(row().gap(px(4.)).child(number).children(due));
             if !edits {
@@ -291,7 +293,7 @@ impl Month {
                 .top(px(26. + (LANES - 1) as f32 * LANE))
                 .left(relative(at as f32 / 7.))
                 .w(relative(1. / 7.))
-                .px(px(3.))
+                .px(px(4.))
                 .child(
                     tiny_button(("more of", at as usize))
                         .ghost()
@@ -363,7 +365,7 @@ impl Render for Month {
                 .named("in-calendar")
         });
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(
                 row()
                     .gap(px(6.))
@@ -397,9 +399,10 @@ impl Render for Month {
             .child(
                 column()
                     .relative()
-                    .rounded(px(10.))
+                    .rounded(px(8.))
                     .border_1()
-                    .border_color(paint.outline_variant)
+                    .border_color(paint.card_outline)
+                    .bg(paint.card)
                     .overflow_hidden()
                     .child(
                         row()

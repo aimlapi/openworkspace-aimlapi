@@ -13,12 +13,13 @@ use gpui::{
     AnyElement, App, Context, Entity, Hsla, IntoElement, MouseButton, PathBuilder, SharedString,
     Window, canvas, div, point, prelude::*, px,
 };
-use gpui_component::{Selectable, WindowExt, button::ButtonVariants};
+use gpui_component::{WindowExt, button::ButtonVariants};
 use jiff::civil::Date;
 use ows_api::projects::project_get::{Milestone, Project};
 use ows_ui::{
     Named, Paints, Route, When, Words, open,
-    parts::{Ask, column, glyph, icon_button, quiet, row, small_button, symbol},
+    parts::{Ask, column, icon_button, quiet, row, small_button, symbol},
+    pieces::filter,
 };
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -137,7 +138,7 @@ impl Gantt {
                     .h(px(EVENTS - 8.))
                     .justify_center()
                     .gap(px(2.))
-                    .rounded(px(5.))
+                    .rounded(px(4.))
                     .bg(paint.tertiary_container)
                     .cursor_pointer()
                     .overflow_hidden()
@@ -237,41 +238,24 @@ impl Gantt {
                 .named("unscheduled")
         });
         let planned = goal.plan().baselines.is_some_and(|all| !all.is_empty());
-        let toggle = |id: &'static str, icon: &str, label: &str, on: bool, cx: &App| {
-            small_button(id)
-                .ghost()
-                .selected(on)
-                .icon(glyph(if on { "check" } else { icon }).size(px(16.)))
-                .label(cx.text(label))
-        };
+        let toggle =
+            |id: &'static str, label: &str, on: bool, cx: &App| filter(id, cx.text(label), on, cx);
         let compare = planned.then(|| {
-            toggle(
-                "compare",
-                "compare_arrows",
-                "projects.plan.compare",
-                self.compare,
-                cx,
-            )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.compare = !this.compare;
-                let items = std::mem::take(&mut this.items);
-                let all = items.clone();
-                this.show(items, &all, cx);
-            }))
-            .named("compare")
+            toggle("compare", "projects.plan.compare", self.compare, cx)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.compare = !this.compare;
+                    let items = std::mem::take(&mut this.items);
+                    let all = items.clone();
+                    this.show(items, &all, cx);
+                }))
+                .named("compare")
         });
-        let events = toggle(
-            "events-track",
-            "calendar_month",
-            "projects.plan.track",
-            self.events,
-            cx,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.events = !this.events;
-            cx.notify();
-        }))
-        .named("events-track");
+        let events = toggle("events-track", "projects.plan.track", self.events, cx)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.events = !this.events;
+                cx.notify();
+            }))
+            .named("events-track");
         row()
             .gap(px(6.))
             .child(
@@ -316,11 +300,11 @@ impl Gantt {
         let paint = cx.paint();
         let key = |color: Hsla, label: SharedString| {
             row()
-                .gap(px(5.))
+                .gap(px(4.))
                 .child(
                     div()
                         .size(px(10.))
-                        .rounded(px(3.))
+                        .rounded(px(4.))
                         .bg(color)
                         .border_1()
                         .border_color(paint.outline_variant),
@@ -336,7 +320,7 @@ impl Gantt {
         });
         row()
             .flex_wrap()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(key(
                 paint.primary_container,
                 cx.text("projects.plan.scheduled"),
@@ -397,7 +381,7 @@ pub fn list_day(goal: &Entity<Goal>, day: Date, all: Vec<Item>, window: &mut Win
                         .relative()
                         .flex_none()
                         .h(px(36.))
-                        .gap(px(10.))
+                        .gap(px(8.))
                         .px(px(8.))
                         .rounded(px(6.))
                         .cursor_pointer()

@@ -264,7 +264,7 @@ impl Render for Begin {
         });
         let initial = cx.text_with("projects.team.initial", &[("count", self.count.into())]);
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(
                 cx.text("projects.team.name"),
                 written(&self.name, "group-name", self.busy, cx),

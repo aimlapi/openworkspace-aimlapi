@@ -10,7 +10,7 @@ use gpui_component::{
     Selectable,
     button::ButtonVariants,
     calendar::Date as Chosen,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
     input::{InputEvent, InputState},
 };
 use jiff::civil::Date;
@@ -20,6 +20,7 @@ use ows_ui::{
     parts::{
         Pressed, column, glyph, quiet, row, small_button, small_input, symbol, tiny_icon_button,
     },
+    pick::Day,
 };
 
 use crate::{form::written, goal::Record, groups::fresh, plan::turns_back, sources::Item};
@@ -376,7 +377,7 @@ impl Extras {
                             div()
                                 .relative()
                                 .w(px(170.))
-                                .child(DatePicker::new(&self.day))
+                                .child(Day::new(&self.day))
                                 .named("mark-day"),
                         ),
                 )
@@ -405,7 +406,7 @@ impl Extras {
                 div()
                     .relative()
                     .w(px(180.))
-                    .child(DatePicker::new(state).cleanable(true))
+                    .child(Day::new(state).cleanable(true))
                     .named(name),
             )
         };
@@ -481,7 +482,7 @@ impl Render for Extras {
                 .child(cx.text("projects.plan.incomplete"))
         });
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(row().gap(px(8.)).children(toggles))
             .children(plan.map(|body| part(0, body, cx)))
             .children(before.map(|body| part(1, body, cx)))

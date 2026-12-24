@@ -7,8 +7,12 @@ use gpui::{
 use gpui_component::{Sizable, button::ButtonVariants};
 use ows_api::projects::project_get::Project;
 use ows_ui::{
-    Named, Paints, Route, Words, open,
-    parts::{Pressed, chip, column, glyph, icon_button, row, small_button},
+    Named, Paints, Route, Words,
+    look::hsla,
+    open,
+    palette::AVATARS,
+    parts::{Pressed, chip, column, empty, glyph, icon_button, row, small_button},
+    pieces::soft_tile,
 };
 use serde_json::json;
 
@@ -29,6 +33,15 @@ pub fn assistant(words: impl Into<String>) -> Route {
         .with("prompt", words)
 }
 
+/// What a project is known by at a glance: one and the same color wherever it is shown.
+pub fn project_tile(id: &str, size: f32, cx: &App) -> Div {
+    let sum = id
+        .bytes()
+        .fold(7_u32, |sum, byte| sum.wrapping_mul(31) ^ u32::from(byte));
+    let color = AVATARS[sum as usize % (AVATARS.len() - 1)];
+    soft_tile("folder_special", hsla(color), size, cx)
+}
+
 /// The title of a part with what leads on from it.
 pub fn head(title: impl Into<SharedString>, end: impl IntoElement) -> Div {
     // Where there is no room for both, what leads on goes below the title.
@@ -41,18 +54,31 @@ pub fn head(title: impl Into<SharedString>, end: impl IntoElement) -> Div {
                 .max_w_full()
                 .truncate()
                 .text_size(px(15.))
+                .line_height(px(22.))
                 .font_weight(FontWeight::BOLD)
                 .child(title.into()),
         )
-        .child(row().flex_none().gap(px(6.)).child(end))
+        .child(row().flex_none().gap(px(8.)).child(end))
+}
+/// Nothing is here. The first sentence says so, and what follows it says what comes here, below and quieter.
+pub fn nothing(icon: &str, words: SharedString, cx: &App) -> Div {
+    let whole = words.trim();
+    let ends = ["\u{3002}", ". "];
+    let cut = ends.iter().find_map(|end| whole.split_once(end));
+    let (title, lead) = match cut {
+        Some((title, lead)) if !lead.trim().is_empty() => (title, Some(lead.trim().to_owned())),
+        _ => (whole.trim_end_matches(['.', '\u{3002}']), None),
+    };
+    empty(icon, title.to_owned(), lead.map(SharedString::from), cx)
 }
 /// Leads to another section of the project.
 pub fn leads(id: &str, section: &'static str, label: &str, cx: &App) -> impl IntoElement + use<> {
     let to = place(id, section);
     small_button(SharedString::from(format!("to {section} {label}")))
         .ghost()
+        .text_color(cx.paint().primary)
         .label(cx.text(label))
-        .icon(glyph("chevron_right").size(px(14.)))
+        .child(glyph("chevron_right"))
         .on_click(move |_, window, cx| open(to.clone(), window, cx))
         .named(format!("to {section}"))
 }
@@ -97,12 +123,21 @@ pub fn line(
     let line = row()
         .id(SharedString::from(name.clone()))
         .relative()
-        .min_h(px(40.))
-        .gap(px(10.))
+        .min_h(px(44.))
+        .gap(px(12.))
+        // The line's ground reaches over the card's padding, so that its words begin where the title does.
+        .mx(px(-8.))
         .px(px(8.))
-        .py(px(6.))
-        .rounded(px(8.))
-        .child(row().flex_none().w(px(24.)).justify_center().child(start))
+        .py(px(4.))
+        .rounded(px(6.))
+        .child(
+            row()
+                .flex_none()
+                .w(px(24.))
+                .justify_center()
+                .text_color(paint.on_surface_variant)
+                .child(start),
+        )
         .child(
             column()
                 .flex_1()
@@ -114,7 +149,7 @@ pub fn line(
     let line = match to {
         Some(to) => line
             .pressed(paint.focus_ring)
-            .hover(|line| line.bg(paint.surface_hover))
+            .hover(|line| line.bg(paint.state_hover))
             .on_click(move |_, window: &mut Window, cx: &mut App| open(to.clone(), window, cx)),
         None => line,
     };
@@ -125,6 +160,7 @@ pub fn small(text: impl Into<SharedString>, urgent: bool, cx: &App) -> Div {
     let paint = cx.paint();
     div()
         .text_size(px(12.))
+        .line_height(px(18.))
         .truncate()
         .text_color(if urgent {
             paint.error

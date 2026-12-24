@@ -431,7 +431,7 @@ impl Timing {
         let body = self.history.as_ref().map(|history| match history {
             Loaded::Waiting => waiting_rows(2),
             Loaded::Failed(error) => quiet(cx.problem(error), cx),
-            Loaded::Ready(all) => column().gap(px(10.)).children(all.iter().map(|one| {
+            Loaded::Ready(all) => column().gap(px(8.)).children(all.iter().map(|one| {
                 let span = [&one.from, &one.to]
                     .into_iter()
                     .filter(|text| !text.is_empty());
@@ -477,7 +477,7 @@ impl Render for Timing {
                     .child(cx.text("projects.plan.rangeError"))
             });
             column()
-                .gap(px(14.))
+                .gap(px(16.))
                 .child(self.span.clone())
                 .children(wrong)
                 .child(self.extras.clone())
@@ -501,7 +501,7 @@ impl Render for Timing {
         let about = self.draw_related(cx);
         let history = self.draw_history(cx);
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(
                 div()
                     .text_size(px(15.))

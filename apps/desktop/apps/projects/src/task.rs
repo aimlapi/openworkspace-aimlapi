@@ -14,9 +14,7 @@ use gpui::{
     px,
 };
 use gpui_component::{
-    Disableable, Selectable, WindowExt,
-    checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerState},
+    Disableable, Selectable, WindowExt, checkbox::Checkbox, date_picker::DatePickerState,
     input::InputState,
 };
 use jiff::civil::{Date, DateTime};
@@ -25,7 +23,7 @@ use ows_client::{Api, CallError};
 use ows_ui::{
     Calls, Named, Paints, When, Words,
     parts::{Ask, column, field, quiet, row, small_button, toast, toast_problem},
-    pick::choice_button,
+    pick::{Day, choice_button},
 };
 use serde_json::json;
 use std::sync::Arc;
@@ -250,7 +248,7 @@ impl Render for Compose {
         let due = div()
             .relative()
             .w(px(200.))
-            .child(DatePicker::new(&self.due).cleanable(true).disabled(busy))
+            .child(Day::new(&self.due).cleanable(true).disabled(busy))
             .named("task-due");
         let presets = self.draw_presets(cx);
         let span = self.span.read(cx);
@@ -277,7 +275,7 @@ impl Render for Compose {
             .then(|| quiet(cx.text("projects.plan.created"), cx));
         let zone = zone_name(cx).unwrap_or_default();
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(field(
                 cx.text("projects.panel.taskTitle"),
                 written(&self.title, "task-title", busy, cx),

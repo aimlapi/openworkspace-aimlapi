@@ -6,19 +6,20 @@ use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Window, div, prelude::*, px,
 };
-use gpui_component::{Selectable, WindowExt, button::ButtonVariants};
+use gpui_component::{WindowExt, button::ButtonVariants};
 use ows_api::Value;
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, open,
     parts::{
-        Ask, Pressed, column, confirm, empty, glyph, icon_button, quiet, row, small_button,
+        Ask, Pressed, card, column, confirm, glyph, icon_button, quiet, row, small_button,
         waiting_rows,
     },
     people::person,
+    pieces::{filter, list_head},
 };
 
 use crate::{
-    bits::{request_chip, small},
+    bits::{nothing, request_chip, small},
     goal::{Asked, Goal, Record, Request, Step},
     link,
     sources::Kind,
@@ -43,16 +44,17 @@ impl Requests {
         }
     }
 
-    fn draw_line(&self, one: &Asked, cx: &App) -> AnyElement {
+    fn draw_line(&self, at: usize, one: &Asked, cx: &App) -> AnyElement {
         let paint = cx.paint();
         let line = row()
             .id(SharedString::from(one.binding.id.clone()))
             .relative()
-            .min_h(px(52.))
+            .min_h(px(56.))
             .gap(px(12.))
-            .px(px(10.))
-            .border_t_1()
-            .border_color(paint.outline_variant);
+            .px(px(16.))
+            .when(at > 0, |line| {
+                line.border_t_1().border_color(paint.divider_soft)
+            });
         let Some(request) = &one.request else {
             return line
                 .child(quiet(cx.text("projects.panel.unavailable"), cx))
@@ -62,7 +64,7 @@ impl Requests {
         let active = active.filter(|_| request.status == "pending");
         let stage = match active {
             Some(step) => row()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(div().min_w_0().truncate().child(step.label.clone()))
                 .children(
                     step.assigned_users
@@ -79,7 +81,7 @@ impl Requests {
             .clone()
             .filter(|name| !name.is_empty());
         line.pressed(paint.focus_ring)
-            .hover(|line| line.bg(paint.surface_hover))
+            .hover(|line| line.bg(paint.state_hover))
             .on_click(move |_, window, cx| preview(&goal, &shown, window, cx))
             .child(
                 column()
@@ -97,12 +99,12 @@ impl Requests {
                 row()
                     .w(px(150.))
                     .min_w_0()
-                    .gap(px(6.))
+                    .gap(px(8.))
                     .child(person(
                         &request.requester_id,
                         request.requester_name.clone(),
                         None,
-                        22.,
+                        24.,
                         cx,
                     ))
                     .child(
@@ -135,22 +137,21 @@ impl Render for Requests {
                     .as_ref()
                     .is_some_and(|request| request.bucket() == filter)
         };
-        let filters = FILTERS.map(|filter| {
-            let count = all.iter().filter(|one| of(filter, one)).count();
-            let label = cx.text(&format!("projects.approval.filter.{filter}"));
-            small_button(filter)
-                .selected(self.filter == filter)
-                .label(format!("{label} {count}"))
+        let filters = FILTERS.map(|which| {
+            let count = all.iter().filter(|one| of(which, one)).count();
+            let label = cx.text(&format!("projects.approval.filter.{which}"));
+            let label = format!("{label} {count}");
+            filter(which, label, self.filter == which, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.filter = filter;
+                    this.filter = which;
                     cx.notify();
                 }))
-                .named(format!("requests {filter}"))
+                .named(format!("requests {which}"))
         });
         let (linked, begun) = (self.goal.clone(), self.goal.read(cx).id.clone());
         let acts = edits.then(|| {
             row()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(
                     small_button("link-request")
                         .icon(glyph("link").size(px(16.)))
@@ -175,7 +176,7 @@ impl Render for Requests {
         let center = small_button("approval-center")
             .ghost()
             .label(cx.text("projects.approval.center"))
-            .icon(glyph("chevron_right").size(px(14.)))
+            .child(glyph("chevron_right"))
             .on_click(|_, window, cx| open(Route::of(["approvals"]), window, cx))
             .named("approval-center");
         let refresh = icon_button(
@@ -196,33 +197,36 @@ impl Render for Requests {
                 } else {
                     "projects.approval.none"
                 };
-                empty("approval", cx.text(words), None, cx)
-                    .h(px(260.))
+                nothing("approval", cx.text(words), cx)
+                    .h(px(320.))
                     .into_any_element()
             }
             Loaded::Ready(_) => {
-                let title = |label: &str| small(cx.text(label), false, cx);
-                column()
+                let title = |label: &str| div().truncate().child(cx.text(label));
+                card(cx)
                     .relative()
+                    .overflow_hidden()
                     .child(
-                        row()
-                            .gap(px(12.))
-                            .px(px(10.))
-                            .pb(px(6.))
+                        list_head(cx)
                             .child(title("projects.approval.request").flex_1())
                             .child(title("projects.approval.requester").w(px(150.)))
                             .child(title("projects.approval.stage").w(px(170.)))
                             .child(title("projects.approval.updated").w(px(90.)))
                             .child(title("projects.approval.status").w(px(100.))),
                     )
-                    .children(shown.iter().map(|one| self.draw_line(one, cx)))
+                    .children(
+                        shown
+                            .iter()
+                            .enumerate()
+                            .map(|(at, one)| self.draw_line(at, one, cx)),
+                    )
                     .named("requests")
                     .into_any_element()
             }
             _ => waiting_rows(4).into_any_element(),
         };
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(
                 row()
                     .flex_wrap()
@@ -278,7 +282,7 @@ fn draw_step(step: &Step, cx: &App) -> impl IntoElement + use<> {
             .gap(px(2.))
             .child(
                 row()
-                    .gap(px(6.))
+                    .gap(px(8.))
                     .child(person(&one.user_id, name.clone(), None, 20., cx))
                     .child(div().child(name))
                     .child(small(how, false, cx))
@@ -298,14 +302,14 @@ fn draw_step(step: &Step, cx: &App) -> impl IntoElement + use<> {
         .filter(|_| decided.is_empty())
         .map(|user| {
             row()
-                .gap(px(6.))
+                .gap(px(8.))
                 .child(person(&user.user_id, user.name.clone(), None, 20., cx))
                 .child(div().child(user.name.clone()))
         });
     let waits = waits.collect::<Vec<_>>();
     let state = cx.text(&format!("projects.approval.step.{}", step.status));
     column()
-        .gap(px(6.))
+        .gap(px(8.))
         .pl(px(12.))
         .border_l_2()
         .border_color(if step.status == "active" {
@@ -386,7 +390,7 @@ pub fn preview(goal: &Entity<Goal>, one: &Asked, window: &mut Window, cx: &mut A
                         .named("unlink-request")
                 });
                 column()
-                    .gap(px(14.))
+                    .gap(px(16.))
                     .child(
                         row()
                             .gap(px(8.))
@@ -395,7 +399,7 @@ pub fn preview(goal: &Entity<Goal>, one: &Asked, window: &mut Window, cx: &mut A
                                 &request.requester_id,
                                 request.requester_name.clone(),
                                 None,
-                                22.,
+                                24.,
                                 cx,
                             ))
                             .child(div().child(request.requester_name.clone()))

@@ -2,8 +2,8 @@
 //! belong to it.
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, Render, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, SharedString,
+    Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::projects::{
@@ -14,6 +14,7 @@ use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, open,
     parts::{card, column, glyph, quiet, row, small_button, symbol, waiting_rows},
     people::person,
+    pieces::{app_color, soft_tile},
 };
 
 use crate::{
@@ -136,8 +137,8 @@ impl Communication {
                 .gap(px(12.))
                 .py(px(10.))
                 .border_t_1()
-                .border_color(paint.outline_variant)
-                .child(symbol(icon).size(px(20.)))
+                .border_color(paint.divider_soft)
+                .child(soft_tile(icon, app_color("chat"), 32., cx))
                 .child(
                     column()
                         .flex_1()
@@ -147,7 +148,7 @@ impl Communication {
                             row()
                                 .flex_wrap()
                                 .gap(px(8.))
-                                .child(title)
+                                .child(div().font_weight(FontWeight::MEDIUM).child(title))
                                 .child(person(&binding.added_by, who, None, 18., cx))
                                 .child(small(format!("{by} \u{b7} {when}"), false, cx)),
                         )

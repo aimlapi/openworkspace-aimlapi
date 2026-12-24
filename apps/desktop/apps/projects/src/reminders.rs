@@ -5,10 +5,7 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use gpui_component::{
-    WindowExt,
-    button::ButtonVariants,
-    date_picker::{DatePicker, DatePickerState},
-    input::InputState,
+    WindowExt, button::ButtonVariants, date_picker::DatePickerState, input::InputState,
 };
 use jiff::civil::Time;
 use ows_api::projects::{self as api, project_watch_list::Watch};
@@ -18,7 +15,7 @@ use ows_ui::{
         Ask, card, column, failed, field, glyph, quiet, row, small_button, symbol, tiny_button,
         waiting_rows,
     },
-    pick::{choice_button, time_button},
+    pick::{Day, choice_button, time_button},
 };
 use serde_json::json;
 
@@ -253,7 +250,7 @@ impl Render for Reminder {
             let day = div()
                 .relative()
                 .w(px(220.))
-                .child(DatePicker::new(&self.day))
+                .child(Day::new(&self.day))
                 .named("remind-day");
             field(
                 cx.text("projects.workspace.watchDateLabel"),
@@ -262,7 +259,7 @@ impl Render for Reminder {
             )
         });
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(written(&self.words, "remind-words", false, cx))
             .children(when)
             .children(time)

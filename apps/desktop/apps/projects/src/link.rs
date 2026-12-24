@@ -170,15 +170,13 @@ impl Offers {
             .gap(px(12.))
             .px(px(10.))
             .py(px(6.))
-            .rounded(px(8.))
+            .rounded(px(6.))
             .pressed(paint.focus_ring)
             .when(on, |line| {
                 line.bg(paint.primary_container)
                     .text_color(paint.on_primary_container)
             })
-            .when(!on, |line| {
-                line.hover(|line| line.bg(paint.surface_container))
-            })
+            .when(!on, |line| line.hover(|line| line.bg(paint.state_hover)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.chosen = Some(id.clone());
                 cx.notify();

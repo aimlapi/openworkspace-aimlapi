@@ -1,11 +1,10 @@
 //! Tasks and schedule: as a list, on a timeline and in a month, with the plan above them and what they come from below.
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, FontWeight, IntoElement, Render, SharedString,
-    Subscription, Window, div, prelude::*, px,
+    AnyElement, App, AppContext, Context, Entity, IntoElement, Render, SharedString, Subscription,
+    Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Selectable,
     button::ButtonVariants,
     input::{InputEvent, InputState},
     menu::DropdownMenu,
@@ -15,10 +14,11 @@ use ows_ui::{
     Loaded, Named, Paints, When, Words,
     parts::{
         Pressed, card, column, empty, glyph, icon_button, menu_item, quiet, row, small_button,
-        small_input, symbol, waiting_rows,
+        symbol, waiting_rows,
     },
     people::person,
-    pick::choice_button,
+    pick::small_choice_button,
+    pieces::{finder, list_head, segment, segments},
 };
 
 use crate::{
@@ -186,7 +186,8 @@ impl Progressing {
         let pages = items.len().div_ceil(PAGE);
         let page = self.page.min(pages - 1);
         let title = |label: &str, cx: &App| small(cx.text(label), false, cx);
-        let lines = items.iter().skip(page * PAGE).take(PAGE).map(|item| {
+        let shown = items.iter().skip(page * PAGE).take(PAGE).enumerate();
+        let lines = shown.map(|(at, item)| {
             let how = state(item);
             let (icon, words, ground, ink) = match how {
                 State::Done => (
@@ -227,7 +228,7 @@ impl Progressing {
                         &who.id,
                         who.name.clone(),
                         who.picture.clone(),
-                        22.,
+                        24.,
                         cx,
                     ))
                     .child(div().min_w_0().truncate().child(who.name.clone()))
@@ -236,13 +237,14 @@ impl Progressing {
             row()
                 .id(SharedString::from(item.key()))
                 .relative()
-                .min_h(px(42.))
-                .gap(px(10.))
-                .px(px(10.))
-                .border_t_1()
-                .border_color(paint.outline_variant)
+                .min_h(px(44.))
+                .gap(px(12.))
+                .px(px(16.))
+                .when(at > 0, |line| {
+                    line.border_t_1().border_color(paint.divider_soft)
+                })
                 .pressed(paint.focus_ring)
-                .hover(|line| line.bg(paint.surface_hover))
+                .hover(|line| line.bg(paint.state_hover))
                 .on_click(move |_, window, cx| show(&goal, &shown, window, cx))
                 .child(symbol(icon).size(px(18.)))
                 .child(
@@ -300,13 +302,11 @@ impl Progressing {
                     cx,
                 ))
         });
-        column()
+        card(cx)
             .relative()
+            .overflow_hidden()
             .child(
-                row()
-                    .gap(px(10.))
-                    .px(px(10.))
-                    .pb(px(6.))
+                list_head(cx)
                     .child(div().w(px(18.)))
                     .child(title("projects.plan.item", cx).flex_1())
                     .child(title("projects.team.owner", cx).w(px(160.)))
@@ -325,9 +325,7 @@ impl Progressing {
             (View::Month, "view-month", "projects.panel.kind.calendar"),
         ];
         let views = views.map(|(view, id, label)| {
-            small_button(id)
-                .selected(self.view == view)
-                .label(cx.text(label))
+            segment(id, cx.text(label), self.view == view, cx)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.view = view;
                     this.arrange(cx);
@@ -342,7 +340,7 @@ impl Progressing {
             ("event", "projects.panel.kind.event"),
         ];
         let filters = filters.map(|(id, label)| (id, cx.text(label))).to_vec();
-        let filter = choice_button(
+        let filter = small_choice_button(
             "schedule-filter",
             &self.filter,
             filters,
@@ -360,8 +358,7 @@ impl Progressing {
                 .child(
                     div()
                         .relative()
-                        .w(px(200.))
-                        .child(small_input(&self.find, cx).cleanable(true))
+                        .child(finder(&self.find, cx).cleanable(true))
                         .named("find-item"),
                 )
                 .child(filter)
@@ -444,7 +441,7 @@ impl Progressing {
         row()
             .flex_wrap()
             .gap(px(8.))
-            .child(row().gap(px(4.)).children(views))
+            .child(segments(cx).children(views))
             .child(div().flex_1())
             .children(narrow)
             .child(refresh)
@@ -453,21 +450,25 @@ impl Progressing {
     fn draw_plan(&self, tasks: &[Item], cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let done = tasks.iter().filter(|task| task.done()).count();
         let count = tasks.len();
-        let meter =
-            (count > 0).then(|| {
-                row()
-                    .gap(px(10.))
-                    .child(div().w(px(120.)).child(
-                        Progress::new("tasks-done").value(done as f32 / count as f32 * 100.),
-                    ))
-                    .child(quiet(
-                        cx.text_with(
-                            "projects.plan.completedCount",
-                            &[("done", done.into()), ("count", count.into())],
-                        ),
-                        cx,
-                    ))
-            });
+        let meter = (count > 0).then(|| {
+            row()
+                .gap(px(8.))
+                .child(
+                    div().w(px(160.)).child(
+                        Progress::new("tasks-done")
+                            .value(done as f32 / count as f32 * 100.)
+                            .color(cx.paint().primary)
+                            .h(px(6.)),
+                    ),
+                )
+                .child(quiet(
+                    cx.text_with(
+                        "projects.plan.completedCount",
+                        &[("done", done.into()), ("count", count.into())],
+                    ),
+                    cx,
+                ))
+        });
         let toggle = small_button("plan-overview")
             .ghost()
             .icon(
@@ -499,7 +500,7 @@ impl Progressing {
                 .children(track)
         });
         column()
-            .gap(px(10.))
+            .gap(px(8.))
             .child(row().gap(px(12.)).child(toggle).children(meter))
             .children(body)
     }
@@ -617,15 +618,9 @@ impl Render for Progressing {
         let tools = self.draw_tools(cx).into_any_element();
         let sources = self.draw_sources(goal.editable(), cx);
         column()
-            .gap(px(14.))
-            .child(
-                div()
-                    .text_size(px(15.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(cx.text("projects.panel.title.progress")),
-            )
+            .gap(px(16.))
             .child(tools)
-            .child(card(cx).p(px(12.)).child(plan))
+            .child(plan)
             .child(body)
             .children(sources)
             .child(self.history.clone())

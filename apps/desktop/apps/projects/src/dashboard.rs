@@ -4,23 +4,24 @@ use std::collections::HashMap;
 
 use gpui::{
     AnyView, App, AppContext, Context, Div, Entity, EventEmitter, IntoElement, KeyDownEvent,
-    Render, Subscription, Window, div, prelude::*, px,
+    Render, Stateful, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::{Selectable, button::ButtonVariants, menu::DropdownMenu};
+use gpui_component::{button::ButtonVariants, menu::DropdownMenu};
 use ows_api::projects::project_get::Project;
 use ows_ui::{
     Loaded, Named, Paints, Route, When, Words, open,
     parts::{
         button, chip, column, empty, failed, glyph, heading, icon_button, menu_item, pane, quiet,
-        row, small_button, waiting_rows,
+        row, small_button, symbol, waiting_rows,
     },
     people::person,
+    pieces::{ground, tab, tabs},
 };
 
 use crate::{
     actions,
     approvals::Requests,
-    bits::place,
+    bits::{place, plain_chip, project_tile},
     communication::Communication,
     form,
     goal::{self, Goal, Record, me, name_of, role_text, state_text},
@@ -178,44 +179,44 @@ impl Dashboard {
             "archived" => (paint.surface_container_high, paint.on_surface_variant),
             _ => (paint.error_container, paint.on_error_container),
         };
-        let role = goal.person(&me(cx)).map(|person| {
-            chip(
-                role_text(&person.role, cx),
-                paint.primary_container,
-                paint.on_primary_container,
-            )
-        });
+        let role = goal.person(&me(cx));
+        let role = role.map(|person| plain_chip(role_text(&person.role, cx), cx));
         let due = goal.deadline().map(|at| {
             let now = cx.clock().now().timestamp().as_millisecond();
             let words = cx.text_with(
                 "projects.workspace.deadlineDue",
                 &[("when", cx.long(at).into())],
             );
-            quiet(words, cx).when(at < now && active, |due| due.text_color(paint.error))
+            row()
+                .flex_none()
+                .gap(px(4.))
+                .child(symbol("schedule").size(px(16.)))
+                .child(words)
+                .when(at < now && active, |due| due.text_color(paint.error))
         });
         let more = goal.participants.len().saturating_sub(FACES);
         let faces = goal
             .participants
             .iter()
             .take(FACES)
-            .map(|one| person(&one.user_id, name_of(one), None, 26., cx));
+            .map(|one| person(&one.user_id, name_of(one), None, 24., cx));
         let shared = self.goal.clone();
         let label = if manages {
             "projects.workspace.shareButton"
         } else {
             "projects.workspace.accessButton"
         };
-        let access = row()
+        let faces = row()
+            .flex_none()
             .gap(px(4.))
+            .pr(px(4.))
             .children(faces.collect::<Vec<_>>())
-            .children((more > 0).then(|| quiet(format!("+{more}"), cx)))
-            .child(
-                small_button("share-project")
-                    .icon(glyph("person_add").size(px(16.)))
-                    .label(cx.text(label))
-                    .on_click(move |_, window, cx| share::open(&shared, window, cx))
-                    .named("share-project"),
-            );
+            .children((more > 0).then(|| quiet(format!("+{more}"), cx)));
+        let access = small_button("share-project")
+            .icon(glyph("person_add"))
+            .label(cx.text(label))
+            .on_click(move |_, window, cx| share::open(&shared, window, cx))
+            .named("share-project");
         let changed = self.goal.clone();
         let edit = (manages && active).then(|| {
             icon_button("edit-project", "edit", cx.text("projects.edit"))
@@ -226,7 +227,7 @@ impl Dashboard {
         let tell = goal.editable().then(|| {
             small_button("make-report")
                 .primary()
-                .icon(glyph("description").size(px(16.)))
+                .icon(glyph("description"))
                 .label(cx.text("projects.workspace.generateReportCta"))
                 .on_click(move |_, window, cx| report::open(&told, window, cx))
                 .named("make-report")
@@ -278,58 +279,59 @@ impl Dashboard {
             .summary
             .clone()
             .filter(|words| !words.trim().is_empty());
-        let about = about.map(|words| {
-            quiet(words.replace('\n', " "), cx)
-                .max_w(px(700.))
-                .truncate()
-        });
-        column()
+        let about = about.map(|words| div().min_w_0().truncate().child(words.replace('\n', " ")));
+        let under = row()
+            .gap(px(12.))
+            .text_size(px(12.))
+            .line_height(px(18.))
+            .text_color(paint.on_surface_variant)
+            .children(due)
+            .children(about);
+        row()
             .flex_none()
-            .gap(px(6.))
-            .px(px(20.))
+            .gap(px(8.))
+            .px(px(16.))
             .pt(px(12.))
+            .pb(px(4.))
             .child(
-                row()
-                    .gap(px(8.))
-                    .child(
-                        icon_button("back-to-projects", "arrow_back", cx.text("projects.back"))
-                            .on_click(|_, window, cx| open(Route::of(["projects"]), window, cx))
-                            .named("back-to-projects"),
-                    )
-                    .child(heading(goal.title.clone()).text_size(px(18.)))
-                    .child(chip(state_text(&goal.state, cx), state.0, state.1))
-                    .children(role)
-                    .children(due)
-                    .child(div().flex_1())
-                    .child(access)
-                    .children(edit)
-                    .children(tell)
-                    .child(menu),
+                icon_button("back-to-projects", "arrow_back", cx.text("projects.back"))
+                    .on_click(|_, window, cx| open(Route::of(["projects"]), window, cx))
+                    .named("back-to-projects"),
             )
-            .children(about.map(|about| div().pl(px(38.)).child(about)))
+            .child(project_tile(&goal.id, 40., cx))
+            .child(
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .pl(px(4.))
+                    .child(
+                        row()
+                            .gap(px(8.))
+                            .child(
+                                heading(goal.title.clone())
+                                    .text_size(px(18.))
+                                    .line_height(px(24.)),
+                            )
+                            .child(chip(state_text(&goal.state, cx), state.0, state.1))
+                            .children(role),
+                    )
+                    .child(under),
+            )
+            .child(faces)
+            .children(edit)
+            .child(menu)
+            .child(access)
+            .children(tell)
     }
-    fn draw_sections(&self, goal: &Project, cx: &App) -> Div {
+    fn draw_sections(&self, goal: &Project, cx: &App) -> Stateful<Div> {
         let paint = cx.paint();
         let id = goal.id.clone();
-        let tab = |section: &'static str| {
-            let on = self.section == section;
+        let one = |section: &'static str| {
             let to = place(&id, section);
-            div()
-                .border_b_2()
-                .border_color(if on {
-                    paint.primary
-                } else {
-                    gpui::transparent_black()
-                })
-                .pb(px(4.))
-                .child(
-                    small_button(section)
-                        .ghost()
-                        .selected(on)
-                        .label(cx.text(&format!("projects.nav.{section}")))
-                        .on_click(move |_, window, cx| open(to.clone(), window, cx))
-                        .named(format!("section {section}")),
-                )
+            let label = cx.text(&format!("projects.nav.{section}"));
+            tab(section, label, self.section == section, cx)
+                .on_click(move |_, window, cx| open(to.clone(), window, cx))
+                .named(format!("section {section}"))
         };
         let extra = MORE.contains(&self.section);
         let label = if extra {
@@ -340,9 +342,13 @@ impl Dashboard {
         let project = id.clone();
         let more = small_button("more-sections")
             .ghost()
-            .selected(extra)
+            .text_color(if extra {
+                paint.primary
+            } else {
+                paint.on_surface_variant
+            })
             .label(label)
-            .icon(glyph("keyboard_arrow_down").size(px(14.)))
+            .dropdown_caret(true)
             .dropdown_menu(move |menu, _, cx| {
                 MORE.iter().fold(menu, |menu, section| {
                     let to = place(&project, section);
@@ -363,25 +369,18 @@ impl Dashboard {
                 })
             });
         let more = div().relative().child(more).named("more-sections");
-        row()
-            .flex_none()
-            .gap(px(2.))
-            .px(px(16.))
-            .pt(px(8.))
-            .border_b_1()
-            .border_color(paint.outline_variant)
-            .children(SECTIONS.map(tab))
-            .child(
-                div()
-                    .border_b_2()
-                    .border_color(if extra {
-                        paint.primary
-                    } else {
-                        gpui::transparent_black()
-                    })
-                    .pb(px(4.))
-                    .child(more),
-            )
+        // The menu stands in the line like the tabs beside it, and is underlined like them.
+        let more = row()
+            .h(px(39.))
+            .mx(px(-10.))
+            .border_b_2()
+            .border_color(if extra {
+                paint.primary
+            } else {
+                gpui::transparent_black()
+            })
+            .child(more);
+        tabs(cx).children(SECTIONS.map(one)).child(more)
     }
 }
 impl Render for Dashboard {
@@ -427,10 +426,10 @@ impl Render for Dashboard {
         }
         page.child(self.draw_head(&goal, cx))
             .child(self.draw_sections(&goal, cx))
-            .child(pane(
+            .child(ground(cx).child(pane(
                 format!("project {}", self.section),
                 1180.,
                 column().children(section),
-            ))
+            )))
     }
 }

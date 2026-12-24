@@ -10,7 +10,7 @@ use gpui::{
 use gpui_component::{
     Disableable, WindowExt,
     checkbox::Checkbox,
-    date_picker::{DatePicker, DatePickerEvent, DatePickerState},
+    date_picker::{DatePickerEvent, DatePickerState},
     input::{InputEvent, InputState, Textarea, TextareaState},
 };
 use jiff::civil::Time;
@@ -23,7 +23,7 @@ use ows_ui::{
     Calls, Named, Off, Paints, Route, When, Words, Workspace, open,
     parts::{Ask, Pressed, column, field, input, pointed, quiet, row, toast, toast_problem},
     people::person,
-    pick::{People, time_button},
+    pick::{Day, People, time_button},
 };
 use serde_json::json;
 
@@ -461,11 +461,7 @@ impl Render for Form {
                 div()
                     .relative()
                     .w(px(220.))
-                    .child(
-                        DatePicker::new(&self.day)
-                            .cleanable(true)
-                            .disabled(self.busy),
-                    )
+                    .child(Day::new(&self.day).cleanable(true).disabled(self.busy))
                     .named("deadline"),
             )
             .children(time);
@@ -476,7 +472,7 @@ impl Render for Form {
                 .child(person(&me.id, me.name.clone(), me.picture.clone(), 22., cx))
                 .child(SharedString::from(me.name));
             column()
-                .gap(px(14.))
+                .gap(px(16.))
                 .children(self.draw_past(cx))
                 .child(field(cx.text("projects.team.owner"), owner, cx))
                 .child(field(
@@ -505,7 +501,7 @@ impl Render for Form {
             .max_h(px(560.))
             .overflow_y_scroll()
             .pr(px(6.))
-            .gap(px(14.))
+            .gap(px(16.))
             .children(lines)
             .child(field(cx.text("projects.plan.deadline"), deadline, cx))
             .children(more);

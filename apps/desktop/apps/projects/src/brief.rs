@@ -11,15 +11,19 @@ use gpui_component::button::ButtonVariants;
 use ows_api::projects::{self as api, ProjectDigestOutput, project_digest::Signal};
 use ows_client::CallError;
 use ows_ui::{
-    Calls, Named, Paints, When, Words, Workspace, open, open_link,
+    Calls, Named, Paints, When, Words, Workspace,
+    look::hsla,
+    open, open_link,
+    palette::AVATARS,
     parts::{
         Pressed, card, column, glyph, quiet, row, small_button, symbol, tiny_button, waiting_rows,
     },
     people::person,
+    pieces::{app_color, ink_of, soft_tile},
 };
 
 use crate::{
-    bits::{assistant, plain_chip, small},
+    bits::{assistant, small},
     facts::{Fact, Seen, facts, words_of},
     goal::{Goal, Record},
     report::ask_models,
@@ -188,7 +192,7 @@ impl Brief {
                 .id(("brief", at))
                 .pressed(paint.focus_ring)
                 .rounded(px(6.))
-                .hover(|line| line.bg(paint.surface_hover))
+                .hover(|line| line.text_color(paint.primary))
                 .child(words)
         };
         match line {
@@ -336,14 +340,20 @@ impl Render for Brief {
             });
             let color = match kind {
                 "progress" => paint.success,
-                "risk" => paint.error,
-                _ => paint.primary,
+                "risk" => paint.warning,
+                _ => ink_of(hsla(AVATARS[4]), cx),
             };
-            let count = (!these.is_empty()).then(|| plain_chip(these.len().to_string(), cx));
+            let count = (!these.is_empty()).then(|| quiet(these.len().to_string(), cx));
+            // A hairline parts the three, and the first begins where the title does.
             column()
                 .flex_1()
-                .min_w(px(220.))
+                .min_w_0()
                 .gap(px(8.))
+                .when(kind != PARTS[0].0, |part| {
+                    part.pl(px(20.))
+                        .border_l_1()
+                        .border_color(paint.divider_soft)
+                })
                 .child(
                     row()
                         .gap(px(6.))
@@ -367,6 +377,9 @@ impl Render for Brief {
             row().child(
                 small_button("more-facts")
                     .ghost()
+                    .text_color(paint.primary)
+                    // Its words begin where the lines above do.
+                    .ml(px(-10.))
                     .label(label)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.more = !this.more;
@@ -387,8 +400,7 @@ impl Render for Brief {
         );
         let ask = id.filter(|_| Workspace::of(cx).has("copilot")).map(|id| {
             small_button("ask-project")
-                .ghost()
-                .icon(glyph("wand_stars").size(px(16.)))
+                .icon(glyph("wand_stars"))
                 .label(cx.text("projects.context.ask"))
                 .on_click(move |_, window, cx| {
                     open(assistant("").with("project", id.as_str()), window, cx);
@@ -402,10 +414,12 @@ impl Render for Brief {
             .child(
                 row()
                     .flex_wrap()
-                    .gap(px(10.))
+                    .gap(px(8.))
+                    .child(soft_tile("wand_stars", app_color("copilot"), 28., cx))
                     .child(
                         div()
                             .text_size(px(15.))
+                            .line_height(px(22.))
                             .font_weight(FontWeight::BOLD)
                             .child(cx.text("projects.brief.title")),
                     )
@@ -413,7 +427,7 @@ impl Render for Brief {
                     .child(div().flex_1())
                     .children(ask),
             )
-            .child(row().items_start().flex_wrap().gap(px(20.)).children(parts))
+            .child(row().items_stretch().gap(px(20.)).children(parts))
             .children(more)
             .named("brief")
     }

@@ -13,7 +13,7 @@ use ows_api::chat::{self, message_list::Message};
 use ows_ui::{
     Calls, Loaded, Named, Off, Paints, Route, When, Words, Workspace, open,
     parts::{
-        Pressed, button, card, column, failed, glyph, icon_button, quiet, row, small_input,
+        Pressed, card, column, failed, glyph, icon_button, quiet, row, small_button, small_input,
         toast_problem, waiting_rows,
     },
     people::person,
@@ -185,9 +185,11 @@ impl Render for Talk {
             .justify_between()
             .gap(px(8.))
             .child(
-                button("open-chat")
+                small_button("open-chat")
                     .ghost()
-                    .icon(glyph("forum").size(px(18.)))
+                    .ml(px(-8.))
+                    .px(px(8.))
+                    .icon(glyph("forum"))
                     .child(
                         div()
                             .max_w(px(180.))
@@ -227,7 +229,7 @@ impl Render for Talk {
                         .pressed(paint.focus_ring)
                         .px(px(10.))
                         .py(px(6.))
-                        .rounded(px(10.))
+                        .rounded(px(8.))
                         .bg(if own {
                             paint.primary_container
                         } else {
@@ -255,7 +257,7 @@ impl Render for Talk {
                                 .child(words),
                         )
                 });
-                column().gap(px(10.)).children(lines.collect::<Vec<_>>())
+                column().gap(px(12.)).children(lines.collect::<Vec<_>>())
             }
         };
         let write = (record.active() && room.may_post).then(|| {
