@@ -108,6 +108,11 @@ impl Reading {
         key.0 == self.mailbox
             && (key.1 == self.message || self.messages().iter().any(|message| message.id == key.1))
     }
+    /// Whether it was opened at this message: its line in the list is the one that stands out, and not those of the
+    /// whole conversation.
+    pub fn is_of(&self, key: &Key) -> bool {
+        key.0 == self.mailbox && key.1 == self.message
+    }
     fn messages(&self) -> &[Message] {
         self.thread.ready().map_or(&[], |thread| &thread.messages)
     }

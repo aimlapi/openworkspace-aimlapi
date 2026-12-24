@@ -121,7 +121,7 @@ impl Mail {
         let open = self
             .reading
             .as_ref()
-            .is_some_and(|reading| reading.read(cx).holds(&key));
+            .is_some_and(|reading| reading.read(cx).is_of(&key));
         let under = self.cursor == Some(at) && self.reading.is_none();
         let held = self.view == View::Drafts && self.held.contains(&message.id);
         let subject = subject(&message.subject, cx);
