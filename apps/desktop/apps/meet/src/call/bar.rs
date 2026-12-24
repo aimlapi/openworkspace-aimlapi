@@ -659,9 +659,14 @@ impl CallView {
                 .font_weight(FontWeight::MEDIUM)
                 .child(title)
         });
-        bar.child(side().child(self.panels(true, width, cx)).children(name))
-            .child(middle)
-            .child(side().justify_end().child(self.panels(false, width, cx)))
+        bar.child(
+            side()
+                .gap(px(8.))
+                .child(self.panels(true, width, cx))
+                .children(name),
+        )
+        .child(middle)
+        .child(side().justify_end().child(self.panels(false, width, cx)))
     }
 }
 
