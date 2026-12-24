@@ -32,15 +32,15 @@ fn evidence(look: &str, language: Language, mark: &str) {
     tour.wait("act evidence");
     tour.shot("menu");
     tour.click("act evidence");
-    tour.wait("project");
-    tour.click("project");
+    tour.wait("collect-into");
+    tour.click("collect-into");
     let choice = format!("choose {title}");
     tour.wait(&choice);
     tour.click(&choice);
     tour.pass(Duration::from_millis(400));
     tour.shot("choose");
     tour.click("confirm");
-    tour.wait_gone("project");
+    tour.wait_gone("collect-into");
     tour.pass(Duration::from_millis(400));
     tour.shot("added");
     let kept = read();

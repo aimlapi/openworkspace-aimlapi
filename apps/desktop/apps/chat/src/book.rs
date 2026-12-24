@@ -9,12 +9,11 @@ use crate::{
 use gpui::{
     App, AppContext, Context, Entity, EntityId, Global, Subscription, Task, WeakEntity, Window,
 };
-use ows_api::{
-    chat,
-    projects::{IdentityMe, IdentityMeInput},
-    translation,
+use ows_api::{chat, translation};
+use ows_ui::{
+    Calls, Loaded, News, Workspace, collect::ask_collects, parts::toast_problem,
+    workspace::Organization,
 };
-use ows_ui::{Calls, Loaded, News, Workspace, parts::toast_problem, workspace::Organization};
 use serde_json::json;
 use std::{
     collections::{HashMap, HashSet},
@@ -150,8 +149,8 @@ impl Book {
         if !workspace.has("projects") || workspace.me.workspace.as_ref().is_some_and(guest) {
             return;
         }
-        cx.call::<IdentityMe>(IdentityMeInput::default(), |this, me, cx| {
-            this.collects = me.is_ok_and(|me| me.has_active_collector_identity);
+        ask_collects(cx, |this, collects, cx| {
+            this.collects = collects;
             cx.notify();
         });
     }
