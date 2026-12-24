@@ -2,7 +2,7 @@
 
 use crate::{desk, drive, even, even_but_for, with};
 use ows_sync::{
-    remote::MINE,
+    remote::{Id, MINE},
     report::{State, Why},
     testing::desk::Desk,
 };
@@ -77,7 +77,27 @@ fn a_file_that_breaks_every_time_is_left_alone_for_a_while() {
     assert_eq!(desk.there("new.txt"), Some(new));
 }
 
-/// All of a new file arrived in Drive, and nobody here heard of it. Meanwhile it is called something else.
+/// All of the new file "Team/Draft.txt" arrived in Drive, and nobody here heard of it. Answers its id there too.
+fn arrived_unheard(files: &[(&str, &str)]) -> (Desk, Id) {
+    let mut desk = with(files);
+    let cloud = desk.cloud.clone();
+    *desk.fuse.meanwhile.lock().unwrap() = Some(Box::new(move |now| {
+        // What is asked for right after the last part.
+        if now == "revision_of" {
+            cloud.options.lock().unwrap().offline = true;
+        }
+    }));
+    desk.save("My files/Team/Draft.txt", "draft");
+    for _ in 0..10 {
+        desk.round();
+    }
+    assert_eq!(desk.status().state, State::Offline);
+    *desk.fuse.meanwhile.lock().unwrap() = None;
+    let sent = desk.there("Team/Draft.txt").unwrap();
+    (desk, sent)
+}
+
+/// Meanwhile it is called something else.
 #[test]
 fn an_upload_stays_with_its_file() {
     type Act = fn(&mut Desk);
@@ -111,21 +131,7 @@ fn an_upload_stays_with_its_file() {
         ),
     ];
     for (act, path, bytes) in meanwhile {
-        let mut desk = with(&[("Team/Other.txt", "other")]);
-        let cloud = desk.cloud.clone();
-        *desk.fuse.meanwhile.lock().unwrap() = Some(Box::new(move |now| {
-            // What is asked for right after the last part.
-            if now == "revision_of" {
-                cloud.options.lock().unwrap().offline = true;
-            }
-        }));
-        desk.save("My files/Team/Draft.txt", "draft");
-        for _ in 0..10 {
-            desk.round();
-        }
-        assert_eq!(desk.status().state, State::Offline);
-        let sent = desk.there("Team/Draft.txt").unwrap();
-        *desk.fuse.meanwhile.lock().unwrap() = None;
+        let (mut desk, sent) = arrived_unheard(&[("Team/Other.txt", "other")]);
         act(&mut desk);
         desk.cloud.options.lock().unwrap().offline = false;
         even(&mut desk);
@@ -135,4 +141,24 @@ fn an_upload_stays_with_its_file() {
         // The folder and the other file.
         assert_eq!(desk.cloud.items().len(), 3);
     }
+}
+
+/// Meanwhile it is in a folder that cannot go to Drive, so it does not set out from there.
+#[test]
+fn an_upload_does_not_wait_for_a_file_that_stays() {
+    let (mut desk, sent) = arrived_unheard(&[("Team/Other.txt", "other"), ("Shelf/a.txt", "a")]);
+    let shelf = desk.there("Shelf").unwrap();
+    desk.cloud.change(&shelf, |item| item.rights.add = false);
+    desk.make_folder("My files/Shelf/New");
+    desk.rename("My files/Team/Draft.txt", "My files/Shelf/New/Draft.txt");
+    desk.cloud.options.lock().unwrap().offline = false;
+    even_but_for(&mut desk, &[("My files/Shelf/New", Why::NoRightToAdd)]);
+    assert_eq!(desk.there("Team/Draft.txt"), Some(sent));
+    // Drive's file is here, and the person's is where they put it.
+    for path in ["My files/Team/Draft.txt", "My files/Shelf/New/Draft.txt"] {
+        assert_eq!(desk.text(path).unwrap(), "draft");
+    }
+    desk.cloud.change(&shelf, |item| item.rights.add = true);
+    even(&mut desk);
+    assert_eq!(drive(&desk, "Shelf/New/Draft.txt").unwrap(), "draft");
 }

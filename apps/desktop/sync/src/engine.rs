@@ -630,10 +630,11 @@ impl Engine {
     /// An upload stays with its file when that gets another name: what of it arrived in Drive is this file, and no
     /// other. Without its file it is given up, and what did arrive comes here as any other file.
     fn tidy_going(&mut self, nodes: &Nodes, found: &Found) -> Result<(), Stop> {
-        // Where nothing sets out, a file would hold back for ever what arrived of it.
+        // From a folder that is not in Drive or takes nothing, a file may never set out. It would hold back for ever
+        // what arrived of it.
         let sets_out = |node: &Node| {
-            let folder = found.parent(node).and_then(|id| self.all.get(id));
-            !node.over && node.parent.is_some() && folder.is_none_or(|folder| folder.rights.add)
+            let takes = |id| id == MINE || self.all.get(id).is_some_and(|folder| folder.rights.add);
+            !node.over && found.parent(node).is_some_and(takes)
         };
         let fresh: HashMap<&str, &Seen> = nodes
             .all
