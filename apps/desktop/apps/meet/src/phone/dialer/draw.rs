@@ -393,6 +393,7 @@ impl Render for Dialer {
                     .relative()
                     .child(
                         Input::new(&self.input)
+                            .aria_label(cx.text("meet.phone.number"))
                             .appearance(false)
                             .text_align(TextAlign::Center)
                             .text_size(px(size))

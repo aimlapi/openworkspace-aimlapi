@@ -389,6 +389,17 @@ fn outside(look: &str, language: Language) {
     let peer = office.peer();
     let mut tour = place.tour("outside", look, language, SIZE);
     tour.click("place calls");
+    // A colleague with a number has their extension beside the call, and a number is dialed once nobody is chosen.
+    tour.click("people");
+    tour.write("grace");
+    tour.click("found Grace Hopper");
+    tour.wait("extension");
+    assert!(!tour.sees("keypad"));
+    moment(&mut tour);
+    tour.shot("chosen");
+    tour.click("clear-people");
+    tour.wait("keypad");
+    assert!(!tour.sees("chosen Grace Hopper"));
     // Typed where people are looked for, as somebody writes it.
     tour.click("people");
     tour.write("(202) 555-0144");

@@ -287,6 +287,18 @@ impl Calls {
                 .update(cx, |phone, cx| phone.draw_under(chosen > 0, cx))
         });
         let extension = self.draw_extension(cx);
+        // A number can only be dialed once nobody is chosen.
+        let clear = (self.telephone && chosen > 0).then(|| {
+            let button = Button::new("clear-people")
+                .outline()
+                .label(cx.text("meet.phone.clear"))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.people
+                        .update(cx, |people, cx| people.clear(window, cx));
+                    cx.notify();
+                }));
+            row().child(button.named("clear-people"))
+        });
         column()
             .flex_none()
             .gap(px(8.))
@@ -308,6 +320,7 @@ impl Calls {
                     .children(extension)
                     .children(call),
             )
+            .children(clear)
             .children(under)
     }
 
