@@ -176,9 +176,14 @@ impl Copilot {
                         .truncate()
                         .child(ows_ui::cut::cut(title.clone())),
                 )
-                // The time gives way to what can be done with the conversation.
+                .min_h(px(32.))
+                // The time gives way to what can be done with the conversation. Most are as wide as each other, so that
+                // the titles end at the same place.
                 .child(
-                    div()
+                    row()
+                        .justify_end()
+                        .min_w(px(56.))
+                        .whitespace_nowrap()
                         .text_size(px(12.))
                         .flex_none()
                         .opacity(0.8)
@@ -257,7 +262,7 @@ impl Copilot {
             true => Route::of(["agent", "profile"]),
             false => Route::of(["settings", "personal"]),
         };
-        let settings = line("agent-settings", "settings", "shell.settings", false)
+        let settings = line("agent-settings", "tune", "shell.settings", false)
             .child(symbol("chevron_right").size(px(16.)).opacity(0.76))
             .on_click(move |_, window, cx| open(to.clone(), window, cx));
         side(cx)

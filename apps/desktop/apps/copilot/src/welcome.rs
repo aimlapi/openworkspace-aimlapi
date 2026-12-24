@@ -5,7 +5,6 @@ use crate::{
     drawn::WIDTH,
     mode::Mode,
     on_screen::{self, OnScreen},
-    profile::whose,
     talk::Talk,
     who::Who,
 };
@@ -16,7 +15,7 @@ use gpui::{
 use gpui_component::tooltip::Tooltip;
 use ows_ui::{
     Named, Paints, Route, Words, Workspace, beside,
-    parts::{column, quiet, row, symbol},
+    parts::{column, row, symbol},
     pieces::tile,
 };
 use std::rc::Rc;
@@ -288,64 +287,36 @@ impl Render for Welcome {
                 cx.text("copilot.setup.help.intro"),
             )
         } else {
-            let who = self.who.read(cx);
-            let label = who.agent.as_ref().map(|agent| whose(agent, cx));
-            let face = column()
-                .items_center()
-                .gap(px(8.))
-                .child(who.face(size, cx))
-                .children(label.map(|label| quiet(label, cx)));
-            let face = face.into_any_element();
+            // Its name stands over the list at the side and over the panel already.
+            let face = self.who.read(cx).face(size, cx);
             (face, greeting(cx), cx.text("copilot.howCanIHelp"))
         };
-        let named = |start: &Start| SharedString::from(format!("suggest {}", start.name));
-        let starts = self.starts(cx).into_iter().map(|start| {
-            let name = named(&start);
+        let one = |start: Start| {
+            let name = SharedString::from(format!("suggest {}", start.name));
             let start = draw(start, name.clone(), cx);
             // One under the other they are as wide as the field under them.
-            let start = start.min_h(px(36.)).when(beside, |start| {
-                start.w_full().rounded(px(8.)).py(px(7.)).min_h(px(40.))
-            });
-            start
-                .when(!beside, |start| start.rounded_full())
-                .named(name)
-        });
-        let starts: Vec<_> = starts.collect();
-        let starts = match beside {
-            true => column().w_full().gap(px(8.)).children(starts),
-            false => row()
-                .w_full()
-                .flex_wrap()
-                .justify_center()
-                .gap(px(8.))
-                .children(starts),
+            let start = match beside {
+                true => start.w_full().rounded(px(8.)).py(px(7.)).min_h(px(40.)),
+                false => start.rounded_full().min_h(px(36.)),
+            };
+            start.named(name)
         };
-        let skills = self.skills(cx).into_iter().map(|start| {
-            let name = named(&start);
-            draw(start, name.clone(), cx)
-                .min_h(px(28.))
-                .px(px(10.))
-                .text_size(px(13.))
-                .border_color(gpui::transparent_black())
-                .bg(paint.primary_container)
-                .text_color(paint.on_primary_container)
-                .rounded_full()
-                .named(name)
-        });
-        let skills: Vec<_> = skills.collect();
-        let skills = (!skills.is_empty()).then(|| {
-            let label = quiet(cx.text("copilot.skills.starterLabel"), cx);
-            let skills = row()
-                .flex_wrap()
-                .justify_center()
+        // A skill has its sign and tells what it does under the pointer. It is offered like what can be asked.
+        let lines = [self.starts(cx), self.skills(cx)].into_iter();
+        let lines = lines.filter(|starts| !starts.is_empty());
+        let starts = match beside {
+            true => column()
+                .w_full()
                 .gap(px(8.))
-                .children(skills);
-            column()
-                .items_center()
-                .gap(px(8.))
-                .child(label)
-                .child(skills)
-        });
+                .children(lines.flatten().map(one)),
+            false => column().w_full().gap(px(8.)).children(lines.map(|starts| {
+                row()
+                    .flex_wrap()
+                    .justify_center()
+                    .gap(px(8.))
+                    .children(starts.into_iter().map(one))
+            })),
+        };
         let begins = column()
             .relative()
             .w_full()
@@ -353,7 +324,6 @@ impl Render for Welcome {
             .gap(px(20.))
             .child(hello(face, title, lead, beside, cx))
             .child(starts)
-            .children(skills)
             .named("welcome");
         // In the panel the first words stand at the top, as the page has them, and what can be asked right under them.
         column()

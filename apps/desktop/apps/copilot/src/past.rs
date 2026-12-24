@@ -94,6 +94,8 @@ impl Talk {
             self.show(Some(session.to_owned()), window, cx);
         } else if route.get("new").is_some() || !projects.is_empty() {
             self.show(None, window, cx);
+        } else {
+            composer.update(cx, |composer, cx| composer.focus(window, cx));
         }
         composer.update(cx, |composer, cx| {
             composer.begin(projects, words, window, cx);

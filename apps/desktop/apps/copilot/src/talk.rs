@@ -797,7 +797,7 @@ impl Render for Talk {
                 .justify_center()
                 .gap(px(24.))
                 .pt(px(24.))
-                .pb(px(72.))
+                .pb(px(48.))
                 .children(alone)
                 .child(foot);
             return column().size_full().child(

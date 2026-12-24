@@ -705,9 +705,17 @@ impl Composer {
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(Wish::Stop)))
                 .named("stop")
         } else {
-            Button::new("send")
-                .primary()
-                .size(px(28.))
+            let paint = cx.paint();
+            let send = Button::new("send");
+            // With nothing to send it is gray, and not a paler shade of what can be pressed.
+            let send = match ready {
+                true => send.primary(),
+                false => send
+                    .ghost()
+                    .bg(paint.surface_container_high)
+                    .text_color(paint.on_surface_variant),
+            };
+            send.size(px(28.))
                 .p_0()
                 .rounded(px(14.))
                 .icon(glyph("arrow_upward"))

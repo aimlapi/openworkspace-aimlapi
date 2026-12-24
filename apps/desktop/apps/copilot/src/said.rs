@@ -67,7 +67,10 @@ pub fn times(run: &Run, cx: &mut Context<Talk>) -> Option<AnyElement> {
         ("zone", (&time.frame.time_zone).into()),
         ("day", day.into()),
     ];
-    let lines = time.mentions.iter().filter_map(|mention| {
+    // What was read is told in one line. What the person is asked stands over it, with its choices.
+    let mut read: Vec<SharedString> = vec![];
+    let mut asked = vec![];
+    for mention in &time.mentions {
         let words = ("words", (&mention.text).into());
         match (mention.state.as_str(), &mention.value) {
             ("ambiguous", _) => {
@@ -82,45 +85,45 @@ pub fn times(run: &Run, cx: &mut Context<Talk>) -> Option<AnyElement> {
                         .named(name)
                 });
                 let choices: Vec<_> = choices.collect();
-                Some(
+                asked.push(
                     column()
                         .gap(px(6.))
                         .child(cx.text_with("copilot.time.which", &[words]))
                         .child(row().flex_wrap().gap(px(6.)).children(choices)),
-                )
+                );
             }
             ("unresolved", _) => {
-                Some(div().child(cx.text_with("copilot.time.needsMore", &[words])))
+                asked.push(div().child(cx.text_with("copilot.time.needsMore", &[words])));
             }
             (_, Some(value)) => {
                 let value = ("value", shown(value, cx).into());
-                Some(div().child(cx.text_with("copilot.time.read", &[words, value])))
+                read.push(cx.text_with("copilot.time.read", &[words, value]));
             }
-            _ => None,
+            _ => {}
         }
-    });
-    let lines: Vec<_> = lines.collect();
-    (!lines.is_empty()).then(|| {
-        let ink = paint.on_surface_variant;
-        row()
-            .relative()
-            .items_start()
-            .gap(px(6.))
-            .text_size(px(12.))
-            .line_height(px(18.))
-            .text_color(ink)
-            .child(symbol("schedule").size(px(14.)).flex_none().mt(px(2.)))
-            .child(
-                column()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(px(2.))
-                    .children(lines)
-                    .child(cx.text_with("copilot.time.frame", &frame)),
-            )
-            .named("times")
-            .into_any_element()
-    })
+    }
+    if read.is_empty() && asked.is_empty() {
+        return None;
+    }
+    read.push(cx.text_with("copilot.time.frame", &frame));
+    let read = read.join(" \u{b7} ");
+    let lines = column()
+        .flex_1()
+        .min_w_0()
+        .gap(px(6.))
+        .children(asked)
+        .child(read);
+    let shown = row()
+        .relative()
+        .items_start()
+        .gap(px(6.))
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .text_color(paint.on_surface_variant)
+        .child(symbol("schedule").size(px(14.)).flex_none().mt(px(2.)))
+        .child(lines)
+        .named("times");
+    Some(shown.into_any_element())
 }
 
 /// Where in the workspace a passage stands.

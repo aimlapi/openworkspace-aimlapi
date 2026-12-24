@@ -67,6 +67,8 @@ impl Talk {
             .justify_center()
             .px(px(self.margin()))
             .py(px(12.))
+            // The first question does not stick to the head.
+            .when(at == 0, |line| line.pt(px(28.)))
             .child(body)
             .into_any_element()
     }
@@ -313,7 +315,8 @@ impl Talk {
         let text = answer::plain(&run.answer);
         let answered = !run.answer.is_empty();
         let idle = self.running().is_none();
-        let actions = row().gap(px(2.));
+        // The first sign begins where the text of the answer does.
+        let actions = row().gap(px(2.)).ml(px(-6.));
         let actions = if answered {
             let copy = icon_button(("copy", at), "content_copy", cx.text("copilot.answer.copy"));
             actions
