@@ -20,8 +20,8 @@ use crate::{
     side::able,
 };
 use gpui::{
-    AnyElement, AppContext, Context, Div, Entity, IntoElement, Render, ScrollHandle, SharedString,
-    Subscription, WeakEntity, Window, div, prelude::*, px,
+    AnyElement, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, ScrollHandle,
+    SharedString, Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
 use letter::{Letter, Over};
@@ -31,9 +31,13 @@ use ows_api::mail::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, Words,
-    parts::{button, chip, column, failed, glyph, icon_button, quiet, row, waiting_rows},
+    parts::{chip, column, failed, glyph, icon_button, quiet, row, small_button, waiting_rows},
 };
 use std::collections::{HashMap, HashSet};
+
+/// Where a conversation begins and ends, and how far its words stand in from there: beside the picture of who wrote.
+const EDGE: f32 = 20.;
+const INSET: f32 = 52.;
 
 pub struct Reading {
     mail: WeakEntity<Mail>,
@@ -286,10 +290,11 @@ impl Reading {
         row()
             .flex_none()
             .h(px(40.))
-            .px(px(8.))
-            .gap(px(2.))
+            // The first sign begins where the subject under it does.
+            .px(px(EDGE - 5.))
+            .gap(px(4.))
             .border_b_1()
-            .border_color(cx.paint().outline_variant)
+            .border_color(cx.paint().divider_soft)
             .child(
                 icon_button("back", "arrow_back", cx.text("mail.web.back"))
                     .on_click(cx.listener(|this, _, window, cx| {
@@ -346,16 +351,19 @@ impl Reading {
             )
         });
         row()
+            .flex_none()
             .flex_wrap()
             .gap(px(8.))
-            .pt(px(16.))
-            .pb(px(8.))
-            .px(px(20.))
+            .py(px(12.))
+            .px(px(EDGE))
+            .border_b_1()
+            .border_color(paint.divider_soft)
             .child(
                 div()
                     .min_w_0()
                     .text_size(px(20.))
                     .line_height(px(28.))
+                    .font_weight(FontWeight::BOLD)
                     .child(list::subject(&thread.subject, cx)),
             )
             .children(chips.collect::<Vec<_>>())
@@ -381,8 +389,8 @@ impl Render for Reading {
                     .map(|(at, message)| self.draw_message(at, message, cx))
                     .collect();
                 if !self.placed && first > 0 {
-                    // Under the subject, the first message that is new comes into view.
-                    self.scroll.scroll_to_top_of_item(first + 1);
+                    // The first message that is new comes into view.
+                    self.scroll.scroll_to_top_of_item(first);
                 }
                 self.placed = true;
                 column()
@@ -390,7 +398,6 @@ impl Render for Reading {
                     .size_full()
                     .track_scroll(&self.scroll)
                     .overflow_y_scroll()
-                    .child(self.draw_subject(&thread, cx))
                     .children(messages)
                     .children(self.help.clone().map(|help| help.into_any_element()))
                     .children(self.draw_answers(&thread, cx))
@@ -399,11 +406,15 @@ impl Render for Reading {
                     .into_any_element()
             }
         };
+        // The subject stays while the messages under it move.
+        let subject = self.thread.ready().cloned();
+        let subject = subject.map(|thread| self.draw_subject(&thread, cx));
         column()
             .relative()
             .size_full()
             .bg(paint.surface)
             .child(self.draw_tools(cx))
+            .children(subject)
             .child(
                 div()
                     .relative()
@@ -435,7 +446,12 @@ impl Reading {
         let sends = self.of_mailbox(cx, |mailbox| mailbox.rights.send_as == Some(true));
         if sends != Some(true) {
             let note = quiet(cx.text("mail.web.readOnly"), cx);
-            return Some(div().px(px(20.)).py(px(16.)).child(note).named("read-only"));
+            let place = div()
+                .relative()
+                .px(px(EDGE))
+                .pl(px(EDGE + INSET))
+                .py(px(16.));
+            return Some(place.child(note).named("read-only"));
         }
         let groups = last.group_addresses.as_deref().unwrap_or_default();
         let mut answers: Vec<(String, &str, SharedString, Start)> = vec![];
@@ -497,8 +513,8 @@ impl Reading {
             forward,
         ));
         let buttons = answers.into_iter().map(|(name, icon, text, start)| {
-            button(SharedString::from(name.clone()))
-                .icon(glyph(icon).size(px(18.)))
+            small_button(SharedString::from(name.clone()))
+                .icon(glyph(icon).size(px(16.)))
                 .label(text)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.answer(start.clone(), window, cx);
@@ -510,8 +526,10 @@ impl Reading {
             row()
                 .flex_wrap()
                 .gap(px(8.))
-                .px(px(20.))
-                .py(px(16.))
+                .pl(px(EDGE + INSET))
+                .pr(px(EDGE))
+                .pt(px(4.))
+                .pb(px(16.))
                 .children(buttons),
         )
     }

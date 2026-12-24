@@ -1,6 +1,7 @@
 //! The rows of the list: one line each where the list is wide, three where it is narrow.
 
 use super::{star, subject};
+use crate::cut::{self, Words as Said};
 use crate::known::Listed;
 use crate::{
     Mail, View,
@@ -17,7 +18,9 @@ use gpui::{
 use gpui_component::{checkbox::Checkbox, scroll::ScrollableElement, skeleton::Skeleton};
 use ows_ui::{
     Named, Paints, When, Words,
-    parts::{chip, column, empty, failed, icon_button, row, symbol, waiting_rows},
+    parts::{
+        avatar, chip, column, empty, failed, icon_button, row, small_button, symbol, waiting_rows,
+    },
 };
 use std::ops::Range;
 
@@ -34,15 +37,28 @@ impl Mail {
             if !self.pages.is_known() {
                 return waiting_rows(8).into_any_element();
             }
+            // Out of a search or a label the way back is the inbox.
+            let elsewhere = matches!(self.view, View::Search(_) | View::Label(_));
             let (icon, text) = match &self.view {
                 View::Search(_) => ("search", "mail.web.nothingFound".to_owned()),
                 View::Label(_) => ("label", "mail.web.empty.label".to_owned()),
-                view => (
-                    "inbox",
-                    format!("mail.web.empty.{}", view.folder().unwrap_or("inbox")),
-                ),
+                view => {
+                    let known = View::FOLDERS.iter().find(|(one, ..)| one == view);
+                    let (folder, icon) =
+                        known.map_or(("inbox", "inbox"), |(_, folder, icon)| (*folder, *icon));
+                    (icon, format!("mail.web.empty.{folder}"))
+                }
             };
+            let back = elsewhere.then(|| {
+                small_button("to-inbox")
+                    .label(cx.text("mail.folder.inbox"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.show(this.mailbox.clone(), View::Inbox, window, cx);
+                    }))
+                    .named("to-inbox")
+            });
             return empty(icon, cx.text(&text), None, cx)
+                .children(back)
                 .named("nothing")
                 .into_any_element();
         }
@@ -77,19 +93,23 @@ impl Mail {
 
     fn draw_row(&self, at: usize, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
         let paint = cx.paint();
-        let height = if narrow { 80. } else { 42. };
-        let line = div()
-            .id(at)
-            .w_full()
-            .h(px(height))
-            .border_b_1()
-            .border_color(paint.outline_variant);
+        let height = if narrow { 82. } else { 44. };
+        let line = div().id(at).relative().w_full().h(px(height)).child(
+            // Between two rows is a hairline, which begins where their words do.
+            div()
+                .absolute()
+                .bottom_0()
+                .left(px(16.))
+                .right(px(16.))
+                .h(px(1.))
+                .bg(paint.divider_soft),
+        );
         let Some((mailbox, message)) = self.pages.get(at) else {
             let bar = |width: f32| Skeleton::new().w(px(width)).h(px(12.)).rounded(px(4.));
             return line
                 .flex()
                 .items_center()
-                .gap(px(16.))
+                .gap(px(24.))
                 .px(px(16.))
                 .child(bar(120.))
                 .child(bar(if narrow { 160. } else { 420. }))
@@ -106,24 +126,14 @@ impl Mail {
         let subject = subject(&message.subject, cx);
         let label = format!("{} {subject}", self.who(message, cx));
         let line = line
-            .relative()
             .group("message")
             .role(Role::Button)
             .aria_label(SharedString::from(label))
             .cursor_pointer()
-            .map(|line| {
-                if chosen || open {
-                    line.bg(paint.primary_container)
-                        .text_color(paint.on_primary_container)
-                } else if message.unread {
-                    line.hover(|line| line.bg(paint.surface_hover))
-                } else {
-                    // What is read stands back a little behind what is not.
-                    line.bg(paint.surface_container.opacity(0.45))
-                        .hover(|line| line.bg(paint.surface_hover))
-                }
+            // What is read stands back a little behind what is not.
+            .when(!message.unread, |line| {
+                line.bg(paint.surface_container.opacity(0.45))
             })
-            .when(under, |line| line.border_l_2().border_color(paint.primary))
             .when(held, |line| line.opacity(0.5))
             .on_click(cx.listener({
                 let key = key.clone();
@@ -144,9 +154,31 @@ impl Mail {
         } else {
             self.draw_wide(&key, message, chosen, cx)
         };
-        line.child(inner)
-            .named(format!("message {}", message.subject))
-            .into_any_element()
+        let ground = div()
+            .size_full()
+            .rounded(px(6.))
+            .border_1()
+            .border_color(if under {
+                paint.focus_ring
+            } else {
+                gpui::transparent_black()
+            })
+            .map(|ground| {
+                if chosen || open {
+                    ground.bg(paint.primary_container.opacity(0.7))
+                } else {
+                    ground.group_hover("message", |ground| ground.bg(paint.state_hover))
+                }
+            });
+        line.child(
+            div()
+                .size_full()
+                .px(px(8.))
+                .pb(px(1.))
+                .child(ground.child(inner)),
+        )
+        .named(format!("message {}", message.subject))
+        .into_any_element()
     }
 
     /// Who a line is about: who wrote it, or whom it was written to.
@@ -213,18 +245,8 @@ impl Mail {
         } else {
             FontWeight::NORMAL
         };
-        let quiet_ink = if chosen {
-            paint.on_primary_container
-        } else {
-            paint.on_surface_variant
-        };
         let draft = self.view == View::Drafts;
         let files = reading::files::pills(message, key, cx);
-        let preview = message
-            .preview
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
         let unread = message.unread;
         let quick = acts(self.mailbox_of(&key.0), &self.view, unread);
         let quick: Vec<_> = quick
@@ -241,16 +263,23 @@ impl Mail {
                     .named(format!("quick {name}"))
             })
             .collect();
+        let who = self.who(message, cx);
+        // What was written here shows whom it went to.
+        let shown = match self.view {
+            View::Sent | View::Drafts => message.to.first().unwrap_or(&message.from),
+            _ => &message.from,
+        };
         row()
             .size_full()
-            .pl(px(16.))
-            .pr(px(12.))
-            .gap(px(10.))
+            .px(px(7.))
+            .gap(px(8.))
             .child(self.draw_tick(key, message, chosen, cx))
             .children(self.draw_star(key, message, cx))
+            .child(avatar(told::who(shown).0, None::<String>, 24.))
             .child(
                 div()
-                    .w(px(190.))
+                    .w(px(176.))
+                    .mr(px(8.))
                     .flex_none()
                     .truncate()
                     .font_weight(weight)
@@ -258,39 +287,20 @@ impl Mail {
                     .child(if draft {
                         cx.text("mail.web.draftMark").to_string()
                     } else {
-                        self.who(message, cx)
+                        who
                     }),
             )
             .children(self.draw_label_chips(message, cx))
-            .child(
-                row()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .flex_none()
-                            .max_w(gpui::relative(0.7))
-                            .truncate()
-                            .font_weight(weight)
-                            .child(subject(&message.subject, cx)),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_color(quiet_ink)
-                            .child(preview),
-                    ),
-            )
+            .child(cut::line([
+                Said::new(&subject(&message.subject, cx)).weight(weight),
+                Said::new(&format!("  {}", preview(message))).ink(paint.on_surface_variant),
+            ]))
             .children(files)
             .child(
                 div()
                     .relative()
                     .flex_none()
-                    .w(px(110.))
+                    .w(px(104.))
                     .h_full()
                     .child(
                         row()
@@ -307,6 +317,8 @@ impl Mail {
                             .absolute()
                             .size_full()
                             .justify_end()
+                            // The signs end where the times do.
+                            .left(px(5.))
                             .opacity(0.)
                             .group_hover("message", |quick| quick.opacity(1.))
                             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
@@ -329,19 +341,15 @@ impl Mail {
         } else {
             FontWeight::NORMAL
         };
-        let preview = message
-            .preview
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
+        let paint = cx.paint();
         let holds = message.has_attachment == Some(true);
         row()
+            .relative()
             .size_full()
             .items_start()
-            .pl(px(12.))
-            .pr(px(12.))
-            .pt(px(9.))
-            .gap(px(8.))
+            .px(px(7.))
+            .pt(px(8.))
+            .gap(px(10.))
             .child(
                 div()
                     .pt(px(2.))
@@ -351,7 +359,7 @@ impl Mail {
                 column()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(1.))
+                    .gap(px(2.))
                     .child(
                         row()
                             .gap(px(8.))
@@ -367,6 +375,9 @@ impl Mail {
                                 div()
                                     .flex_none()
                                     .text_size(px(12.))
+                                    .when(!message.unread, |time| {
+                                        time.text_color(paint.on_surface_variant)
+                                    })
                                     .child(cx.short(message.received_at)),
                             ),
                     )
@@ -374,26 +385,30 @@ impl Mail {
                         row()
                             .gap(px(6.))
                             .children(self.draw_label_chips(message, cx))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .font_weight(weight)
-                                    .child(subject(&message.subject, cx)),
-                            )
-                            .children(holds.then(|| symbol("attach_file").size(px(16.)))),
+                            .child(cut::line([
+                                Said::new(&subject(&message.subject, cx)).weight(weight)
+                            ]))
+                            .children(holds.then(|| {
+                                symbol("attach_file")
+                                    .size(px(16.))
+                                    .text_color(paint.on_surface_variant)
+                            })),
                     )
                     .child(
-                        div()
+                        row()
                             .w_full()
-                            .truncate()
+                            // Room for the star.
+                            .pr(px(24.))
                             .text_size(px(12.))
-                            .opacity(0.85)
-                            .child(preview),
+                            .line_height(px(18.))
+                            .text_color(paint.on_surface_variant)
+                            .child(cut::line([Said::new(&preview(message))])),
                     ),
             )
-            .children(self.draw_star(key, message, cx))
+            .children(
+                self.draw_star(key, message, cx)
+                    .map(|star| div().absolute().right(px(2.)).bottom(px(3.)).child(star)),
+            )
     }
 
     fn draw_label_chips(&self, message: &Listed, cx: &App) -> Vec<Div> {
@@ -415,4 +430,13 @@ impl Mail {
             })
             .collect()
     }
+}
+
+/// The first words of a message, on one line.
+fn preview(message: &Listed) -> String {
+    message
+        .preview
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }

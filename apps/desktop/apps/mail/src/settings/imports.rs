@@ -182,7 +182,7 @@ impl Imports {
         column()
             .relative()
             .gap(px(4.))
-            .p(px(10.))
+            .p(px(12.))
             .rounded(px(8.))
             .bg(paint.surface_container)
             .child(

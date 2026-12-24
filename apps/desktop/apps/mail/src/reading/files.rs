@@ -18,6 +18,7 @@ use ows_client::{
 use ows_ui::{
     Answer, Named, Paints, Route, Words, Workspace, open_link,
     parts::{column, icon_button, menu_item, quiet, row, symbol, toast, toast_problem, toast_with},
+    pieces::soft_tile,
     when, work,
 };
 use std::path::{Path, PathBuf};
@@ -227,10 +228,10 @@ pub fn pills(message: &Listed, key: &Key, cx: &App) -> Vec<AnyElement> {
             .relative()
             .flex_none()
             .max_w(px(150.))
-            .h(px(26.))
+            .h(px(24.))
             .px(px(8.))
             .gap(px(4.))
-            .rounded_full()
+            .rounded(px(4.))
             .border_1()
             .border_color(paint.outline_variant)
             .bg(paint.surface)
@@ -292,28 +293,28 @@ pub fn draw(files: &[&Attachment], key: &Key, cx: &App) -> Option<Div> {
             .relative()
             .w(px(260.))
             .h(px(52.))
-            .pl(px(12.))
-            .pr(px(6.))
-            .gap(px(10.))
+            .px(px(8.))
+            .gap(px(8.))
             .rounded(px(8.))
             .border_1()
             .border_color(paint.outline_variant)
             .cursor_pointer()
             .role(gpui::Role::Button)
             .aria_label(label)
-            .hover(|card| card.bg(paint.surface_hover))
+            .hover(|card| card.bg(paint.state_hover))
             .on_click(move |_, window, cx| look(looked.clone(), window, cx))
-            .child(
-                symbol(wanted.icon())
-                    .size(px(24.))
-                    .text_color(paint.primary)
-                    .flex_none(),
-            )
+            .child(soft_tile(wanted.icon(), paint.primary, 36., cx))
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .child(div().w_full().truncate().child(file.name.clone()))
+                    .child(
+                        div()
+                            .w_full()
+                            .truncate()
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .child(file.name.clone()),
+                    )
                     .child(quiet(when::size(file.size), cx)),
             )
             .child(
@@ -325,7 +326,7 @@ pub fn draw(files: &[&Attachment], key: &Key, cx: &App) -> Option<Div> {
     });
     Some(
         column()
-            .pt(px(14.))
+            .pt(px(16.))
             .gap(px(8.))
             .child(quiet(cx.text("mail.web.attachments"), cx))
             .child(
@@ -384,27 +385,32 @@ pub fn draw_cards(cards: &[Card], cx: &App) -> Option<Div> {
             .relative()
             .w(px(260.))
             .h(px(52.))
-            .px(px(12.))
-            .gap(px(10.))
+            .px(px(8.))
+            .gap(px(8.))
             .rounded(px(8.))
             .border_1()
             .border_color(paint.outline_variant)
             .cursor_pointer()
             .role(gpui::Role::Link)
             .aria_label(name.clone())
-            .hover(|card| card.bg(paint.surface_hover))
+            .hover(|card| card.bg(paint.state_hover))
             .on_click(move |_, window, cx| open_link(&link, window, cx))
-            .child(symbol(icon).size(px(24.)).flex_none().text_color(if shut {
-                paint.on_surface_variant
-            } else {
-                paint.primary
-            }))
+            .child(soft_tile(
+                icon,
+                if shut {
+                    paint.on_surface_variant
+                } else {
+                    paint.primary
+                },
+                36.,
+                cx,
+            ))
             .child(div().flex_1().min_w_0().truncate().child(name.clone()))
             .named(format!("card {name}"))
     });
     Some(
         column()
-            .pt(px(14.))
+            .pt(px(16.))
             .gap(px(8.))
             .child(quiet(cx.text("mail.card.files"), cx))
             .child(
@@ -422,9 +428,7 @@ pub fn look(file: Wanted, window: &mut Window, cx: &mut App) {
     let look = cx.new(|cx| Look::new(file, cx));
     window.open_dialog(cx, move |dialog, window, _| {
         let height = f32::from(window.viewport_size().height) - 160.;
-        dialog
-            .w(px(860.))
-            .title(div().pr(px(32.)).truncate().child(title.clone()))
+        crate::framed(dialog, title.clone(), 860.)
             .child(div().h(px(height.clamp(240., 760.))).child(look.clone()))
     });
 }

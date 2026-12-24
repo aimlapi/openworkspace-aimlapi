@@ -20,8 +20,8 @@ use ows_api::mail::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     parts::{
-        Ask, button, column, confirm, count, input, menu_item, row, side, side_button, side_head,
-        side_row, side_section, symbol, toast, toast_problem,
+        Ask, avatar, button, column, confirm, count, glyph, input, menu_item, row, side,
+        side_button, side_head, side_row, side_section, small_button, symbol, toast, toast_problem,
     },
     workspace::open_in_browser,
 };
@@ -48,13 +48,20 @@ pub(crate) fn provider(provider: &str, cx: &App) -> SharedString {
 
 impl Mail {
     pub(crate) fn draw_side(&self, cx: &mut Context<Self>) -> Div {
-        let write = side_button("compose", "edit", cx.text("mail.web.compose"), cx)
+        let write = small_button("compose")
+            .primary()
+            .icon(glyph("edit").size(px(16.)))
+            .label(cx.text("mail.web.compose"))
             .disabled(self.sender().is_none())
             .on_click(cx.listener(|this, _, window, cx| {
                 this.compose(Start::New, None, window, cx);
             }))
             .named("compose");
-        let actions = row().child(self.draw_settings_menu(cx)).child(write);
+        let actions = row()
+            .flex_none()
+            .gap(px(4.))
+            .child(self.draw_settings_menu(cx))
+            .child(write);
         let inside = match &self.mailboxes {
             Loaded::Ready(all) if !all.is_empty() => column()
                 .size_full()
@@ -114,7 +121,9 @@ impl Mail {
         let button = button("mailboxes")
             .custom(self.on_side(cx))
             .w_full()
-            .h(px(48.))
+            .h(px(44.))
+            .px(px(8.))
+            .rounded(px(6.))
             .accessibility_label(cx.text_with(
                 "mail.web.mailboxMenu",
                 &[("address", address.to_string().into())],
@@ -123,23 +132,33 @@ impl Mail {
                 row()
                     .w_full()
                     .gap(px(8.))
+                    .child(avatar(name.clone(), None::<String>, 28.))
                     .child(
                         column()
                             .flex_1()
                             .min_w_0()
                             .items_start()
-                            .child(div().w_full().truncate().text_left().child(name))
+                            .child(
+                                div()
+                                    .w_full()
+                                    .truncate()
+                                    .text_left()
+                                    .line_height(px(20.))
+                                    .font_weight(gpui::FontWeight::MEDIUM)
+                                    .child(name),
+                            )
                             .child(
                                 div()
                                     .w_full()
                                     .truncate()
                                     .text_left()
                                     .text_size(px(12.))
+                                    .line_height(px(18.))
                                     .opacity(0.8)
                                     .child(address),
                             ),
                     )
-                    .child(symbol("keyboard_arrow_down").size(px(18.))),
+                    .child(symbol("keyboard_arrow_down").size(px(16.))),
             )
             .dropdown_menu(move |menu, _, cx| {
                 let menu = menu.min_w(px(280.)).scrollable(true);
@@ -186,7 +205,7 @@ impl Mail {
         div()
             .relative()
             .px(px(8.))
-            .pb(px(8.))
+            .pb(px(12.))
             .child(button)
             .named("mailboxes")
             .into_any_element()
@@ -455,7 +474,10 @@ impl Mail {
         let this = cx.entity();
         Ask::new(cx.text(title), cx.text(action)).width(400.).open(
             move |_, cx| {
-                let input = div().relative().child(input(&field, cx)).named("label-name");
+                let input = div()
+                    .relative()
+                    .child(input(&field, cx))
+                    .named("label-name");
                 ows_ui::parts::field(lead.clone(), input, cx).into_any_element()
             },
             move |window, cx| {

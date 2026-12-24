@@ -193,7 +193,7 @@ impl Editor {
         // Each of many gets plain text.
         let rich = [bar, link].into_iter().filter(|_| formats);
         row()
-            .gap(px(2.))
+            .gap(px(4.))
             .children(rich)
             .child(self.draw_emoji(cx))
             .into_any_element()
@@ -493,10 +493,11 @@ impl Editor {
             row()
                 .relative()
                 .flex_wrap()
-                .mx(px(12.))
-                .p(px(2.))
+                .mx(px(16.))
+                .mb(px(8.))
+                .p(px(4.))
                 .gap(px(1.))
-                .rounded(px(8.))
+                .rounded(px(6.))
                 .bg(cx.paint().surface_container)
                 .child(undo)
                 .child(redo)

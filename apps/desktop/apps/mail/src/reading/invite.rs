@@ -7,7 +7,8 @@ use gpui::{Context, Div, FontWeight, Window, div, prelude::*, px};
 use gpui_component::{Disableable, button::ButtonVariants};
 use ows_ui::{
     CallError, Calls, Named, Paints, Route, When, Words, Workspace, open,
-    parts::{button, card, column, quiet, row, symbol, toast_problem},
+    parts::{card, column, quiet, row, small_button, toast_problem},
+    pieces::soft_tile,
 };
 use serde_json::json;
 
@@ -83,7 +84,7 @@ impl Reading {
         let given = self.invites.get(&message.id).copied();
         let buttons = Answer::ALL.map(|answer| {
             let chosen = given.is_some_and(|given| given.answer == answer);
-            let button = button(answer.name())
+            let button = small_button(answer.name())
                 .label(cx.text(&format!("mail.invite.{}", answer.name())))
                 .disabled(given.is_some_and(|given| !given.sent));
             let button = if chosen { button.primary() } else { button };
@@ -103,7 +104,7 @@ impl Reading {
         });
         let has_calendar = Workspace::of(cx).has("calendar");
         let calendar = has_calendar.then(|| {
-            button("open-calendar")
+            small_button("open-calendar")
                 .ghost()
                 .label(cx.text("mail.invite.openCalendar"))
                 .on_click(|_, window, cx| open(Route::of(["calendar"]), window, cx))
@@ -113,13 +114,13 @@ impl Reading {
         Some(
             card(cx)
                 .my(px(12.))
-                .p(px(14.))
-                .gap(px(10.))
+                .p(px(16.))
+                .gap(px(12.))
                 .child(
                     row()
                         .items_start()
                         .gap(px(12.))
-                        .child(symbol("event").size(px(24.)).text_color(paint.primary))
+                        .child(soft_tile("event", paint.primary, 40., cx))
                         .child(
                             column()
                                 .flex_1()
@@ -127,6 +128,8 @@ impl Reading {
                                 .child(quiet(cx.text("mail.invite.title"), cx))
                                 .child(
                                     div()
+                                        .text_size(px(15.))
+                                        .line_height(px(22.))
                                         .font_weight(FontWeight::BOLD)
                                         .child(invite.summary.clone().unwrap_or_default()),
                                 )

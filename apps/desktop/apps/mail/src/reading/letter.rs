@@ -246,7 +246,7 @@ impl Letter {
         window.open_dialog(cx, move |dialog, window, cx| {
             let height = f32::from(window.viewport_size().height) - 160.;
             let text = div().relative().size_full().child(text.clone());
-            dialog.w(px(860.)).title(cx.text("mail.body.layout")).child(
+            crate::framed(dialog, cx.text("mail.body.layout"), 860.).child(
                 div()
                     .relative()
                     .h(px(height.max(240.)))

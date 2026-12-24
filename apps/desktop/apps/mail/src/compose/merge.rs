@@ -247,7 +247,7 @@ impl Composer {
             column()
                 .relative()
                 .gap(px(8.))
-                .p(px(10.))
+                .p(px(12.))
                 .rounded(px(8.))
                 .bg(cx.paint().surface_container)
                 .child(quiet(cx.text("mail.merge.help"), cx))

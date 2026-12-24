@@ -4,6 +4,7 @@
 mod act;
 mod body;
 mod compose;
+mod cut;
 mod help;
 mod known;
 mod list;
@@ -20,10 +21,13 @@ mod told;
 use crate::known::{Folder, Label, Mailbox};
 use compose::{Composer, Start};
 use gpui::{
-    AnyWindowHandle, AppContext, Context, Entity, FocusHandle, IntoElement, Render, Subscription,
-    UniformListScrollHandle, Window, div, prelude::*,
+    AnyWindowHandle, AppContext, Context, Entity, FocusHandle, FontWeight, IntoElement, Render,
+    SharedString, Subscription, UniformListScrollHandle, Window, div, prelude::*, px,
 };
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::{
+    dialog::Dialog,
+    input::{InputEvent, InputState},
+};
 use help::panel::{Closed, Panel};
 use ows_api::mail::{
     FolderList, FolderListInput, MailboxList, MailboxListInput, MailboxWatch, MailboxWatchInput,
@@ -675,4 +679,22 @@ impl Render for Mail {
                     })),
             )
     }
+}
+
+/// A dialog that shows something, with its title in the size and at the distance that those have which ask.
+pub(crate) fn framed(dialog: Dialog, title: impl Into<SharedString>, width: f32) -> Dialog {
+    dialog
+        .w(px(width))
+        .p(px(24.))
+        .text_size(px(14.))
+        .line_height(px(20.))
+        .title(
+            div()
+                .pr(px(32.))
+                .truncate()
+                .text_size(px(20.))
+                .line_height(px(28.))
+                .font_weight(FontWeight::BOLD)
+                .child(title.into()),
+        )
 }

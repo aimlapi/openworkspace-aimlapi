@@ -1,6 +1,7 @@
 //! One message of the conversation: who wrote it to whom and when, what it says, and what came with it.
 
-use super::{Reading, delivery, files};
+use super::{EDGE, INSET, Reading, delivery, files};
+use crate::cut::{self, Words as Said};
 use crate::known::Message;
 use crate::{
     act::Act,
@@ -21,14 +22,17 @@ use ows_api::mail::{MessageOriginalGet, MessageOriginalGetInput, SenderBlock, Se
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
     parts::{
-        avatar, column, confirm, failed, field, glyph, icon_button, menu_item, quiet, row, symbol,
-        toast, toast_problem, waiting,
+        avatar, column, confirm, failed, glyph, icon_button, menu_item, quiet, row, symbol, toast,
+        toast_problem, waiting,
     },
     prose::Prose,
 };
 
 /// How much of an original is shown. The rest is in the file.
 const SHOWN: usize = 512 * 1024;
+
+/// Lines longer than this are hard to follow.
+const MEASURE: f32 = 760.;
 
 /// The room that the names of a message have at least.
 const NAME: f32 = 200.;
@@ -46,7 +50,7 @@ impl Reading {
             .flex_none()
             .w_full()
             .border_t_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider_soft)
             .when(at == 0, |message| message.border_t_0());
         if !self.is_unfolded(at, message) {
             return whole
@@ -63,13 +67,14 @@ impl Reading {
         let attached = attached.filter(|file| !shown.is_some_and(|letter| letter.draws(file)));
         let attached: Vec<_> = attached.collect();
         whole
-            .px(px(20.))
-            .py(px(14.))
+            .px(px(EDGE))
+            .py(px(16.))
             .child(self.draw_head(at, message, cx))
             .child(
                 column()
-                    .pl(px(52.))
-                    .pt(px(8.))
+                    .pl(px(INSET))
+                    .pt(px(12.))
+                    .max_w(px(INSET + MEASURE))
                     .children(
                         self.details
                             .contains(&message.id)
@@ -102,40 +107,42 @@ impl Reading {
             .collect::<Vec<_>>()
             .join(" ");
         let id = message.id.clone();
-        row()
+        let line = row()
             .id("folded")
             .relative()
             .w_full()
-            .h(px(48.))
-            .px(px(20.))
-            .gap(px(12.))
+            .h(px(40.))
+            // The pictures of the short lines stand in the middle of those of the whole messages.
+            .px(px(EDGE - 8. + 6.))
+            .gap(px(18.))
+            .rounded(px(6.))
             .cursor_pointer()
             .role(Role::Button)
             .aria_label(cx.text_with("mail.web.messageFrom", &[("from", (&name).into())]))
-            .hover(|line| line.bg(paint.surface_hover))
+            .hover(|line| line.bg(paint.state_hover))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.unfolded.insert(id.clone(), true);
                 cx.notify();
             }))
-            .child(avatar(name.clone(), None::<String>, 32.))
-            .child(div().w(px(150.)).flex_none().truncate().child(name))
-            .children((message.draft == Some(true)).then(|| draft_mark(cx)))
+            .child(avatar(name.clone(), None::<String>, 28.))
             .child(
                 div()
-                    .flex_1()
-                    .min_w_0()
+                    .w(px(150.))
+                    .flex_none()
                     .truncate()
-                    .text_color(paint.on_surface_variant)
-                    .child(text),
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(name),
             )
+            .children((message.draft == Some(true)).then(|| draft_mark(cx)))
+            .child(cut::line([Said::new(&text).ink(paint.on_surface_variant)]))
             .children((!message.attachments.is_empty()).then(|| {
                 symbol("attach_file")
                     .size(px(16.))
                     .text_color(paint.on_surface_variant)
             }))
             .child(quiet(cx.short(message.received_at), cx).flex_none())
-            .named(format!("folded {}", message.received_at))
-            .into_any_element()
+            .named(format!("folded {}", message.received_at));
+        div().p(px(4.)).px(px(8.)).child(line).into_any_element()
     }
 
     fn draw_head(&self, at: usize, message: &Message, cx: &mut Context<Self>) -> Div {
@@ -237,6 +244,9 @@ impl Reading {
         let when = quiet(cx.long(message.received_at), cx).flex_none();
         let acts = row()
             .flex_none()
+            .gap(px(4.))
+            // The last sign ends where the line does.
+            .mr(px(-5.))
             .child(star.named(format!("open star {at}")))
             .children(self.draw_offer(at, message, cx))
             .children((sends == Some(true)).then(|| {
@@ -448,7 +458,7 @@ impl Reading {
         let title = cx.text("mail.read.original");
         window.open_dialog(cx, move |dialog, window, _| {
             let height = f32::from(window.viewport_size().height) - 160.;
-            dialog.w(px(860.)).title(title.clone()).child(
+            crate::framed(dialog, title.clone(), 860.).child(
                 div()
                     .h(px(height.clamp(240., 760.)))
                     .child(original.clone()),
@@ -467,16 +477,29 @@ fn details(message: &Message, cx: &App) -> Div {
         let there = sender_time(sent.at, sent.offset.as_deref(), cx.clock());
         (cx.long(sent.at), there)
     });
-    let line =
-        |label: &str, value: String| (!value.is_empty()).then(|| field(cx.text(label), value, cx));
+    // One line for each, the names of the lines in a column of their own.
+    let line = |label: &str, value: String| {
+        (!value.is_empty()).then(|| {
+            row()
+                .items_start()
+                .gap(px(12.))
+                .child(
+                    quiet(cx.text(label), cx)
+                        .flex_none()
+                        .w(px(72.))
+                        .line_height(px(20.)),
+                )
+                .child(div().flex_1().min_w_0().child(value))
+        })
+    };
     let known = message
         .protection
         .as_deref()
         .filter(|protection| *protection == "ordinary");
     let protection = known.map(|_| cx.text("mail.read.protection.ordinary"));
     column()
-        .mb(px(12.))
-        .p(px(12.))
+        .mb(px(16.))
+        .p(px(16.))
         .gap(px(4.))
         .rounded(px(8.))
         .bg(paint.surface_container)

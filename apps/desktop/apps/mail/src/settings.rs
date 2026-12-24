@@ -60,9 +60,7 @@ fn look<V: Render>(title: &str, view: Entity<V>, window: &mut Window, cx: &mut A
             .label(close.clone())
             .on_click(|_, window, cx| window.close_dialog(cx))
             .named("close-settings");
-        dialog
-            .w(px(560.))
-            .title(title.clone())
+        crate::framed(dialog, title.clone(), 560.)
             .child(view.clone())
             .footer(ows_ui::parts::row().w_full().justify_end().child(close))
     });

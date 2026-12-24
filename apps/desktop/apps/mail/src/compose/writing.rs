@@ -282,7 +282,7 @@ impl Composer {
         // It stands under the text and scrolls by itself, so that a long proposal is seen without searching for it.
         let inside = column()
             .gap(px(8.))
-            .p(px(10.))
+            .p(px(12.))
             .child(
                 row()
                     .items_start()
@@ -369,7 +369,7 @@ impl Composer {
         column()
             .relative()
             .gap(px(6.))
-            .p(px(8.))
+            .p(px(12.))
             .rounded(px(6.))
             .bg(cx.paint().surface_container)
             .child(quiet(title, cx))

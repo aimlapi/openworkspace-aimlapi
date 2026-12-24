@@ -223,7 +223,9 @@ impl Render for Vacation {
             .gap(px(16.))
             .child(day("vacation-first", "mail.vacation.first", &self.first))
             .child(day("vacation-last", "mail.vacation.last", &self.last));
-        let subject = div().relative().child(input(&self.subject, cx).off(fixed, cx));
+        let subject = div()
+            .relative()
+            .child(input(&self.subject, cx).off(fixed, cx));
         let text = div()
             .relative()
             .child(Textarea::new(&self.text).h(px(100.)).off(fixed, cx));

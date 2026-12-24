@@ -182,7 +182,7 @@ impl Panel {
             column()
                 .relative()
                 .gap(px(8.))
-                .p(px(10.))
+                .p(px(12.))
                 .rounded(px(8.))
                 .bg(paint.surface_container)
                 .child(answer.answer.clone())
@@ -323,7 +323,7 @@ impl Render for Panel {
             .named("ask");
         let inside = column()
             .gap(px(12.))
-            .p(px(14.))
+            .p(px(16.))
             .children(scopes)
             .child(
                 div()

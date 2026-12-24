@@ -231,8 +231,8 @@ impl Help {
         column()
             .relative()
             .gap(px(8.))
-            .p(px(14.))
-            .rounded(px(12.))
+            .p(px(16.))
+            .rounded(px(8.))
             .bg(cx.paint().surface_container)
             .child(
                 row()
@@ -399,7 +399,7 @@ impl Help {
                     let tone = tone.map(|tone| quiet(cx.text(&format!("mail.ai.tone.{tone}")), cx));
                     column()
                         .gap(px(6.))
-                        .p(px(10.))
+                        .p(px(12.))
                         .rounded(px(8.))
                         .bg(paint.surface)
                         .child(

@@ -164,10 +164,7 @@ impl Mail {
                     .min_w_0()
                     .child(heading(self.title(cx))),
             )
-            .children(
-                (self.pages.is_known())
-                    .then(|| quiet(self.pages.total().to_string(), cx).text_size(px(14.))),
-            )
+            .children((self.pages.is_known()).then(|| quiet(self.pages.total().to_string(), cx)))
             .child(div().flex_1())
             .child(self.draw_search(cx))
             .children(helps.then(|| {
@@ -212,10 +209,10 @@ impl Mail {
             .flex_none()
             .h(px(40.))
             .pl(px(16.))
-            .pr(px(8.))
-            .gap(px(2.))
+            .pr(px(11.))
+            .gap(px(4.))
             .border_b_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider_soft)
             .child(div().relative().mr(px(8.)).child(all).named("choose-all"));
         if many == 0 {
             let hint = if beside {
@@ -265,12 +262,12 @@ impl Mail {
             )
         });
         Some(
-            bar.bg(paint.primary_container)
-                .text_color(paint.on_primary_container)
+            bar.bg(paint.primary_container.opacity(0.4))
                 .child(
                     div()
                         .pr(px(8.))
                         .flex_none()
+                        .font_weight(gpui::FontWeight::MEDIUM)
                         .child(cx.text_with("mail.files.chosen", &[("count", many.into())])),
                 )
                 .children(buttons)

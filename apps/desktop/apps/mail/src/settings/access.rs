@@ -226,7 +226,7 @@ impl Access {
             column()
                 .relative()
                 .gap(px(6.))
-                .p(px(10.))
+                .p(px(12.))
                 .rounded(px(6.))
                 .bg(paint.warning_container)
                 .text_color(paint.on_warning_container)

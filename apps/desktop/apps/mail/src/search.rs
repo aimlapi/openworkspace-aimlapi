@@ -12,6 +12,7 @@ use ows_ui::{
     Named, Off, Paints, When, Words,
     parts::{button, column, field, icon_button, input, row},
     pick::choice_button,
+    pieces::finder,
 };
 
 const FOLDERS: [(&str, &str); 6] = [
@@ -335,7 +336,7 @@ impl Mail {
                 .named("options-problem")
         });
         let form = column()
-            .gap(px(12.))
+            .gap(px(16.))
             .child(
                 row()
                     .items_start()
@@ -360,7 +361,7 @@ impl Mail {
             .children(problem)
             .child(
                 row()
-                    .gap(px(20.))
+                    .gap(px(24.))
                     .child(row().gap(px(8.)).child(cx.text("mail.web.searchIn")).child(
                         choice_button(
                             "option-folder",
@@ -416,12 +417,13 @@ impl Mail {
             .id("options")
             .occlude()
             .absolute()
-            .top(px(52.))
-            .left(px(12.))
-            .w(px(600.))
+            // Under the field it belongs to.
+            .top(px(46.))
+            .right(px(16.))
+            .w(px(520.))
             .max_w_full()
-            .p(px(16.))
-            .rounded(px(10.))
+            .p(px(20.))
+            .rounded(px(12.))
             .bg(paint.surface)
             .text_color(paint.on_surface)
             .border_1()
@@ -450,13 +452,14 @@ impl Mail {
         row()
             .gap(px(4.))
             .flex_1()
-            .max_w(px(560.))
+            .max_w(px(400.))
             .child(
-                div().relative().flex_1().named("search").child(
-                    input(&self.search, cx)
-                        .prefix(ows_ui::parts::symbol("search").size(px(18.)))
-                        .cleanable(true),
-                ),
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .named("search")
+                    .child(finder(&self.search, cx).w_full().cleanable(true)),
             )
             .child(options)
     }
