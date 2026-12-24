@@ -3,7 +3,10 @@
 use super::Discover;
 use crate::draw::{mark, marks, pill};
 use gpui::{App, Context, Div, FontWeight, Role, SharedString, div, prelude::*, px};
-use gpui_component::{Disableable, button::ButtonVariants};
+use gpui_component::{
+    Disableable,
+    button::{Button, ButtonVariants},
+};
 use ows_ui::{
     Language, Loaded, Named, Paints, Route, Words, open,
     parts::{column, quiet, row, small_button, symbol},
@@ -174,6 +177,14 @@ fn offer(marks: Div, name: SharedString, lead: SharedString, cx: &App) -> Div {
         )
 }
 
+/// What takes a template, on each of the cards: words alone, so that the names weigh more. They end where the card's do.
+fn quiet_button(name: String, cx: &App) -> Button {
+    small_button(SharedString::from(name))
+        .ghost()
+        .mr(px(-10.))
+        .text_color(cx.paint().primary)
+}
+
 impl Discover {
     pub(super) fn lacks(&self, template: &Template, cx: &App) -> Div {
         let why = template.missing.clone().map_or_else(
@@ -232,7 +243,7 @@ impl Discover {
             Some(definition) => marks(definition, 5, 32., cx),
             None => row().child(mark(topic_icon(template.topics()[0]), 32., cx)),
         };
-        let use_it = small_button(SharedString::from(format!("use {id}")))
+        let use_it = quiet_button(format!("use {id}"), cx)
             .disabled(template.definition.is_none())
             .loading(self.making.as_ref() == Some(&id))
             .label(cx.text("flows.templates.use"))
@@ -259,7 +270,7 @@ impl Discover {
         let named = cx.text_with("flows.templates.useApprovalStarterNamed", &words);
         let id = format!("approval {}", approval.slug);
         let route = Route::of([APPROVALS, "templates"]).with("starter", &approval.slug);
-        let button = small_button(SharedString::from(id.clone()))
+        let button = quiet_button(id.clone(), cx)
             .label(cx.text("flows.templates.useApprovalStarter"))
             .accessibility_label(named)
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
@@ -314,9 +325,12 @@ impl Discover {
         });
         // Those of one topic stand together, in the order the topics have above.
         let mut shown: Vec<(&'static str, &Template)> = vec![];
+        // The one on the large card is not offered twice, unless something else is looked for.
+        let first = self.first().filter(|_| !filtered);
         for template in &self.templates {
             let topics = template.topics();
-            if self.topic.is_some_and(|topic| !topics.contains(&topic))
+            if first.is_some_and(|(first, _)| first.id == template.id)
+                || self.topic.is_some_and(|topic| !topics.contains(&topic))
                 || !query.is_empty() && !template.has(&query, cx)
             {
                 continue;
@@ -335,7 +349,7 @@ impl Discover {
             let approvals = approvals.filter(|one| query.is_empty() || one.has(&query, cx));
             cards.extend(approvals.map(|one| Self::approval(one, cx)));
         }
-        let none = cards.is_empty() && !self.templates.is_empty();
+        let none = cards.is_empty() && filtered && !self.templates.is_empty();
         column()
             .gap(px(16.))
             .child(

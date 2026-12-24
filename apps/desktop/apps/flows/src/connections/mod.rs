@@ -31,7 +31,7 @@ use std::{collections::HashMap, time::Duration};
 pub const TABS: [(&str, &str); 4] = [
     ("mine", "link"),
     ("shared", "group"),
-    ("catalog", "add"),
+    ("catalog", "hub"),
     ("nodes", "database"),
 ];
 /// The tab an address names; the person's own otherwise.

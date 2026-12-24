@@ -9,13 +9,14 @@ use crate::{
     import,
 };
 use gpui::{
-    AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, Role, SharedString,
+    Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
     button::ButtonVariants,
     input::{Enter, InputEvent, InputState, Textarea, TextareaState},
+    tooltip::Tooltip,
 };
 use ows_api::Capability;
 use ows_api::automation::{FlowDraft, TemplateList};
@@ -25,7 +26,7 @@ use ows_ui::{
         column, glyph, icon_button, lifted, quiet, row, small_button, symbol, toast_problem,
         waiting_rows,
     },
-    pieces::{app_color, ground, page, soft_tile, tint_of, wash},
+    pieces::{ground, middle, soft_tile, wash},
 };
 use serde_json::{Value, json};
 use templates::{Approval, Template, topic_name};
@@ -186,23 +187,58 @@ impl Discover {
         );
     }
 
-    /// The field a flow is described in, which is what the page is for. Without a model it is not there, and the page
-    /// says why.
-    fn box_(&self, cx: &mut Context<Self>) -> Div {
-        let paint = cx.paint();
-        let state = self.drafting();
-        let words = !self.description.read(cx).value().trim().is_empty();
-        let refused = match state {
+    /// Why no flow is written from words here, where none is.
+    fn refusal(&self, words: bool) -> Option<&'static str> {
+        match self.drafting() {
             "ready" => None,
             "" if matches!(self.answer, Loaded::Waiting) => {
                 words.then_some("flows.describe.checking")
             }
             "not_enabled" => Some("flows.describe.disabled"),
             _ => Some("flows.describe.unavailable"),
-        };
-        if let Some(refused) = refused.filter(|_| !words) {
-            return column().child(quiet(cx.text(refused), cx).text_center());
         }
+    }
+
+    /// What the page is for, and the field a flow is described in. Without a model the field is not there, and a sign
+    /// after the title says why: that is for the administrators more than for whoever looks for a template.
+    fn hero(&self, cx: &mut Context<Self>) -> Div {
+        let words = !self.description.read(cx).value().trim().is_empty();
+        let refused = self.refusal(words);
+        let why = refused.filter(|_| !words).map(|refused| {
+            let said = cx.text(refused);
+            let label = said.clone();
+            div()
+                .id("not-described")
+                .role(Role::Image)
+                .aria_label(label)
+                .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+                .text_color(cx.paint().on_surface_variant)
+                .child(symbol("info").size(px(16.)))
+        });
+        let field = why.is_none().then(|| self.box_(words, refused, cx));
+        let title = row()
+            .justify_center()
+            .gap(px(8.))
+            .child(
+                div()
+                    .min_w_0()
+                    .text_size(px(24.))
+                    .line_height(px(32.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_center()
+                    .child(cx.text("flows.studio.hero")),
+            )
+            .children(why);
+        column()
+            .w_full()
+            .max_w(px(720.))
+            .mx_auto()
+            .gap(px(20.))
+            .child(title)
+            .children(field)
+    }
+    fn box_(&self, words: bool, refused: Option<&str>, cx: &mut Context<Self>) -> Div {
+        let paint = cx.paint();
         let making = self.making.as_deref() == Some("draft");
         let examples = ["summary", "meeting", "schedule"].map(|example| {
             let text = cx.text(&format!("flows.example.{example}"));
@@ -237,7 +273,7 @@ impl Discover {
             .primary()
             .icon(glyph("wand_stars"))
             .loading(making)
-            .disabled(!words || state != "ready")
+            .disabled(!words || self.drafting() != "ready")
             .label(cx.text(if making {
                 "flows.describe.creating"
             } else {
@@ -285,9 +321,8 @@ impl Discover {
             })
     }
 
-    /// The template that is offered first: what it is for, what it joins, and one button.
-    fn star(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let paint = cx.paint();
+    /// The template that is offered first, and how many are offered so in turn.
+    fn first(&self) -> Option<(&Template, usize)> {
         let ready: Vec<_> = self
             .templates
             .iter()
@@ -299,8 +334,13 @@ impl Discover {
             ready
         };
         let template = *all.get(self.featured % all.len().max(1))?;
+        Some((template, all.len()))
+    }
+    /// The same on a card: what it is for, what it joins, and one button.
+    fn star(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let paint = cx.paint();
+        let (template, many) = self.first()?;
         let id = template.id.clone();
-        let many = all.len();
         // The one that is offered because something waits for the person says why, and what it would look at.
         let is_for_you = template.id == "business-review";
         let label = if is_for_you {
@@ -359,7 +399,6 @@ impl Discover {
             .child(symbol(if is_for_you { "wand_stars" } else { "star" }).size(px(16.)))
             .child(label);
         let make = small_button("use-featured")
-            .primary()
             .disabled(template.definition.is_none())
             .loading(self.making.as_ref() == Some(&id))
             .label(cx.text("flows.templates.use"))
@@ -386,13 +425,13 @@ impl Discover {
                     .is_none()
                     .then(|| self.lacks(template, cx)),
             )
-            .child(
-                row()
-                    .pt(px(10.))
-                    .gap(px(8.))
-                    .child(make)
-                    .when(many > 1, |foot| foot.child(div().flex_1()).children(arrows)),
-            );
+            .child(row().pt(px(10.)).child(make));
+        let turns = row()
+            .absolute()
+            .right(px(12.))
+            .bottom(px(12.))
+            .gap(px(4.))
+            .children(arrows);
         let joins = template.definition.as_ref().map(|definition| {
             row()
                 .justify_center()
@@ -409,7 +448,8 @@ impl Discover {
                 .border_color(paint.card_outline)
                 .rounded(px(12.))
                 .child(words)
-                .children(joins),
+                .children(joins)
+                .when(many > 1, |card| card.child(turns)),
         )
     }
 }
@@ -445,24 +485,10 @@ impl Render for Discover {
             ],
             cx,
         );
-        let hero = column()
-            .w_full()
-            .max_w(px(720.))
-            .mx_auto()
-            .gap(px(20.))
-            .child(
-                div()
-                    .text_size(px(24.))
-                    .line_height(px(32.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_center()
-                    .child(cx.text("flows.studio.hero")),
-            )
-            .child(self.box_(cx));
         // What the list at the left and the rail leave, in cards that can be read.
         let room = f32::from(window.viewport_size().width) - 360.;
         let across = (room.min(1040.) / 300.).floor().clamp(1., 3.) as u16;
-        let body = page(1040.)
+        let body = middle(1040.)
             .gap(px(24.))
             .children(failed)
             .children(self.star(cx))
@@ -470,11 +496,10 @@ impl Render for Discover {
             .when(waits, |page| page.child(waiting_rows(6)));
         let band = div()
             .w_full()
-            .px(px(24.))
-            .pt(px(36.))
-            .pb(px(20.))
-            .bg(wash(tint_of(app_color("flows"), cx), paint.content))
-            .child(hero);
+            .p(px(28.))
+            .pb(px(24.))
+            .bg(wash(paint.primary_container, paint.content))
+            .child(self.hero(cx));
         column().size_full().child(head).child(
             ground(cx).child(
                 column()
