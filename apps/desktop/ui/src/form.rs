@@ -233,6 +233,8 @@ impl Making<'_, '_> {
         });
         self.add(name, label, Kind::Lines(state))
     }
+    /// One of a few from a menu. Where none is set, and none of them stands for that, the first is chosen: a menu that
+    /// says nothing cannot be read, and what it says is what is sent.
     pub fn one(
         &mut self,
         name: &'static str,
@@ -240,7 +242,10 @@ impl Making<'_, '_> {
         value: &str,
         choices: Vec<Choice>,
     ) -> &mut Self {
-        self.add(name, label, Kind::One(value.to_owned(), choices))
+        let named = !value.is_empty() || choices.iter().any(|choice| choice.value.is_empty());
+        let first = choices.first().filter(|_| !named);
+        let value = first.map_or(value, |choice| &choice.value).to_owned();
+        self.add(name, label, Kind::One(value, choices))
     }
     /// One of a few, with all of them in sight.
     pub fn open(
@@ -381,7 +386,11 @@ impl Making<'_, '_> {
     }
     pub fn help(&mut self, text: &str) -> &mut Self {
         let help = self.cx.text(text);
-        self.last().help = Some(help);
+        self.help_of(help)
+    }
+    /// A help whose words are at hand already.
+    pub fn help_of(&mut self, words: impl Into<SharedString>) -> &mut Self {
+        self.last().help = Some(words.into());
         self
     }
     /// Words that stand in the field while it is empty.
