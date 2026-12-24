@@ -499,13 +499,20 @@ impl Picker {
 
 impl Render for Picker {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The field is there before there is anything to search. It has the focus as soon as the panel opens, and would
+        // lose it for good, with what is typed, if it came with the list.
+        let picker = column()
+            .size_full()
+            .gap(px(10.))
+            .on_key_down(cx.listener(Self::pressed))
+            .child(searched("search-steps", &self.search));
         let catalog = self.catalog.read(cx);
         if let Some(problem) = catalog.problem.clone() {
             let again = cx.listener(|this, _, _, cx| this.catalog.update(cx, Catalog::read));
-            return column().size_full().child(failed(&problem, again, cx));
+            return picker.child(failed(&problem, again, cx));
         }
         if !catalog.is_ready() {
-            return column().size_full().child(waiting(cx));
+            return picker.child(waiting(cx));
         }
         let plain = self.search.read(cx).value().trim().is_empty() && !self.is_filtered();
         let count = cx.text_with("flows.catalog.results", &[("count", self.count.into())]);
@@ -519,11 +526,7 @@ impl Render for Picker {
         .track_scroll(&self.list)
         .flex_1()
         .min_h_0();
-        column()
-            .size_full()
-            .gap(px(10.))
-            .on_key_down(cx.listener(Self::pressed))
-            .child(searched("search-steps", &self.search))
+        picker
             .child(self.filters(cx))
             .when(self.what == What::Library && plain, |picker| {
                 picker.child(self.tiles(cx))

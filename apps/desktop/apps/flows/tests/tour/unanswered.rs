@@ -1,7 +1,7 @@
 //! What is shown while the workspace does not answer: each place says so and offers to try again, which works once the
 //! workspace is back.
 
-use crate::{SIZE, Server, go, own_name, place};
+use crate::{SIZE, Server, fill, go, own_name, place};
 use ows_client::testing::Relay;
 use ows_shell::testing::tour_at;
 use ows_ui::{Language, tour::Tour};
@@ -49,7 +49,9 @@ fn unanswered(look: &str, language: Language) {
     go(&mut tour, ["flows", "traces"]);
     again(&mut tour, "traces", "timeline");
     go(&mut tour, ["flows", "catalog"]);
-    again(&mut tour, "library", "search-steps");
+    // What is typed before the list is there counts once it is.
+    fill(&mut tour, "search-steps", "chat.flowmessage.send");
+    again(&mut tour, "library", "entry chat.flowmessage.send");
     go(&mut tour, ["flows", "connections", "mine"]);
     again(&mut tour, "connections", "add-server");
     // A workspace that answers may refuse: a flow that is not there, or no longer the person's to see.
