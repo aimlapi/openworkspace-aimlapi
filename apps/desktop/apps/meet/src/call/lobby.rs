@@ -10,10 +10,16 @@ use super::{
     picture::{Manner, Picture},
     room::There,
 };
-use crate::meeting::Agents;
+use crate::{
+    meeting::{
+        Agents,
+        kept::{Kept, Place, Saved, told},
+    },
+    page::parts::note,
+};
 use gpui::{
-    App, AppContext, Context, Div, Entity, FontWeight, Render, SharedString, Task, Window, div,
-    prelude::*, px,
+    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, Render, SharedString, Task,
+    Window, div, prelude::*, px,
 };
 use gpui_component::{Disableable, Sizable, button::ButtonVariants, menu::DropdownMenu};
 use ows_calls::{
@@ -56,6 +62,8 @@ pub struct Lobby {
     pub width: f32,
     /// Who hosts the meeting for its host, and who goes in somebody's place.
     agents: Option<Entity<Agents>>,
+    /// What the host has kept of the meeting.
+    kept: Option<Entity<Kept>>,
 }
 
 impl Lobby {
@@ -86,6 +94,7 @@ impl Lobby {
             chimes: false,
             width: 1200.,
             agents: None,
+            kept: None,
         };
         lobby.follow(window, cx);
         lobby
@@ -99,6 +108,32 @@ impl Lobby {
             Some(agents) => agents.update(cx, |agents, cx| agents.take(&meeting, cx)),
             None => self.agents = Some(cx.new(|cx| Agents::new(&meeting, window, cx))),
         }
+        match &self.kept {
+            Some(kept) => kept.update(cx, |kept, cx| kept.take(&meeting, cx)),
+            None => {
+                let kept = cx.new(|_| Kept::new(&meeting, Place::Lobby));
+                let saved = |lobby: &mut Self, _, saved: &Saved, cx: &mut Context<Self>| {
+                    lobby.room.update(cx, |room, cx| match &saved.0 {
+                        Some(meeting) => room.set_meeting((**meeting).clone(), cx),
+                        None => room.read_meeting(cx),
+                    });
+                };
+                cx.subscribe(&kept, saved).detach();
+                cx.observe(&kept, |_, _, cx| cx.notify()).detach();
+                self.kept = Some(kept);
+            }
+        }
+    }
+
+    /// The host decides what is kept, and everybody else is told.
+    fn keeps(&self, cx: &App) -> Option<AnyElement> {
+        let kept = self.kept.clone().filter(|kept| kept.read(cx).shows(cx));
+        if let Some(kept) = kept {
+            return Some(kept.into_any_element());
+        }
+        let text = told(self.room.read(cx).meeting.ready()?)?;
+        let note = note("radio_button_checked", cx.text(text), cx);
+        Some(note.relative().named("lobby-kept").into_any_element())
     }
 
     /// Whoever goes in knows before that an agent hears them, and whether it writes down what they say.
@@ -470,6 +505,8 @@ impl Lobby {
         let paint = cx.paint();
         let room = self.room.read(cx);
         let joins = room.stand == Stand::Joining;
+        // Nobody goes in before it is known what is kept of them.
+        let saves = self.kept.as_ref().is_some_and(|kept| kept.read(cx).saves());
         let problem = room.problem.clone();
         // Whoever has to be let in is told so before they ask, by what the meeting lets in.
         let asks = room
@@ -485,7 +522,7 @@ impl Lobby {
                     .w_full()
                     .h(px(40.))
                     .loading(joins && first)
-                    .disabled(joins)
+                    .disabled(joins || saves)
                     .on_click(cx.listener(move |lobby, _, _, cx| lobby.join(way.clone(), cx)));
                 let button = if first { button.primary() } else { button };
                 div().relative().child(button.named(id))
@@ -540,6 +577,7 @@ impl Lobby {
                     ),
             )
             .children(self.others(cx))
+            .children(self.keeps(cx))
             .children(self.heard(cx))
             .child(ways)
             .children(problem.map(|problem| {

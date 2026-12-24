@@ -4,6 +4,7 @@ use super::{
     Style, ask, begin, meeting, moment, open, prepared, press, press_settled, reach, said,
     until_told, walks,
 };
+use ows_client::{Address, Api, Client};
 use ows_ui::tour::Tour;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -14,6 +15,7 @@ walks! {
     planning: planning_in_chinese, planning_in_english;
     invited: invited_in_chinese, invited_in_english;
     sending: sending_in_chinese, sending_in_english;
+    keeping: keeping_in_chinese, keeping_in_english;
 }
 
 /// Waits until the meeting is as `told` says.
@@ -301,4 +303,59 @@ fn sending(style: Style) {
     tour.shot("agent-sent");
     tour.click("cancel-agent");
     tour.wait("send-agent");
+}
+
+/// In the lobby its host decides what is kept of a meeting, and whoever else goes in is told.
+fn keeping(style: Style) {
+    let Some(mut tour) = begin(style) else {
+        return;
+    };
+    let kept = |meeting: &Value| {
+        let kept = &meeting["autoCapture"];
+        (kept["notes"] == true, kept["recording"] == true)
+    };
+    let new = json!({ "title": "Tour of what is kept" });
+    let made = ask(&mut tour, "meet.meeting.create", new);
+    let text = |name: &str| made["meeting"][name].as_str().unwrap().to_owned();
+    let id = text("id");
+    open(&mut tour, &text("code"));
+    tour.wait("notes");
+    moment(&mut tour);
+    assert!(!tour.sees("video"), "the video comes with the notes");
+    tour.shot("keeps-nothing");
+    tour.click("notes");
+    until_so(&mut tour, &id, |meeting| kept(meeting) == (true, false));
+    tour.click("video");
+    until_so(&mut tour, &id, |meeting| kept(meeting) == (true, true));
+    tour.shot("keeps-all");
+    // Without the notes there is no video either.
+    tour.click("notes");
+    until_so(&mut tour, &id, |meeting| kept(meeting) == (false, false));
+    tour.wait_gone("video");
+
+    // Somebody else's meeting: nothing to decide, and nothing hidden.
+    let (Some(id), Ok(cookie)) = (prepared("theirs"), std::env::var("OWS_TOUR_OTHER")) else {
+        return;
+    };
+    let cookie = std::fs::read_to_string(cookie).expect("the other one's cookie");
+    let (address, _) = Tour::at().expect("a workspace that runs");
+    let address = Address::parse(&address).expect("OWS_TOUR is an address");
+    let other = address.unencrypted();
+    let other = Api::with_cookie(&Client::default(), other, cookie.trim(), "en-US");
+    let code = meeting(&mut tour, &id)["code"].as_str().unwrap().to_owned();
+    for notes in [true, false] {
+        let capture = json!({ "notes": notes, "notesAudio": notes, "recording": false });
+        let input = json!({ "meeting": id, "autoCapture": capture });
+        let answer = other.call_value("meet.meeting.update", &input);
+        answer.expect("the other one hosts it");
+        if notes {
+            open(&mut tour, &code);
+            tour.wait("lobby-kept");
+            moment(&mut tour);
+            assert!(!tour.sees("notes"), "only the host decides");
+            tour.shot("keeps-of-another");
+        } else {
+            tour.wait_gone("lobby-kept");
+        }
+    }
 }

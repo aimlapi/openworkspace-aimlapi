@@ -8,6 +8,7 @@ mod controls;
 pub mod guests;
 mod history;
 mod item;
+pub mod kept;
 pub use item::day_text;
 mod people;
 
@@ -29,6 +30,7 @@ use gpui_component::scroll::ScrollableElement;
 pub use guests::External;
 use guests::GuestLink;
 use history::History;
+use kept::{Kept, Place, Saved};
 use ows_api::meet::{
     AgendaGetInput, MeetingGet, MeetingGetInput, MeetingUpdate, MeetingUpdateInput,
     meeting_get::Meeting,
@@ -56,6 +58,7 @@ pub struct Detail {
     invites: Entity<People>,
     guests: Option<(Entity<GuestLink>, Entity<External>)>,
     agents: Option<Entity<Agents>>,
+    kept: Option<Entity<Kept>>,
     agenda: Option<Entity<AgendaPane>>,
     history: Option<(Entity<History>, Subscription)>,
     files: Entity<FileCards>,
@@ -107,6 +110,7 @@ impl Detail {
             invites,
             guests: None,
             agents: None,
+            kept: None,
             agenda: None,
             history: None,
             files: cx.new(|_| FileCards::new("meet.files.title")),
@@ -149,6 +153,19 @@ impl Detail {
         }
         if let Some(agents) = &self.agents {
             agents.update(cx, |agents, cx| agents.take(&meeting, cx));
+        }
+        match &self.kept {
+            Some(kept) => kept.update(cx, |kept, cx| kept.take(&meeting, cx)),
+            None => {
+                let kept = cx.new(|_| Kept::new(&meeting, Place::Details));
+                let saved =
+                    |this: &mut Self, _, saved: &Saved, cx: &mut Context<Self>| match &saved.0 {
+                        Some(meeting) => this.changed((**meeting).clone(), cx),
+                        None => this.read(cx),
+                    };
+                self._subscriptions.push(cx.subscribe(&kept, saved));
+                self.kept = Some(kept);
+            }
         }
         if let Some(agenda) = &self.agenda {
             agenda.update(cx, |agenda, cx| {

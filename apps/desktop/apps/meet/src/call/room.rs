@@ -405,6 +405,13 @@ impl Room {
         });
     }
 
+    /// Takes the meeting as its host changed it in the lobby. What was asked before that is overtaken.
+    pub fn set_meeting(&mut self, meeting: Meeting, cx: &mut Context<Self>) {
+        self.turn += 1;
+        self.meeting = Loaded::Ready(meeting);
+        cx.notify();
+    }
+
     /// Enters with these devices on. The person turned them on themselves.
     pub fn enter(&mut self, way: Way, on: Vec<Control>, choice: Choice, cx: &mut Context<Self>) {
         if self.stand == Stand::Joining {

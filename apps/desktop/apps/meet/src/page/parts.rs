@@ -5,6 +5,7 @@ use gpui::{
     IntoElement, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
     Window, div, px,
 };
+use gpui_component::Disableable;
 use ows_ui::{
     Named, Paints, Words,
     parts::{column, quiet, row, switch, symbol, toast},
@@ -44,6 +45,18 @@ pub fn switch_line(
     changed: impl Fn(&bool, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Div {
+    switch_line_while(false, id, label, hint, on, changed, cx)
+}
+/// The same, which cannot be turned while `busy`.
+pub fn switch_line_while(
+    busy: bool,
+    id: &'static str,
+    label: impl Into<SharedString>,
+    hint: Option<SharedString>,
+    on: bool,
+    changed: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Div {
     let label = label.into();
     row()
         .gap(px(12.))
@@ -60,6 +73,7 @@ pub fn switch_line(
             div().relative().named(id).child(
                 switch(id, cx)
                     .checked(on)
+                    .disabled(busy)
                     .accessibility_label(label)
                     .on_click(changed),
             ),
