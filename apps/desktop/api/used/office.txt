@@ -8,6 +8,7 @@ office.minutes.create
 office.range.list
 office.review.get
 office.review.update
+office.slide.read
 office.template.builtin.gallery
 office.template.builtin.hidden
 office.template.builtin.visibility

@@ -46,6 +46,7 @@ copilot.image.generate
 copilot.injection.clear
 copilot.injection.list
 copilot.mail.answer
+copilot.meeting.ask
 copilot.meetingprep.configure
 copilot.meetingprep.expand
 copilot.meetingprep.format
