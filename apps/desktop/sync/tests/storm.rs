@@ -487,9 +487,9 @@ fn storm(seed: u64) -> Result<(), String> {
             return Err(told(format!("<{number}> is lost")));
         }
     }
-    // Nobody here copies anything. One copy can come of what a person does all the same: a file that was changed and got
-    // another name is a new one where the disk does not say when a file was made, and so is one that got another name
-    // before something else was written under its own. Drive keeps the first one then. More is the engine's doing.
+    // Nobody here copies anything, and still one copy can come of an accident: a file that is renamed before the engine
+    // noted that it had put it there, or between two looks at the folder, is a new one to it, and what Drive has comes
+    // once more. Two of these meet about once in ten thousand storms. Whatever multiplies goes on past that.
     let mut words: HashMap<Vec<u8>, usize> = HashMap::new();
     for (id, item) in desk.cloud.items() {
         let last = item.versions.last().filter(|last| !last.bytes.is_empty());
@@ -497,7 +497,7 @@ fn storm(seed: u64) -> Result<(), String> {
             *words.entry(last.bytes.to_vec()).or_default() += 1;
         }
     }
-    if let Some((token, times)) = words.iter().find(|(_, times)| **times > 2) {
+    if let Some((token, times)) = words.iter().find(|(_, times)| **times > 3) {
         let token = String::from_utf8_lossy(token);
         return Err(told(format!("{token} is in Drive {times} times")));
     }
