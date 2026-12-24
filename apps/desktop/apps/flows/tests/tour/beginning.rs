@@ -18,13 +18,11 @@ fn templates(look: &str, language: Language) {
     });
     tour.pass(Duration::from_millis(900));
     tour.shot("found");
-    tour.scroll("search-templates", 500.);
-    tour.wait("steps meeting-preparation");
+    tour.bring("steps meeting-preparation");
     tour.click("steps meeting-preparation");
     tour.pass(Duration::from_millis(400));
     tour.shot("steps");
-    tour.scroll("steps meeting-preparation", 200.);
-    tour.wait("use meeting-preparation");
+    tour.bring("use meeting-preparation");
     tour.click("use meeting-preparation");
     tour.wait("flow-name");
     saved(&mut tour);
@@ -155,8 +153,7 @@ fn suggested(look: &str, language: Language) {
         "search-templates",
         &language.text("flows.templates.approvals"),
     );
-    tour.scroll("search-templates", 450.);
-    tour.wait("approval simple-memo");
+    tour.bring("approval simple-memo");
     tour.shot("approvals-found");
     tour.click("clear-filters");
     tour.wait_gone("clear-filters");
