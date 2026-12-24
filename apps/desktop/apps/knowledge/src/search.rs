@@ -2,14 +2,16 @@
 //! what stands in files, messages, mails, meetings and to-dos, each with the way to its place. A model can answer from
 //! what was found. The page's `UnifiedSearch` in `platform/client-core/src/knowledge.tsx`.
 
+mod filters;
 mod found;
 
-use crate::model::{self, Page, Ready};
+use crate::model;
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, Focusable, IntoElement, Render, SharedString,
-    Subscription, Window, div, prelude::*, px,
+    App, AppContext, Context, Entity, Focusable, IntoElement, Render, SharedString, Subscription,
+    Window, div, prelude::*, px,
 };
 use gpui_component::{
+    Disableable,
     button::ButtonVariants,
     input::{InputEvent, InputState},
     scroll::ScrollableElement,
@@ -22,13 +24,14 @@ use ows_api::{
 };
 use ows_client::CallError;
 use ows_ui::{
-    Answer, Calls, Loaded, Named, Paints, Route, When, Words,
+    Answer, Calls, Loaded, Named, Page, Route, When, Words,
     cited::Answered,
-    fields::{Days, Offer, select},
+    fields::Days,
     open,
-    parts::{button, column, empty, failed, glyph, input, row, small_button, symbol, waiting_rows},
-    passage::{FILE, Passage, source_icon},
+    parts::{button, card, column, empty, failed, input, row, symbol, waiting_rows},
+    passage::FILE,
     pick::{Chosen, People},
+    pieces::{ground, page, page_title},
     report::SUBMIT,
 };
 use serde_json::{Value, json};
@@ -40,6 +43,8 @@ const PAUSE: Duration = Duration::from_millis(250);
 const PAGE: usize = 12;
 /// How many files are named at first, and how many more each time.
 const NAMES: (usize, usize) = (5, 12);
+/// How wide the page is at most: a line of what was found is read from its name to its day.
+const WIDE: f32 = 960.;
 const DATES: [&str; 5] = ["any", "today", "week", "month", "custom"];
 /// The parts of a document that can be searched alone.
 const FIELDS: [&str; 6] = [
@@ -71,13 +76,14 @@ impl Default for Filters {
 struct NamedFile {
     id: String,
     name: String,
+    kind: String,
     changed: i64,
 }
 struct Results {
     /// What was asked, which an answer and the next page ask again.
     request: Value,
     files: Vec<NamedFile>,
-    page: Page,
+    page: model::Page,
 }
 
 pub struct Search {
@@ -92,7 +98,7 @@ pub struct Search {
     names: usize,
     reading_more: bool,
     answer: Option<Loaded<Answered>>,
-    can_answer: Ready,
+    can_answer: bool,
     /// Whether a problem with what is found can be told.
     reports: bool,
     /// Raised by every search: what an older one answers is dropped.
@@ -128,9 +134,8 @@ impl Search {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let hint = cx.text("knowledge.search.query");
         let field = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
-        let someone = cx.text("knowledge.search.person");
         let person = cx.new(|cx| {
-            People::new(someone, window, cx)
+            People::new("", window, cx)
                 .finds(&["person"], &["directory"])
                 .one()
         });
@@ -148,14 +153,14 @@ impl Search {
                 this.sources = all.sources.into_iter().map(pair).collect();
             }
         });
-        cx.work(
-            |api| Ready::ask(&api, Ask::ID),
-            |this, ready, cx| {
-                this.can_answer = ready;
-                cx.notify();
-            },
-        );
-        cx.usable(SUBMIT, |this, usable, _| this.reports = usable);
+        cx.usable(Ask::ID, |this, usable, cx| {
+            this.can_answer = usable;
+            cx.notify();
+        });
+        cx.usable(SUBMIT, |this, usable, cx| {
+            this.reports = usable;
+            cx.notify();
+        });
         Self {
             field,
             filters: Filters::default(),
@@ -167,7 +172,7 @@ impl Search {
             names: NAMES.0,
             reading_more: false,
             answer: None,
-            can_answer: Ready::Unknown,
+            can_answer: false,
             reports: false,
             turn: 0,
             _subscriptions,
@@ -175,12 +180,12 @@ impl Search {
     }
 
     /// What is typed in the field.
-    pub fn line(&self, cx: &App) -> String {
+    fn line(&self, cx: &App) -> String {
         self.field.read(cx).value().trim().to_owned()
     }
 
     /// Looks for the words of an address, and leaves what was found before where it has none.
-    pub fn show(&mut self, line: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn show(&mut self, line: String, window: &mut Window, cx: &mut Context<Self>) {
         self.field.focus_handle(cx).focus(window, cx);
         if !line.is_empty() && line != self.line(cx) {
             self.field
@@ -194,7 +199,7 @@ impl Search {
         let line = self.line(cx);
         self.search(cx);
         if !line.is_empty() {
-            open(crate::place::Place::Search(line).route(), window, cx);
+            open(Route::of(["copilot", "search"]).with("q", line), window, cx);
         }
     }
 
@@ -265,6 +270,7 @@ impl Search {
                     files = found
                         .into_iter()
                         .map(|file| NamedFile {
+                            kind: crate::kind::of(&file.kind, &file.name),
                             id: file.id,
                             name: file.name,
                             changed: file.modified_at as i64,
@@ -370,118 +376,20 @@ impl Search {
     fn is_filtered(&self, cx: &App) -> bool {
         self.filters != Filters::default() || !self.person.read(cx).chosen().is_empty()
     }
+}
 
-    fn draw_sources(&self, cx: &mut Context<Self>) -> AnyElement {
-        let chip = |kind: &str, icon: &str, text: SharedString, cx: &mut Context<Self>| {
-            let (on, chosen) = (self.filters.source == kind, kind.to_owned());
-            let name = if kind.is_empty() { "all" } else { kind };
-            small_button(SharedString::from(format!("source {name}")))
-                .map(|chip| if on { chip.primary() } else { chip })
-                .icon(glyph(icon))
-                .label(text)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let chosen = chosen.clone();
-                    this.alter(|filters| filters.source = chosen, cx);
-                }))
-                .named(format!("source {name}"))
-                .into_any_element()
-        };
-        let mut chips = vec![chip("", "apps", cx.text("knowledge.search.allSources"), cx)];
-        for (kind, module) in &self.sources {
-            let passage = Passage {
-                resource: ows_ui::passage::Resource {
-                    kind: kind.clone(),
-                    ..Default::default()
-                },
-                ..Default::default()
-            };
-            chips.push(chip(kind, source_icon(module), passage.source(cx), cx));
-        }
-        row()
-            .flex_wrap()
-            .gap(px(6.))
-            .children(chips)
-            .into_any_element()
+impl Page for Search {
+    fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
+        let line = route.get("q").unwrap_or_default().to_owned();
+        self.show(line, window, cx);
     }
-
-    fn draw_filters(&self, cx: &mut Context<Self>) -> AnyElement {
-        let offers = |values: &[&str], text: fn(&str) -> String, cx: &App| -> Vec<Offer> {
-            values
-                .iter()
-                .map(|value| Offer::new(*value, cx.text(&text(value))))
-                .collect()
-        };
-        let dates = offers(&DATES, |date| format!("knowledge.date.{date}"), cx);
-        let mut fields = vec![Offer::new("", cx.text("knowledge.search.all"))];
-        fields.extend(offers(
-            &FIELDS,
-            |field| format!("knowledge.search.fields.{field}"),
-            cx,
-        ));
-        let (dated, fielded) = (cx.entity(), cx.entity());
-        let custom = self.filters.date == "custom";
-        column()
-            .gap(px(8.))
-            .child(
-                row()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(select(
-                        "date",
-                        &self.filters.date,
-                        dates,
-                        false,
-                        move |date, _, cx| {
-                            dated.update(cx, |this, cx| {
-                                this.alter(|filters| filters.date = date, cx);
-                            });
-                        },
-                    ))
-                    .child(select(
-                        "field",
-                        &self.filters.field,
-                        fields,
-                        false,
-                        move |field, _, cx| {
-                            fielded.update(cx, |this, cx| {
-                                this.alter(|filters| filters.field = field, cx);
-                            });
-                        },
-                    ))
-                    .child(
-                        div()
-                            .relative()
-                            .w(px(260.))
-                            .child(self.person.clone())
-                            .named("person"),
-                    )
-                    .children(self.is_filtered(cx).then(|| {
-                        small_button("clear-filters")
-                            .ghost()
-                            .label(cx.text("knowledge.search.clearFilters"))
-                            .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)))
-                            .named("clear-filters")
-                    })),
-            )
-            .children(custom.then(|| {
-                row()
-                    .items_end()
-                    .gap(px(8.))
-                    .child(div().w(px(360.)).child(self.days.draw(cx)))
-                    .child(
-                        small_button("apply-days")
-                            .label(cx.text("knowledge.search.run"))
-                            .on_click(cx.listener(|this, _, _, cx| this.search(cx)))
-                            .named("apply-days"),
-                    )
-            }))
-            .into_any_element()
+    fn title(&self, cx: &App) -> Option<SharedString> {
+        Some(cx.text("knowledge.search.title"))
     }
 }
 
 impl Render for Search {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
         let results = match &self.results {
             None => empty(
                 "search",
@@ -489,73 +397,53 @@ impl Render for Search {
                 Some(cx.text("knowledge.hint")),
                 cx,
             )
+            .h(px(420.))
             .into_any_element(),
-            Some(Loaded::Waiting) => waiting_rows(5).into_any_element(),
+            Some(Loaded::Waiting) => card(cx).child(waiting_rows(5)).into_any_element(),
             Some(Loaded::Failed(error)) => {
-                failed(error, cx.listener(|this, _, _, cx| this.search(cx)), cx).into_any_element()
+                failed(error, cx.listener(|this, _, _, cx| this.search(cx)), cx)
+                    .h(px(420.))
+                    .into_any_element()
             }
             Some(Loaded::Ready(results)) => self.draw_results(results, cx),
         };
-        let in_files = (!self.line(cx).is_empty()).then(|| {
-            small_button("in-drive")
-                .ghost()
-                .icon(glyph("hard_drive"))
-                .label(cx.text("knowledge.inDrive"))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    let line = this.line(cx);
-                    open(Route::of(["search"]).with("q", line), window, cx);
-                }))
-                .named("in-drive")
-        });
-        column()
-            .size_full()
+        let find = row()
+            .gap(px(8.))
             .child(
-                column()
-                    .flex_none()
-                    .gap(px(10.))
-                    .p(px(16.))
-                    .border_b_1()
-                    .border_color(paint.outline_variant)
+                div()
+                    .flex_1()
+                    .relative()
                     .child(
-                        row()
-                            .gap(px(8.))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .relative()
-                                    .child(
-                                        input(&self.field, cx)
-                                            .prefix(symbol("search").size(px(18.)))
-                                            .cleanable(true),
-                                    )
-                                    .named("find"),
-                            )
-                            .child(
-                                button("more-filters")
-                                    .icon(glyph("tune"))
-                                    .label(cx.text("knowledge.search.filters"))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.more_filters = !this.more_filters;
-                                        cx.notify();
-                                    }))
-                                    .named("more-filters"),
-                            ),
+                        input(&self.field, cx)
+                            .prefix(symbol("search").size(px(18.)))
+                            .cleanable(true),
                     )
-                    .child(self.draw_sources(cx))
-                    .children(
-                        (self.more_filters || self.is_filtered(cx)).then(|| self.draw_filters(cx)),
-                    )
-                    .children(in_files.map(|button| row().child(button))),
+                    .named("find"),
             )
             .child(
-                div().flex_1().min_h_0().child(
-                    column()
-                        .size_full()
-                        .overflow_y_scrollbar()
-                        .p(px(16.))
+                button("run")
+                    .primary()
+                    .label(cx.text("knowledge.search.run"))
+                    .disabled(self.line(cx).is_empty())
+                    .on_click(cx.listener(|this, _, window, cx| this.enter(window, cx)))
+                    .named("run"),
+            );
+        ground(cx).size_full().child(
+            div().flex_1().min_h_0().child(
+                column().size_full().overflow_y_scrollbar().child(
+                    page(WIDE)
+                        .child(page_title(cx.text("knowledge.search.title"), None, cx))
+                        .child(
+                            column()
+                                .gap(px(12.))
+                                .child(find)
+                                .child(self.draw_sources(cx))
+                                .child(self.draw_filters(cx)),
+                        )
                         .child(results),
                 ),
-            )
+            ),
+        )
     }
 }
 

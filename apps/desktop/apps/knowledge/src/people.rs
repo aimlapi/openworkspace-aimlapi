@@ -1,24 +1,25 @@
 //! What suggests the person to colleagues: the messages, minutes and files of theirs that say what they know about. Each
 //! can be hidden. And the colleagues who know about something. The page's `KnowledgeContributions.tsx`.
 
-use crate::{
-    model::{self, Contribution, Contributions},
-    title,
-};
+use crate::model::{self, Contribution, Contributions};
 use gpui::{
-    AnyElement, AppContext, Context, Entity, IntoElement, Render, Role, SharedString, Window, div,
-    prelude::*, px,
+    AnyElement, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, Role,
+    SharedString, Stateful, Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
     button::ButtonVariants,
     input::{InputEvent, InputState},
-    scroll::ScrollableElement,
 };
 use ows_api::{Capability, knowledge::ExpertiseCorrect};
+use ows_client::CallError;
 use ows_ui::{
-    Answer, Calls, Loaded, Named, Words, open,
-    parts::{button, column, failed, input, quiet, row, small_button, toast_problem, waiting_rows},
+    Answer, Calls, Loaded, Named, Page, Paints, Route, Words,
+    cards::{block, lines},
+    open,
+    parts::{
+        column, failed, quiet, row, small_button, small_input, symbol, toast_problem, waiting_rows,
+    },
     people::person,
 };
 use serde_json::{Value, json};
@@ -45,14 +46,12 @@ impl People {
             cx.notify();
         })
         .detach();
-        let mut this = Self {
+        Self {
             mine: Loaded::Waiting,
             field,
             found: None,
             busy: false,
-        };
-        this.read(cx);
-        this
+        }
     }
 
     fn read(&mut self, cx: &mut Context<Self>) {
@@ -127,7 +126,7 @@ impl People {
     }
 
     /// What a contribution is about, and the way to where it was made.
-    fn draw_subject(&self, at: &str, entry: &Contribution, cx: &Context<Self>) -> AnyElement {
+    fn draw_subject(&self, at: &str, entry: &Contribution, cx: &Context<Self>) -> Stateful<Div> {
         let route = entry.passage().route();
         let text = if entry.role == SAID {
             let said = cx.text("knowledge.people.confirmedSpeaker");
@@ -145,36 +144,48 @@ impl People {
                     .hover(|line| line.underline())
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
             })
+            .truncate()
             .child(text)
-            .into_any_element()
     }
 
     fn draw_mine(&self, mine: &Contributions, cx: &mut Context<Self>) -> AnyElement {
-        let lines: Vec<_> = mine
-            .entries
-            .iter()
-            .map(|entry| {
-                let (relation, hidden) = (entry.relation.clone(), entry.hidden);
-                let act = small_button(SharedString::from(format!("hide {relation}")))
-                    .label(cx.text(if hidden {
-                        "knowledge.people.include"
+        let rows = mine.entries.iter().map(|entry| {
+            let (relation, hidden) = (entry.relation.clone(), entry.hidden);
+            let act = small_button(SharedString::from(format!("hide {relation}")))
+                .label(cx.text(if hidden {
+                    "knowledge.people.include"
+                } else {
+                    "knowledge.people.exclude"
+                }))
+                .disabled(self.busy)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.hide(relation.clone(), !hidden, window, cx);
+                }))
+                .named(format!("hide {}", entry.subject));
+            row()
+                .min_h(px(44.))
+                .gap(px(12.))
+                .child(
+                    symbol(if hidden {
+                        "visibility_off"
                     } else {
-                        "knowledge.people.exclude"
-                    }))
-                    .disabled(self.busy)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.hide(relation.clone(), !hidden, window, cx);
-                    }))
-                    .named(format!("hide {}", entry.subject));
-                row()
-                    .gap(px(12.))
-                    .py(px(6.))
-                    .when(hidden, |line| line.opacity(0.7))
-                    .child(self.draw_subject("mine", entry, cx))
-                    .child(act)
-            })
-            .collect();
-        let none = lines
+                        "visibility"
+                    })
+                    .size(px(18.))
+                    .flex_none()
+                    .text_color(cx.paint().on_surface_variant),
+                )
+                .child(
+                    self.draw_subject("mine", entry, cx)
+                        .when(hidden, |subject| {
+                            subject.text_color(cx.paint().on_surface_variant)
+                        }),
+                )
+                .child(act)
+                .into_any_element()
+        });
+        let rows: Vec<_> = rows.collect();
+        let none = rows
             .is_empty()
             .then(|| quiet(cx.text("knowledge.people.noContributions"), cx));
         let more = mine.next_cursor.clone().map(|cursor| {
@@ -188,51 +199,67 @@ impl People {
                 .named("more-contributions")
         });
         column()
+            .gap(px(8.))
             .children(none)
-            .children(lines)
-            .children(more)
+            .child(lines(rows, cx))
+            .children(more.map(|more| row().child(more)))
             .into_any_element()
     }
 
     fn draw_found(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         Some(match self.found.as_ref()? {
-            Loaded::Waiting => waiting_rows(2).into_any_element(),
+            Loaded::Waiting => waiting_rows(2).p_0().into_any_element(),
             Loaded::Failed(error) => {
                 ows_ui::fields::problem(cx.problem(error), cx).into_any_element()
             }
             Loaded::Ready(found) if found.entries.is_empty() => {
                 quiet(cx.text("knowledge.people.noMatches"), cx)
+                    .relative()
                     .named("nobody")
                     .into_any_element()
             }
             Loaded::Ready(found) => {
-                let lines: Vec<_> = found
-                    .entries
-                    .iter()
-                    .map(|entry| {
-                        let name = &entry.person.name;
-                        row()
-                            .gap(px(10.))
-                            .py(px(6.))
-                            .child(person(&entry.person.id, name.clone(), None, 28., cx))
-                            .child(name.clone())
-                            .child(self.draw_subject("found", entry, cx))
-                            .named(format!("colleague {name}"))
-                    })
-                    .collect();
-                column().children(lines).into_any_element()
+                let rows = found.entries.iter().map(|entry| {
+                    let name = &entry.person.name;
+                    row()
+                        .relative()
+                        .min_h(px(44.))
+                        .gap(px(12.))
+                        .child(person(&entry.person.id, name.clone(), None, 28., cx))
+                        .child(
+                            div()
+                                .flex_none()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(name.clone()),
+                        )
+                        .child(self.draw_subject("found", entry, cx))
+                        .named(format!("colleague {name}"))
+                        .into_any_element()
+                });
+                lines(rows.collect(), cx).into_any_element()
             }
         })
     }
 }
 
+impl Page for People {
+    fn go(&mut self, _: &Route, _: &mut Window, cx: &mut Context<Self>) {
+        self.read(cx);
+    }
+}
+
+/// Two cards among those of the settings, which have the head and the ground of the page they stand in. Nothing where
+/// the workspace suggests nobody.
 impl Render for People {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mine = match &self.mine {
-            Loaded::Waiting => waiting_rows(3).into_any_element(),
+            Loaded::Waiting => waiting_rows(3).p_0().into_any_element(),
+            // It is not for everyone, and nobody has to be told what they do not have.
+            Loaded::Failed(CallError::Refused(_)) => return div().into_any_element(),
             Loaded::Failed(error) => {
                 failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx).into_any_element()
             }
+            Loaded::Ready(mine) if !mine.enabled => return div().into_any_element(),
             Loaded::Ready(mine) => self.draw_mine(mine, cx),
         };
         let empty = self.field.read(cx).value().trim().is_empty();
@@ -240,39 +267,37 @@ impl Render for People {
             .gap(px(8.))
             .child(
                 div()
-                    .w(px(360.))
+                    .flex_1()
+                    .max_w(px(360.))
                     .relative()
-                    .child(input(&self.field, cx))
+                    .child(small_input(&self.field, cx))
                     .named("about"),
             )
             .child(
-                button("find-people")
-                    .primary()
+                small_button("find-people")
                     .label(cx.text("knowledge.people.search"))
                     .disabled(empty)
                     .on_click(cx.listener(|this, _, _, cx| this.find(cx)))
                     .named("find-people"),
             );
+        let about = cx.text("knowledge.people.explanation");
         column()
-            .size_full()
-            .overflow_y_scrollbar()
-            .p(px(24.))
+            .w_full()
+            .gap(px(16.))
             .child(
-                column()
-                    .max_w(px(760.))
-                    .gap(px(12.))
-                    .child(title(cx.text("knowledge.people.find"), None, cx))
-                    .child(find)
-                    .children(self.draw_found(cx))
-                    .child(
-                        title(
-                            cx.text("knowledge.people.contributions"),
-                            Some(cx.text("knowledge.people.explanation")),
-                            cx,
-                        )
-                        .pt(px(16.)),
-                    )
-                    .child(mine),
+                block(
+                    cx.text("knowledge.people.contributions"),
+                    Some(about),
+                    vec![],
+                    cx,
+                )
+                .child(mine),
             )
+            .child(
+                block(cx.text("knowledge.people.find"), None, vec![], cx)
+                    .child(find)
+                    .children(self.draw_found(cx)),
+            )
+            .into_any_element()
     }
 }

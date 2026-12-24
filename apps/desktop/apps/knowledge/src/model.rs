@@ -1,12 +1,8 @@
-//! What the workspace answers about notebooks and searches, as far as this app draws it: `platform/core/src/knowledge.ts`.
+//! What the workspace answers to searches, as far as it is drawn here: `platform/core/src/knowledge.ts`.
 
-use crate::cited::one_line;
 use ows_api::{
     Capability,
-    knowledge::{
-        Answer as Ask, ExpertiseMine, ExpertiseSearch, NotebookAsk, NotebookGet, NotebookList,
-        PassageGet, Search,
-    },
+    knowledge::{Answer as Ask, ExpertiseMine, ExpertiseSearch, PassageGet, Search},
 };
 use ows_client::{Api, CallError};
 use ows_ui::{
@@ -14,86 +10,13 @@ use ows_ui::{
     cited::Answered,
     passage::{Passage, Resource},
 };
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 /// Calls a capability whose answer is read here, where only a part of it is drawn.
 pub fn ask<T: DeserializeOwned>(api: &Api, id: &str, input: &Value) -> Answer<T> {
     let answer = api.call_value(id, input)?;
     serde_json::from_value(answer).map_err(|error| CallError::Unreadable(error.to_string()))
-}
-
-/// A notebook as the list has it, and with its sources and notes once it is open.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Notebook {
-    pub id: String,
-    pub title: String,
-    pub description: String,
-    pub source_count: i64,
-    pub note_count: i64,
-    pub version: i64,
-    pub sources: Vec<Source>,
-    pub notes: Vec<Note>,
-}
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Source {
-    pub id: String,
-    /// `resource` for something of the workspace, `note` for a text that was pasted.
-    pub kind: String,
-    pub title: String,
-    pub resource: Option<Resource>,
-    pub content: Option<String>,
-    /// False where the person may no longer read it.
-    pub readable: Option<bool>,
-}
-impl Source {
-    pub fn is_readable(&self) -> bool {
-        self.readable != Some(false)
-    }
-}
-/// A briefing that was written from the sources.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Note {
-    pub id: String,
-    pub kind: String,
-    pub title: String,
-    pub content: String,
-    pub citations: Vec<Citation>,
-}
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Citation {
-    pub number: usize,
-    pub source_title: String,
-    pub href: Option<String>,
-    pub excerpt: String,
-}
-/// An answer from the sources of a notebook.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Grounded {
-    pub found: bool,
-    pub answer: Option<String>,
-    pub citations: Vec<Citation>,
-    pub excluded_sources: i64,
-}
-
-#[derive(Deserialize)]
-struct Notebooks {
-    notebooks: Vec<Notebook>,
-}
-pub fn notebooks(api: &Api) -> Answer<Vec<Notebook>> {
-    ask::<Notebooks>(api, NotebookList::ID, &json!({})).map(|all| all.notebooks)
-}
-pub fn notebook(api: &Api, id: &str) -> Answer<Notebook> {
-    ask(api, NotebookGet::ID, &json!({ "id": id }))
-}
-pub fn ask_notebook(api: &Api, id: &str, question: &str, sources: &[String]) -> Answer<Grounded> {
-    let input = json!({ "notebookId": id, "question": question, "sourceIds": sources });
-    ask(api, NotebookAsk::ID, &input)
 }
 
 /// One page of what a search found.
@@ -179,38 +102,11 @@ fn with_subjects(api: &Api, mut page: Contributions) -> Contributions {
         // One that cannot be read any more keeps the word it has.
         let input = json!({ "id": id });
         if let Ok(passage) = ask::<Passage>(api, PassageGet::ID, &input) {
-            entry.subject = one_line(&passage.text);
+            let words: Vec<_> = passage.text.split_whitespace().collect();
+            entry.subject = words.join(" ");
         }
     }
     page
-}
-
-/// Whether a capability that asks a model can be used now, and the workspace's reason where it cannot.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub enum Ready {
-    /// Nothing is known yet: nothing is offered, and nothing is said.
-    #[default]
-    Unknown,
-    Yes,
-    No(Option<String>),
-}
-impl Ready {
-    pub fn ask(api: &Api, id: &str) -> Self {
-        let path = format!("/workspace-api/capabilities?availability={id}");
-        let known: Answer<Vec<Value>> = api.get(&path);
-        let Ok(known) = known else {
-            return Self::Unknown;
-        };
-        let state = known
-            .iter()
-            .find(|one| one["id"] == id)
-            .map(|one| &one["availability"]);
-        match state {
-            Some(state) if state["state"] == "ready" => Self::Yes,
-            Some(state) => Self::No(state["reason"].as_str().map(str::to_owned)),
-            None => Self::No(None),
-        }
-    }
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-//! Knowledge, walked through as a person: `OWS_TOUR=… OWS_TOUR_COOKIE=… cargo test -p ows-knowledge --test tour --
+//! The workspace's search and what suggests people, walked through as a person: `OWS_TOUR=… OWS_TOUR_COOKIE=… cargo test -p ows-knowledge --test tour --
 //! --ignored`. `OWS_TOUR_MODEL` is the address of `tests/support/model-stub.mjs`, where the workspace asks it.
 
 use ows_client::{
@@ -6,7 +6,7 @@ use ows_client::{
     transfer::{self, Destination},
 };
 use ows_shell::testing::tour;
-use ows_ui::{Language, Route, open, tour::Tour};
+use ows_ui::{Entry, Language, Route, inside, open, tour::Tour};
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
@@ -16,16 +16,40 @@ use std::{
 
 const SETTLE: Duration = Duration::from_millis(600);
 
-fn begin(name: &str, look: &str, language: Language) -> Option<Tour> {
+/// The part of another app as an app of its own: the tour walks through it without the app it stands in.
+fn part(app: &'static str, id: &'static str, routes: &'static [&'static str]) -> Entry {
+    ows_knowledge::offer();
+    Entry {
+        id: app,
+        name: "knowledge.search.title",
+        icon: "smart_toy",
+        module: "knowledge",
+        routes,
+        pinned: true,
+        admins: false,
+        page: inside::page(app, id).expect("the part is offered"),
+    }
+}
+
+fn begin(
+    name: &str,
+    look: &str,
+    language: Language,
+    (app, id): (&'static str, &'static str),
+) -> Option<Tour> {
+    let routes: &[&str] = if app == "agent" {
+        &["agent"]
+    } else {
+        &["copilot"]
+    };
     let mut tour = tour(
         name,
         look,
         language,
         (1280., 800.),
-        vec![ows_knowledge::entry()],
+        vec![part(app, id, routes)],
     )?;
-    tour.update(|window, cx| open(Route::of(["knowledge"]), window, cx));
-    tour.wait("place search");
+    tour.update(|window, cx| open(Route::of([app, id]), window, cx));
     Some(tour)
 }
 
@@ -132,9 +156,10 @@ fn choose(tour: &mut Tour, field: &str, value: &str) {
 }
 
 fn search(look: &str, language: Language) {
-    let Some(mut tour) = begin("knowledge-search", look, language) else {
+    let Some(mut tour) = begin("knowledge-search", look, language, ("copilot", "search")) else {
         return;
     };
+    tour.wait("find");
     let api = me();
     let made = Made::new(&api);
     let word = &made.word;
@@ -216,126 +241,6 @@ fn search_in_chinese() {
     search("slack:dark", Language::Chinese);
 }
 
-fn notebooks(look: &str, language: Language) {
-    let Some(mut tour) = begin("knowledge-notebooks", look, language) else {
-        return;
-    };
-    let api = me();
-    let made = Made::new(&api);
-    let word = &made.word;
-    let name = format!("Knowledge tour {word}");
-    tour.click("new-notebook");
-    tour.wait("title");
-    tour.pass(SETTLE);
-    tour.click("title");
-    tour.write(&name);
-    tour.click("description");
-    tour.write("What the spring costs");
-    tour.shot("new");
-    tour.click("confirm");
-    tour.wait(&format!("notebook {name}"));
-    tour.wait("add-source");
-    tour.pass(SETTLE);
-    tour.shot("empty");
-
-    // A source from the workspace, and one that is pasted.
-    tour.click("add-source");
-    tour.wait("source-query");
-    tour.pass(SETTLE);
-    tour.click("source-query");
-    tour.write(word);
-    tour.keys("enter");
-    let add = format!("add The budget of {word}");
-    let add: String = add.chars().take(44).collect();
-    until(&mut tour, "the file is found", |tour| {
-        tour.names().iter().any(|name| name.starts_with(&add))
-    });
-    tour.pass(SETTLE);
-    tour.shot("adding");
-    let names = tour.names();
-    let add = names.iter().find(|name| name.starts_with(&add)).unwrap();
-    let add = add.clone();
-    tour.click(&add);
-    tour.pass(Duration::from_millis(1500));
-    tour.click("from-note");
-    tour.wait("note-title");
-    tour.click("note-title");
-    tour.write("Said on the phone");
-    tour.click("note-content");
-    tour.write("The tiles arrive on the third of March.");
-    tour.shot("adding-note");
-    tour.click("add-note");
-    tour.wait("use Said on the phone");
-    tour.wait_gone("note-title");
-    tour.pass(SETTLE);
-    tour.shot("sources");
-
-    // Only what is ticked is used.
-    tour.click("use Said on the phone");
-    tour.pass(SETTLE);
-    tour.shot("one-left-out");
-    tour.click("use Said on the phone");
-    let answer = "The budget is **4200** [1]. The tiles arrive on the third of March [2].";
-    if next_answer(json!({ "found": true, "answer": answer, "used": [1, 2] })) {
-        tour.click("question");
-        tour.write("What does it cost, and when do the tiles arrive?");
-        tour.keys("enter");
-        tour.wait("citation 1");
-        tour.pass(SETTLE);
-        tour.shot("answer");
-        next_answer(json!({
-            "title": "The spring", "used": [1],
-            "content": "## Money\n\nThe budget is **4200** [1].\n\n## Days\n\n- Leave at nine [1]",
-        }));
-        tour.click("notes");
-        tour.wait("brief briefing");
-        tour.click("brief briefing");
-        tour.wait("note briefing");
-        tour.pass(SETTLE);
-        tour.shot("briefing");
-    }
-
-    // Its name, a source and the notebook itself go again.
-    tour.click("notebook-more");
-    tour.wait("rename");
-    tour.shot("menu");
-    tour.click("rename");
-    tour.wait("title");
-    tour.pass(SETTLE);
-    tour.click("title");
-    tour.keys("secondary-a");
-    let renamed = format!("{name}, renamed");
-    tour.write(&renamed);
-    tour.keys("enter");
-    tour.wait(&format!("notebook {renamed}"));
-    tour.wait_gone("confirm");
-    tour.pass(SETTLE);
-    tour.click("remove Said on the phone");
-    tour.wait_gone("use Said on the phone");
-    tour.shot("renamed");
-    tour.right_click(&format!("notebook {renamed}"));
-    tour.wait("delete");
-    tour.click("delete");
-    tour.wait("confirm");
-    tour.pass(SETTLE);
-    tour.shot("delete");
-    tour.click("confirm");
-    tour.wait_gone(&format!("notebook {renamed}"));
-    tour.wait("find");
-    made.remove(&api);
-}
-
-#[test]
-#[ignore = "walks through a running workspace"]
-fn notebooks_in_english() {
-    notebooks("slack:light", Language::English);
-}
-#[test]
-#[ignore = "walks through a running workspace"]
-fn notebooks_in_chinese() {
-    notebooks("google:dark", Language::Chinese);
-}
-
 fn people(look: &str, language: Language) {
     let api = std::env::var("OWS_TOUR_MODEL").map(|_| me());
     // Only my own workspace suggests people. There, a to-do says what Ada works on.
@@ -345,16 +250,19 @@ fn people(look: &str, language: Language) {
         std::thread::sleep(Duration::from_secs(5));
         todo["id"].clone()
     });
-    let Some(mut tour) = begin("knowledge-people", look, language) else {
+    let Some(mut tour) = begin(
+        "knowledge-people",
+        look,
+        language,
+        ("agent", "contributions"),
+    ) else {
         return;
     };
-    tour.update(|window, cx| open(Route::of(["knowledge", "people"]), window, cx));
     tour.wait("about");
     tour.pass(SETTLE);
     tour.shot("mine");
     let hide = "hide Knowledge tour: plan the harbour budget";
     if todo.is_ok() {
-        tour.wait("place people");
         tour.click(hide);
         tour.pass(Duration::from_millis(1200));
         tour.shot("hidden");
