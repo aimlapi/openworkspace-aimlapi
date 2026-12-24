@@ -16,7 +16,6 @@ fit_width
 folder-fill
 folder_shared
 folder_shared-fill
-folder_zip
 folder_zip-fill
 grid_view
 hard_drive
@@ -34,7 +33,6 @@ slideshow-fill
 star-fill
 table
 table-fill
-video_file
 video_file-fill
 view_list
 wand_stars

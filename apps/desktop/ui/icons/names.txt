@@ -102,8 +102,6 @@ radio_button_unchecked
 refresh
 repeat
 reply
-rocket_launch
-rocket_launch-fill
 schedule
 search
 send

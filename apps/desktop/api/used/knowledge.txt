@@ -11,15 +11,6 @@ knowledge.fact.history
 knowledge.fact.record
 knowledge.facts.list
 knowledge.graph.context
-knowledge.notebook.ask
-knowledge.notebook.brief
-knowledge.notebook.create
-knowledge.notebook.delete
-knowledge.notebook.get
-knowledge.notebook.list
-knowledge.notebook.source.add
-knowledge.notebook.source.remove
-knowledge.notebook.update
 knowledge.ocr.test
 knowledge.ontology.apply
 knowledge.ontology.change

@@ -19,8 +19,6 @@ copilot.agent.wake
 copilot.approvals.get
 copilot.approvals.set
 copilot.apps.status
-copilot.briefing.daily
-copilot.briefing.list
 copilot.context.resolve
 copilot.dailyreport.confirm
 copilot.dailyreport.get
@@ -41,11 +39,6 @@ copilot.feedbackRequest.list
 copilot.feedbackRequest.next
 copilot.feedbackRequest.stop
 copilot.gem.create
-copilot.gem.delete
-copilot.gem.list
-copilot.gem.run
-copilot.image.edit
-copilot.image.generate
 copilot.injection.clear
 copilot.injection.list
 copilot.mail.answer
@@ -78,7 +71,6 @@ copilot.policy.update
 copilot.profile.read
 copilot.profile.update
 copilot.research.create
-copilot.research.list
 copilot.run.cancel
 copilot.run.read
 copilot.run.speak
