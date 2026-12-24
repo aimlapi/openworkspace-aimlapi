@@ -305,34 +305,38 @@ impl Designer {
             input["tableId"] = table.into();
         }
         // Syncing writes the table into the template, which makes it a later one. Whoever goes on designing here is
-        // not in the way of anyone by that, unless someone changed the template before.
+        // not in the way of anyone by that, unless someone changed the template before. The table is written before the
+        // sync can still fail, so that a refused one leaves a later template as well.
         let revision = self.revision;
         let work = move |api: Api| {
             let of = TemplateGetInput {
                 id: text(&input, "/templateId").to_owned(),
             };
-            let now = || Ok(Some(api.call::<TemplateGet>(&of)?.template.updated_at));
-            let known = now()? == revision;
-            let synced = api.call::<ReportingSync>(&input)?;
-            Ok((synced, if known { now()? } else { revision }))
+            let now = || api.call::<TemplateGet>(&of).map(|answer| answer.template);
+            let known = Some(now()?.updated_at) == revision;
+            let synced = api.call::<ReportingSync>(&input);
+            Ok((synced, if known { Some(now()?) } else { None }))
         };
         self.busy = true;
         cx.notify();
         cx.work_in(window, work, |this, answer: Answer<_>, window, cx| {
             this.busy = false;
-            match answer {
-                Ok((synced, revision)) => {
-                    let count = synced.synced_count;
-                    this.synced(revision, synced.table_id, cx);
-                    toast(
-                        cx.text_with(
-                            "approvals.templates.syncedNotice",
-                            &[("count", count.into())],
-                        ),
-                        window,
-                        cx,
-                    );
+            let synced = answer.and_then(|(synced, later)| {
+                if let Some(later) = later {
+                    let table = later.reporting_base_table_id.unwrap_or_default();
+                    this.synced(later.updated_at, table, cx);
                 }
+                synced
+            });
+            match synced {
+                Ok(synced) => toast(
+                    cx.text_with(
+                        "approvals.templates.syncedNotice",
+                        &[("count", synced.synced_count.into())],
+                    ),
+                    window,
+                    cx,
+                ),
                 Err(error) => toast_problem(&error, window, cx),
             }
             cx.notify();

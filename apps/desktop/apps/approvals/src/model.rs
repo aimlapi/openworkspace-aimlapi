@@ -349,7 +349,7 @@ shapes! {
     }
     Preset { id: String, name: String, filter: api::report_save::Filter, frequency: String, }
     Saved { id: String, }
-    Synced { table_id: String, synced_count: i64, }
+    Synced { synced_count: i64, }
     Roles { roles: Vec<Named>, }
 
     Away { delegate: Option<Delegate>, }
