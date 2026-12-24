@@ -273,7 +273,7 @@ impl List {
                 return list;
             }
             let all = vec![
-                (String::new(), cx.text("groups.app.filter.my_groups")),
+                (String::new(), cx.text("groups.app.statusAll")),
                 ("managed".to_owned(), cx.text("groups.app.filter.managed")),
             ];
             list.filtered("managed", all).fits(|group, query, _| {
@@ -283,6 +283,8 @@ impl List {
         });
         // The lines are there at once, and the faces come to them.
         let heard = cx.observe(&list, |board, list, cx| {
+            // How many there are stands beside the title.
+            cx.notify();
             let rows = list.read(cx).rows().iter();
             let new = rows.filter(|group| group.picture.is_none());
             let new = new.map(|group| group.id.clone());
@@ -305,7 +307,11 @@ impl Sheet for List {
         nothing()
     }
     fn title(&self, _: Option<&()>, cx: &App) -> SharedString {
-        cx.text(&format!("groups.app.filter.{}", self.view))
+        let title = cx.text(&format!("groups.app.filter.{}", self.view));
+        match self.list.read(cx).rows().len() {
+            0 => title,
+            many => format!("{title}  {many}").into(),
+        }
     }
     fn actions(board: &Board<Self>, _: &(), cx: &mut Context<Board<Self>>) -> Parts {
         if board.sheet.view == "all" {

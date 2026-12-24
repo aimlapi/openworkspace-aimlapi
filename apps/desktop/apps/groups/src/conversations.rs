@@ -221,9 +221,10 @@ impl Conversations {
             .role(Role::ListItem)
             .items_start()
             .gap(px(8.))
-            .mx(px(8.))
-            .p(px(8.))
-            .rounded(px(6.))
+            .px(px(16.))
+            .py(px(10.))
+            .border_b_1()
+            .border_color(paint.divider_soft)
             .cursor_pointer()
             .map(|row| {
                 if is_open {
@@ -304,7 +305,7 @@ impl Conversations {
                     div()
                         .size_full()
                         .overflow_y_scrollbar()
-                        .child(column().gap(px(2.)).pb(px(8.)).children(rows))
+                        .child(column().pb(px(32.)).children(rows))
                         .into_any_element()
                 }
             }
@@ -334,6 +335,8 @@ impl Conversations {
                     .gap(px(8.))
                     .px(px(16.))
                     .py(px(12.))
+                    .border_b_1()
+                    .border_color(cx.paint().divider_soft)
                     .child(
                         row()
                             .gap(px(8.))

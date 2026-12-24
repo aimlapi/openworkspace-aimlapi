@@ -10,9 +10,12 @@ use crate::{
     shared::*,
     spaces::Spaces,
 };
+use gpui::ScrollHandle;
+use gpui_component::scroll::ScrollableElement;
 use ows_api::organization::{GroupGet, GroupGetInput};
 use ows_ui::cut::cut;
 use ows_ui::pick::small_choice_button;
+use ows_ui::pieces;
 
 pub struct Detail {
     id: String,
@@ -21,6 +24,8 @@ pub struct Detail {
     moderation: Entity<Moderation>,
     spaces: Entity<Spaces>,
     administers: bool,
+    /// Where the strip of tabs is scrolled to, in a window that cuts it off.
+    strip: ScrollHandle,
 }
 
 impl Detail {
@@ -47,22 +52,10 @@ impl Detail {
             moderation,
             spaces,
             administers: Workspace::of(cx).me.administers(),
+            strip: ScrollHandle::new(),
         }
     }
-}
-
-impl Sheet for Detail {
-    type Read = Group;
-    const FOLLOWS: &'static [&'static str] = &["organization."];
-
-    fn read(&self, _: &Route, _: &App) -> Reading<Group> {
-        let id = self.id.clone();
-        reading(move |api| api.call::<GroupGet>(&GroupGetInput { id }))
-    }
-    fn title(&self, read: Option<&Group>, _: &App) -> SharedString {
-        read.map(|group| group.name.clone().into())
-            .unwrap_or_default()
-    }
+    /// The parts of the page: what the address calls them, and the ids of their names.
     fn tabs(&self, group: &Group) -> Vec<(&'static str, &'static str)> {
         let rights = Rights::new(group, self.administers);
         let mut tabs = vec![(
@@ -86,6 +79,42 @@ impl Sheet for Detail {
         }
         tabs
     }
+    /// The tabs stand here and not in the page's own strip, which is over everything a page draws: what the group is
+    /// belongs to its name, and so above them.
+    fn draw_tabs(
+        &self,
+        group: &Group,
+        open: &str,
+        cx: &mut Context<Board<Self>>,
+    ) -> impl IntoElement + use<> {
+        let tabs = self.tabs(group).into_iter().map(|(tab, name)| {
+            pieces::tab(tab, cx.text(name), tab == open, cx)
+                .on_click(cx.listener(move |board, _, window, cx| {
+                    board.turn_to(Route::of([tab]), window, cx);
+                }))
+                .named(format!("tab {tab}"))
+        });
+        let tabs: Vec<_> = tabs.collect();
+        pieces::tabs(cx)
+            .w_full()
+            .track_scroll(&self.strip)
+            .overflow_x_scroll()
+            .children(tabs)
+    }
+}
+
+impl Sheet for Detail {
+    type Read = Group;
+    const FOLLOWS: &'static [&'static str] = &["organization."];
+
+    fn read(&self, _: &Route, _: &App) -> Reading<Group> {
+        let id = self.id.clone();
+        reading(move |api| api.call::<GroupGet>(&GroupGetInput { id }))
+    }
+    fn title(&self, read: Option<&Group>, _: &App) -> SharedString {
+        read.map(|group| group.name.clone().into())
+            .unwrap_or_default()
+    }
     fn actions(_: &Board<Self>, group: &Group, cx: &mut Context<Board<Self>>) -> Parts {
         let favorite = preference(group).favorite == Some(true);
         let icon = if favorite { "star-fill" } else { "star" };
@@ -107,14 +136,16 @@ impl Sheet for Detail {
         }
         if may_leave(group, cx) {
             let one = group.clone();
-            parts.push(also(
-                "leave",
-                "groups.app.leave",
-                cx,
-                move |board, window, cx| {
-                    leave(board, one.clone(), window, cx);
-                },
-            ));
+            // Seldom wanted, and no main action.
+            let quiet = cx.paint().on_surface_variant;
+            let button = press("leave", "groups.app.leave", cx).ghost();
+            let button =
+                button
+                    .text_color(quiet)
+                    .on_click(cx.listener(move |board, _, window, cx| {
+                        leave(board, one.clone(), window, cx);
+                    }));
+            parts.push(button.into_any_element());
         }
         if may_join(group, cx) {
             let one = group.clone();
@@ -136,30 +167,43 @@ impl Sheet for Detail {
         cx: &mut Context<Board<Self>>,
     ) -> Body {
         let sheet = &board.sheet;
-        let whole = |view: AnyElement| {
-            Body::Whole(
-                column()
-                    .size_full()
-                    .child(draw_what(group, cx))
-                    .child(div().flex_1().min_h_0().child(view))
-                    .into_any_element(),
-            )
+        let tabs = sheet.tabs(group);
+        let asked = board.at.part(0).unwrap_or_default();
+        let open = tabs.iter().find(|(tab, _)| *tab == asked);
+        let open = open.or(tabs.first()).map_or("", |(tab, _)| tab);
+        let parts = |parts: Parts, cx: &App| {
+            let page = pieces::page(sheet.width() + 32.).children(parts);
+            div()
+                .relative()
+                .size_full()
+                .bg(cx.paint().content)
+                .child(div().size_full().overflow_y_scrollbar().child(page))
+                .named("parts")
+                .into_any_element()
         };
-        match board.tab() {
-            "members" => whole(sheet.members.clone().into_any_element()),
-            "moderation" => whole(sheet.moderation.clone().into_any_element()),
-            "about" => Body::Parts(vec![draw_about(group, cx)]),
-            "subscription" => Body::Parts(vec![draw_subscription(group, cx)]),
+        let view = match open {
+            "members" => sheet.members.clone().into_any_element(),
+            "moderation" => sheet.moderation.clone().into_any_element(),
+            "about" => parts(vec![draw_about(group, cx)], cx),
+            "subscription" => parts(vec![draw_subscription(group, cx)], cx),
             "settings" => {
-                let mut parts: Parts = vec![];
+                let mut all: Parts = vec![];
                 if group.department_id.is_none() {
-                    parts.push(sheet.spaces.clone().into_any_element());
+                    all.push(sheet.spaces.clone().into_any_element());
                 }
-                parts.extend(settings::draw(group, cx));
-                Body::Parts(parts)
+                all.extend(settings::draw(group, cx));
+                parts(all, cx)
             }
-            _ => whole(sheet.conversations.clone().into_any_element()),
-        }
+            _ => sheet.conversations.clone().into_any_element(),
+        };
+        Body::Whole(
+            column()
+                .size_full()
+                .child(draw_what(group, cx))
+                .child(sheet.draw_tabs(group, open, cx))
+                .child(div().flex_1().min_h_0().child(view))
+                .into_any_element(),
+        )
     }
     fn went(board: &mut Board<Self>, window: &mut Window, cx: &mut Context<Board<Self>>) {
         let topic = board.at.part(1).map(str::to_owned);
@@ -203,9 +247,8 @@ fn draw_what(group: &Group, cx: &App) -> AnyElement {
         .min_w_0()
         .gap(px(12.))
         .px(px(16.))
-        .py(px(8.))
-        .border_b_1()
-        .border_color(cx.paint().divider_soft)
+        .pt(px(10.))
+        .pb(px(2.))
         .child(portrait(group, 32., cx))
         .children((!words.is_empty()).then(|| {
             div()
