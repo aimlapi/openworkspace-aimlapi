@@ -5,8 +5,7 @@ mod access;
 mod rate;
 
 use cpal::{
-    Device, Error, ErrorKind, FromSample, SampleFormat, SizedSample, Stream,
-    SupportedStreamConfig,
+    Device, Error, ErrorKind, FromSample, SampleFormat, SizedSample, Stream, SupportedStreamConfig,
     traits::{DeviceTrait, HostTrait, StreamTrait},
 };
 use futures_channel::oneshot;
