@@ -122,7 +122,7 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 
 `ows-calls` is the page's side of a call (`modules/meet/client/call`), rule by rule, against the same media server and the same signaling. `ows-engine` gives it devices, encoders and connections. The call goes on while the person works in other apps.
 
-- **The library** is Google's WebRTC, prebuilt by LiveKit and used through its crate `libwebrtc` ([decision 0138](../../docs/decisions/0138-native-desktop-client.md)). `scripts/desktop-webrtc.ts` fetches it and compares its checksum. It adds about 24 MB to the program and 6 to 9 MB to a package.
+- **The library** is Google's WebRTC, prebuilt by LiveKit and used through its crate `libwebrtc` ([decision 0138](../../docs/decisions/0138-native-desktop-client.md)). `scripts/desktop-webrtc.ts` fetches it and compares its checksum. It adds 6 to 9 MB to a package.
 - **What the program leaves out of it**: FFmpeg, whose license the project does not take, and OpenH264, whose patent fees are paid only for the build its maker hands out. The program defines the functions the library calls them by, so the linker takes neither, and a test looks through the program for both.
 - **H.264 where the system has it**, as on a Mac. Nothing on the way converts a picture, so everyone sends a format that each receiving device of the call can show. The server says which those are, and says it again when someone comes or goes.
 - **Sharing** goes through the system's own picker on macOS 14 and Wayland, which hands over what the person chose there and nothing else.
@@ -139,7 +139,7 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 | Linux | Debian package | Through the package manager | No: Settings leads to the page's download |
 | Linux | Archive | By unpacking; the client registers the scheme and its icon at its start | Yes: the folder is replaced |
 
-A package holds the client, `ows` and the licenses of what both are made of, and no runtime. It should stay near 30 MB. That is a goal, and `scripts/desktop-package.ts` prints the size of each package it makes. Measured on 2026-12-24 for macOS on Apple silicon, with the first run, the shell and To-dos: 11.5 MB, of which the client is 38.3 MB and `ows` 4.0 MB before compression; 10.2 MB for Windows; for Linux 16.7 MB as a deb and 24.7 MB as an archive.
+A package holds the client, `ows` and the licenses of what both are made of, and no runtime. It should stay near 30 MB. That is a goal, and `scripts/desktop-package.ts` prints the size of each package it makes. Measured on 2026-12-24 with every app and with calls: 29.4 MB for macOS on Apple silicon, 32.4 MB for Windows, and for Linux 35.4 MB as a Debian package and 49.3 MB as an archive, which is compressed less so that every system can unpack it.
 
 What keeps it small:
 
