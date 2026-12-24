@@ -9,8 +9,8 @@ use crate::{
     workspace::{Calls, Words, Workspace},
 };
 use gpui::{
-    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, Role,
-    SharedString, Window, div, prelude::*, px,
+    AnyElement, App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Pixels, Render,
+    Role, ScrollHandle, SharedString, Window, div, prelude::*, px,
 };
 use gpui_component::{
     WindowExt,
@@ -169,6 +169,9 @@ pub struct Form {
     fields: Vec<Field>,
     problem: Option<SharedString>,
     busy: bool,
+    /// How tall the fields may stand before they scroll, in a dialog: what was refused stays in sight below them.
+    most: Option<Pixels>,
+    scroll: ScrollHandle,
 }
 
 /// A form while it is made: each call adds a field, and `needed`, `help` and `when` speak of the last one.
@@ -432,6 +435,8 @@ impl Form {
                 form: Self {
                     fields: vec![],
                     problem: None,
+                    most: None,
+                    scroll: ScrollHandle::new(),
                     busy: false,
                 },
                 window,
@@ -503,6 +508,14 @@ impl Form {
         }
         for field in &mut self.fields {
             field.lacking = !field.name.is_empty() && lacking.contains(&field.name);
+        }
+        let first = self
+            .fields
+            .iter()
+            .filter(|field| self.shown(field, cx))
+            .position(|field| field.lacking);
+        if let Some(first) = first {
+            self.scroll.scroll_to_item(first);
         }
         cx.notify();
         lacking.is_empty().then_some(given)
@@ -824,13 +837,23 @@ impl Render for Form {
             .collect();
         let fields: Vec<_> = shown
             .into_iter()
-            .map(|at| self.draw_field(at, cx))
+            .map(|at| self.draw_field(at, cx).flex_none())
             .collect();
         let paint = cx.paint();
+        let fields = column().w_full().gap(px(14.)).children(fields);
+        let fields = match self.most {
+            Some(most) => {
+                let fields = fields.id("fields").pb(px(2.)).pr(px(2.)).max_h(most);
+                let fields = fields.track_scroll(&self.scroll).overflow_y_scroll();
+                let shown = div().relative().w_full().child(fields);
+                shown.vertical_scrollbar(&self.scroll).into_any_element()
+            }
+            None => fields.into_any_element(),
+        };
         column()
             .w_full()
             .gap(px(14.))
-            .children(fields)
+            .child(fields)
             .children(self.busy.then(|| row().child(Spinner::new())))
             .children(self.problem.clone().map(|problem| {
                 row()
@@ -860,14 +883,9 @@ pub fn ask<T: Send + 'static>(
 ) {
     let (work, then, shown) = (Arc::new(work), Rc::new(then), form.clone());
     let most = window.viewport_size().height - px(220.);
+    form.update(cx, |form, _| form.most = Some(most));
     ask.open(
-        move |_, _| {
-            div()
-                .max_h(most)
-                .overflow_y_scrollbar()
-                .child(div().pb(px(2.)).pr(px(2.)).child(shown.clone()))
-                .into_any_element()
-        },
+        move |_, _| shown.clone().into_any_element(),
         move |window, cx| {
             if form.read(cx).is_busy() {
                 return false;
