@@ -16,7 +16,7 @@ fn people((look, language): (&str, Language)) {
     tour.keys("escape");
     tour.click("search");
     tour.write("marcus");
-    tour.step("record Marcus Chen · Demo", "suspend-one", "person");
+    tour.step("record Marcus Chen · Demo", "change-role", "person");
     tour.step("change-role", "confirm", "role");
     tour.click("cancel");
     tour.step("place", "confirm", "place");
@@ -25,22 +25,27 @@ fn people((look, language): (&str, Language)) {
     tour.fill("location", "Lisbon");
     tour.agree();
     tour.shot("profile-saved");
+    assert!(tour.reach("remove"), "the end of a person's page");
     tour.step("suspend-one", "confirm", "suspend");
     tour.agree();
-    tour.shot("suspended");
+    tour.later("suspended");
+    assert!(tour.reach("remove"), "the end of a person's page");
     tour.click("suspend-one");
     tour.settle("back");
+    assert!(tour.reach("remove"), "the end of a person's page");
     tour.step("depart", "confirm", "depart");
     tour.click("cancel");
     tour.step("remove", "confirm", "remove");
     tour.click("cancel");
     tour.click("close-details");
     tour.step("invite", "confirm", "invite");
-    tour.step("confirm", "problem", "invite-missing");
+    tour.click("confirm");
+    tour.later("invite-missing");
     tour.fill("email", &guest);
     tour.choose("role", "admin.organization.role.guest");
     tour.step("confirm", "done", "invited");
     tour.click("done");
+    tour.wait_gone("done");
     tour.step("tab invitations", &format!("menu {guest}"), "invitations");
     tour.click(&format!("menu {guest}"));
     tour.step("revoke", "confirm", "revoke");
@@ -67,7 +72,7 @@ fn units((look, language): (&str, Language)) {
     tour.wait(&format!("unit {new}"));
     tour.shot("created");
     tour.step("edit", "confirm", "edit");
-    tour.fill("code", "FIELD");
+    tour.fill("code", &format!("FIELD-{}", own(language)));
     tour.agree();
     tour.drag(&format!("unit {new}"), "unit Finance", |tour| {
         tour.shot("dragged")
@@ -84,6 +89,7 @@ fn units((look, language): (&str, Language)) {
     tour.click("cancel");
     tour.step("space", "confirm", "space");
     tour.click("cancel");
+    tour.wait_gone("cancel");
     tour.step("tab members", "record Marcus Chen · Demo", "members");
     tour.step("assign", "confirm", "assign");
     tour.click("cancel");

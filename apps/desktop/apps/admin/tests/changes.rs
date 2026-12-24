@@ -89,7 +89,7 @@ fn roles((look, language): (&str, Language)) {
     tour.click("create");
     tour.wait("name");
     tour.fill("name", &name);
-    tour.click("privileges people.manage");
+    tour.choose("privileges", "people.manage");
     tour.shot("role");
     tour.agree();
     tour.wait(&format!("record {name}"));
@@ -107,7 +107,7 @@ fn roles((look, language): (&str, Language)) {
 }
 walks!(a_role, roles);
 
-/// The provider is one that is nowhere: `example.com` belongs to nobody.
+/// The first address is nowhere, which the workspace says at once; the second is this machine, which nobody asks.
 fn sign_in((look, language): (&str, Language)) {
     let Some(mut tour) = console("do-sign-in", look, language) else {
         return;
@@ -118,9 +118,12 @@ fn sign_in((look, language): (&str, Language)) {
     tour.wait("protocol oidc");
     tour.click("protocol oidc");
     tour.fill("name", &name);
+    tour.fill("domains", "partner.example");
     tour.fill("issuer", "https://sign-in.example.com");
     tour.fill("client", "workspace-tour");
     tour.shot("provider");
+    tour.step("confirm", "problem", "provider-refused");
+    tour.fill("issuer", "https://localhost");
     tour.agree();
     tour.later("provider-added");
     if tour.sees("done") {

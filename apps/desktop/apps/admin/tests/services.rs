@@ -14,25 +14,20 @@ fn models((look, language): (&str, Language)) {
     tour.later("roles");
     tour.go("/p/models.ai/connections", "connect");
     tour.later("connections");
-    tour.go("/p/models.ai/features", "turn drive.search.semantic");
+    tour.go("/p/models.ai/features", "parts");
     tour.later("features");
     let feature = "turn copilot.assistant";
-    if tour.sees(feature) {
+    assert!(tour.reach(feature), "the assistant among the features");
+    for picture in ["turned", "turned-back"] {
         tour.click(feature);
-        tour.later("turned");
+        tour.later(picture);
         if tour.sees("confirm") {
             tour.agree();
-        }
-        tour.click(feature);
-        tour.later("turned-back");
-        if tour.sees("confirm") {
-            tour.agree();
+            tour.wait(feature);
         }
     }
-    if tour.sees("details copilot.assistant") {
-        tour.step("details copilot.assistant", "close-details", "feature");
-        tour.click("close-details");
-    }
+    tour.step("details copilot.assistant", "close-details", "feature");
+    tour.click("close-details");
 }
 walks!(ai_models, models);
 
@@ -108,7 +103,7 @@ fn mail((look, language): (&str, Language)) {
     tour.click("new-alias");
     tour.wait("alias");
     tour.fill("alias", &alias);
-    tour.choose("mailbox", "alice@openworkspace.test");
+    tour.fill("mailbox", "alice@openworkspace.test");
     tour.shot("alias");
     tour.agree();
     tour.wait(&format!("record {alias}"));

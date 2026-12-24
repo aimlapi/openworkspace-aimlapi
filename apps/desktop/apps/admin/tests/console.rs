@@ -22,14 +22,15 @@ fn walk((look, language): (&str, Language)) {
     tour.pass(std::time::Duration::from_millis(300));
     tour.shot("search");
     tour.keys("escape");
-    tour.go("/p/console.apps", "turn chat");
-    tour.shot("services");
+    tour.go("/p/console.apps", "parts");
+    tour.later("services");
+    assert!(tour.reach("turn chat"), "Chat among the services");
     tour.click("turn chat");
     tour.wait("confirm");
     tour.shot("service-off");
     tour.click("cancel");
     tour.go("/files", "settings");
-    tour.wait("setting files.maxUploadMegabytes");
+    assert!(tour.reach("change files.maxUploadMegabytes"));
     tour.shot("settings");
     tour.click("change files.maxUploadMegabytes");
     tour.wait("value");

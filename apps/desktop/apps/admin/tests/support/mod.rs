@@ -57,8 +57,9 @@ impl Walk for Tour {
         self.wait(there);
     }
     fn reach(&mut self, name: &str) -> bool {
-        for _ in 0..6 {
-            for _ in 0..20 {
+        for turn in 0..20 {
+            // The first look waits for the page itself.
+            for _ in 0..if turn == 0 { 20 } else { 3 } {
                 if self.sees(name) {
                     return true;
                 }

@@ -33,7 +33,6 @@ const APPS: Forms = &[
     ("outbound.settings", &["test"]),
     ("projects.settings", &["policy"]),
     ("approvals.management", &["create"]),
-    ("sites.settings", &["designate"]),
     ("contacts.external", &["create", "import"]),
     ("identity.sharedagents", &["create"]),
 ];
