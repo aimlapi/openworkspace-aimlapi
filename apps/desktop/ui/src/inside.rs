@@ -5,13 +5,16 @@ use crate::workspace::Opened;
 use gpui::{App, Window};
 use std::sync::{Mutex, PoisonError};
 
+/// Makes the part's page when it is opened.
+pub type Page = fn(&mut Window, &mut App) -> Box<dyn Opened>;
+
 #[derive(Clone, Copy)]
 pub struct Inside {
     /// The app that has the place, by the id of its entry.
     pub app: &'static str,
     /// The part's name in the app's addresses: `search` for `#/copilot/search`.
     pub id: &'static str,
-    pub page: fn(&mut Window, &mut App) -> Box<dyn Opened>,
+    pub page: Page,
 }
 
 static ALL: Mutex<Vec<Inside>> = Mutex::new(vec![]);
@@ -23,7 +26,7 @@ pub fn add(one: Inside) {
     all.push(one);
 }
 /// The page of a part, where the crate that draws it is there.
-pub fn page(app: &str, id: &str) -> Option<fn(&mut Window, &mut App) -> Box<dyn Opened>> {
+pub fn page(app: &str, id: &str) -> Option<Page> {
     let all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
     let one = all.iter().find(|one| (one.app, one.id) == (app, id));
     one.map(|one| one.page)
