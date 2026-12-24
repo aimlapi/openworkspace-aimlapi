@@ -647,7 +647,7 @@ fn draw_tools(board: &Page, connector: &Connector, cx: &mut Context<Page>) -> An
         let (one, name) = (connector.clone(), operation.name.clone());
         let (on, flagged) = (operation.state == "allowed", is_flagged(operation));
         let id = SharedString::from(format!("tool {name}"));
-        let switch = gpui_component::switch::Switch::new(id.clone())
+        let switch = ows_ui::parts::switch(id.clone(), cx)
             .checked(on)
             .disabled(board.busy)
             .on_click(cx.listener(move |board, on: &bool, window, cx| {

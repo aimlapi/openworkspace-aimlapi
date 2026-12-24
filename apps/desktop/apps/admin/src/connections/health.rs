@@ -24,8 +24,7 @@ fn name_of(health: &Health) -> String {
 pub fn draw(board: &Page, all: &[Health], cx: &mut Context<Page>) -> Parts {
     let mut parts = vec![lead("admin.flows.health.lead", cx)];
     if all.is_empty() {
-        let none = quiet(cx.text("admin.flows.health.empty"), cx);
-        parts.push(none.into_any_element());
+        parts.push(bare("monitoring", cx.text("admin.flows.health.empty"), cx));
     }
     parts.extend(all.iter().map(|health| draw_one(board, health, cx)));
     parts
@@ -250,8 +249,8 @@ fn set_stewards(board: &mut Page, health: &Health, window: &mut Window, cx: &mut
 pub fn draw_agents(agents: &[Agent], cx: &App) -> Parts {
     let lead = lead("admin.flows.health.telemetryLead", cx);
     if agents.is_empty() {
-        let none = quiet(cx.text("admin.flows.health.telemetryEmpty"), cx);
-        return vec![lead, none.into_any_element()];
+        let none = bare("robot_2", cx.text("admin.flows.health.telemetryEmpty"), cx);
+        return vec![lead, none];
     }
     let columns = [
         ("admin.flows.health.agentCol", None),

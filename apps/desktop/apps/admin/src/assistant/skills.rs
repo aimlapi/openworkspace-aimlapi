@@ -265,8 +265,10 @@ impl Sheet for Skills {
     fn draw(board: &Page, roles: &Vec<Role>, _: &mut Window, cx: &mut Context<Page>) -> Body {
         let mut parts: Parts = vec![
             lead("admin.copilot.adminSkills.lead", cx),
-            div()
+            ows_ui::parts::card(cx)
+                .w_full()
                 .h(px(340.))
+                .py(px(4.))
                 .child(board.sheet.list.clone())
                 .into_any_element(),
         ];

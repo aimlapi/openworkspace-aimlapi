@@ -58,7 +58,7 @@ impl Sheet for Branding {
         cx: &mut Context<Board<Self>>,
     ) -> Body {
         let switch = |id: &'static str, label: &str, on: bool, cx: &mut Context<Board<Self>>| {
-            let switch = gpui_component::switch::Switch::new(id)
+            let switch = ows_ui::parts::switch(id, cx)
                 .checked(on)
                 .disabled(board.busy)
                 .on_click(cx.listener(move |board, on: &bool, window, cx| {
@@ -121,7 +121,7 @@ impl Sheet for Branding {
             ),
         ];
         Body::Parts(vec![
-            lines(switches, cx).into_any_element(),
+            listed(switches, cx).into_any_element(),
             block(chosen, None, vec![], cx)
                 .child(facts(told, cx))
                 .into_any_element(),

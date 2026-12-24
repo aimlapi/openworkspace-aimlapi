@@ -424,7 +424,7 @@ impl Console {
 }
 
 /// A page that is not there for the person: what it needs, with the way to give it that.
-fn draw_shut(shut: Shut, cx: &App) -> AnyElement {
+fn draw_shut(title: SharedString, shut: Shut, cx: &App) -> AnyElement {
     let way = |id: &str, name: &str, route: Route| {
         let is_open = catalog::find(id).is_some_and(|spec| spec.is_open(cx));
         is_open.then(|| {
@@ -453,7 +453,8 @@ fn draw_shut(shut: Shut, cx: &App) -> AnyElement {
     };
     column()
         .size_full()
-        .child(empty("search", words, None, cx).children(way))
+        .child(main_head(cx).child(heading(title)))
+        .child(empty("lock", words, None, cx).children(way))
         .named("lost")
         .into_any_element()
 }
@@ -550,12 +551,12 @@ impl Page for Console {
 impl Render for Console {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let open = self.current.as_ref().and_then(|(id, _)| catalog::find(id));
-        let shut = open.and_then(|spec| spec.shut(cx));
+        let shut = open.and_then(|spec| Some((spec.name(cx), spec.shut(cx)?)));
         let main = if !self.words(cx).is_empty() {
             self.draw_found(cx)
-        } else if let Some(shut) = shut {
+        } else if let Some((title, shut)) = shut {
             if Known::of(cx).session.ready().is_some() {
-                draw_shut(shut, cx)
+                draw_shut(title, shut, cx)
             } else {
                 waiting(cx).into_any_element()
             }

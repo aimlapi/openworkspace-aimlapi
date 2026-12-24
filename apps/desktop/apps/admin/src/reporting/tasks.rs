@@ -253,5 +253,5 @@ fn draw_queues(queues: &[Queue], cx: &App) -> AnyElement {
             words(cx.text_with("admin.tasks.limitsOf", &limits)),
         ]
     });
-    table(titles, rows.collect(), cx).into_any_element()
+    laid(table(titles, rows.collect(), cx), cx).into_any_element()
 }

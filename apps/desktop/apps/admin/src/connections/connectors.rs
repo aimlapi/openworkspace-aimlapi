@@ -280,7 +280,7 @@ fn draw_may_add(board: &Page, cx: &mut Context<Page>) -> Parts {
         return vec![];
     };
     let on = setting.effective.value == Some(json!(true));
-    let switch = gpui_component::switch::Switch::new("people-add")
+    let switch = ows_ui::parts::switch("people-add", cx)
         .checked(on)
         .disabled(board.busy || setting.effective.locked.is_some())
         .on_click(cx.listener(|board, on: &bool, window, cx| {
@@ -303,8 +303,8 @@ fn draw_waiting(board: &Page, all: &[Connector], cx: &mut Context<Page>) -> Part
     });
     let waiting: Vec<_> = waiting.collect();
     if waiting.is_empty() {
-        let none = quiet(cx.text("admin.flows.connectors.noneWaiting"), cx);
-        return vec![none.into_any_element()];
+        let none = cx.text("admin.flows.connectors.noneWaiting");
+        return vec![bare("task_alt", none, cx)];
     }
     let parts = waiting.into_iter().map(|(connector, operation)| {
         let (one, name) = (connector.clone(), operation.name.clone());
@@ -413,8 +413,8 @@ fn draw_usage(usage: &Usage, cx: &App) -> Parts {
     ];
     let lead = quiet(cx.text_with("admin.flows.connectors.usageLead", &given), cx);
     if usage.connections.is_empty() {
-        let none = quiet(cx.text("admin.flows.connectors.usageNone"), cx);
-        return vec![lead.into_any_element(), none.into_any_element()];
+        let none = bare("bar_chart", cx.text("admin.flows.connectors.usageNone"), cx);
+        return vec![lead.into_any_element(), none];
     }
     let few = || cx.text("admin.flows.connectors.suppressed");
     let rows = usage.connections.iter().map(|one| {

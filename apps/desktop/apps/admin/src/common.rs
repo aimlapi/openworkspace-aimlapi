@@ -21,8 +21,8 @@ pub use ows_ui::{
         nothing, on, on_one, press, press_first, reading, with,
     },
     cards::{
-        Tone, block, copied, copied_secret, covered, facts, figure, figures, front, line, lines,
-        listed, meter, note, shown_once, state, table, tell, words,
+        Tone, bare, block, copied, copied_secret, covered, facts, figure, figures, front, laid,
+        line, lines, listed, meter, note, shown_once, state, table, tell, words,
     },
     cells::{chip_in, two, who},
     files,

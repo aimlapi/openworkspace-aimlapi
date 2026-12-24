@@ -203,11 +203,14 @@ impl Sheet for Access {
                     .into_any_element(),
             );
         }
+        if matches!(read, Found::Nothing) {
+            let words = cx.text("admin.organization.accessReview.explicit");
+            let whole = ows_ui::parts::empty("policy", words, None, cx).child(choose);
+            return Body::Whole(whole.into_any_element());
+        }
         let mut parts: Parts = vec![row().child(choose).into_any_element()];
         match read {
-            Found::Nothing => parts.push(
-                quiet(cx.text("admin.organization.accessReview.explicit"), cx).into_any_element(),
-            ),
+            Found::Nothing => {}
             Found::Person(found) => draw_person(found, &mut parts, cx),
             Found::Subject(found) => draw_subject(found, &mut parts, cx),
             Found::Resource(found) => draw_resource(&board.at, found, &mut parts, cx),

@@ -433,7 +433,7 @@ fn draw_all(all: &Overview, cx: &mut Context<Board<Packs>>) -> Body {
     Body::Parts(vec![
         lead("admin.localization.packs.lead", cx),
         note("info", cx.text(mode), Tone::Plain, cx).into_any_element(),
-        table(heads(&columns, cx), rows, cx).into_any_element(),
+        laid(table(heads(&columns, cx), rows, cx), cx).into_any_element(),
     ])
 }
 /// So many findings are drawn at once: the page shows as many.

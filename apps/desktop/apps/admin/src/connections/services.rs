@@ -536,7 +536,11 @@ impl Sheet for ServicesForFlows {
 }
 fn draw_waiting(board: &Page, waiting: &[Waiting], cx: &mut Context<Page>) -> AnyElement {
     if waiting.is_empty() {
-        return quiet(cx.text("admin.flows.connections.noApprovals"), cx).into_any_element();
+        return bare(
+            "task_alt",
+            cx.text("admin.flows.connections.noApprovals"),
+            cx,
+        );
     }
     let rows = waiting.iter().map(|one| {
         let asks = if one.scope == "flow" {

@@ -273,7 +273,7 @@ pub fn check_state(status: &str, cx: &App) -> AnyElement {
 }
 fn draw_patrol(patrol: Option<&Patrol>, cx: &App) -> Parts {
     let Some(patrol) = patrol else {
-        return vec![lead("admin.alerts.noPatrol", cx)];
+        return vec![bare("schedule", cx.text("admin.alerts.noPatrol"), cx)];
     };
     let tone = match patrol.status.as_str() {
         "completed" | "done" | "ok" => Tone::Good,

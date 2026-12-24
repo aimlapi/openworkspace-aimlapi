@@ -85,6 +85,21 @@ pub fn listed(rows: Parts, cx: &App) -> Div {
         .child(lines(rows, cx))
 }
 
+/// A table on a card of its own, likewise.
+pub fn laid(table: impl IntoElement, cx: &App) -> Div {
+    card(cx).w_full().px(px(16.)).py(px(4.)).child(table)
+}
+
+/// That a page has nothing yet, as a card with the picture that an empty list shows.
+pub fn bare(icon: &str, words: impl Into<SharedString>, cx: &App) -> AnyElement {
+    let words = crate::parts::empty(icon, words, None, cx);
+    card(cx)
+        .w_full()
+        .h(px(280.))
+        .child(words)
+        .into_any_element()
+}
+
 /// A line: a picture or an icon, what it is, words under it, and what can be done with it.
 pub fn line(
     front: Option<AnyElement>,

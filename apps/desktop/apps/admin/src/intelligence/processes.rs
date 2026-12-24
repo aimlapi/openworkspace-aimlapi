@@ -321,7 +321,7 @@ fn discover(board: &mut Board<Processes>, window: &mut Window, cx: &mut Context<
 }
 fn draw_imports(imports: &[Value], cx: &App) -> AnyElement {
     if imports.is_empty() {
-        return quiet(cx.text("admin.processes.noImports"), cx).into_any_element();
+        return bare("upload", cx.text("admin.processes.noImports"), cx);
     }
     let rows = imports.iter().map(|import| {
         let counts = format!(

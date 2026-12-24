@@ -286,7 +286,7 @@ fn draw_trends(
         block(title, None, vec![choose.into_any_element()], cx)
             .child(chart)
             .into_any_element(),
-        table(titles, rows.collect(), cx).into_any_element(),
+        laid(table(titles, rows.collect(), cx), cx).into_any_element(),
     ]
 }
 fn draw_apps(report: &ReportAppsOutput, cx: &mut Context<Board<Reports>>) -> Parts {
@@ -333,6 +333,6 @@ fn draw_apps(report: &ReportAppsOutput, cx: &mut Context<Board<Reports>>) -> Par
     let rows = rows.collect();
     vec![
         quiet(cx.text_with("admin.reports.appsSummary", &said), cx).into_any_element(),
-        table(titles, rows, cx).into_any_element(),
+        laid(table(titles, rows, cx), cx).into_any_element(),
     ]
 }
