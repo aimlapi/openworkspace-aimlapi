@@ -9,13 +9,14 @@ use crate::{
     overview::Small,
 };
 use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, Window, div, prelude::*, px};
-use gpui_component::{button::ButtonVariants, menu::DropdownMenu, scroll::ScrollableElement};
+use gpui_component::{menu::DropdownMenu, scroll::ScrollableElement};
 use ows_api::calendar::calendar_list::Calendar as Shared;
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
     look::over,
     parts::{
-        column, glyph, menu_item, row, side, side_button, side_head, side_row, small_button, symbol,
+        column, glyph, menu_item, on_row, row, side, side_button, side_head, side_main, side_row,
+        symbol,
     },
 };
 use std::rc::Rc;
@@ -42,8 +43,7 @@ impl Calendar {
         let (places, schedules) = (self.locations_on, self.may_schedule(cx));
         let todos = Workspace::of(cx).has("todos");
         div().relative().named("create").child(
-            small_button("create")
-                .primary()
+            side_main("create", cx)
                 .icon(glyph("add").size(px(18.)))
                 .label(cx.text("calendar.create"))
                 .dropdown_menu(move |menu, _, cx| {
@@ -375,24 +375,24 @@ impl Calendar {
                 "calendar.settingsFor",
                 &[("name", one.name.as_str().into())],
             );
-            side_button(
-                SharedString::from(format!("options {}", one.id)),
-                "more_vert",
-                label,
-                cx,
-            )
-            .size(px(24.))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                cx.stop_propagation();
-                this.ask_settings(&of, window, cx);
-            }))
-            .named(format!("options {}", one.name))
+            let id = SharedString::from(format!("options {}", one.id));
+            let button = side_button(id.clone(), "more_vert", label, cx)
+                .size(px(24.))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.ask_settings(&of, window, cx);
+                }))
+                .named(format!("options {}", one.name));
+            on_row(id, one.id.clone(), |focus| {
+                button.track_focus(focus).into_any_element()
+            })
         });
         side_row(
             SharedString::from(format!("calendar {}", one.id)),
             false,
             cx,
         )
+        .group(one.id.clone())
         .role(Role::CheckBox)
         .aria_label(label.clone())
         .child(

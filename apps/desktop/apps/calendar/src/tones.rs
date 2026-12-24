@@ -6,7 +6,7 @@ use crate::model::color;
 use gpui::{App, Hsla, Rgba};
 use ows_ui::{
     Paints,
-    look::{Look, over},
+    look::{Look, contrast, over},
 };
 
 /// What WCAG asks of letters, with a little more, as they are small here.
@@ -80,10 +80,6 @@ pub fn bright(color: Hsla) -> f32 {
         }
     };
     0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b)
-}
-fn contrast(one: Hsla, two: Hsla) -> f32 {
-    let (one, two) = (bright(one) + 0.05, bright(two) + 0.05);
-    one.max(two) / one.min(two)
 }
 
 #[cfg(test)]

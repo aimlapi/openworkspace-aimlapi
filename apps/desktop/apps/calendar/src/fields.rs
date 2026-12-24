@@ -75,6 +75,7 @@ pub fn reminder(
             &chosen,
             true,
             choose,
+            cx,
         ))
         .children(written)
 }
@@ -357,6 +358,7 @@ impl Form {
                         cx.notify();
                     });
                 },
+                cx,
             ))
             .child(div().size(px(14.)).rounded_full().bg(ground))
             .child(
@@ -410,6 +412,7 @@ impl Form {
                         cx.notify();
                     });
                 },
+                cx,
             ))
             .child(choice(
                 "visibility",
@@ -423,6 +426,7 @@ impl Form {
                         cx.notify();
                     });
                 },
+                cx,
             ));
         let reminders = match &self.event {
             Some((event, _)) => event.reminder_minutes.is_some() || event.invited != Some(true),
@@ -533,6 +537,7 @@ impl Form {
                     cx.notify();
                 });
             },
+            cx,
         );
         line("checklist", row().ml(px(-OUT)).child(lists), cx)
     }

@@ -17,6 +17,9 @@ use ows_ui::{
     pieces::{tab, tabs},
 };
 
+/// How wide the full form is at most: as much as a window of the usual size has for it.
+const FORM: f32 = 1108.;
+
 impl Form {
     /// What is done here.
     fn says(&self, cx: &gpui::App) -> SharedString {
@@ -284,6 +287,7 @@ impl Form {
                     cx.notify();
                 });
             },
+            cx,
         );
         let known = self
             .event
@@ -373,7 +377,12 @@ impl Form {
 
     fn draw_full(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let task = self.kind == Kind::Task;
-        let head = main_head(cx)
+        let widest = if task { 760. } else { FORM };
+        let head = row()
+            .w_full()
+            .max_w(px(widest))
+            .px(px(16.))
+            .gap(px(10.))
             .child(
                 icon_button("close-form", "close", cx.text("calendar.close"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(Said::Closed)))
@@ -381,12 +390,14 @@ impl Form {
             )
             .child(heading(self.says(cx)).flex_1().truncate())
             .child(self.draw_save(cx));
+        // What saves the form stands over its right edge, also where the window is wider than the form.
+        let head = main_head(cx).px_0().child(head);
         let over = column()
             .pl(px(WORDS))
             .pb(px(4.))
             .gap(px(12.))
             .child(self.draw_title(window, cx))
-            .child(self.draw_kinds(false, cx));
+            .child(row().ml(px(-OUT)).child(self.draw_kinds(false, cx)));
         let top = column()
             .gap(px(12.))
             .child(over)
@@ -396,8 +407,9 @@ impl Form {
         if task {
             let body = column()
                 .gap(px(12.))
-                .p(px(20.))
-                .max_w(px(760.))
+                .px(px(16.))
+                .py(px(20.))
+                .max_w(px(widest))
                 .child(top)
                 .child(self.draw_words(cx))
                 .when(!self.lists.is_empty(), |body| {
@@ -424,8 +436,9 @@ impl Form {
         });
         let body = column()
             .gap(px(16.))
-            .p(px(20.))
-            .max_w(px(1020.))
+            .px(px(16.))
+            .py(px(20.))
+            .max_w(px(widest))
             .child(top)
             .child(
                 row()

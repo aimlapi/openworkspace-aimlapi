@@ -367,6 +367,7 @@ impl Times {
             &now,
             true,
             move |rule, window, cx| this.update(cx, |this, cx| this.repeat(rule, window, cx)),
+            cx,
         );
         column()
             .gap(px(8.))
@@ -421,6 +422,7 @@ impl Times {
                         cx.notify();
                     });
                 },
+                cx,
             ));
         let endings = [
             (Ending::Never, "calendar.project.noEnd"),
@@ -441,6 +443,7 @@ impl Times {
                 move |ending, window, cx| {
                     this.update(cx, |this, cx| this.end_by(ending, window, cx));
                 },
+                cx,
             ))
             .children((ending == Ending::On).then(|| {
                 div()
@@ -597,7 +600,8 @@ impl Render for Times {
                 .ml(px(-OUT))
                 .w(calm::wide(&zone, window) + px(42.))
                 .rounded(px(6.))
-                .hover(|field| field.bg(paint.state_hover))
+                .bg(paint.surface_container)
+                .hover(|field| field.bg(paint.surface_container_high))
                 .child(
                     Select::new(&self.zones)
                         .small()

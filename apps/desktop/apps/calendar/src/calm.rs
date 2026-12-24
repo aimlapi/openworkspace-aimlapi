@@ -7,7 +7,7 @@ use gpui::{
 };
 use gpui_component::{
     Sizable, StyledExt,
-    button::{Button, ButtonVariants},
+    button::{Button, ButtonCustomVariant, ButtonVariants},
     date_picker::{DatePicker, DatePickerState},
     input::{Input, InputState},
     time_field::{TimeField, TimeFieldState},
@@ -66,20 +66,25 @@ pub fn text(id: &'static str, state: &Entity<InputState>, window: &Window, cx: &
         .named(id)
 }
 
-/// The title of what is made or changed: the largest words of the form, over a line of their own.
+/// The title of what is made or changed: the largest words of the form, over a line of their own that is as wide as the
+/// fields under it.
 pub fn title(id: &'static str, state: &Entity<InputState>, window: &Window, cx: &App) -> Div {
     let paint = cx.paint();
     let writes = state.focus_handle(cx).is_focused(window);
     let field = Input::new(state)
         .appearance(false)
         .h(px(32.))
-        .p_0()
+        .px(px(OUT))
+        .py_0()
         .text_size(px(20.))
         .line_height(px(28.))
-        .font_bold();
+        // What it asks for is no title yet.
+        .when(!state.read(cx).value().is_empty(), |field| {
+            field.font_bold()
+        });
     div()
         .relative()
-        .w_full()
+        .ml(px(-OUT))
         .pb(px(4.))
         .border_b_1()
         .border_color(if writes {
@@ -183,7 +188,7 @@ pub fn people(
         }))
 }
 
-/// A choice in words, with the others in a menu.
+/// A choice in words, with the others in a menu, on the ground of a field.
 pub fn choice<T: Clone + PartialEq + 'static>(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
@@ -191,7 +196,14 @@ pub fn choice<T: Clone + PartialEq + 'static>(
     chosen: &T,
     enabled: bool,
     choose: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
+    cx: &App,
 ) -> AnyElement {
+    let paint = cx.paint();
+    let field = ButtonCustomVariant::new(cx)
+        .color(paint.surface_container)
+        .foreground(paint.on_surface)
+        .hover(paint.surface_container_high)
+        .active(paint.surface_container_highest);
     crate::choice::offered(
         id.into(),
         label.into(),
@@ -199,7 +211,11 @@ pub fn choice<T: Clone + PartialEq + 'static>(
         chosen,
         enabled,
         choose,
-        |button| button.ghost().px(px(OUT)).text_size(px(14.)).font_normal(),
+        move |button| {
+            // The component draws a fifth of the variant's color while the pointer is elsewhere: it is named again.
+            let button = button.custom(field).bg(paint.surface_container).px(px(OUT));
+            button.text_size(px(14.)).font_normal()
+        },
     )
 }
 /// What can be added or opened here, in the color of what can be pressed.

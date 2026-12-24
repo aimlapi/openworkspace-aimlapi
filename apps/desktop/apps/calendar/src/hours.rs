@@ -28,7 +28,7 @@ const GUTTER: f32 = 60.;
 /// The height of a bar above the hours, with the space under it.
 const BAR: f32 = 24.;
 /// How many bars are seen at once. Where there are more, the last place says how many.
-const MOST: usize = 6;
+const MOST: usize = 4;
 /// The height of the label of what is due at a time.
 const LABEL: f32 = 20.;
 
@@ -559,8 +559,9 @@ impl Calendar {
                             .absolute()
                             .top_0()
                             .bottom_0()
-                            .left_0()
-                            .right(px(8.))
+                            // With the space beside each block, as much as beside a bar of whole days.
+                            .left(px(2.))
+                            .right(px(4.))
                             .children(parts),
                     )
                     .children(line)
