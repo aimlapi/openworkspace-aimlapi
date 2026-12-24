@@ -89,7 +89,7 @@ impl Render for Versions {
                 .gap(px(8.))
                 .py(px(8.))
                 .border_b_1()
-                .border_color(paint.outline_variant)
+                .border_color(paint.divider_soft)
                 .child(clock.long(one.saved_at as i64))
                 .children(one.by.as_ref().map(|by| quiet(by.name.clone(), cx)))
                 .child(div().flex_1())

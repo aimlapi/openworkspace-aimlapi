@@ -2,7 +2,7 @@
 
 use crate::{
     choose::{Offer, choose},
-    draw::{page, state},
+    draw::{head, listed, state},
     flow::{Flow, Plain, ended},
 };
 use gpui::{
@@ -17,9 +17,11 @@ use ows_api::automation::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, open,
     parts::{
-        button, card, chip, column, empty, failed, glyph, quiet, row, toast_problem, waiting_rows,
+        chip, column, empty, failed, glyph, icon_button, quiet, row, small_button, toast_problem,
+        waiting_rows,
     },
-    pick::choice_button,
+    pick::small_choice_button,
+    pieces::{list_head, list_row},
 };
 use serde_json::json;
 use std::time::Duration;
@@ -148,7 +150,7 @@ impl Activity {
     }
 
     fn decisions(&self, cx: &mut Context<Self>) -> Div {
-        let clock = cx.clock();
+        let (clock, paint) = (cx.clock(), cx.paint());
         let cards: Vec<_> = self
             .decisions
             .iter()
@@ -172,7 +174,7 @@ impl Activity {
                 let button = |id: &str, yes: bool| {
                     let key = if yes { "approve" } else { "decline" };
                     let of = id.to_owned();
-                    let button = button(SharedString::from(format!("{key} {id}")))
+                    let button = small_button(SharedString::from(format!("{key} {id}")))
                         .icon(glyph(if yes { "check" } else { "close" }))
                         .label(cx.text(&format!("flows.decision.{key}")))
                         .disabled(busy)
@@ -182,49 +184,58 @@ impl Activity {
                     let button = if yes { button.primary() } else { button };
                     button.named(format!("{key} {}", decision.message))
                 };
-                card(cx).p(px(14.)).child(
-                    row()
-                        .gap(px(12.))
-                        .child(
-                            column()
-                                .flex_1()
-                                .min_w_0()
-                                .gap(px(4.))
-                                .child(
-                                    div()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .child(decision.message.clone()),
-                                )
-                                .child(
-                                    row()
-                                        .flex_wrap()
-                                        .gap(px(6.))
-                                        .text_size(px(13.))
-                                        .child(
-                                            div()
-                                                .id(SharedString::from(format!("run of {id}")))
-                                                .relative()
-                                                .text_color(cx.paint().primary)
-                                                .cursor_pointer()
-                                                .child(flow)
-                                                .on_click(move |_, window, cx| {
-                                                    open(run.clone(), window, cx);
-                                                })
-                                                .named("decision-run"),
-                                        )
-                                        .child(quiet(format!("{asked} \u{b7} {until}"), cx)),
-                                ),
-                        )
-                        .child(button(&id, true))
-                        .child(button(&id, false)),
-                )
+                column()
+                    .px(px(12.))
+                    .py(px(10.))
+                    .rounded(px(8.))
+                    .bg(paint.surface_container_low)
+                    .child(
+                        row()
+                            .gap(px(12.))
+                            .child(
+                                column()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap(px(4.))
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(decision.message.clone()),
+                                    )
+                                    .child(
+                                        row()
+                                            .flex_wrap()
+                                            .gap(px(6.))
+                                            .text_size(px(12.))
+                                            .line_height(px(18.))
+                                            .child(
+                                                div()
+                                                    .id(SharedString::from(format!("run of {id}")))
+                                                    .relative()
+                                                    .text_color(cx.paint().primary)
+                                                    .cursor_pointer()
+                                                    .child(flow)
+                                                    .on_click(move |_, window, cx| {
+                                                        open(run.clone(), window, cx);
+                                                    })
+                                                    .named("decision-run"),
+                                            )
+                                            .child(quiet(format!("{asked} \u{b7} {until}"), cx)),
+                                    ),
+                            )
+                            .child(button(&id, true))
+                            .child(button(&id, false)),
+                    )
             })
             .collect();
         column()
             .gap(px(8.))
+            .px(px(16.))
+            .pb(px(16.))
             .child(
                 div()
-                    .text_size(px(16.))
+                    .text_size(px(15.))
+                    .line_height(px(22.))
                     .font_weight(FontWeight::BOLD)
                     .child(cx.text("flows.decision.title")),
             )
@@ -249,10 +260,9 @@ impl Activity {
         row()
             .flex_wrap()
             .gap(px(8.))
-            .when(self.only.is_some(), |filters| filters.px(px(12.)))
             .when(self.only.is_none(), |filters| {
                 filters.child(
-                    button("activity-flow")
+                    small_button("activity-flow")
                         .dropdown_caret(true)
                         .label(chosen)
                         .on_click(move |_, window, cx| {
@@ -282,7 +292,7 @@ impl Activity {
                         .named("activity-flow"),
                 )
             })
-            .child(choice_button(
+            .child(small_choice_button(
                 "activity-state",
                 &self.state,
                 states.to_vec(),
@@ -295,14 +305,11 @@ impl Activity {
                     });
                 },
             ))
-            .child(
-                button("refresh")
-                    .ghost()
-                    .icon(glyph("refresh"))
-                    .label(cx.text("flows.activity.refresh"))
-                    .on_click(cx.listener(|this, _, _, cx| this.read(cx)))
-                    .named("refresh"),
-            )
+    }
+    fn again(cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        icon_button("refresh", "refresh", cx.text("flows.activity.refresh"))
+            .on_click(cx.listener(|this, _, _, cx| this.read(cx)))
+            .named("refresh")
     }
 
     fn line(&self, run: &Run, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -330,18 +337,8 @@ impl Activity {
             .unwrap_or_default();
         let when = cx.clock().long(run.at as i64);
         let state = state(&run.state, cx);
-        row()
-            .id(SharedString::from(format!("run {}", run.id)))
-            .relative()
-            .w_full()
-            .min_h(px(48.))
-            .px(px(12.))
-            .py(px(6.))
-            .gap(px(14.))
-            .border_b_1()
-            .border_color(paint.outline_variant)
-            .cursor_pointer()
-            .hover(|line| line.bg(paint.surface_hover))
+        list_row(SharedString::from(format!("run {}", run.id)), cx)
+            .gap(px(16.))
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
             .map(|line| {
                 if compact {
@@ -359,11 +356,11 @@ impl Activity {
                                     .child(div().truncate().child(name.clone()))
                                     .children(test),
                             )
-                            .children(why.map(|why| quiet(why, cx).text_size(px(12.)).truncate())),
+                            .children(why.map(|why| quiet(why, cx).truncate())),
                     )
-                    .child(row().w(px(120.)).child(state))
-                    .child(quiet(actor, cx).w(px(150.)).truncate())
-                    .child(quiet(when, cx).w(px(190.)).text_right())
+                    .child(row().w(px(110.)).child(state))
+                    .child(quiet(actor, cx).w(px(140.)).truncate())
+                    .child(quiet(when, cx).w(px(170.)).text_right())
                 }
             })
             .named(format!("run {name}"))
@@ -391,12 +388,22 @@ impl Activity {
                 let more = runs.len() > self.shown;
                 let shown: Vec<_> = runs.iter().take(self.shown).cloned().collect();
                 let lines: Vec<_> = shown.iter().map(|run| self.line(run, cx)).collect();
+                let heads = self.only.is_none().then(|| {
+                    let head = |id: &str| div().child(cx.text(id));
+                    list_head(cx)
+                        .gap(px(16.))
+                        .child(head("flows.activity.flow").flex_1())
+                        .child(head("flows.activity.state").w(px(110.)))
+                        .child(head("flows.activity.as").w(px(140.)))
+                        .child(head("flows.activity.when").w(px(170.)).text_right())
+                });
                 column()
+                    .children(heads)
                     .children(lines)
                     .when(more, |list| {
                         list.child(
                             row().justify_center().p(px(12.)).child(
-                                button("more-runs")
+                                small_button("more-runs")
                                     .label(cx.text("flows.catalog.more"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.shown += 60;
@@ -417,21 +424,17 @@ impl Render for Activity {
         let filters = self.filters(cx);
         let body = self.body(cx);
         if self.only.is_some() {
-            return column().gap(px(12.)).child(filters).child(body);
+            let filters = filters
+                .justify_between()
+                .pl(px(16.))
+                .pr(px(8.))
+                .py(px(8.))
+                .child(Self::again(cx));
+            return column().child(filters).child(body);
         }
         let asks = (!self.decisions.is_empty()).then(|| self.decisions(cx));
-        div().size_full().flex().flex_col().child(page(
-            column()
-                .gap(px(16.))
-                .child(
-                    div()
-                        .text_size(px(22.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(cx.text("flows.nav.activity")),
-                )
-                .children(asks)
-                .child(filters)
-                .child(body),
-        ))
+        let again = Self::again(cx).into_any_element();
+        let head = head(cx.text("flows.nav.activity"), vec![again], cx);
+        listed(head, Some(filters), column().children(asks).child(body))
     }
 }

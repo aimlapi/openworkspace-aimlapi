@@ -3,9 +3,9 @@
 use crate::{
     catalog::{Catalog, Made, Sort},
     choose::{Offer, choose},
-    draw::{marks, page, searched, state},
+    draw::{head, listed, marks, searched, state},
     flow::{self, Flow, Plain},
-    home, import, start, words,
+    home, start, words,
 };
 use gpui::{
     App, AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString,
@@ -20,10 +20,11 @@ use ows_api::automation::{FlowList, FlowTurnoff, FlowTurnon};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words, Workspace, open,
     parts::{
-        button, column, empty, failed, glyph, icon_button, quiet, row, switch, symbol,
+        column, empty, failed, icon_button, quiet, row, small_button, switch, symbol,
         toast_problem, waiting_rows,
     },
-    pick::choice_button,
+    pick::small_choice_button,
+    pieces::{list_head, list_row},
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -201,7 +202,6 @@ impl Mine {
     }
 
     fn line(&self, flow: &Flow, cx: &mut Context<Self>) -> Div {
-        let paint = cx.paint();
         let id = flow.id.clone();
         let clock = cx.clock();
         let marked = self.favorites.contains(&id);
@@ -230,10 +230,10 @@ impl Mine {
                 .id(SharedString::from(format!("last {id}")))
                 .relative()
                 .items_start()
-                .gap(px(2.))
+                .gap(px(1.))
                 .cursor_pointer()
                 .child(state(&run.state, cx))
-                .child(quiet(clock.short(run.at as i64), cx).text_size(px(12.)))
+                .child(quiet(clock.short(run.at as i64), cx))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     open(route.clone(), window, cx);
@@ -259,7 +259,7 @@ impl Mine {
                 "flows.mine.sharedBy",
                 &[("name", (&flow.owner.name).into())],
             );
-            quiet(by, cx).text_size(px(12.))
+            quiet(by, cx)
         });
         let on = cx.text_with("flows.mine.toggle", &[("name", (&flow.name).into())]);
         let switch = div()
@@ -294,24 +294,16 @@ impl Mine {
         });
         let route = Route::of(["flows", "f", &flow.id]);
         div().child(
-            row()
-                .id(SharedString::from(format!("flow {}", flow.id)))
-                .relative()
-                .w_full()
-                .min_h(px(62.))
-                .px(px(12.))
-                .gap(px(14.))
-                .border_b_1()
-                .border_color(paint.outline_variant)
-                .cursor_pointer()
-                .hover(|line| line.bg(paint.surface_hover))
+            list_row(SharedString::from(format!("flow {}", flow.id)), cx)
+                .group("flow")
+                .min_h(px(56.))
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
                 .child(
                     row()
                         .flex_1()
                         .min_w_0()
                         .gap(px(12.))
-                        .child(marks(&flow.definition, 3, cx))
+                        .child(row().w(px(132.)).child(marks(&flow.definition, 3, 28., cx)))
                         .child(
                             column()
                                 .min_w_0()
@@ -323,15 +315,21 @@ impl Mine {
                                 )
                                 .children(shared),
                         )
-                        .child(star),
+                        .child(
+                            div()
+                                .when(!marked, |star| {
+                                    star.opacity(0.)
+                                        .group_hover("flow", |star| star.opacity(1.))
+                                })
+                                .child(star),
+                        ),
                 )
                 .child(
                     column()
                         .w(px(250.))
                         .min_w_0()
-                        .text_size(px(13.))
                         .child(div().truncate().child(starter))
-                        .children(next.map(|next| quiet(next, cx).text_size(px(12.)))),
+                        .children(next.map(|next| quiet(next, cx))),
                 )
                 .child(div().w(px(130.)).children(last))
                 .child(
@@ -372,14 +370,15 @@ impl Mine {
                 Some(
                     row()
                         .gap(px(10.))
-                        .p(px(12.))
-                        .rounded(px(10.))
+                        .px(px(12.))
+                        .py(px(8.))
+                        .rounded(px(8.))
                         .bg(paint.error_container)
                         .text_color(paint.on_error_container)
                         .child(symbol("error").size(px(18.)))
                         .child(div().flex_1().min_w_0().child(said))
                         .child(
-                            button(SharedString::from(format!("attend {}", flow.id)))
+                            small_button(SharedString::from(format!("attend {}", flow.id)))
                                 .label(cx.text("flows.mine.open"))
                                 .on_click(move |_, window, cx| open(route.clone(), window, cx)),
                         ),
@@ -424,20 +423,13 @@ impl Mine {
             .unwrap_or_else(|| cx.text("flows.catalog.apps"));
         let (starter, sort) = (this.clone(), this.clone());
         row()
-            .flex_wrap()
-            .gap(px(8.))
-            .child(
-                div()
-                    .w(px(280.))
-                    .child(searched("search-flows", &self.search, cx)),
-            )
-            .child(choice_button(
+            .child(small_choice_button(
                 "filter-status",
                 &self.status,
                 named(&STATUSES),
                 set(|this, value| this.status = value),
             ))
-            .child(choice_button(
+            .child(small_choice_button(
                 "filter-starter",
                 &self.starter,
                 starters,
@@ -449,7 +441,7 @@ impl Mine {
                 },
             ))
             .child(
-                button("filter-app")
+                small_button("filter-app")
                     .dropdown_caret(true)
                     .label(shown)
                     .on_click(move |_, window, cx| {
@@ -476,7 +468,7 @@ impl Mine {
                     })
                     .named("filter-app"),
             )
-            .child(choice_button(
+            .child(small_choice_button(
                 "filter-step",
                 &(self.sort, self.outside),
                 sorts,
@@ -487,18 +479,23 @@ impl Mine {
                     });
                 },
             ))
-            .child(choice_button("filter-view", &self.view, named(&VIEWS), {
-                let this = cx.entity();
-                move |value, _, cx: &mut App| {
-                    this.update(cx, |this, cx| {
-                        this.view = value;
-                        cx.notify();
-                    });
-                }
-            }))
+            .child(small_choice_button(
+                "filter-view",
+                &self.view,
+                named(&VIEWS),
+                {
+                    let this = cx.entity();
+                    move |value, _, cx: &mut App| {
+                        this.update(cx, |this, cx| {
+                            this.view = value;
+                            cx.notify();
+                        });
+                    }
+                },
+            ))
             .when(self.is_filtered(), |filters| {
                 filters.child(
-                    button("clear-filters")
+                    small_button("clear-filters")
                         .ghost()
                         .label(cx.text("flows.activity.clearFilters"))
                         .on_click(cx.listener(|this, _, window, cx| this.clear(window, cx)))
@@ -510,35 +507,16 @@ impl Mine {
 
 impl Render for Mine {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
-        let actions = |cx: &mut Context<Self>| {
-            row()
-                .gap(px(8.))
-                .child(
-                    button("import")
-                        .icon(glyph("upload"))
-                        .label(cx.text("flows.import.button"))
-                        .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))
-                        .named("import"),
-                )
-                .child(
-                    button("scratch")
-                        .icon(glyph("add"))
-                        .label(cx.text("flows.discover.scratch"))
-                        .on_click(cx.listener(|_, _, window, cx| home::from_nothing(window, cx)))
-                        .named("scratch"),
-                )
-        };
-        let head = row()
-            .justify_between()
-            .child(
-                div()
-                    .text_size(px(22.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(cx.text("flows.nav.mine")),
-            )
-            .child(actions(cx));
+        let head = head(
+            cx.text("flows.nav.mine"),
+            vec![
+                searched("search-flows", &self.search, cx).into_any_element(),
+                home::begins(cx).into_any_element(),
+            ],
+            cx,
+        );
         let query = self.search.read(cx).value().to_string();
+        let mut narrows = None;
         let body = match &self.flows {
             Loaded::Waiting => waiting_rows(6).into_any_element(),
             Loaded::Failed(error) => {
@@ -557,31 +535,35 @@ impl Render for Mine {
                     .filter(|flow| self.fits(flow, &query, cx))
                     .cloned()
                     .collect();
-                let none = shown.is_empty();
-                let column_head = |id: &str| quiet(cx.text(id), cx).text_size(px(12.));
-                let heads = row()
-                    .px(px(12.))
-                    .pb(px(6.))
-                    .gap(px(14.))
-                    .border_b_1()
-                    .border_color(paint.outline_variant)
-                    .child(column_head("flows.mine.name").flex_1())
-                    .child(column_head("flows.mine.starter").w(px(250.)))
-                    .child(column_head("flows.mine.lastRun").w(px(130.)))
-                    .child(column_head("flows.activity.state").w(px(150.)).text_right());
-                let lines: Vec<_> = shown.iter().map(|flow| self.line(flow, cx)).collect();
-                column()
-                    .gap(px(14.))
-                    .child(self.filters(cx))
-                    .children(self.notices(cx))
-                    .child(if none {
-                        quiet(cx.text("flows.catalog.empty"), cx).py(px(24.))
-                    } else {
-                        column().child(heads).children(lines)
-                    })
-                    .into_any_element()
+                narrows = Some(self.filters(cx));
+                let heads = list_head(cx)
+                    .child(div().flex_1().child(cx.text("flows.mine.name")))
+                    .child(div().w(px(250.)).child(cx.text("flows.mine.starter")))
+                    .child(div().w(px(130.)).child(cx.text("flows.mine.lastRun")))
+                    .child(
+                        div()
+                            .w(px(150.))
+                            .text_right()
+                            .child(cx.text("flows.activity.state")),
+                    );
+                let notices = self.notices(cx);
+                let notices = (!notices.is_empty()).then(|| {
+                    column()
+                        .px(px(16.))
+                        .pb(px(12.))
+                        .gap(px(8.))
+                        .children(notices)
+                });
+                let list = if shown.is_empty() {
+                    let none = cx.text("flows.catalog.empty");
+                    empty("search", none, None, cx).into_any_element()
+                } else {
+                    let lines: Vec<_> = shown.iter().map(|flow| self.line(flow, cx)).collect();
+                    column().child(heads).children(lines).into_any_element()
+                };
+                column().children(notices).child(list).into_any_element()
             }
         };
-        page(column().gap(px(16.)).child(head).child(body))
+        listed(head, narrows, body)
     }
 }

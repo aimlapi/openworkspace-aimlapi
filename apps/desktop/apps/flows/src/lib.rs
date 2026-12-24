@@ -27,11 +27,10 @@ use gpui::{
     AnyView, AppContext, Context, Entity, IntoElement, Render, SharedString, Window, div,
     prelude::*, px,
 };
-use gpui_component::button::ButtonVariants;
 use ows_ui::{
     Entry, Named, Page, Paints, Route, Words, Workspace, open, page,
     parts::{
-        Ask, button, column, glyph, quiet, row, side, side_head, side_row, side_section, symbol,
+        Ask, column, quiet, row, side, side_button, side_head, side_row, side_section, symbol,
     },
     workspace::open_in_browser,
 };
@@ -115,10 +114,7 @@ impl Flows {
         side(cx)
             .child(side_head(
                 cx.text("flows.nav.studio"),
-                button("new-flow")
-                    .primary()
-                    .icon(glyph("add"))
-                    .label(cx.text("flows.nav.create"))
+                side_button("new-flow", "add", cx.text("flows.nav.create"), cx)
                     .on_click(cx.listener(|_, _, window, cx| home::from_nothing(window, cx)))
                     .named("new-flow"),
             ))

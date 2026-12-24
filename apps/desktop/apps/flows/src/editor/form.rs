@@ -26,18 +26,19 @@ const IN_A_MENU: usize = 12;
 pub fn labeled(label: impl Into<SharedString>, control: impl IntoElement, cx: &App) -> Div {
     column()
         .w_full()
-        .gap(px(6.))
+        .gap(px(4.))
         .child(
             div()
-                .text_size(px(13.))
+                .text_size(px(12.))
+                .line_height(px(18.))
                 .font_weight(gpui::FontWeight::MEDIUM)
-                .text_color(cx.paint().on_surface)
+                .text_color(cx.paint().on_surface_variant)
                 .child(label.into()),
         )
         .child(control)
 }
 pub fn hint(text: impl Into<SharedString>, cx: &App) -> Div {
-    quiet(text.into(), cx).w_full().text_size(px(12.))
+    quiet(text.into(), cx).w_full()
 }
 pub fn wrong(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
@@ -46,7 +47,7 @@ pub fn wrong(text: impl Into<SharedString>, cx: &App) -> Div {
         .text_color(cx.paint().error)
         .child(text.into())
 }
-/// A plain button in the flow of a form.
+/// A plain button in the flow of a form. Its words begin where the labels do.
 pub fn link(
     name: impl Into<SharedString>,
     icon: &'static str,
@@ -54,6 +55,7 @@ pub fn link(
 ) -> Button {
     small_button(name.into())
         .ghost()
+        .ml(px(-8.))
         .icon(glyph(icon).size(px(16.)))
         .label(label.into())
 }

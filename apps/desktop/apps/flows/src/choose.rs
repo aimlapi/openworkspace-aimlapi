@@ -1,6 +1,6 @@
 //! A dialog to choose one of many: a field to search in, and the list below it. Used wherever a menu would be too long.
 
-use crate::draw::searched;
+use crate::draw::{mark, sought};
 use gpui::{
     App, AppContext, Context, Entity, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render,
     Role, ScrollStrategy, SharedString, Subscription, UniformListScrollHandle, Window, div,
@@ -12,7 +12,7 @@ use gpui_component::{
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, quiet, row, symbol},
+    parts::{column, quiet, row},
 };
 use std::rc::Rc;
 
@@ -159,23 +159,21 @@ impl Render for Chooser {
                                 .px(px(10.))
                                 .rounded(px(6.))
                                 .cursor_pointer()
-                                .when(at == this.at, |row| row.bg(paint.surface_hover))
-                                .hover(|row| row.bg(paint.surface_hover))
+                                .map(|row| match at == this.at {
+                                    true => row.bg(paint.item_highlight),
+                                    false => row.hover(|row| row.bg(paint.state_hover)),
+                                })
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.take(at, window, cx);
                                 }))
-                                .children(option.icon.map(|icon| symbol(icon).size(px(18.))))
+                                .children(option.icon.map(|icon| mark(icon, 28., cx)))
                                 .child(
                                     column()
                                         .min_w_0()
                                         .flex_1()
                                         .child(div().truncate().child(option.label.clone()))
                                         .when(!option.line.is_empty(), |text| {
-                                            text.child(
-                                                quiet(option.line.clone(), cx)
-                                                    .text_size(px(12.))
-                                                    .truncate(),
-                                            )
+                                            text.child(quiet(option.line.clone(), cx).truncate())
                                         }),
                                 )
                                 .named(format!("option {}", option.value)),
@@ -189,7 +187,7 @@ impl Render for Chooser {
         column()
             .gap(px(10.))
             .on_key_down(cx.listener(Self::pressed))
-            .child(searched("search", &self.search, cx))
+            .child(sought("search", &self.search, cx))
             .child(if self.found.is_empty() {
                 quiet(cx.text("flows.catalog.empty"), cx)
                     .py(px(8.))

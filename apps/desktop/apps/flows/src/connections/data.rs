@@ -15,8 +15,9 @@ use ows_api::automation::{
 };
 use ows_ui::{
     Calls, Loaded, Named, Paints, When, Words,
+    cards::block,
     parts::{
-        Ask, button, card, chip, column, confirm, failed, field, glyph, quiet, row, switch, symbol,
+        Ask, chip, column, confirm, failed, field, glyph, quiet, row, small_button, switch, symbol,
         toast_problem, waiting_rows,
     },
     pick::choice_button,
@@ -174,7 +175,7 @@ impl Data {
         let paint = cx.paint();
         let plain =
             |text: SharedString| chip(text, paint.surface_container_high, paint.on_surface_variant);
-        let small = |text: SharedString| quiet(text, cx).text_size(px(13.));
+        let small = |text: SharedString| quiet(text, cx);
         let used = one.last_used_at.map(|at| {
             let given = [
                 ("when", cx.clock().long(at as i64).into()),
@@ -206,7 +207,7 @@ impl Data {
             .gap(px(12.))
             .py(px(10.))
             .border_t_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider_soft)
             .child(
                 column()
                     .flex_1()
@@ -245,7 +246,7 @@ impl Data {
             )
             .when(allowed && one.enabled, |line| {
                 line.child(
-                    button(id("test"))
+                    small_button(id("test"))
                         .loading(busy)
                         .label(cx.text("flows.datasync.test"))
                         .on_click(
@@ -256,7 +257,7 @@ impl Data {
                         .named(format!("test {}", one.name)),
                 )
                 .child(
-                    button(id("edit"))
+                    small_button(id("edit"))
                         .label(cx.text("flows.connections.edit"))
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.edit(&edited, window, cx)),
@@ -265,7 +266,7 @@ impl Data {
                 )
             })
             .child(
-                button(id("delete"))
+                small_button(id("delete"))
                     .ghost()
                     .label(cx.text("flows.datasync.remove"))
                     .on_click(
@@ -307,37 +308,31 @@ impl Render for Data {
                 column().children(lines).into_any_element()
             }
         };
-        card(cx)
-            .p(px(16.))
-            .gap(px(10.))
-            .child(
-                div()
-                    .font_weight(FontWeight::BOLD)
-                    .child(cx.text("flows.datasync.personal.title")),
-            )
-            .child(quiet(cx.text("flows.datasync.personal.lead"), cx))
-            .children(rule.map(|rule| quiet(rule, cx).text_size(px(13.))))
-            .child(list)
-            .when(allowed, |card| {
-                card.child(
-                    row().child(
-                        button("add-data")
-                            .icon(glyph("add"))
-                            .label(cx.text("flows.datasync.personal.add"))
-                            .on_click(cx.listener(|_, _, window, cx| {
-                                let this = cx.entity();
-                                add(
-                                    false,
-                                    false,
-                                    move |_, _, cx| this.update(cx, |this, cx| this.read(cx)),
-                                    window,
-                                    cx,
-                                );
-                            }))
-                            .named("add-data"),
-                    ),
-                )
-            })
+        let more = allowed.then(|| {
+            small_button("add-data")
+                .icon(glyph("add"))
+                .label(cx.text("flows.datasync.personal.add"))
+                .on_click(cx.listener(|_, _, window, cx| {
+                    let this = cx.entity();
+                    add(
+                        false,
+                        false,
+                        move |_, _, cx| this.update(cx, |this, cx| this.read(cx)),
+                        window,
+                        cx,
+                    );
+                }))
+                .named("add-data")
+                .into_any_element()
+        });
+        block(
+            cx.text("flows.datasync.personal.title"),
+            Some(cx.text("flows.datasync.personal.lead")),
+            more.into_iter().collect(),
+            cx,
+        )
+        .children(rule.map(|rule| quiet(rule, cx)))
+        .child(list)
     }
 }
 

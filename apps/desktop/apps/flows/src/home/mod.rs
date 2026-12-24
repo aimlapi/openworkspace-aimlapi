@@ -4,7 +4,7 @@
 mod templates;
 
 use crate::{
-    draw::{marks, page, pill},
+    draw::{color_of, head, pill, searched},
     flow::{self, Plain},
     import,
 };
@@ -22,8 +22,10 @@ use ows_api::automation::{FlowDraft, TemplateList};
 use ows_ui::{
     CallError, Calls, Loaded, Named, Off, Paints, Words, Workspace,
     parts::{
-        button, card, column, glyph, icon_button, quiet, row, symbol, toast_problem, waiting_rows,
+        column, glyph, icon_button, lifted, quiet, row, small_button, symbol, toast_problem,
+        waiting_rows,
     },
+    pieces::{app_color, ground, page, soft_tile, tint_of, wash},
 };
 use serde_json::{Value, json};
 use templates::{Approval, Template, topic_name};
@@ -184,6 +186,8 @@ impl Discover {
         );
     }
 
+    /// The field a flow is described in, which is what the page is for. Without a model it is not there, and the page
+    /// says why.
     fn box_(&self, cx: &mut Context<Self>) -> Div {
         let paint = cx.paint();
         let state = self.drafting();
@@ -197,82 +201,91 @@ impl Discover {
             _ => Some("flows.describe.unavailable"),
         };
         if let Some(refused) = refused.filter(|_| !words) {
-            return column().child(quiet(cx.text(refused), cx));
+            return column().child(quiet(cx.text(refused), cx).text_center());
         }
         let making = self.making.as_deref() == Some("draft");
         let examples = ["summary", "meeting", "schedule"].map(|example| {
             let text = cx.text(&format!("flows.example.{example}"));
             let label = cx.text(&format!("flows.example.{example}Label"));
-            pill(format!("example {example}"), label, false, cx).on_click(cx.listener(
-                move |this, _, window, cx| {
+            pill(format!("example {example}"), label, false, cx)
+                .bg(paint.card)
+                .on_click(cx.listener(move |this, _, window, cx| {
                     let text = text.clone();
                     this.description.update(cx, |description, cx| {
                         description.set_value(text, window, cx)
                     });
                     window.focus(&gpui::Focusable::focus_handle(&this.description, cx), cx);
                     cx.notify();
-                },
-            ))
-        });
-        card(cx).p(px(16.)).child(
-            column()
-                .gap(px(10.))
-                .child(
-                    div()
-                        .font_weight(FontWeight::BOLD)
-                        .child(cx.text("flows.describe.title")),
-                )
-                .child(
-                    div()
-                        .relative()
-                        .on_action(cx.listener(|this, action: &Enter, window, cx| {
-                            if action.secondary {
-                                this.describe(window, cx);
-                                cx.stop_propagation();
-                            }
-                        }))
-                        .child(Textarea::new(&self.description).off(making, cx))
-                        .named("description"),
-                )
-                .children(self.problem.clone().map(|problem| {
-                    row()
-                        .items_start()
-                        .gap(px(8.))
-                        .text_color(paint.error)
-                        .child(symbol("error").size(px(18.)))
-                        .child(div().min_w_0().child(problem))
                 }))
-                .child(
-                    row()
-                        .gap(px(12.))
-                        .child(
-                            quiet(cx.text(refused.unwrap_or("flows.describe.note")), cx)
-                                .flex_1()
-                                .min_w_0(),
-                        )
-                        .child(
-                            button("describe")
-                                .primary()
-                                .icon(glyph("wand_stars"))
-                                .loading(making)
-                                .disabled(!words || state != "ready")
-                                .label(cx.text(if making {
-                                    "flows.describe.creating"
-                                } else {
-                                    "flows.describe.create"
-                                }))
-                                .on_click(
-                                    cx.listener(|this, _, window, cx| this.describe(window, cx)),
-                                )
-                                .named("describe"),
-                        ),
-                )
-                .when(!words, |box_| {
-                    box_.child(row().gap(px(8.)).flex_wrap().children(examples))
-                }),
-        )
+        });
+        let field = div()
+            .relative()
+            .on_action(cx.listener(|this, action: &Enter, window, cx| {
+                if action.secondary {
+                    this.describe(window, cx);
+                    cx.stop_propagation();
+                }
+            }))
+            .child(
+                Textarea::new(&self.description)
+                    .appearance(false)
+                    .aria_label(cx.text("flows.describe.title"))
+                    .off(making, cx),
+            )
+            .named("description");
+        let make = small_button("describe")
+            .primary()
+            .icon(glyph("wand_stars"))
+            .loading(making)
+            .disabled(!words || state != "ready")
+            .label(cx.text(if making {
+                "flows.describe.creating"
+            } else {
+                "flows.describe.create"
+            }))
+            .on_click(cx.listener(|this, _, window, cx| this.describe(window, cx)))
+            .named("describe");
+        let note = quiet(cx.text(refused.unwrap_or("flows.describe.note")), cx);
+        column()
+            .gap(px(12.))
+            .child(
+                column()
+                    .p(px(12.))
+                    .gap(px(8.))
+                    .bg(paint.card)
+                    .border_1()
+                    .border_color(paint.card_outline)
+                    .rounded(px(12.))
+                    .shadow(lifted())
+                    .child(field)
+                    .children(self.problem.clone().map(|problem| {
+                        row()
+                            .items_start()
+                            .gap(px(8.))
+                            .px(px(8.))
+                            .text_color(paint.error)
+                            .child(symbol("error").size(px(18.)).flex_none())
+                            .child(div().min_w_0().child(problem))
+                    }))
+                    .child(
+                        row()
+                            .gap(px(12.))
+                            .pl(px(8.))
+                            .child(note.flex_1().min_w_0())
+                            .child(make),
+                    ),
+            )
+            .when(!words, |box_| {
+                let examples = row()
+                    .justify_center()
+                    .gap(px(8.))
+                    .flex_wrap()
+                    .children(examples);
+                box_.child(examples)
+            })
     }
 
+    /// The template that is offered first: what it is for, what it joins, and one button.
     fn star(&self, cx: &mut Context<Self>) -> Option<Div> {
         let paint = cx.paint();
         let ready: Vec<_> = self
@@ -302,12 +315,19 @@ impl Discover {
         };
         let steps = is_for_you.then(|| {
             let line = |icon, text: SharedString| {
-                let icon = symbol(icon).size(px(16.));
-                row().gap(px(6.)).child(icon).child(text)
+                let icon = symbol(icon).size(px(16.)).flex_none();
+                row()
+                    .gap(px(6.))
+                    .text_size(px(13.))
+                    .text_color(paint.on_surface_variant)
+                    .child(icon)
+                    .child(text)
             };
             let when = template.steps.first().cloned().unwrap_or_default();
-            column()
-                .gap(px(4.))
+            row()
+                .flex_wrap()
+                .gap_x(px(16.))
+                .gap_y(px(4.))
                 .child(line("schedule", when))
                 .child(line("search", cx.text("flows.studio.reviewCheck")))
                 .child(line("check", cx.text("flows.studio.reviewTask")))
@@ -330,71 +350,72 @@ impl Discover {
                 }))
                 .named(name)
         });
-        let arrows = row().children(arrows);
+        let kicker = row()
+            .gap(px(6.))
+            .text_size(px(12.))
+            .line_height(px(18.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(paint.primary)
+            .child(symbol(if is_for_you { "wand_stars" } else { "star" }).size(px(16.)))
+            .child(label);
+        let make = small_button("use-featured")
+            .primary()
+            .disabled(template.definition.is_none())
+            .loading(self.making.as_ref() == Some(&id))
+            .label(cx.text("flows.templates.use"))
+            .on_click(cx.listener(move |this, _, window, cx| this.start(&id, window, cx)))
+            .named("use-featured");
+        let words = column()
+            .flex_1()
+            .min_w(px(320.))
+            .gap(px(6.))
+            .p(px(20.))
+            .child(kicker)
+            .child(
+                div()
+                    .text_size(px(20.))
+                    .line_height(px(28.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(template.name.clone()),
+            )
+            .child(div().text_color(paint.on_surface_variant).child(lead))
+            .children(steps)
+            .children(
+                template
+                    .definition
+                    .is_none()
+                    .then(|| self.lacks(template, cx)),
+            )
+            .child(
+                row()
+                    .pt(px(10.))
+                    .gap(px(8.))
+                    .child(make)
+                    .when(many > 1, |foot| foot.child(div().flex_1()).children(arrows)),
+            );
+        let joins = template.definition.as_ref().map(|definition| {
+            row()
+                .justify_center()
+                .min_w(px(280.))
+                .px(px(32.))
+                .self_stretch()
+                .child(joined(definition, cx))
+        });
         Some(
             row()
                 .relative()
-                .gap(px(20.))
-                .p(px(20.))
-                .rounded(px(16.))
-                .bg(paint.primary_container)
-                .text_color(paint.on_primary_container)
-                .child(
-                    column()
-                        .flex_1()
-                        .min_w_0()
-                        .gap(px(6.))
-                        .child(
-                            row()
-                                .gap(px(6.))
-                                .text_size(px(12.))
-                                .child(
-                                    symbol(if is_for_you { "wand_stars" } else { "star" })
-                                        .size(px(16.)),
-                                )
-                                .child(label),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(20.))
-                                .font_weight(FontWeight::BOLD)
-                                .child(template.name.clone()),
-                        )
-                        .child(lead)
-                        .children(steps)
-                        .children(
-                            template
-                                .definition
-                                .is_none()
-                                .then(|| self.lacks(template, cx)),
-                        )
-                        .child(
-                            row().mt(px(8.)).gap(px(12.)).child(
-                                button("use-featured")
-                                    .primary()
-                                    .disabled(template.definition.is_none())
-                                    .loading(self.making.as_ref() == Some(&id))
-                                    .label(cx.text("flows.templates.use"))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.start(&id, window, cx);
-                                    }))
-                                    .named("use-featured"),
-                            ),
-                        ),
-                )
-                .children(
-                    template
-                        .definition
-                        .as_ref()
-                        .map(|definition| marks(definition, 5, cx)),
-                )
-                .when(many > 1, |star| star.child(arrows)),
+                .bg(paint.card)
+                .border_1()
+                .border_color(paint.card_outline)
+                .rounded(px(12.))
+                .child(words)
+                .children(joins),
         )
     }
 }
 
 impl Render for Discover {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let failed = match &self.answer {
             Loaded::Failed(_) => Some(
@@ -403,7 +424,7 @@ impl Render for Discover {
                     .text_color(paint.error)
                     .child(cx.text("flows.templates.failed"))
                     .child(
-                        button("retry")
+                        small_button("retry")
                             .label(cx.text("flows.templates.retry"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.answer = Loaded::Waiting;
@@ -416,40 +437,86 @@ impl Render for Discover {
             _ => None,
         };
         let waits = matches!(self.answer, Loaded::Waiting);
-        page(
-            column()
-                .gap(px(20.))
-                .child(
-                    div()
-                        .text_size(px(26.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(cx.text("flows.studio.hero")),
-                )
-                .child(self.box_(cx))
-                .child(
-                    row()
-                        .gap(px(8.))
-                        .child(
-                            button("scratch")
-                                .icon(glyph("add"))
-                                .label(cx.text("flows.discover.scratch"))
-                                .on_click(cx.listener(|_, _, window, cx| from_nothing(window, cx)))
-                                .named("scratch"),
-                        )
-                        .child(
-                            button("import")
-                                .icon(glyph("upload"))
-                                .label(cx.text("flows.import.button"))
-                                .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))
-                                .named("import"),
-                        ),
-                )
-                .children(failed)
-                .children(self.star(cx))
-                .child(self.templates(cx))
-                .when(waits, |page| page.child(waiting_rows(6))),
+        let head = head(
+            cx.text("flows.nav.discover"),
+            vec![
+                searched("search-templates", &self.search, cx).into_any_element(),
+                begins(cx).into_any_element(),
+            ],
+            cx,
+        );
+        let hero = column()
+            .w_full()
+            .max_w(px(720.))
+            .mx_auto()
+            .gap(px(20.))
+            .child(
+                div()
+                    .text_size(px(24.))
+                    .line_height(px(32.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_center()
+                    .child(cx.text("flows.studio.hero")),
+            )
+            .child(self.box_(cx));
+        // What the list at the left and the rail leave, in cards that can be read.
+        let room = f32::from(window.viewport_size().width) - 360.;
+        let across = (room.min(1040.) / 300.).floor().clamp(1., 3.) as u16;
+        let body = page(1040.)
+            .gap(px(24.))
+            .children(failed)
+            .children(self.star(cx))
+            .child(self.templates(across, cx))
+            .when(waits, |page| page.child(waiting_rows(6)));
+        let band = div()
+            .w_full()
+            .px(px(24.))
+            .pt(px(36.))
+            .pb(px(20.))
+            .bg(wash(tint_of(app_color("flows"), cx), paint.content))
+            .child(hero);
+        column().size_full().child(head).child(
+            ground(cx).child(
+                column()
+                    .id("page")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .child(band.flex_none())
+                    .child(body.flex_none()),
+            ),
         )
     }
+}
+
+/// What a flow joins, large and on one line: what starts it, and its first steps.
+fn joined(definition: &Value, cx: &gpui::App) -> Div {
+    let paint = cx.paint();
+    let marks = crate::words::marks(definition)
+        .into_iter()
+        .take(4)
+        .enumerate();
+    row().children(marks.map(|(at, icon)| {
+        let line = div().w(px(28.)).h(px(2.)).bg(paint.outline_variant);
+        row()
+            .when(at > 0, |shown| shown.child(line))
+            .child(soft_tile(icon, color_of(icon), 56., cx))
+    }))
+}
+
+/// The other ways a flow begins: from a file, and from nothing.
+pub fn begins<V: 'static>(cx: &mut Context<V>) -> Div {
+    let import = small_button("import")
+        .icon(glyph("upload"))
+        .label(cx.text("flows.import.button"))
+        .on_click(cx.listener(|_, _, window, cx| import::ask(window, cx)))
+        .named("import");
+    let scratch = small_button("scratch")
+        .primary()
+        .icon(glyph("add"))
+        .label(cx.text("flows.discover.scratch"))
+        .on_click(cx.listener(|_, _, window, cx| from_nothing(window, cx)))
+        .named("scratch");
+    row().gap(px(8.)).child(import).child(scratch)
 }
 
 pub fn from_nothing<V: 'static>(window: &mut Window, cx: &mut Context<V>) {

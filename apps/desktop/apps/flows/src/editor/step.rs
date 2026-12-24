@@ -8,6 +8,7 @@ use super::{
 };
 use crate::{
     choose::{Offer, choose},
+    draw::mark,
     model::{
         tree::{self, Filter, Kind, Node, Path, STARTER, Slot},
         variables::types,
@@ -17,7 +18,7 @@ use crate::{
 use gpui::{App, Context, Div, FontWeight, SharedString, Window, div, prelude::*, px};
 use ows_ui::{
     Named, Paints, Words,
-    parts::{column, icon_button, quiet, row, symbol},
+    parts::{column, icon_button, quiet, row},
 };
 use serde_json::json;
 
@@ -261,9 +262,8 @@ impl Editor {
                 .w_full()
                 .gap(px(12.))
                 .p(px(12.))
-                .rounded(px(12.))
-                .border_1()
-                .border_color(paint.outline_variant)
+                .rounded(px(8.))
+                .bg(paint.surface_container_low)
                 .child(labeled(cx.text("flows.panel.pathName"), name, cx));
             card = match &path.when {
                 Some(when) => {
@@ -387,29 +387,26 @@ impl Editor {
     }
 }
 
+/// The head of a panel, on one line with the head beside it. It reaches the edges the panel keeps its form from.
 pub fn heading(icon: &str, title: impl Into<SharedString>, cx: &App) -> Div {
-    let paint = cx.paint();
     row()
-        .w_full()
+        .flex_none()
+        .h(px(49.))
+        .mt(px(-16.))
+        .mx(px(-16.))
+        .px(px(16.))
         .gap(px(10.))
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(px(36.))
-                .rounded(px(10.))
-                .bg(paint.primary_container)
-                .text_color(paint.on_primary_container)
-                .child(symbol(icon).size(px(20.))),
-        )
+        .border_b_1()
+        .border_color(cx.paint().divider)
+        .child(mark(icon, 28., cx))
         .child(
             div()
                 .flex_1()
                 .min_w_0()
-                .text_size(px(16.))
-                .font_weight(FontWeight::MEDIUM)
+                .truncate()
+                .text_size(px(15.))
+                .line_height(px(22.))
+                .font_weight(FontWeight::BOLD)
                 .child(title.into()),
         )
 }

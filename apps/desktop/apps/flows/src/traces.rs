@@ -1,7 +1,7 @@
 //! Traces: what one run, decision or call set off, inside the workspace and outside it, in the order it happened.
 
 use crate::{
-    draw::{code, page, typed},
+    draw::{code, head, searched, unread},
     record, words,
 };
 use gpui::{
@@ -17,8 +17,11 @@ use ows_api::automation::{
     trace_list::Trace, trace_timeline::Span,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, When, Words, open,
-    parts::{button, chip, column, failed, quiet, row, symbol, waiting_rows},
+    Calls, Loaded, Named, Paints, Route, When, Words,
+    cards::block,
+    open,
+    parts::{card, chip, column, failed, quiet, row, small_button, symbol, waiting_rows},
+    pieces::{ground, page},
     texts::grouped,
 };
 
@@ -129,7 +132,7 @@ impl Traces {
         self.show(of, cx);
     }
 
-    fn hop(&self, span: &Span, cx: &Context<Self>) -> Div {
+    fn hop(&self, span: &Span, is_last: bool, cx: &Context<Self>) -> Div {
         let paint = cx.paint();
         let plain =
             |text: SharedString| chip(text, paint.surface_container_high, paint.on_surface_variant);
@@ -150,33 +153,47 @@ impl Traces {
             let words = cx.text(&format!("flows.stages.failure.{class}"));
             chip(words, paint.error_container, paint.on_error_container)
         });
-        column()
-            .gap(px(6.))
-            .p(px(12.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(paint.outline_variant)
+        // The hops hang on one line, in the order they happened.
+        let dot = if span.status == "error" {
+            paint.error
+        } else {
+            paint.success
+        };
+        let rail = column()
+            .items_center()
+            .w(px(12.))
+            .flex_none()
+            .child(div().mt(px(6.)).size(px(8.)).rounded_full().bg(dot))
+            .when(!is_last, |rail| {
+                rail.child(div().mt(px(4.)).w(px(1.)).flex_1().bg(paint.divider))
+            });
+        let said = column()
+            .flex_1()
+            .min_w_0()
+            .gap(px(4.))
+            .pb(px(if is_last { 0. } else { 16. }))
             .child(
                 row()
                     .flex_wrap()
                     .gap(px(8.))
+                    .child(div().font_weight(FontWeight::MEDIUM).child(name))
+                    .child(chip(status, ground, ink))
+                    .children(failed)
+                    .child(div().flex_1())
+                    .children(span.duration_ms.map(|ms| quiet(long(ms, cx), cx))),
+            )
+            .child(
+                row()
+                    .flex_wrap()
+                    .gap(px(6.))
+                    .child(quiet(cx.clock().long(span.started_at), cx))
                     .child(plain(
                         cx.text(&format!("flows.trace.direction.{}", span.direction)),
                     ))
                     .child(plain(
                         cx.text(&format!("flows.trace.channel.{}", span.channel)),
                     ))
-                    .child(div().font_weight(FontWeight::MEDIUM).child(name))
-                    .child(chip(status, ground, ink))
-                    .children(span.duration_ms.map(|ms| quiet(long(ms, cx), cx))),
-            )
-            .child(
-                row()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .child(quiet(cx.clock().long(span.started_at), cx))
                     .children(class)
-                    .children(failed)
                     .children(span.external_record.as_ref().map(|record| {
                         let place = record.connection_id.as_ref().zip(record.record_id.as_ref());
                         let place =
@@ -184,6 +201,7 @@ impl Traces {
                         let line = row()
                             .id(SharedString::from(format!("hop {} record", span.id)))
                             .gap(px(4.))
+                            .text_size(px(12.))
                             .child(symbol("language").size(px(16.)))
                             .child(record.label.clone());
                         match place {
@@ -195,14 +213,15 @@ impl Traces {
                             None => line,
                         }
                     })),
-            )
+            );
+        row().items_stretch().gap(px(12.)).child(rail).child(said)
     }
 
     fn timeline(&self, whole: &TraceTimelineOutput, cx: &Context<Self>) -> Div {
         let paint = cx.paint();
         let plain =
             |text: SharedString| chip(text, paint.surface_container_high, paint.on_surface_variant);
-        let head = |id: &str| div().font_weight(FontWeight::BOLD).child(cx.text(id));
+        let part = |id: &str| block(cx.text(id), None, vec![], cx);
         let hops = [("count", whole.summary.total_spans.into())];
         let hidden = whole.summary.redacted_span_count;
         let stages = whole.summary.by_stage_time_class.iter();
@@ -234,9 +253,10 @@ impl Traces {
             ];
             column()
                 .gap(px(6.))
-                .p(px(12.))
-                .rounded(px(10.))
-                .bg(paint.surface_container)
+                .px(px(12.))
+                .py(px(10.))
+                .rounded(px(8.))
+                .bg(paint.surface_container_low)
                 .child(
                     row()
                         .gap(px(8.))
@@ -276,11 +296,10 @@ impl Traces {
                     .gap(px(8.))
                     .px(px(12.))
                     .py(px(8.))
-                    .rounded(px(12.))
-                    .border_1()
-                    .border_color(paint.outline_variant)
+                    .mx(px(-12.))
+                    .rounded(px(6.))
                     .cursor_pointer()
-                    .hover(|line| line.bg(paint.surface_hover).border_color(paint.primary))
+                    .hover(|line| line.bg(paint.state_hover))
                     .on_click(move |_, window, cx| open(place.clone(), window, cx))
                     .child(symbol("language").size(px(18.)))
                     .child(
@@ -292,48 +311,55 @@ impl Traces {
                     .named(format!("record {}", record.record_id))
             })
             .collect();
+        let last = whole.spans.len().saturating_sub(1);
+        let spans = whole.spans.iter().enumerate();
+        let spans: Vec<_> = spans
+            .map(|(at, span)| self.hop(span, at == last, cx))
+            .collect();
+        let summary =
+            row()
+                .flex_wrap()
+                .gap(px(6.))
+                .child(plain(cx.text_with("flows.trace.hopCount", &hops)))
+                .child(plain(long(whole.summary.total_duration_ms, cx)))
+                .children(whole.correlation_ids.iter().map(|id| {
+                    plain(cx.text_with("flows.trace.correlationChip", &[("id", id.into())]))
+                }))
+                .when(hidden > 0, |chips| {
+                    chips.child(plain(cx.text_with(
+                        "flows.trace.redactedCount",
+                        &[("count", hidden.into())],
+                    )))
+                });
         column()
             .relative()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(
-                column()
-                    .gap(px(6.))
+                card(cx)
+                    .relative()
+                    .p(px(16.))
+                    .gap(px(8.))
                     .child(quiet(cx.text("flows.trace.traceparentLabel"), cx))
                     .child(code(whole.traceparent.clone(), cx))
+                    .child(summary)
                     .named(format!("trace {}", whole.trace_id)),
             )
             .child(
-                row()
-                    .flex_wrap()
-                    .gap(px(6.))
-                    .child(plain(cx.text_with("flows.trace.hopCount", &hops)))
-                    .child(plain(long(whole.summary.total_duration_ms, cx)))
-                    .children(whole.correlation_ids.iter().map(|id| {
-                        plain(cx.text_with("flows.trace.correlationChip", &[("id", id.into())]))
-                    }))
-                    .when(hidden > 0, |chips| {
-                        chips.child(plain(cx.text_with(
-                            "flows.trace.redactedCount",
-                            &[("count", hidden.into())],
-                        )))
+                part("flows.trace.hopsHeading")
+                    .child(column().children(spans))
+                    .when(whole.spans.is_empty(), |body| {
+                        body.child(quiet(cx.text("flows.trace.noHops"), cx))
                     }),
             )
             .when(!stages.is_empty(), |body| {
-                body.child(head("flows.trace.stageBreakdown"))
-                    .child(row().flex_wrap().gap(px(6.)).children(stages))
+                let stages = row().flex_wrap().gap(px(6.)).children(stages);
+                body.child(part("flows.trace.stageBreakdown").child(stages))
             })
             .when(!drivers.is_empty(), |body| {
-                body.child(head("flows.trace.driversHeading"))
-                    .children(drivers)
+                body.child(part("flows.trace.driversHeading").children(drivers))
             })
             .when(!records.is_empty(), |body| {
-                body.child(head("flows.trace.externalRefsHeading"))
-                    .children(records)
-            })
-            .child(head("flows.trace.hopsHeading"))
-            .children(whole.spans.iter().map(|span| self.hop(span, cx)))
-            .when(whole.spans.is_empty(), |body| {
-                body.child(quiet(cx.text("flows.trace.noHops"), cx))
+                body.child(part("flows.trace.externalRefsHeading").children(records))
             })
             .named("timeline")
     }
@@ -362,13 +388,16 @@ impl Render for Traces {
                     .id(SharedString::from(format!("trace {}", trace.trace_id)))
                     .relative()
                     .gap(px(10.))
-                    .px(px(10.))
-                    .min_h(px(44.))
-                    .rounded(px(8.))
+                    .px(px(8.))
+                    .min_h(px(48.))
+                    .rounded(px(6.))
                     .cursor_pointer()
-                    .hover(|line| line.bg(paint.surface_hover))
-                    .when(trace.trace_id == open_id, |line| {
-                        line.bg(paint.surface_hover)
+                    .map(|line| {
+                        if trace.trace_id == open_id {
+                            line.bg(paint.item_highlight)
+                        } else {
+                            line.hover(|line| line.bg(paint.state_hover))
+                        }
                     })
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
                     .child(
@@ -380,7 +409,7 @@ impl Render for Traces {
                         column()
                             .min_w_0()
                             .child(div().truncate().child(cx.clock().long(trace.started_at)))
-                            .child(quiet(said, cx).text_size(px(12.))),
+                            .child(quiet(said, cx)),
                     )
                     .named("trace")
             })
@@ -390,7 +419,7 @@ impl Render for Traces {
             Some(Loaded::Waiting) => waiting_rows(5).into_any_element(),
             Some(Loaded::Failed(error)) => {
                 let again = cx.listener(|this, _, _, cx| this.read(cx));
-                failed(error, again, cx).into_any_element()
+                unread(error, "flows.gone.trace", again, cx).into_any_element()
             }
             None => match &self.list {
                 Loaded::Failed(error) => {
@@ -401,45 +430,57 @@ impl Render for Traces {
                 Loaded::Ready(_) => quiet(cx.text("flows.trace.empty"), cx).into_any_element(),
             },
         };
-        div().size_full().flex().flex_col().child(page(
+        let head = head(
+            cx.text("flows.nav.traces"),
+            vec![
+                searched("trace-search", &self.search, cx).into_any_element(),
+                small_button("open-trace")
+                    .primary()
+                    .label(cx.text("flows.trace.searchButton"))
+                    .on_click(cx.listener(|this, _, _, cx| this.find(cx)))
+                    .named("open-trace")
+                    .into_any_element(),
+            ],
+            cx,
+        );
+        let list = (!recent.is_empty()).then(|| {
             column()
-                .gap(px(16.))
+                .id("recent-traces")
+                .w(px(272.))
+                .flex_none()
+                .h_full()
+                .overflow_y_scroll()
+                .p(px(8.))
+                .gap(px(2.))
+                .border_r_1()
+                .border_color(paint.divider)
                 .child(
-                    div()
-                        .text_size(px(22.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(cx.text("flows.nav.traces")),
+                    quiet(cx.text("flows.trace.recentList"), cx)
+                        .px(px(8.))
+                        .py(px(6.)),
                 )
-                .child(quiet(cx.text("flows.trace.lead"), cx))
+                .children(recent)
+        });
+        let body = column()
+            .gap(px(16.))
+            .child(quiet(cx.text("flows.trace.lead"), cx))
+            .child(body);
+        column().size_full().child(head).child(
+            row()
+                .items_stretch()
+                .flex_1()
+                .min_h_0()
+                .children(list)
                 .child(
-                    row()
-                        .gap(px(8.))
-                        .child(div().flex_1().child(typed("trace-search", &self.search, cx)))
-                        .child(
-                            button("open-trace")
-                                .primary()
-                                .label(cx.text("flows.trace.searchButton"))
-                                .on_click(cx.listener(|this, _, _, cx| this.find(cx)))
-                                .named("open-trace"),
-                        ),
-                )
-                .child(
-                    row()
-                        .items_start()
-                        .gap(px(24.))
-                        .when(!recent.is_empty(), |both| {
-                            both.child(
-                                column()
-                                    .w(px(280.))
-                                    .flex_none()
-                                    .gap(px(4.))
-                                    .child(quiet(cx.text("flows.trace.recentList"), cx))
-                                    .children(recent),
-                            )
-                        })
-                        .child(div().flex_1().min_w_0().child(body)),
+                    ground(cx).child(
+                        div()
+                            .id("page")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .child(page(760.).child(body)),
+                    ),
                 ),
-        ))
+        )
     }
 }
 

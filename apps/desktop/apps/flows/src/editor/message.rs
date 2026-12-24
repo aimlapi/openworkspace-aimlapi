@@ -18,7 +18,7 @@ use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::Capability;
 use ows_ui::{
     Calls, Named, Paints, Words,
-    parts::{avatar, button, column, icon_button, row, symbol},
+    parts::{avatar, column, icon_button, row, small_button, symbol},
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -281,7 +281,7 @@ impl Editor {
             );
             labeled(cx.text("flows.chatMessage.example"), typed, cx)
         });
-        let ask = button("preview-message")
+        let ask = small_button("preview-message")
             .loading(busy)
             .disabled(busy || none)
             .label(cx.text("flows.chatMessage.preview"))
@@ -337,8 +337,9 @@ impl Editor {
             chips = chips.child(
                 row()
                     .gap(px(4.))
+                    .h(px(28.))
                     .pl(px(10.))
-                    .rounded(px(14.))
+                    .rounded_full()
                     .bg(paint.secondary_container)
                     .text_color(paint.on_secondary_container)
                     .child(name)
@@ -398,10 +399,9 @@ impl Editor {
         }
         let mut list = column()
             .w_full()
-            .rounded(px(10.))
-            .border_1()
-            .border_color(paint.outline_variant)
-            .overflow_hidden();
+            .p(px(4.))
+            .rounded(px(8.))
+            .bg(paint.surface_container_low);
         for (next, name, detail) in results {
             let id = SharedString::from(format!("recipient {name}"));
             let of_person = matches!(
@@ -419,10 +419,11 @@ impl Editor {
                 .aria_label(id.clone())
                 .relative()
                 .gap(px(10.))
-                .px(px(10.))
+                .px(px(8.))
                 .py(px(6.))
+                .rounded(px(6.))
                 .cursor_pointer()
-                .hover(|line| line.bg(paint.surface_hover))
+                .hover(|line| line.bg(paint.state_hover))
                 .child(mark)
                 .child(
                     column()
@@ -459,7 +460,7 @@ impl Editor {
                 .child(div().child(text))
         });
         let lines: Vec<Div> = lines.collect();
-        let apply = button("apply-message")
+        let apply = small_button("apply-message")
             .primary()
             .disabled(!ready)
             .label(cx.text("flows.chatMessage.apply"))
@@ -476,8 +477,8 @@ impl Editor {
             .w_full()
             .gap(px(12.))
             .p(px(12.))
-            .rounded(px(10.))
-            .bg(paint.surface_container)
+            .rounded(px(8.))
+            .bg(paint.surface_container_low)
             .children(lines)
             .child(row().child(apply.named("apply-message")))
     }

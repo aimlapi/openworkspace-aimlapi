@@ -431,6 +431,11 @@ impl Render for Chart {
             })
             .cloned()
             .collect();
+        // A ground of dots says that this is a place to lay things out on, and moves with what lies there.
+        let dots = paint.outline_variant;
+        let step = 20. * zoom;
+        let line_ink = paint.on_surface_disabled;
+        let window_of = bounds;
         let drawn = canvas(
             |_, _, _| {},
             move |bounds: Bounds<Pixels>, (), window, _| {
@@ -438,19 +443,33 @@ impl Render for Chart {
                     let moved = point(px((x + MARGIN) * zoom) + indent, px((y + MARGIN) * zoom));
                     bounds.origin + moved
                 };
+                let dot = size(px(1.5), px(1.5));
+                let first = |from: Pixels, seen: Pixels| {
+                    from + px(((seen - from) / px(step)).ceil().max(0.) * step)
+                };
+                let mut y = first(bounds.origin.y, window_of.origin.y);
+                while step > 7. && y < window_of.bottom() {
+                    let mut x = first(bounds.origin.x, window_of.origin.x);
+                    while x < window_of.right() {
+                        let area = Bounds::new(point(x, y), dot);
+                        window.paint_quad(gpui::fill(area, dots).corner_radii(px(1.)));
+                        x += px(step);
+                    }
+                    y += px(step);
+                }
                 for frame in &frames {
                     let area = Bounds::new(
                         place(frame.x, frame.y),
                         size(px(frame.width * zoom), px(frame.height * zoom)),
                     );
                     window.paint_quad(
-                        gpui::fill(area, paint.surface_container.opacity(0.55))
-                            .corner_radii(px(16. * zoom)),
+                        gpui::fill(area, paint.surface_container.opacity(0.7))
+                            .corner_radii(px(12. * zoom)),
                     );
                 }
                 for line in &lines {
                     let corners: Vec<_> = line.iter().map(|(x, y)| place(*x, *y)).collect();
-                    trace(&corners, px(1.5), 10. * zoom, paint.outline, window);
+                    trace(&corners, px(1.5), 8. * zoom, line_ink, window);
                 }
             },
         )
@@ -486,7 +505,7 @@ impl Render for Chart {
             .size_full()
             .overflow_scroll()
             .track_scroll(&self.scroll)
-            .bg(paint.page)
+            .bg(paint.content)
             .on_key_down(cx.listener(Self::pressed))
             .on_scroll(cx.listener(Self::scrolled))
             .on_pinch(cx.listener(|this, event: &gpui::PinchEvent, _, cx| {

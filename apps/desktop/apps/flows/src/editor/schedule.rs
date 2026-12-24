@@ -350,8 +350,8 @@ impl Editor {
         column()
             .gap(px(6.))
             .p(px(12.))
-            .rounded(px(10.))
-            .bg(paint.surface_container)
+            .rounded(px(8.))
+            .bg(paint.surface_container_low)
             .child(
                 div()
                     .text_size(px(12.))

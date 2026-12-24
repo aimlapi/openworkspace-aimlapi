@@ -4,7 +4,7 @@
 use crate::{
     catalog::{Catalog, Choice, Entry, Sort, Suggested},
     choose::{Offer, choose},
-    draw::searched,
+    draw::{mark, sought},
     words,
 };
 use gpui::{
@@ -18,8 +18,8 @@ use gpui_component::{
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{button, column, failed, icon_button, quiet, row, symbol, waiting},
-    pick::choice_button,
+    parts::{column, failed, icon_button, quiet, row, small_button, waiting},
+    pick::small_choice_button,
 };
 use std::rc::Rc;
 
@@ -301,7 +301,7 @@ impl Picker {
             .flex_wrap()
             .gap(px(8.))
             .child(
-                button("picker-app")
+                small_button("picker-app")
                     .dropdown_caret(true)
                     .label(shown)
                     .on_click(move |_, window, cx| {
@@ -331,7 +331,7 @@ impl Picker {
                     .named("picker-app"),
             )
             .when(self.what != What::Events, |filters| {
-                filters.child(choice_button(
+                filters.child(small_choice_button(
                     "picker-type",
                     &self.sort,
                     sorts,
@@ -343,7 +343,7 @@ impl Picker {
                     },
                 ))
             })
-            .child(choice_button(
+            .child(small_choice_button(
                 "picker-view",
                 &self.view,
                 views,
@@ -373,24 +373,21 @@ impl Picker {
                     .w(px(176.))
                     .gap(px(10.))
                     .p(px(10.))
-                    .rounded(px(10.))
-                    .border_1()
-                    .border_color(paint.outline_variant)
+                    .rounded(px(8.))
+                    .bg(paint.surface_container_low)
                     .cursor_pointer()
-                    .hover(|tile| tile.bg(paint.surface_hover))
+                    .hover(|tile| tile.bg(paint.surface_container))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.app = Some(app.clone());
                         this.find(cx);
                     }))
-                    .child(symbol(words::icon(&module)).size(px(20.)))
+                    .child(mark(words::icon(&module), 32., cx))
                     .child(
                         column()
                             .min_w_0()
                             .child(div().truncate().child(name.clone()))
                             .child(
-                                quiet(cx.text_with("flows.catalog.counts", &counts), cx)
-                                    .text_size(px(11.))
-                                    .truncate(),
+                                quiet(cx.text_with("flows.catalog.counts", &counts), cx).truncate(),
                             ),
                     )
                     .named(format!("app {name}"))
@@ -408,8 +405,9 @@ impl Picker {
                     .items_end()
                     .pb(px(6.))
                     .px(px(8.))
-                    .text_size(px(13.))
-                    .font_weight(FontWeight::BOLD)
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(paint.on_surface_variant)
                     .child(text.clone())
                     .into_any_element();
             }
@@ -452,22 +450,22 @@ impl Picker {
             .h(px(56.))
             .w_full()
             .px(px(8.))
-            .gap(px(10.))
-            .rounded(px(8.))
+            .gap(px(12.))
+            .rounded(px(6.))
             .map(|line| {
                 if ready {
                     line.cursor_pointer()
-                        .hover(|line| line.bg(paint.surface_hover))
+                        .hover(|line| line.bg(paint.state_hover))
                 } else {
                     line.opacity(0.6)
                 }
             })
-            .when(open, |line| line.bg(paint.surface_hover))
+            .when(open, |line| line.bg(paint.item_highlight))
             .on_click(cx.listener({
                 let entry = entry.clone();
                 move |this, _, _, cx| this.pick((*entry).clone(), cx)
             }))
-            .child(symbol(entry.icon()).flex_none().size(px(20.)))
+            .child(mark(entry.icon(), 32., cx))
             .child(
                 column()
                     .flex_1()
@@ -481,7 +479,6 @@ impl Picker {
                             },
                             cx,
                         )
-                        .text_size(px(12.))
                         .truncate(),
                     ),
             )
@@ -505,7 +502,7 @@ impl Render for Picker {
             .size_full()
             .gap(px(10.))
             .on_key_down(cx.listener(Self::pressed))
-            .child(searched("search-steps", &self.search, cx));
+            .child(sought("search-steps", &self.search, cx));
         let catalog = self.catalog.read(cx);
         if let Some(problem) = catalog.problem.clone() {
             let again = cx.listener(|this, _, _, cx| this.catalog.update(cx, Catalog::read));
@@ -535,10 +532,10 @@ impl Render for Picker {
                 row()
                     .justify_between()
                     .min_h(px(28.))
-                    .child(quiet(count, cx).text_size(px(12.)))
+                    .child(quiet(count, cx))
                     .when(!plain, |line| {
                         line.child(
-                            button("clear-filters")
+                            small_button("clear-filters")
                                 .ghost()
                                 .label(cx.text("flows.activity.clearFilters"))
                                 .on_click(cx.listener(|this, _, window, cx| {

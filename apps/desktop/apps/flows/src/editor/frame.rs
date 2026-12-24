@@ -3,7 +3,6 @@
 use super::{Editor, Side, Status, export, sides::drift, test::Test};
 use crate::{
     chart::Chart,
-    draw::typed,
     flow::{Flow, needs_review},
     model::{schedule::Start, tree::STARTER},
 };
@@ -19,8 +18,8 @@ use ows_api::Capability;
 use ows_ui::{
     Loaded, Named, Paints, Route, Words, Workspace, open,
     parts::{
-        banner, button, column, failed, glyph, icon_button, main_head, menu_item, quiet, row,
-        small_button, waiting,
+        banner, column, glyph, icon_button, main_head, menu_item, quiet, row, small_button,
+        small_input, waiting,
     },
 };
 use serde_json::json;
@@ -171,7 +170,7 @@ impl Editor {
             Status::Saved => ("check_circle", cx.text("flows.editor.checksPass")),
         };
         let adding = self.adding.is_some();
-        let status = button("checks")
+        let status = small_button("checks")
             .ghost()
             .icon(glyph(icon))
             .disabled(self.status != Status::Saved)
@@ -183,25 +182,29 @@ impl Editor {
         } else {
             status
         };
-        let runs = button("runs")
+        let runs = small_button("runs")
             .ghost()
             .icon(glyph("history"))
             .label(cx.text("flows.editor.side.activity"))
             .on_click(cx.listener(|this, _, window, cx| this.turn_to(Side::Activity, window, cx)));
-        row()
-            .flex_none()
-            .h(px(56.))
-            .px(px(12.))
-            .gap(px(6.))
-            .border_b_1()
-            .border_color(paint.outline_variant)
+        // The name reads as the title of the page, and is a field as soon as the pointer is over it.
+        let name = small_input(&self.name, cx)
+            .appearance(false)
+            .text_size(px(16.))
+            .font_weight(gpui::FontWeight::BOLD);
+        let name = div()
+            .relative()
+            .flex_1()
+            .min_w(px(160.))
+            .max_w(px(420.))
+            .rounded(px(6.))
+            .hover(|name| name.bg(paint.state_hover))
+            .child(name)
+            .named("flow-name");
+        main_head(cx)
+            .gap(px(4.))
             .child(back(cx))
-            .child(
-                typed("flow-name", &self.name, cx)
-                    .flex_1()
-                    .min_w(px(160.))
-                    .max_w(px(420.)),
-            )
+            .child(name)
             // Beside the name they stay where they are while the words about saving and checking change.
             .child(undo)
             .child(redo)
@@ -304,7 +307,7 @@ impl Editor {
         });
         let fit = act("fit", "fit_screen", "flows.editor.fit", Chart::fit);
         let testing = self.side == Side::Test && self.adding.is_none();
-        let test = button("test")
+        let test = small_button("test")
             .icon(glyph("science"))
             .disabled(!editable)
             .label(cx.text("flows.editor.test"))
@@ -312,7 +315,7 @@ impl Editor {
         // What runs as the organization's own account is turned on by those who may review it.
         let reviewed = flow.service.is_some() || needs_review(&self.definition);
         let allowed = !reviewed || Workspace::of(cx).me.administers();
-        let turn = button("turn")
+        let turn = small_button("turn")
             .disabled(self.busy || !editable || !allowed || !flow.enabled && !self.may_run())
             .loading(self.busy)
             .label(cx.text(if flow.enabled {
@@ -324,11 +327,11 @@ impl Editor {
         let turn = if flow.enabled { turn } else { turn.primary() };
         row()
             .flex_none()
-            .h(px(56.))
+            .h(px(49.))
             .px(px(16.))
             .gap(px(4.))
             .border_t_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider)
             .child(out.disabled(zoom <= 30).named("zoom-out"))
             .child(
                 row()
@@ -342,8 +345,10 @@ impl Editor {
             .child(fit.named("fit"))
             .child(div().flex_1())
             .child(shown(test, testing, cx).named("test"))
-            .child(div().w(px(4.)))
-            .child(turn.named(if flow.enabled { "turn-off" } else { "turn" }))
+            .child(
+                turn.ml(px(4.))
+                    .named(if flow.enabled { "turn-off" } else { "turn" }),
+            )
     }
 
     fn panel(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -414,7 +419,7 @@ impl Render for Editor {
                 return column()
                     .size_full()
                     .child(main_head(cx).child(back(cx)))
-                    .child(failed(error, again, cx));
+                    .child(crate::draw::unread(error, "flows.gone.flow", again, cx));
             }
             Loaded::Ready(flow) => flow.clone(),
         };
@@ -453,7 +458,7 @@ impl Render for Editor {
                             .w(px(PANEL))
                             .h_full()
                             .border_l_1()
-                            .border_color(paint.outline_variant)
+                            .border_color(paint.divider)
                             .child(panel),
                     ),
             )

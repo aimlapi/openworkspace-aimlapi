@@ -12,7 +12,7 @@ use crate::{
     start::Fields,
 };
 use gpui::{
-    AppContext, Context, Entity, FontWeight, Render, SharedString, Subscription, WeakEntity,
+    AppContext, Context, Entity, FontWeight, Render, Role, SharedString, Subscription, WeakEntity,
     Window, div, prelude::*, px,
 };
 use gpui_component::{Disableable, button::ButtonVariants};
@@ -20,7 +20,7 @@ use ows_api::Capability;
 use ows_api::automation::FlowRun;
 use ows_ui::{
     Calls, Named, Paints, When, Words,
-    parts::{button, column, glyph, quiet, row},
+    parts::{column, glyph, quiet, row, small_button, symbol},
 };
 use serde_json::{Map, Value, json};
 use std::{collections::HashMap, rc::Rc};
@@ -258,16 +258,39 @@ impl Render for Test {
             let lines = lines.into_iter().enumerate().map(|(at, (id, label))| {
                 let on = self.picked == id;
                 let name = format!("event {at}");
-                row().child(crate::draw::pill(name, label, on, cx).on_click(cx.listener(
-                    move |this, _, _, cx| {
+                let mark = if on {
+                    "radio_button_checked"
+                } else {
+                    "radio_button_unchecked"
+                };
+                let ink = if on {
+                    paint.primary
+                } else {
+                    paint.on_surface_muted
+                };
+                row()
+                    .id(SharedString::from(name.clone()))
+                    .role(Role::RadioButton)
+                    .aria_label(label.clone())
+                    .relative()
+                    .min_h(px(32.))
+                    .px(px(8.))
+                    .mx(px(-8.))
+                    .gap(px(8.))
+                    .rounded(px(6.))
+                    .cursor_pointer()
+                    .hover(|line| line.bg(paint.state_hover))
+                    .child(symbol(mark).size(px(18.)).text_color(ink))
+                    .child(div().flex_1().min_w_0().truncate().child(label))
+                    .on_click(cx.listener(move |this, _, _, cx| {
                         this.picked = id.clone();
                         cx.notify();
-                    },
-                )))
+                    }))
+                    .named(name)
             });
             column()
-                .gap(px(6.))
-                .child(head(cx.text("flows.test.event")))
+                .gap(px(2.))
+                .child(head(cx.text("flows.test.event")).pb(px(4.)))
                 .children(lines)
         });
         let given = self.fields.values(cx);
@@ -288,7 +311,7 @@ impl Render for Test {
                 .child(self.fields.draw(cx))
                 .children(way)
         });
-        let start = button("start-test")
+        let start = small_button("start-test")
             .primary()
             .icon(glyph("science"))
             .loading(self.busy)

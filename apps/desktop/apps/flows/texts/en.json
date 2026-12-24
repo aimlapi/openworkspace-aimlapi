@@ -7,5 +7,8 @@
   "flows.took.hours": "{count} hr",
   "flows.took.minutes": "{count} min",
   "flows.took.seconds": "{count} sec",
-  "flows.took.milliseconds": "{count, number} ms"
+  "flows.took.milliseconds": "{count, number} ms",
+  "flows.gone.flow": "There is no such flow, or it is not shared with you.",
+  "flows.gone.run": "There is no such run, or you cannot see it.",
+  "flows.gone.trace": "There is no such trace, or you cannot see it."
 }

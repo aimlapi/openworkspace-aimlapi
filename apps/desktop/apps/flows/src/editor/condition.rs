@@ -144,10 +144,9 @@ impl Editor {
             let card = column()
                 .w_full()
                 .gap(px(8.))
-                .p(px(10.))
-                .rounded(px(10.))
-                .border_1()
-                .border_color(paint.outline_variant);
+                .p(px(12.))
+                .rounded(px(8.))
+                .bg(cx.paint().surface_container_low);
             form = form.child(match rule {
                 Row::Group(inner) => {
                     let label = cx.text_with("flows.condition.group", &number);

@@ -11,7 +11,7 @@ use gpui_component::button::ButtonVariants;
 use ows_api::automation::FlowGet;
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, open,
-    parts::{button, column, failed, glyph, heading, icon_button, main_head, row, waiting},
+    parts::{column, glyph, heading, icon_button, main_head, row, small_button, waiting},
 };
 use serde_json::{Value, json};
 
@@ -100,7 +100,7 @@ impl Render for RunPage {
                 return column()
                     .size_full()
                     .child(main_head(cx).child(back))
-                    .child(failed(&error, again, cx));
+                    .child(crate::draw::unread(&error, "flows.gone.run", again, cx));
             }
             Loaded::Ready(_) => {}
         }
@@ -131,7 +131,7 @@ impl Render for RunPage {
                     .child(heading(name))
                     .child(div().flex_1())
                     .child(
-                        button("open-trace")
+                        small_button("open-trace")
                             .ghost()
                             .icon(glyph("route"))
                             .label(cx.text("flows.nav.traces"))
@@ -139,7 +139,7 @@ impl Render for RunPage {
                             .named("open-trace"),
                     )
                     .children(route.map(|route| {
-                        button("open-flow")
+                        small_button("open-flow")
                             .label(cx.text("flows.run.openFlow"))
                             .on_click(move |_, window, cx| open(route.clone(), window, cx))
                             .named("open-flow")
@@ -150,7 +150,7 @@ impl Render for RunPage {
                     .px(px(16.))
                     .py(px(10.))
                     .border_b_1()
-                    .border_color(paint.outline_variant)
+                    .border_color(paint.divider)
                     .children(summary),
             )
             .child(
@@ -165,7 +165,7 @@ impl Render for RunPage {
                             .flex_none()
                             .h_full()
                             .border_l_1()
-                            .border_color(paint.outline_variant)
+                            .border_color(paint.divider)
                             .child(
                                 div()
                                     .id("details")

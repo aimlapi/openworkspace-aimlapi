@@ -19,7 +19,7 @@ use gpui_component::{
 };
 use ows_ui::{
     Named, Paints, Words,
-    parts::{button, glyph, icon_button, row, tiny_icon_button},
+    parts::{glyph, icon_button, row, small_button, tiny_icon_button},
 };
 use serde_json::Value;
 use std::rc::Rc;
@@ -298,7 +298,7 @@ impl Editor {
         }
         let name = SharedString::from(format!("variable {key}"));
         if offered.is_empty() {
-            let none = button(name.clone())
+            let none = small_button(name.clone())
                 .disabled(true)
                 .label(cx.text("flows.panel.noVariables"));
             return Some(div().child(none));
@@ -321,7 +321,7 @@ impl Editor {
         let button = if optional {
             div().child(icon_button(name.clone(), "data_object", label).on_click(open))
         } else {
-            let button = button(name.clone()).icon(glyph("data_object"));
+            let button = small_button(name.clone()).icon(glyph("data_object"));
             div().child(button.label(label).on_click(open))
         };
         Some(button.relative().flex_none().named(name))

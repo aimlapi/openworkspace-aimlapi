@@ -3,7 +3,7 @@
 //! `modules/automation/client/ExternalReferenceView.tsx`.
 
 use crate::{
-    draw::{page, typed},
+    draw::{cards, typed},
     flow::Plain,
 };
 use gpui::{
@@ -26,8 +26,8 @@ use ows_api::{
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, Words, open, open_link,
     parts::{
-        button, card, chip, column, failed, glyph, icon_button, quiet, row, symbol, toast_problem,
-        waiting_rows,
+        button, card, chip, column, glyph, heading, icon_button, main_head, quiet, row,
+        small_button, symbol, toast_problem, waiting_rows,
     },
 };
 use serde_json::json;
@@ -74,9 +74,7 @@ pub fn place(connection: &str, record: &str, field: Option<&str>) -> Route {
 }
 
 /// One record needs no more width than is read well.
-fn narrow() -> Div {
-    column().w_full().max_w(px(820.)).mx_auto().gap(px(16.))
-}
+const WIDTH: f32 = 720.;
 
 pub struct RecordPage {
     /// Nothing where the link says too little.
@@ -186,32 +184,17 @@ impl RecordPage {
     fn head(&self, name: SharedString, cx: &Context<Self>) -> Div {
         let paint = cx.paint();
         let label = cx.text("flows.extref.liveReferenceBadge");
-        row()
-            .gap(px(10.))
-            .child(
-                icon_button("back", "arrow_back", cx.text("flows.trace.backToTraces"))
-                    .on_click(|_, window, cx| open(Route::of(["flows", "traces"]), window, cx))
-                    .named("back"),
-            )
-            .child(
-                div()
-                    .min_w_0()
-                    .text_size(px(22.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(name),
-            )
-            .child(
-                row()
-                    .flex_none()
-                    .gap(px(4.))
-                    .text_color(paint.on_surface_variant)
-                    .child(symbol("language").size(px(16.)))
-                    .child(chip(
-                        label,
-                        paint.surface_container_high,
-                        paint.on_surface_variant,
-                    )),
-            )
+        let back = icon_button("back", "arrow_back", cx.text("flows.trace.backToTraces"))
+            .on_click(|_, window, cx| open(Route::of(["flows", "traces"]), window, cx))
+            .named("back");
+        main_head(cx)
+            .child(back)
+            .child(heading(name).truncate())
+            .child(chip(
+                label,
+                paint.surface_container_high,
+                paint.on_surface_variant,
+            ))
     }
 
     fn cited(&self, record: &Record, field: Option<&str>, cx: &Context<Self>) -> Div {
@@ -229,11 +212,9 @@ impl RecordPage {
         row()
             .items_start()
             .gap(px(10.))
-            .px(px(14.))
-            .py(px(12.))
-            .rounded(px(12.))
-            .border_1()
-            .border_color(paint.primary)
+            .px(px(12.))
+            .py(px(10.))
+            .rounded(px(8.))
             .bg(paint.secondary_container)
             .text_color(paint.on_secondary_container)
             .child(symbol("check_circle").size(px(18.)))
@@ -256,18 +237,15 @@ impl RecordPage {
                 .flex_1()
                 .min_w(px(220.))
                 .gap(px(4.))
-                .px(px(10.))
+                .px(px(12.))
                 .py(px(8.))
-                .rounded(px(8.))
-                .border_1()
+                .rounded(px(6.))
                 .map(|fact| {
                     if is_cited {
-                        fact.border_color(paint.primary)
-                            .bg(paint.secondary_container)
+                        fact.bg(paint.secondary_container)
                             .text_color(paint.on_secondary_container)
                     } else {
-                        fact.border_color(paint.surface_container)
-                            .bg(paint.surface_container)
+                        fact.bg(paint.surface_container_low)
                     }
                 })
                 .child(
@@ -331,7 +309,7 @@ impl RecordPage {
             .flex_wrap()
             .gap(px(10.))
             .children(link.map(|link| {
-                button("open-record")
+                small_button("open-record")
                     .primary()
                     .icon(glyph("open_in_new"))
                     .label(there)
@@ -340,7 +318,7 @@ impl RecordPage {
             }))
             .children(record.correlation_id.clone().map(|id| {
                 let route = Route::of(["flows", "traces"]).with("correlation", id);
-                button("open-trace")
+                small_button("open-trace")
                     .label(cx.text("flows.extref.viewTrace"))
                     .on_click(move |_, window, cx| open(route.clone(), window, cx))
                     .named("open-trace")
@@ -349,9 +327,9 @@ impl RecordPage {
         let save = cx.listener(|this, _, window, cx| this.save(window, cx));
         let form = column()
             .gap(px(8.))
-            .pt(px(12.))
+            .pt(px(16.))
             .border_t_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider_soft)
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
@@ -360,7 +338,11 @@ impl RecordPage {
             .child(
                 row()
                     .gap(px(8.))
-                    .child(div().flex_1().child(typed("record-status", &self.status, cx)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(typed("record-status", &self.status, cx)),
+                    )
                     .child(
                         button("save-status")
                             .primary()
@@ -382,15 +364,15 @@ impl RecordPage {
             }));
         card(cx).p(px(20.)).child(
             column()
-                .gap(px(14.))
+                .gap(px(16.))
                 .child(
                     column()
                         .gap(px(4.))
-                        .px(px(14.))
-                        .py(px(12.))
-                        .rounded(px(12.))
-                        .bg(paint.surface_container)
-                        .child(quiet(cx.text("flows.extref.statusHeading"), cx).text_size(px(12.)))
+                        .px(px(12.))
+                        .py(px(10.))
+                        .rounded(px(8.))
+                        .bg(paint.surface_container_low)
+                        .child(quiet(cx.text("flows.extref.statusHeading"), cx))
                         .child(
                             div()
                                 .font_weight(FontWeight::BOLD)
@@ -413,7 +395,7 @@ impl RecordPage {
             .items_start()
             .gap(px(12.))
             .p(px(16.))
-            .rounded(px(12.))
+            .rounded(px(8.))
             .bg(paint.error_container)
             .text_color(paint.on_error_container)
             .child(symbol("error").size(px(20.)))
@@ -438,7 +420,7 @@ impl Render for RecordPage {
             let words = cx.text("flows.extref.invalidRoute");
             let name = cx.text("flows.extref.title");
             let wrong = div().text_color(cx.paint().error).child(words);
-            return page(narrow().child(self.head(name, cx)).child(wrong));
+            return cards(self.head(name, cx), WIDTH, wrong, cx);
         };
         let record = self.answer.ready().and_then(|it| it.reference.as_ref());
         // Only the first answer is put into the field: what the person writes there afterwards stays.
@@ -464,7 +446,8 @@ impl Render for RecordPage {
                     this.read(cx);
                     cx.notify();
                 });
-                failed(error, again, cx).into_any_element()
+                crate::draw::unread(error, "flows.extref.unavailableTitle", again, cx)
+                    .into_any_element()
             }
             Loaded::Ready(answer) => match (&answer.reference, &answer.resolution) {
                 (Some(record), resolution) if resolution.status != "unavailable" => column()
@@ -482,6 +465,6 @@ impl Render for RecordPage {
                     .into_any_element(),
             },
         };
-        page(narrow().child(head).child(body))
+        cards(head, WIDTH, body, cx)
     }
 }

@@ -3,14 +3,16 @@
 use super::Connections;
 use crate::draw::{code, typed};
 use gpui::{
-    AppContext, Context, Div, Entity, FontWeight, IntoElement, Render, Role, SharedString, Window,
-    div, prelude::*, px,
+    AppContext, Context, Div, Entity, IntoElement, Render, Role, SharedString, Window, div,
+    prelude::*, px,
 };
 use gpui_component::{WindowExt, button::ButtonVariants, checkbox::Checkbox, input::InputState};
 use ows_api::automation::ConnectorAdd;
 use ows_ui::{
-    Calls, Named, Paints, Words, Workspace, open_link,
-    parts::{Ask, avatar, button, card, column, field, glyph, quiet, row, symbol},
+    Calls, Named, Paints, Words, Workspace,
+    cards::block,
+    open_link,
+    parts::{Ask, avatar, button, column, field, glyph, quiet, row, small_button, symbol},
     pick::choice_button,
 };
 use serde_json::json;
@@ -119,44 +121,38 @@ impl Connections {
                 .id(provider.id)
                 .role(Role::Button)
                 .relative()
-                .w(px(236.))
-                .gap(px(10.))
-                .p(px(10.))
-                .rounded(px(10.))
-                .border_1()
-                .border_color(paint.outline_variant)
+                .min_w_0()
+                .gap(px(12.))
+                .px(px(12.))
+                .py(px(10.))
+                .rounded(px(8.))
+                .bg(paint.surface_container_low)
                 .cursor_pointer()
-                .hover(|tile| tile.bg(paint.surface_hover))
+                .hover(|tile| tile.bg(paint.surface_container))
                 .on_click(cx.listener(move |_, _, window, cx| add(Some(provider), window, cx)))
                 .child(avatar(provider.name, None::<String>, 32.).square())
                 .child(
                     column()
                         .min_w_0()
                         .child(div().truncate().child(provider.name))
-                        .child(quiet(cx.text(how), cx).text_size(px(12.)).truncate()),
+                        .child(quiet(cx.text(how), cx).truncate()),
                 )
                 .named(format!("provider {}", provider.id))
         });
         let tiles: Vec<_> = tiles.collect();
-        card(cx)
-            .p(px(16.))
-            .gap(px(12.))
-            .child(
-                div()
-                    .font_weight(FontWeight::BOLD)
-                    .child(cx.text("flows.connectors.ownTitle")),
-            )
-            .child(quiet(cx.text("flows.connectors.ownLead"), cx))
-            .child(row().flex_wrap().gap(px(8.)).children(tiles))
-            .child(
-                row().child(
-                    button("add-server")
-                        .icon(glyph("add"))
-                        .label(cx.text("flows.connectors.addServer"))
-                        .on_click(cx.listener(|_, _, window, cx| add(None, window, cx)))
-                        .named("add-server"),
-                ),
-            )
+        let more = small_button("add-server")
+            .icon(glyph("add"))
+            .label(cx.text("flows.connectors.addServer"))
+            .on_click(cx.listener(|_, _, window, cx| add(None, window, cx)))
+            .named("add-server")
+            .into_any_element();
+        block(
+            cx.text("flows.connectors.ownTitle"),
+            Some(cx.text("flows.connectors.ownLead")),
+            vec![more],
+            cx,
+        )
+        .child(div().grid().grid_cols(3).gap(px(8.)).children(tiles))
     }
 }
 

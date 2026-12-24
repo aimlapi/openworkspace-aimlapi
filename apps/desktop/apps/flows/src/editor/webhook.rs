@@ -22,7 +22,7 @@ use ows_api::automation::{
 };
 use ows_ui::{
     CallError, Calls, Loaded, Named, Off, Paints, When, Words, Workspace,
-    parts::{banner, button, column, confirm, failed, icon_button, row, waiting_rows},
+    parts::{banner, column, confirm, failed, icon_button, row, small_button, waiting_rows},
     pick::choice_button,
 };
 use serde_json::{Value, json};
@@ -429,7 +429,7 @@ impl Webhook {
                 said = format!("{said} \u{b7} {}", cx.text_with(id, &when));
             }
         }
-        let rotate = button("rotate-secret")
+        let rotate = small_button("rotate-secret")
             .label(cx.text("flows.webhook.rotateSecret"))
             .disabled(!self.editable || self.busy)
             .on_click(cx.listener(|this, _, window, cx| this.rotate(window, cx)));
@@ -452,9 +452,8 @@ impl Webhook {
             .w_full()
             .gap(px(8.))
             .p(px(12.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(cx.paint().outline_variant)
+            .rounded(px(8.))
+            .bg(cx.paint().surface_container_low)
     }
 
     fn provider(&self, cx: &mut Context<Self>) -> Div {
@@ -566,7 +565,7 @@ impl Render for Webhook {
                 .w_full()
                 .gap(px(8.))
                 .p(px(12.))
-                .rounded(px(10.))
+                .rounded(px(8.))
                 .bg(paint.warning_container)
                 .text_color(paint.on_warning_container)
                 .child(
@@ -648,7 +647,7 @@ impl Render for Webhook {
             .as_ref()
             .is_some_and(|webhook| webhook["enabled"] == true);
         let ready = ready && (allowed || was_on && !self.enabled);
-        let save = button("save-webhook")
+        let save = small_button("save-webhook")
             .primary()
             .loading(self.busy)
             .disabled(!ready)
@@ -659,7 +658,7 @@ impl Render for Webhook {
             }))
             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)));
         let remove = webhook.as_ref().map(|_| {
-            button("remove-webhook")
+            small_button("remove-webhook")
                 .disabled(!self.editable || self.busy)
                 .label(cx.text("flows.webhook.delete"))
                 .on_click(cx.listener(|_, _, window, cx| {

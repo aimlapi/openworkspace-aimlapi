@@ -1,12 +1,12 @@
 //! The templates of the home, by what they are for, and the ones the approval center makes.
 
 use super::Discover;
-use crate::draw::{marks, pill, searched};
-use gpui::{App, Context, Div, FontWeight, SharedString, div, prelude::*, px};
+use crate::draw::{mark, marks, pill};
+use gpui::{App, Context, Div, FontWeight, Role, SharedString, div, prelude::*, px};
 use gpui_component::{Disableable, button::ButtonVariants};
 use ows_ui::{
     Language, Loaded, Named, Paints, Route, Words, open,
-    parts::{button, card, column, quiet, row, symbol},
+    parts::{column, quiet, row, small_button, symbol},
 };
 use serde_json::Value;
 
@@ -92,6 +92,20 @@ impl Template {
         all.join(" ").to_lowercase().contains(query)
     }
 }
+/// What stands for a topic where a template cannot say what it joins.
+fn topic_icon(topic: &str) -> &'static str {
+    match topic {
+        "files" => "folder",
+        "ai" => "wand_stars",
+        "reports" => "description",
+        "team" => "chat",
+        "meetings" => "videocam",
+        "tasks" => "task_alt",
+        "sync" => "database",
+        "mail" => "mail",
+        _ => "schedule",
+    }
+}
 pub(super) fn topic_name(topic: &str, cx: &App) -> SharedString {
     cx.text(&format!("flows.templates.{topic}"))
 }
@@ -125,13 +139,39 @@ impl Approval {
     }
 }
 
-/// What a card of the home begins with: what is offered, and what it is for.
-fn offer(name: SharedString, lead: SharedString, cx: &App) -> Div {
-    let name = div().font_weight(FontWeight::BOLD).child(name);
-    column().gap(px(8.)).child(name).child(quiet(lead, cx))
-}
-fn tile(offer: Div, cx: &App) -> Div {
-    card(cx).w(px(330.)).p(px(16.)).child(offer)
+/// A card of the home: what it joins, what is offered and what it is for. Its foot stands at the same height as those
+/// beside it.
+fn offer(marks: Div, name: SharedString, lead: SharedString, cx: &App) -> Div {
+    let paint = cx.paint();
+    column()
+        .size_full()
+        .min_w_0()
+        .p(px(16.))
+        .gap(px(12.))
+        .bg(paint.card)
+        .border_1()
+        .border_color(paint.card_outline)
+        .rounded(px(8.))
+        .child(marks)
+        .child(
+            column()
+                .flex_1()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .text_size(px(15.))
+                        .line_height(px(22.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(name),
+                )
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .text_color(paint.on_surface_variant)
+                        .line_clamp(3)
+                        .child(lead),
+                ),
+        )
 }
 
 impl Discover {
@@ -148,75 +188,69 @@ impl Discover {
         let open = self.unfolded.as_ref() == Some(&id);
         let fold = {
             let id = id.clone();
+            let icon = if open {
+                "keyboard_arrow_up"
+            } else {
+                "keyboard_arrow_down"
+            };
+            let name = format!("steps {id}");
             row()
-                .id(SharedString::from(format!("steps {id}")))
+                .id(SharedString::from(name.clone()))
+                .role(Role::Button)
+                .aria_expanded(open)
                 .relative()
+                .h(px(28.))
+                .px(px(6.))
+                .ml(px(-6.))
                 .gap(px(4.))
+                .rounded(px(6.))
                 .cursor_pointer()
+                .hover(|fold| fold.bg(cx.paint().state_hover))
                 .text_size(px(13.))
-                .text_color(cx.paint().primary)
-                .child(
-                    symbol(if open {
-                        "keyboard_arrow_up"
-                    } else {
-                        "keyboard_arrow_down"
-                    })
-                    .size(px(18.)),
-                )
+                .text_color(cx.paint().on_surface_variant)
+                .child(symbol(icon).size(px(16.)))
                 .child(cx.text("flows.chart.steps"))
-                .on_click(cx.listener({
-                    let id = id.clone();
-                    move |this, _, _, cx| {
-                        this.unfolded = (this.unfolded.as_ref() != Some(&id)).then(|| id.clone());
-                        cx.notify();
-                    }
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.unfolded = (this.unfolded.as_ref() != Some(&id)).then(|| id.clone());
+                    cx.notify();
                 }))
-                .named(format!("steps {id}"))
+                .named(name)
         };
         let steps = template.steps.iter().enumerate().map(|(at, step)| {
             row()
                 .items_start()
                 .gap(px(8.))
                 .text_size(px(13.))
-                .child(quiet(SharedString::from((at + 1).to_string()), cx))
-                .child(div().min_w_0().child(step.clone()))
+                .child(quiet(SharedString::from((at + 1).to_string()), cx).pt(px(1.)))
+                .child(div().flex_1().min_w_0().child(step.clone()))
         });
         let named = cx.text_with(
             "flows.templates.useNamed",
             &[("name", template.name.clone().into())],
         );
-        tile(
-            offer(template.name.clone(), template.lead.clone(), cx)
-                .children(
-                    template
-                        .definition
-                        .as_ref()
-                        .map(|definition| marks(definition, 5, cx)),
-                )
-                .child(fold)
-                .when(open, |card| {
-                    card.child(column().gap(px(4.)).children(steps))
-                })
-                .children(template.definition.is_none().then(|| {
-                    self.lacks(template, cx)
-                        .text_color(cx.paint().on_surface_variant)
-                }))
-                .child(
-                    row().child(
-                        button(SharedString::from(format!("use {id}")))
-                            .disabled(template.definition.is_none())
-                            .loading(self.making.as_ref() == Some(&id))
-                            .label(cx.text("flows.templates.use"))
-                            .accessibility_label(named)
-                            .on_click(cx.listener({
-                                let id = id.clone();
-                                move |this, _, window, cx| this.start(&id, window, cx)
-                            }))
-                            .named(format!("use {id}")),
-                    ),
-                ),
-            cx,
-        )
+        let joins = match &template.definition {
+            Some(definition) => marks(definition, 5, 32., cx),
+            None => row().child(mark(topic_icon(template.topics()[0]), 32., cx)),
+        };
+        let use_it = small_button(SharedString::from(format!("use {id}")))
+            .disabled(template.definition.is_none())
+            .loading(self.making.as_ref() == Some(&id))
+            .label(cx.text("flows.templates.use"))
+            .accessibility_label(named)
+            .on_click(cx.listener({
+                let id = id.clone();
+                move |this, _, window, cx| this.start(&id, window, cx)
+            }))
+            .named(format!("use {id}"));
+        offer(joins, template.name.clone(), template.lead.clone(), cx)
+            .when(open, |card| {
+                card.child(column().gap(px(4.)).children(steps))
+            })
+            .children(template.definition.is_none().then(|| {
+                self.lacks(template, cx)
+                    .text_color(cx.paint().on_surface_variant)
+            }))
+            .child(row().justify_between().child(fold).child(use_it))
     }
 
     /// The approval center makes these: it asks who decides what.
@@ -225,16 +259,17 @@ impl Discover {
         let named = cx.text_with("flows.templates.useApprovalStarterNamed", &words);
         let id = format!("approval {}", approval.slug);
         let route = Route::of([APPROVALS, "templates"]).with("starter", &approval.slug);
-        let button = button(SharedString::from(id.clone()))
+        let button = small_button(SharedString::from(id.clone()))
             .label(cx.text("flows.templates.useApprovalStarter"))
             .accessibility_label(named)
             .on_click(move |_, window, cx| open(route.clone(), window, cx))
             .named(id);
-        let offer = offer(approval.name.clone(), approval.lead.clone(), cx);
-        tile(offer.child(row().child(button)), cx)
+        let joins = row().child(mark("approval", 32., cx));
+        offer(joins, approval.name.clone(), approval.lead.clone(), cx)
+            .child(row().justify_end().child(button))
     }
 
-    pub(super) fn templates(&self, cx: &mut Context<Self>) -> Div {
+    pub(super) fn templates(&self, across: u16, cx: &mut Context<Self>) -> Div {
         let query = self.search.read(cx).value().trim().to_lowercase();
         let mut topics: Vec<&'static str> = vec![];
         for topic in self.templates.iter().flat_map(Template::topics) {
@@ -266,7 +301,7 @@ impl Discover {
             .collect();
         let filtered = self.topic.is_some() || !query.is_empty();
         let clear = filtered.then(|| {
-            button("clear-filters")
+            small_button("clear-filters")
                 .ghost()
                 .label(cx.text("flows.activity.clearFilters"))
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -277,7 +312,8 @@ impl Discover {
                 }))
                 .named("clear-filters")
         });
-        let mut groups: Vec<(&'static str, Vec<Div>)> = vec![];
+        // Those of one topic stand together, in the order the topics have above.
+        let mut shown: Vec<(&'static str, &Template)> = vec![];
         for template in &self.templates {
             let topics = template.topics();
             if self.topic.is_some_and(|topic| !topics.contains(&topic))
@@ -285,38 +321,23 @@ impl Discover {
             {
                 continue;
             }
-            let topic = self.topic.unwrap_or(topics[0]);
-            let card = self.card(template, cx);
-            match groups.iter_mut().find(|(known, _)| *known == topic) {
-                Some((_, cards)) => cards.push(card),
-                None => groups.push((topic, vec![card])),
-            }
+            let after = shown.iter().rposition(|(topic, _)| *topic == topics[0]);
+            shown.insert(
+                after.map_or(shown.len(), |at| at + 1),
+                (topics[0], template),
+            );
         }
+        // What can be used today comes before what the organization would have to turn on first.
+        shown.sort_by_key(|(_, one)| one.definition.is_none());
+        let mut cards: Vec<_> = shown.iter().map(|(_, one)| self.card(one, cx)).collect();
         if self.topic.is_none_or(|topic| topic == APPROVALS) {
             let approvals = approvals.iter();
             let approvals = approvals.filter(|one| query.is_empty() || one.has(&query, cx));
-            let cards: Vec<_> = approvals.map(|one| Self::approval(one, cx)).collect();
-            groups.extend((!cards.is_empty()).then_some((APPROVALS, cards)));
+            cards.extend(approvals.map(|one| Self::approval(one, cx)));
         }
-        let none = groups.is_empty() && !self.templates.is_empty();
-        let groups = groups.into_iter().map(|(topic, cards)| {
-            let head = div()
-                .mt(px(16.))
-                .mb(px(8.))
-                .text_size(px(16.))
-                .font_weight(FontWeight::BOLD)
-                .child(topic_name(topic, cx));
-            let cards = row().flex_wrap().items_start().gap(px(12.)).children(cards);
-            column().child(head).child(cards)
-        });
-        let groups: Vec<_> = groups.collect();
+        let none = cards.is_empty() && !self.templates.is_empty();
         column()
-            .gap(px(12.))
-            .child(
-                div()
-                    .max_w(px(480.))
-                    .child(searched("search-templates", &self.search, cx)),
-            )
+            .gap(px(16.))
             .child(
                 row()
                     .flex_wrap()
@@ -325,6 +346,6 @@ impl Discover {
                     .children(clear),
             )
             .children(none.then(|| quiet(cx.text("flows.catalog.empty"), cx)))
-            .children(groups)
+            .child(div().grid().grid_cols(across).gap(px(16.)).children(cards))
     }
 }

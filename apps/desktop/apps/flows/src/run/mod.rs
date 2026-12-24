@@ -22,7 +22,7 @@ use ows_api::automation::{
 };
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, When, Words, Workspace,
-    parts::{button, chip, column, glyph, heading, quiet, row, toast_problem},
+    parts::{chip, column, glyph, heading, quiet, row, small_button, toast_problem},
 };
 use serde_json::Value;
 use std::{collections::HashMap, time::Duration};
@@ -296,7 +296,7 @@ impl Watched {
                 .children(error.map(|error| div().min_w_0().child(error)))
                 .when(may && !ended(&run.state), |line| {
                     line.child(
-                        button("cancel-run")
+                        small_button("cancel-run")
                             .icon(glyph("close"))
                             .disabled(self.busy)
                             .label(cx.text("flows.run.cancel"))
@@ -384,7 +384,7 @@ impl Watched {
             column()
                 .gap(px(8.))
                 .p(px(12.))
-                .rounded(px(10.))
+                .rounded(px(8.))
                 .bg(ground)
                 .text_color(ink)
         };
@@ -405,7 +405,7 @@ impl Watched {
                     .when(run.state == "failed" && mine, |box_| {
                         box_.child(
                             row().child(
-                                button("resume")
+                                small_button("resume")
                                     .primary()
                                     .icon(glyph("refresh"))
                                     .disabled(self.busy)
@@ -425,7 +425,7 @@ impl Watched {
                 .child(cx.text("flows.run.confirmLead"))
                 .child(
                     row().child(
-                        button("confirm-step")
+                        small_button("confirm-step")
                             .primary()
                             .icon(glyph("play_arrow"))
                             .disabled(self.busy)
@@ -572,7 +572,7 @@ impl Watched {
             .children(asked.map(|id| {
                 let button = |key: &'static str, yes: bool| {
                     let id = id.clone();
-                    let button = button(key)
+                    let button = small_button(key)
                         .label(cx.text(&format!("flows.decision.{key}")))
                         .disabled(self.busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -603,7 +603,7 @@ fn rows(output: &Value, cx: &App) -> Option<Div> {
     let line = |cells: Vec<String>, head: bool| {
         row()
             .border_b_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.divider_soft)
             .when(head, |line| line.font_weight(FontWeight::MEDIUM))
             .children(cells.into_iter().map(|cell| {
                 div()

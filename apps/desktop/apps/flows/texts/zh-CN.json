@@ -7,5 +7,8 @@
   "flows.took.hours": "{count}小时",
   "flows.took.minutes": "{count}分钟",
   "flows.took.seconds": "{count}秒",
-  "flows.took.milliseconds": "{count, number}毫秒"
+  "flows.took.milliseconds": "{count, number}毫秒",
+  "flows.gone.flow": "没有这个流程，或者它没有共享给你。",
+  "flows.gone.run": "没有这次运行，或者你无权查看。",
+  "flows.gone.trace": "没有这条链路，或者你无权查看。"
 }

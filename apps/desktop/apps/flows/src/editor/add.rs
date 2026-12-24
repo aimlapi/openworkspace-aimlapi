@@ -14,8 +14,8 @@ use crate::{
     picker::{Picked, Picker, What},
 };
 use gpui::{
-    AppContext, Context, Entity, EventEmitter, Focusable, FontWeight, Render, SharedString,
-    Subscription, Window, div, prelude::*, px,
+    AppContext, Context, Entity, EventEmitter, Focusable, Render, SharedString, Subscription,
+    Window, div, prelude::*, px,
 };
 use gpui_component::{
     Disableable,
@@ -23,8 +23,8 @@ use gpui_component::{
 };
 use ows_api::automation::StepSuggest;
 use ows_ui::{
-    Calls, Named, Paints, Words,
-    parts::{button, column, icon_button, quiet, row},
+    Calls, Named, Words,
+    parts::{column, heading, icon_button, main_head, quiet, row, small_button},
 };
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -224,14 +224,13 @@ impl Editor {
 
 impl Render for Add {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let paint = cx.paint();
         let ask = self.may_ask.then(|| {
             let label = if self.asks {
                 "flows.suggest.browse"
             } else {
                 "flows.suggest.ask"
             };
-            button("suggest")
+            small_button("suggest")
                 .label(cx.text(label))
                 .on_click(cx.listener(|this, _, window, cx| this.turn(window, cx)))
                 .named("suggest")
@@ -240,7 +239,7 @@ impl Render for Add {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(Closed(None))));
         let empty = self.goal.read(cx).value().trim().is_empty();
         let goal = self.asks.then(|| {
-            let send = button("send-goal")
+            let send = small_button("send-goal")
                 .loading(self.busy)
                 .disabled(empty || self.busy)
                 .label(cx.text(if self.busy {
@@ -274,20 +273,8 @@ impl Render for Add {
                 }
             }))
             .child(
-                row()
-                    .flex_none()
-                    .h(px(56.))
-                    .px(px(16.))
-                    .gap(px(8.))
-                    .border_b_1()
-                    .border_color(paint.outline_variant)
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(px(16.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(cx.text("flows.add.title")),
-                    )
+                main_head(cx)
+                    .child(heading(cx.text("flows.add.title")).flex_1())
                     .children(ask)
                     .child(div().relative().child(close).named("close-add")),
             )

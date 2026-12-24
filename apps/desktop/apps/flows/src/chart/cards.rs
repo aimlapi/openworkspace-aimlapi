@@ -6,6 +6,7 @@ use super::{
     state_colors,
 };
 use crate::{
+    draw::mark,
     model::tree::{self, Kind, Slot, walk},
     words,
 };
@@ -92,9 +93,10 @@ impl Chart {
             let (ground, ink) = state_colors(&state.kind, &paint);
             div()
                 .flex_none()
-                .px(at(7.))
-                .rounded(at(9.))
-                .text_size(at(11.))
+                .px(at(8.))
+                .rounded_full()
+                .text_size(at(12.))
+                .line_height(at(20.))
                 .bg(ground)
                 .text_color(ink)
                 .child(state.label.clone())
@@ -102,7 +104,7 @@ impl Chart {
         let edge = match (&face.problem, selected) {
             (_, true) => paint.primary,
             (Some((true, _)), _) => paint.error,
-            _ => paint.outline_variant,
+            _ => paint.card_outline,
         };
         let name = node.map_or("starter", |node| &node.name).to_owned();
         let folds = node.filter(|node| !node.inside().is_empty()).map(|node| {
@@ -140,12 +142,24 @@ impl Chart {
             .h(at(CARD.1))
             .gap(at(12.))
             .px(at(12.))
-            .rounded(at(12.))
+            .rounded(at(8.))
             .border_1()
             .border_color(edge)
-            .bg(paint.surface)
-            .when(selected, |card| card.shadow_md())
-            .hover(|card| card.border_color(paint.primary))
+            .bg(paint.card)
+            .shadow_xs()
+            .when(selected, |card| {
+                // The second line of the edge lies outside of the card, so that nothing in it moves.
+                card.shadow(vec![gpui::BoxShadow {
+                    color: paint.primary,
+                    offset: gpui::point(px(0.), px(0.)),
+                    blur_radius: px(0.),
+                    spread_radius: px(1.),
+                    inset: false,
+                }])
+            })
+            .when(!selected, |card| {
+                card.hover(|card| card.border_color(paint.outline))
+            })
             .cursor_pointer()
             .on_click(cx.listener({
                 let pointer = pointer.clone();
@@ -154,16 +168,7 @@ impl Chart {
                     cx.emit(Act::Select(pointer.clone()));
                 }
             }))
-            .child(
-                row()
-                    .flex_none()
-                    .justify_center()
-                    .size(at(36.))
-                    .rounded(at(10.))
-                    .bg(paint.primary_container)
-                    .text_color(paint.on_primary_container)
-                    .child(symbol(icon).size(at(20.))),
-            )
+            .child(mark(icon, 36. * zoom, cx))
             .child(
                 column()
                     .flex_1()
@@ -180,8 +185,11 @@ impl Chart {
                     )
                     .when(!line.is_empty(), |text| {
                         text.child(
+                            // Not cut at its own edge: the sign that it goes on is wider in a Chinese line than was measured.
                             div()
-                                .truncate()
+                                .w_full()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
                                 .text_size(at(12.))
                                 .text_color(line_ink)
                                 .child(line),
@@ -275,7 +283,7 @@ impl Chart {
             } else {
                 paint.outline_variant
             })
-            .bg(if open { paint.primary } else { paint.surface })
+            .bg(if open { paint.primary } else { paint.card })
             .text_color(if open {
                 paint.on_primary
             } else {

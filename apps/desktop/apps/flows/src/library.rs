@@ -2,7 +2,7 @@
 
 use crate::{
     catalog::{Catalog, Choice, Entry, Made},
-    draw::code,
+    draw::{code, head, mark},
     flow::{self, Flow, Plain},
     model::{schedule::Start, tree},
     picker::{Picked, Picker, What},
@@ -16,7 +16,7 @@ use gpui_component::{Disableable, button::ButtonVariants};
 use ows_api::automation::{FlowList, TemplateList};
 use ows_ui::{
     Calls, Named, Paints, Route, Words, open,
-    parts::{button, chip, column, empty, glyph, quiet, row, symbol, toast_problem},
+    parts::{chip, column, empty, glyph, quiet, row, small_button, symbol, toast_problem},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -172,7 +172,7 @@ impl Library {
             .into_iter()
             .flatten()
             .map(|kind| chip(kind, paint.surface_container_high, paint.on_surface_variant));
-        let head = |id: &str| div().font_weight(FontWeight::BOLD).child(cx.text(id));
+        let head = |id: &str| div().font_weight(FontWeight::MEDIUM).child(cx.text(id));
         let refused = function
             .as_ref()
             .filter(|_| !entry.is_ready())
@@ -230,18 +230,16 @@ impl Library {
                 .on_click(move |_, window, cx| open(route.clone(), window, cx))
         });
         column()
-            .gap(px(14.))
+            .gap(px(16.))
             .child(
-                row()
-                    .gap(px(10.))
-                    .child(symbol(entry.icon()).size(px(24.)))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .text_size(px(18.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(entry.label.clone()),
-                    ),
+                row().gap(px(12.)).child(mark(entry.icon(), 40., cx)).child(
+                    div()
+                        .min_w_0()
+                        .text_size(px(16.))
+                        .line_height(px(22.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(entry.label.clone()),
+                ),
             )
             .child(row().flex_wrap().gap(px(6.)).children(chips))
             .child(lead)
@@ -256,7 +254,7 @@ impl Library {
             .children(refused)
             .child(
                 row().child(
-                    button("create-with")
+                    small_button("create-with")
                         .primary()
                         .loading(self.busy)
                         .disabled(!entry.is_ready())
@@ -268,7 +266,7 @@ impl Library {
             .child(
                 column()
                     .gap(px(4.))
-                    .child(div().font_weight(FontWeight::BOLD).child(count))
+                    .child(div().font_weight(FontWeight::MEDIUM).child(count))
                     .children(links),
             )
             .when(!templates.is_empty(), |detail| {
@@ -282,8 +280,9 @@ impl Library {
             })
             .child(
                 row().child(
-                    button("technical")
+                    small_button("technical")
                         .ghost()
+                        .ml(px(-8.))
                         .icon(glyph(if self.technical {
                             "keyboard_arrow_up"
                         } else {
@@ -381,35 +380,33 @@ impl Render for Library {
             )
             .into_any_element(),
         };
-        row()
-            .items_stretch()
-            .size_full()
-            .child(
-                column()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .p(px(20.))
-                    .gap(px(14.))
-                    .child(
-                        div()
-                            .text_size(px(22.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(cx.text("flows.catalog.title")),
-                    )
-                    .child(div().flex_1().min_h_0().child(self.picker.clone())),
-            )
-            .child(
-                div()
-                    .id("entry-details")
-                    .w(px(400.))
-                    .flex_none()
-                    .h_full()
-                    .overflow_y_scroll()
-                    .p(px(20.))
-                    .border_l_1()
-                    .border_color(paint.outline_variant)
-                    .child(detail),
-            )
+        let head = head(cx.text("flows.catalog.title"), vec![], cx);
+        column().size_full().child(head).child(
+            row()
+                .items_stretch()
+                .flex_1()
+                .min_h_0()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .px(px(16.))
+                        .pt(px(12.))
+                        .child(self.picker.clone()),
+                )
+                .child(
+                    div()
+                        .id("entry-details")
+                        .w(px(400.))
+                        .flex_none()
+                        .h_full()
+                        .overflow_y_scroll()
+                        .p(px(20.))
+                        .border_l_1()
+                        .border_color(paint.divider)
+                        .child(detail),
+                ),
+        )
     }
 }

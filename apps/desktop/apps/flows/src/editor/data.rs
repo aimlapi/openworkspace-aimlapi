@@ -393,9 +393,8 @@ impl Editor {
         let card = column()
             .gap(px(6.))
             .p(px(12.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(cx.paint().outline_variant)
+            .rounded(px(8.))
+            .bg(cx.paint().surface_container_low)
             .child(
                 row()
                     .gap(px(6.))

@@ -424,8 +424,8 @@ impl Editor {
             .w_full()
             .gap(px(12.))
             .pl(px(12.))
-            .border_l_2()
-            .border_color(cx.paint().outline_variant);
+            .border_l_1()
+            .border_color(cx.paint().divider);
         for (key, inner) in known {
             let place = format!("{at}/{}", escaped(key));
             let field = Field::new(place, path.map(str::to_owned), key, inner)

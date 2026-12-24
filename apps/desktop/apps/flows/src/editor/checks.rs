@@ -17,7 +17,7 @@ impl Editor {
         let title = cx.text("flows.editor.checks");
         let panel = column()
             .w_full()
-            .gap(px(14.))
+            .gap(px(12.))
             .p(px(16.))
             .child(super::step::heading("task_alt", title, cx));
         let Some(findings) = self.findings.clone() else {
@@ -70,9 +70,8 @@ impl Editor {
                     .w_full()
                     .gap(px(6.))
                     .p(px(12.))
-                    .rounded(px(12.))
-                    .border_1()
-                    .border_color(paint.outline_variant)
+                    .rounded(px(8.))
+                    .bg(cx.paint().surface_container_low)
                     .child(row().child(chip(cx.text(label), ground, ink)))
                     .child(div().child(finding.message.clone()))
                     .child(hint(finding.fix.clone(), cx))
