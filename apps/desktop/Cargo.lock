@@ -6728,7 +6728,6 @@ dependencies = [
  "gpui-component",
  "image",
  "jiff 1.1.1",
- "nanomp3",
  "ows-api",
  "ows-calls",
  "ows-client",

@@ -6,7 +6,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use futures_channel::oneshot;
 use gpui::{Context, Task};
 use ows_calls::{contract::Interpretation, engine::Sound};
-use ows_ui::voice::{Samples, wav};
+use ows_ui::voice::{Reader, Samples};
 use std::{
     collections::{HashSet, VecDeque},
     sync::Mutex,
@@ -55,7 +55,7 @@ impl Room {
         let Some(engine) = super::super::library(cx) else {
             return;
         };
-        let speaker = self.own.chosen.speaker.clone();
+        let (reads, speaker) = (Reader::of(cx), self.own.chosen.speaker.clone());
         self.interpreter.plays = Some(cx.spawn(async move |room, cx| {
             let (over, ended) = oneshot::channel();
             let over = Mutex::new(Some(over));
@@ -64,7 +64,12 @@ impl Room {
                 let _ = over.map(|over| over.send(()));
             });
             let started = ows_ui::work::aside(move || {
-                let sound = sound_of(&next.media_type, &next.audio)?;
+                let file = STANDARD.decode(&next.audio).ok()?;
+                let Samples { rate, values } = reads.read(&next.media_type, &file)?;
+                let sound = Sound {
+                    rate,
+                    samples: values,
+                };
                 engine.say(sound, speaker.as_deref(), told).ok()
             });
             match started.await {
@@ -86,83 +91,9 @@ impl Room {
     }
 }
 
-/// The samples of a file a speech model made: MP3, or WAV with plain samples.
-fn sound_of(kind: &str, audio: &str) -> Option<Sound> {
-    let file = STANDARD.decode(audio).ok()?;
-    if let Some(Samples { rate, values }) = wav::read(&file) {
-        return Some(Sound {
-            rate,
-            samples: values,
-        });
-    }
-    if !matches!(kind, "audio/mpeg" | "audio/mp3") {
-        return None;
-    }
-    let song = nanomp3::decode_all::<i16>(&file);
-    let channels = song.channels?.num().into();
-    (!song.samples.is_empty()).then(|| Sound {
-        rate: song.sample_rate,
-        samples: mixed(&song.samples, channels),
-    })
-}
-
-/// All channels as one.
-fn mixed(samples: &[i16], channels: usize) -> Vec<i16> {
-    let one = |all: &[i16]| {
-        let sum: i32 = all.iter().map(|it| i32::from(*it)).sum();
-        (sum / channels as i32) as i16
-    };
-    samples.chunks_exact(channels).map(one).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn file(channels: u16, samples: &[i16]) -> Vec<u8> {
-        let size = samples.len() as u32 * 2;
-        let mut file = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
-        file.extend(16_u32.to_le_bytes());
-        file.extend(1_u16.to_le_bytes());
-        file.extend(channels.to_le_bytes());
-        file.extend(24_000_u32.to_le_bytes());
-        file.extend((48_000 * u32::from(channels)).to_le_bytes());
-        file.extend((2 * channels).to_le_bytes());
-        file.extend(16_u16.to_le_bytes());
-        file.extend(b"data");
-        file.extend(size.to_le_bytes());
-        file.extend(samples.iter().flat_map(|it| it.to_le_bytes()));
-        file
-    }
-
-    #[test]
-    fn a_wav_file_is_read_and_its_channels_are_one() {
-        let read = |file: &[u8]| sound_of("audio/wav", &STANDARD.encode(file));
-        let near = |sound: Sound, wanted: &[i16]| {
-            assert_eq!((sound.rate, sound.samples.len()), (24_000, wanted.len()));
-            let mut both = sound.samples.iter().zip(wanted);
-            assert!(both.all(|(it, wanted)| it.abs_diff(*wanted) <= 1));
-        };
-        near(
-            read(&file(1, &[1000, -2000, 3000])).unwrap(),
-            &[1000, -2000, 3000],
-        );
-        let two = read(&file(2, &[100, 300, -100, -300])).unwrap();
-        near(two, &[200, -200]);
-        let whole = file(1, &[1, 2, 3]);
-        for end in 0..whole.len() {
-            // Cut off anywhere it is read as far as it goes, or not at all.
-            let _ = read(&whole[..end]);
-        }
-    }
-
-    #[test]
-    fn what_is_no_sound_is_not_played() {
-        for (kind, file) in [("audio/mpeg", &b"words"[..]), ("audio/ogg", b"OggS")] {
-            assert_eq!(sound_of(kind, &STANDARD.encode(file)), None, "{kind}");
-        }
-        assert_eq!(sound_of("audio/mpeg", "not base64"), None);
-    }
 
     #[test]
     fn a_message_that_comes_twice_is_spoken_once_and_the_oldest_waits_no_longer() {

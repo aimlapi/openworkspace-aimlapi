@@ -19,8 +19,6 @@ gpui.workspace = true
 gpui-component.workspace = true
 image.workspace = true
 jiff.workspace = true
-# What a speech model answers is often MP3.
-nanomp3 = { version = "0.2", default-features = false, features = ["std"] }
 ows-api.workspace = true
 ows-calls.workspace = true
 ows-client.workspace = true
