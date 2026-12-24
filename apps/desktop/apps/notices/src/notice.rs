@@ -168,13 +168,20 @@ pub fn body(item: &Item, group: &SharedString, cx: &App) -> Div {
         .children(level(item, cx))
         .children(behalf(item, cx))
         .children(state);
+    // The mark and the time each have a column of their own, whatever the time says.
+    let dot = div().flex_none().size(px(8.)).rounded_full();
     let when = row()
         .flex_none()
         .h(px(20.))
         .gap(px(8.))
         .group_hover(group.clone(), |when| when.invisible())
-        .children(new.then(|| div().size(px(8.)).rounded_full().bg(paint.primary)))
-        .child(quiet(cx.short(item.at as i64), cx));
+        .child(dot.when(new, |dot| dot.bg(paint.primary)))
+        .child(
+            row()
+                .min_w(px(56.))
+                .justify_end()
+                .child(quiet(cx.short(item.at as i64), cx)),
+        );
     row()
         .flex_1()
         .min_w_0()
@@ -185,8 +192,10 @@ pub fn body(item: &Item, group: &SharedString, cx: &App) -> Div {
             column()
                 .flex_1()
                 .min_w_0()
-                .child(row().items_start().gap(px(8.)).child(title).child(marks))
+                .child(title)
                 .child(quiet(said, cx).line_clamp(2).text_ellipsis()),
         )
+        // What presses is found in one place on all rows.
+        .child(marks.h(px(20.)))
         .child(when)
 }

@@ -354,8 +354,10 @@ impl Inbox {
             .aria_label(title(cx.language(), item))
             .relative()
             .items_start()
-            .p(px(8.))
-            .rounded(px(6.))
+            .px(px(16.))
+            .py(px(10.))
+            .border_b_1()
+            .border_color(paint.divider_soft)
             .cursor_pointer()
             .when(here, |row| row.bg(paint.item_highlight))
             .hover(|row| row.bg(paint.state_hover))
@@ -363,8 +365,8 @@ impl Inbox {
             .child(
                 div()
                     .absolute()
-                    .top(px(4.))
-                    .right(px(4.))
+                    .top(px(6.))
+                    .right(px(12.))
                     .invisible()
                     .group_hover(group.clone(), |actions| actions.visible())
                     .child(self.actions(item, cx)),
@@ -395,8 +397,8 @@ impl Inbox {
                 last = section;
                 rows.push(
                     quiet(cx.text(section), cx)
-                        .px(px(8.))
-                        .pt(px(if rows.is_empty() { 4. } else { 16. }))
+                        .px(px(16.))
+                        .pt(px(if rows.is_empty() { 12. } else { 20. }))
                         .pb(px(4.))
                         .into_any_element(),
                 );
@@ -411,8 +413,8 @@ impl Inbox {
             .child(
                 column()
                     .w_full()
-                    .gap(px(2.))
-                    .p(px(8.))
+                    // The last one ends above the window's edge, so that the end can be seen.
+                    .pb(px(32.))
                     .children(rows)
                     .when(self.next.is_some(), |list| {
                         list.child(
