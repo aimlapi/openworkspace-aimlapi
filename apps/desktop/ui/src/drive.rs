@@ -33,12 +33,15 @@ pub fn kind_symbol(kind: &str) -> &'static str {
     }
 }
 
-struct Shelf {
+/// The list itself, for a dialog that asks for more than files.
+pub struct Shelf {
     input: Entity<InputState>,
     found: Loaded<Vec<File>>,
     chosen: Vec<File>,
     many: bool,
     kinds: &'static [&'static str],
+    /// The one of `kinds` that is looked at.
+    only: Option<&'static str>,
     without: Vec<String>,
     turn: usize,
     _heard: Subscription,
@@ -72,7 +75,8 @@ pub fn ask_files<V: 'static>(
 }
 
 impl Shelf {
-    fn new(
+    /// As [`ask_files`] takes them.
+    pub fn new(
         many: bool,
         kinds: &'static [&'static str],
         without: Vec<String>,
@@ -93,12 +97,31 @@ impl Shelf {
             chosen: vec![],
             many,
             kinds,
+            only: None,
             without,
             turn: 0,
             _heard: heard,
         };
         this.look(cx);
         this
+    }
+    pub fn chosen(&self) -> &[File] {
+        &self.chosen
+    }
+    /// Shows the files of one kind, or of every kind it offers.
+    pub fn narrow(&mut self, only: Option<&'static str>, cx: &mut Context<Self>) {
+        self.only = only;
+        self.look(cx);
+    }
+    /// Looks for these words, as if they had been typed.
+    pub fn search(&mut self, words: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let words = words.to_owned();
+        self.input
+            .update(cx, |input, cx| input.set_value(words, window, cx));
+        self.look(cx);
+    }
+    pub fn only(&self) -> Option<&'static str> {
+        self.only
     }
     fn look(&mut self, cx: &mut Context<Self>) {
         self.turn += 1;
@@ -118,7 +141,10 @@ impl Shelf {
         let words = self.input.read(cx).value().trim().to_owned();
         let input = FileSearchInput {
             q: Some(words).filter(|words| !words.is_empty()),
-            r#type: (self.kinds.len() == 1).then(|| self.kinds[0].to_owned()),
+            r#type: self
+                .only
+                .or((self.kinds.len() == 1).then(|| self.kinds[0]))
+                .map(str::to_owned),
             sort: Some("modifiedAt".into()),
             order: Some("desc".into()),
             limit: Some(40),
