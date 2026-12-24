@@ -97,7 +97,7 @@ Windows packages are signed by the command in `OWS_WINDOWS_SIGN`, which the work
 | DT4.2 | Mail and Contacts | in progress |
 | DT4.3 | Calendar | in progress |
 | DT5.1 | Pages in the client: the editors, Sites, Forms and the company home | in progress |
-| DT5.2 | Drive and Knowledge | in progress |
+| DT5.2 | Drive and the search with answers | in progress |
 | DT6.1 | The engine of the sync folder | in progress |
 | DT6.2 | The folder in Settings and in the first run | in progress |
 | DT7.1 | Copilot and the Workspace Agent | in progress |

@@ -82,6 +82,8 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 - **Search** (Command or Control with K) finds apps and commands on the computer at once, and people, chat, files and mail in the workspace as the person may read them.
 - **Notices** are the workspace's own list: who is told what, and when it is quiet, is the server's decision. In front, a new one shows in the window; behind, as the system's own notification. Which apps notify is the same setting as on the page.
 - **A new computer.** After the first sign-in one page offers what is worth setting up here: starting with the computer, the command line where it can be installed, and what the apps add with `SetupPart` in `ows-ui`, which today are the sync folder and the Workspace Agent. Skip is as large as Done. Everything on it can be found again in Settings or in the app, and it is shown once.
+- **A panel beside every app.** The assistant's stands at the right of whichever app is open, as on the page: its button is before the bell, it is drawn wider at its edge between 340 and 760, two clicks bring it back, and Escape closes it. An app brings it with `beside::add`, asks it something with `beside::ask`, and `Workspace::at` tells the panel what the person looks at. Where the app would keep less than 560 the panel lies over it.
+- **A part inside another app.** Where the page draws something of one module within another's page, its crate offers it with `inside::add` and the app that has the place lists it: the search with answers is a part of the assistant's app, and there is no Knowledge app.
 - **An app in reach.** What goes on while another app is open, such as a call, is drawn by its app over every page (`workspace::over`).
 - **Settings** hold the palette, light or dark or the system's, the language, notifications, and the account with signing out.
 
@@ -162,6 +164,10 @@ TLS stays with `ring`: `aws-lc-rs` offers a post-quantum key exchange and needs 
 ## Colors and texts
 
 `build.rs` reads the token files of the installed packs and writes one table of colors per palette and mode. The client knows the packs' roles, not their values. The components of `gpui-component` get these colors by role in `look.rs`; nothing else names a color. Texts are `texts/en.json` and `texts/zh-CN.json`, with the same ids; a test refuses an id that one of them lacks, or whose arguments differ. The first of the system's languages that has texts is used, and English where none has.
+
+**The measures are the Slack pack's** ([docs/ui/](../../docs/ui/README.md)), since the arrangement is fixed: a bar of 40, a rail of 70, a list of 260, heads of 49 on one line, rows of 28, controls of 36 and 28, radii of 4, 6, 8 and 12, text of 14 on 20. They stand once, in `parts.rs` (controls, heads, rows) and `pieces.rs` (tabs, segments, tiles, cards, groups of lines). Pages made of cards lie on the grey ground, lists and conversations on white. One color is the client's own: `soft_line`, the outline of a button, is quieter than that of a field, which has to reach 3:1.
+
+**What the page has taken away the client does not carry.** Some addresses of the page serve old bookmarks alone, with nothing that leads there, such as the research notebooks. This client has no old bookmarks: it opens such an address in the browser.
 
 Light or dark follows the system until the person chooses. The choice is the computer's, and the language the account's. Times follow the account's time zone and format.
 

@@ -25,7 +25,7 @@ The packages and their order are in the [roadmap](../../docs/roadmap.md#the-desk
 ## DT5, files
 
 1. **Pages in the client.** `ows-web`, and the apps `files`, `forms`, `sites` and the company home that show them. DAT-15 for the editors, DAT-16.
-2. **Drive and Knowledge.** The rest of DAT-15.
+2. **Drive and the search with answers.** The rest of DAT-15.
 
 ## DT6, the sync folder
 

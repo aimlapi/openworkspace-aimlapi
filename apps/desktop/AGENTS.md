@@ -41,6 +41,9 @@ pub fn entry() -> Entry {
 - **The arrangement is fixed**: `side(cx)` on the left in the palette's color with `side_head`, `side_section`, `side_row` and `side_button`; `main_head(cx)` over the content; details in a pane on the right of the content. An app that has no list starts with `main_head`.
 - **Colors by role, from `cx.paint()`.** Nothing names a color. Both modes and all five palettes come from there.
 - **Every button has a name**: an icon alone is `icon_button(id, icon, label)`, whose label is read aloud and shown on hover. Give rows a `Role`. Everything works by keyboard.
+- **Sizes come from the constructors**: `button`, `input(…, cx)` and `pick::Day::new` are 36 high, `small_button`, `small_input(…, cx)`, `small_choice_button` and `.small()` 28, for heads, toolbars, cards and lines. `icon_button` and `tiny_icon_button` for an icon alone, `glyph` for one inside a button, `side_input` for the search of a list on the left. Never `.h(…)` of the component on a field of one line: it does nothing there.
+- **A page of cards** is `Board`, or `pieces::ground(cx)` with `pieces::page(width)`. `pieces::group` with `pieces::choice` for lines of settings, `cards::listed` for a list of things, `pieces::tab` for tabs, `pieces::segment` for two to four choices, `pieces::tile` and `soft_tile` for an icon in its app's color. Look there before drawing one.
+- **Look at the page before drawing a function**: what no button, link or menu of the newest page leads to is not carried over.
 - **A button of no variant is the outlined one**, `.primary()` the one action of a place, `.danger()` what destroys. Never `.outline()`: the components mix its colors too dark. A field that cannot be written in is `field.off(…, cx)`, not `.disabled(…)`.
 - **`.named("…")`** names what the tour clicks. It needs a parent that is `.relative()`.
 - **Texts** are `texts/en.json` and `texts/zh-CN.json`, ICU messages whose ids begin with the app's name. Take the page's wording from `modules/<module>/client/messages.ts` and its Chinese catalog. A test calls `ows_ui::texts::check`. `every_text_is_there` in `app` looks for every id the code asks for, and a tour fails when a screen asked for one that is in no catalog. The Chinese says 你.
@@ -48,6 +51,7 @@ pub fn entry() -> Entry {
 - **Every read shows waiting, nothing, failure with "Try again", and the content.** `Loaded<T>`, `parts::{waiting, waiting_rows, empty, failed}`.
 - **A place in a window of its own**, beside the client's, is `ows_ui::apart::open_apart`. A route that is asked for in another window opens in the client's.
 - **Voice** is `ows_ui::voice`: a `Recorder` in a composer and a `Player` for a recording. A tour has a pretended microphone, and no app opens a real one.
+- **The assistant beside an app** is `ows_ui::beside::ask(Route::of(["copilot"]), window, cx)`, where the page opens its panel. A part that stands in another app's page is `ows_ui::inside`.
 - **Until when nothing is to disturb the person** says `ows_ui::quiet::Quiet`.
 - **What cannot be done here** opens in the browser with `open_in_browser(&route, cx)`, and says so. Nothing pretends.
 
