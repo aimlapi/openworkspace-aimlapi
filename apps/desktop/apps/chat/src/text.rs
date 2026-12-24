@@ -1,6 +1,7 @@
 //! The text of a message as it is written, read into what is drawn: `modules/chat/contracts/text.ts` in Rust, so that
 //! a message looks the same here and on the page. Everything the format does not know stays as it was typed.
 
+use gpui::http_client::Url;
 use std::{collections::BTreeMap, ops::Range};
 
 /// The most a message may hold, in UTF-16 units as the server counts them.
@@ -103,12 +104,18 @@ fn short(letter: char) -> Option<Mark> {
     })
 }
 
+/// What is a space to the page: JavaScript counts the mark at the beginning of a file as one, and the old line end of
+/// some machines as none.
+fn is_space(letter: char) -> bool {
+    letter == '\u{feff}' || letter.is_whitespace() && letter != '\u{85}'
+}
+
 /// A mark opens at the beginning of a word and closes at the end of one: `2*3*4` is no bold three.
 fn opens_after(letter: Option<char>) -> bool {
-    letter.is_none_or(|letter| letter.is_whitespace() || "([{\"'".contains(letter))
+    letter.is_none_or(|letter| is_space(letter) || "([{\"'".contains(letter))
 }
 fn closes_before(letter: Option<char>) -> bool {
-    letter.is_none_or(|letter| letter.is_whitespace() || ".,;:!?)]}\"'".contains(letter))
+    letter.is_none_or(|letter| is_space(letter) || ".,;:!?)]}\"'".contains(letter))
 }
 fn before(text: &str, at: usize) -> Option<char> {
     text[..at].chars().next_back()
@@ -137,14 +144,15 @@ pub fn addresses(text: &str) -> Vec<Range<usize>> {
         let scheme = ["https://", "http://"]
             .into_iter()
             .find(|scheme| text[at..].starts_with(scheme));
+        // Letters outside of ASCII end no word here: where no space is written, an address follows them at once.
         let inside =
-            before(text, at).is_some_and(|letter| letter.is_alphanumeric() || letter == '_');
+            before(text, at).is_some_and(|letter| letter.is_ascii_alphanumeric() || letter == '_');
         let (Some(scheme), false) = (scheme, inside) else {
             continue;
         };
         let rest = &text[at + scheme.len()..];
         let end = rest
-            .find(|letter: char| letter.is_whitespace() || "<>\"'`".contains(letter))
+            .find(|letter: char| is_space(letter) || "<>\"'`".contains(letter))
             .unwrap_or(rest.len());
         let host = rest[..end].trim_end_matches(['.', ',', ';', ':', '!', '?', ')', ']', '}']);
         if host.chars().count() >= 2 {
@@ -170,7 +178,7 @@ fn named_links(text: &str) -> Vec<(Range<usize>, &str, &str)> {
             continue;
         }
         let end = rest
-            .find(|letter: char| letter.is_whitespace() || "()<>\"`".contains(letter))
+            .find(|letter: char| is_space(letter) || "()<>\"`".contains(letter))
             .unwrap_or(rest.len());
         let href = &rest[..end];
         let web = ["http://", "https://"].iter().any(|scheme| {
@@ -178,7 +186,7 @@ fn named_links(text: &str) -> Vec<(Range<usize>, &str, &str)> {
                 && href.is_char_boundary(scheme.len())
                 && href[..scheme.len()].eq_ignore_ascii_case(scheme)
         });
-        if web && rest[end..].starts_with(')') {
+        if web && rest[end..].starts_with(')') && Url::parse(href).is_ok() {
             out.push((open..at + 2 + end + 1, label, href));
             from = at + 2 + end + 1;
         }
@@ -268,7 +276,7 @@ fn marked(text: &str, pieces: &BTreeMap<usize, Piece>, place: Range<usize>) -> V
         if let Some(mark) = mark
             && begins
             && body < end
-            && after(text, body).is_some_and(|letter| !letter.is_whitespace())
+            && after(text, body).is_some_and(|letter| !is_space(letter))
             && let Some(close) = closing(text, pieces, body..end, letter, tag.map(|tag| tag.1))
         {
             flush(&mut plain, &mut out);
@@ -332,11 +340,9 @@ fn closing(
                 here == letter && (next == end || closes_before(after(text, next)))
             }
         };
-        if closes
-            && at > body.start
-            && before(text, at).is_some_and(|letter| !letter.is_whitespace())
-        {
-            return Some(at);
+        if closes && before(text, at).is_some_and(|letter| !is_space(letter)) {
+            // A mark that closes at once is around nothing, and none that comes later closes it.
+            return (at > body.start).then_some(at);
         }
         at += here.len_utf8();
     }
@@ -345,7 +351,7 @@ fn closing(
 
 /// The number or dot a line of a list begins with: how long it is, and whether the list counts.
 fn item(line: &str) -> Option<(usize, bool)> {
-    let indent = line.len() - line.trim_start().len();
+    let indent = line.len() - line.trim_start_matches(is_space).len();
     let rest = &line[indent..];
     let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
     let (sign, ordered) = if digits > 0 && rest[digits..].starts_with(['.', ')']) {
@@ -357,7 +363,7 @@ fn item(line: &str) -> Option<(usize, bool)> {
             .filter(|sign| "-*\u{2022}".contains(*sign))?;
         (sign.len_utf8(), false)
     };
-    let space = rest[sign..].len() - rest[sign..].trim_start().len();
+    let space = rest[sign..].len() - rest[sign..].trim_start_matches(is_space).len();
     (space > 0).then_some((indent + sign + space, ordered))
 }
 
@@ -376,13 +382,13 @@ pub fn blocks(text: &str, named: &[Named], everyone: bool) -> Vec<Block> {
     while let Some(line) = lines.next() {
         let start = offset;
         offset += line.len() + 1;
-        if line.trim() == "```" {
+        if line.trim_matches(is_space) == "```" {
             end_paragraph(&mut paragraph, &mut out);
             in_list = false;
             let mut body = vec![];
             for line in lines.by_ref() {
                 offset += line.len() + 1;
-                if line.trim() == "```" {
+                if line.trim_matches(is_space) == "```" {
                     break;
                 }
                 body.push(line);
@@ -423,6 +429,24 @@ pub fn blocks(text: &str, named: &[Named], everyone: bool) -> Vec<Block> {
     out
 }
 
+/// The rows of a message that is cells copied from a sheet: lines of as many tabs each, and nothing but words in them.
+pub fn table(blocks: &[Block]) -> Option<Vec<Vec<&str>>> {
+    let [Block::Paragraph(nodes)] = blocks else {
+        return None;
+    };
+    let [Inline::Text(text)] = nodes.as_slice() else {
+        return None;
+    };
+    let text = text.strip_suffix('\n').unwrap_or(text);
+    let rows: Vec<Vec<_>> = text
+        .split('\n')
+        .map(|line| line.split('\t').collect())
+        .collect();
+    let columns = rows[0].len();
+    let even = rows.iter().all(|row| row.len() == columns);
+    (even && rows.len() > 1 && (2..=32).contains(&columns)).then_some(rows)
+}
+
 fn plain(nodes: &[Inline], out: &mut String) {
     for node in nodes {
         match node {
@@ -458,6 +482,7 @@ pub fn first_outside(text: &str, address: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::{Value, json};
 
     fn text(words: &str) -> Inline {
         Inline::Text(words.into())
@@ -466,6 +491,95 @@ mod tests {
         match blocks(source, &[], true).remove(0) {
             Block::Paragraph(nodes) => nodes,
             other => panic!("{other:?}"),
+        }
+    }
+
+    /// The page's parser reads the same file (`modules/chat/contracts/text-cases.test.ts`, which also writes it), so
+    /// that a message cannot be one thing there and another here.
+    #[test]
+    fn every_form_of_a_message_is_read_as_the_page_reads_it() {
+        let cases = include_str!("../../../../../modules/chat/contracts/text-cases.json");
+        let cases: Vec<Value> = serde_json::from_str(cases).unwrap();
+        assert!(cases.len() > 40);
+        for case in cases {
+            let text = case["text"].as_str().unwrap();
+            let named = case["mentions"].as_array().into_iter().flatten();
+            let named = named.map(|named| {
+                let start = named["start"].as_u64().unwrap() as usize;
+                let end = start + named["length"].as_u64().unwrap() as usize;
+                Named {
+                    place: byte_at(text, start).unwrap()..byte_at(text, end).unwrap(),
+                    kind: named["ref"]["kind"].as_str().unwrap().into(),
+                    id: named["ref"]["id"].as_str().unwrap().into(),
+                }
+            });
+            let named: Vec<_> = named.collect();
+            let read = blocks(text, &named, case["everyone"] == true);
+            let read: Vec<_> = read.iter().map(as_the_page_has_it).collect();
+            let mut expected = case["blocks"].clone();
+            without_signs(&mut expected);
+            assert_eq!(Value::from(read), expected, "{}", case["name"]);
+        }
+    }
+    /// The page keeps how a quote and a named address were typed, for the field that edits them. Here only what is
+    /// drawn matters.
+    fn without_signs(value: &mut Value) {
+        match value {
+            Value::Array(all) => all.iter_mut().for_each(without_signs),
+            Value::Object(node) => {
+                node.remove("source");
+                if let Some(quote) = node.get_mut("quote") {
+                    *quote = true.into();
+                }
+                node.values_mut().for_each(without_signs);
+            }
+            _ => {}
+        }
+    }
+    fn inlines(nodes: &[Inline]) -> Vec<Value> {
+        let node = |node: &Inline| match node {
+            Inline::Text(text) => json!({ "type": "text", "text": text }),
+            Inline::Code(text) => json!({ "type": "code", "text": text }),
+            Inline::Link { href, text } => json!({ "type": "link", "href": href, "text": text }),
+            Inline::Mention { kind, id, text } => {
+                json!({ "type": "mention", "ref": { "kind": kind, "id": id }, "text": text })
+            }
+            Inline::Everyone => json!({ "type": "everyone", "text": EVERYONE }),
+            Inline::Marked(Mark::Color(color), nodes) => {
+                let mark = match color {
+                    Color::Black => "K",
+                    Color::Red => "R",
+                    Color::Blue => "B",
+                    Color::Green => "G",
+                    Color::Yellow => "Y",
+                    Color::Grey => "S",
+                };
+                json!({ "type": "color", "mark": mark, "children": inlines(nodes) })
+            }
+            Inline::Marked(mark, nodes) => {
+                let mark = match mark {
+                    Mark::Bold => "bold",
+                    Mark::Italic => "italic",
+                    Mark::Strike => "strike",
+                    Mark::Underline => "underline",
+                    Mark::Code | Mark::Color(_) => unreachable!("drawn above"),
+                };
+                json!({ "type": mark, "children": inlines(nodes) })
+            }
+        };
+        nodes.iter().map(node).collect()
+    }
+    fn as_the_page_has_it(block: &Block) -> Value {
+        match block {
+            Block::Paragraph(nodes) => json!({ "type": "paragraph", "children": inlines(nodes) }),
+            Block::Quote(nodes) => {
+                json!({ "type": "paragraph", "quote": true, "children": inlines(nodes) })
+            }
+            Block::Code(text) => json!({ "type": "code", "text": text }),
+            Block::List { ordered, items } => {
+                let items: Vec<_> = items.iter().map(|nodes| inlines(nodes)).collect();
+                json!({ "type": "list", "ordered": ordered, "items": items })
+            }
         }
     }
 
@@ -560,6 +674,26 @@ mod tests {
         assert_eq!(read[3], Block::Quote(vec![text("said")]));
         assert_eq!(read[4], Block::Code("let a = 1;".into()));
         assert_eq!(read[5], Block::Paragraph(vec![text("bye")]));
+    }
+
+    #[test]
+    fn cells_of_a_sheet() {
+        let read = |text: &str| {
+            let read = blocks(text, &[], false);
+            table(&read).map(|rows| (rows.len(), rows[0].len()))
+        };
+        assert_eq!(read("Region\tSeats\nNorth\t120\n"), Some((2, 2)));
+        assert_eq!(read("a\t\nb\tc\n\td"), Some((3, 2)));
+        for none in [
+            "Region\tSeats",
+            "Region\tSeats\nNorth",
+            "one\ntwo",
+            "*a*\tb\nc\td",
+            "> a\tb\n> c\td",
+        ] {
+            assert_eq!(read(none), None, "{none}");
+        }
+        assert_eq!(read(&["\t".repeat(32), "\t".repeat(32)].join("\n")), None);
     }
 
     #[test]
