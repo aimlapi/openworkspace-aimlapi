@@ -433,7 +433,7 @@ impl Render for Categories {
             .disabled(self.busy)
             .on_click(cx.listener(|this, _, window, cx| this.write(None, window, cx)))
             .named("new-category");
-        let page = page(860.)
+        let page = page(1200.)
             .child(
                 div()
                     .text_color(cx.paint().on_surface_variant)

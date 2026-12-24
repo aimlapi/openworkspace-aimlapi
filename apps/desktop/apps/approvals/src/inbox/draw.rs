@@ -1,6 +1,6 @@
 //! What a list shows: its head, its sums, its lines and what was chosen of them.
 
-use super::{Inbox, stages, state_chip};
+use super::{Inbox, place, stages, state_chip};
 use crate::{decide, model::HubItem, tone::due};
 use gpui::{AnyElement, App, Context, Div, FontWeight, SharedString, div, prelude::*, px};
 use gpui_component::{Disableable, Selectable, button::ButtonVariants, checkbox::Checkbox};
@@ -8,8 +8,9 @@ use ows_ui::{
     Loaded, Named, Paints, When, Words,
     formatted::unformatted,
     money::money,
+    open,
     parts::{
-        Pressed, button, column, empty, failed, heading, icon_button, main_head, quiet, row,
+        Pressed, button, column, empty, failed, glyph, heading, icon_button, main_head, quiet, row,
         small_button, symbol, waiting_rows,
     },
     people::person,
@@ -19,10 +20,13 @@ use std::collections::BTreeSet;
 
 /// How wide the columns of the list are.
 const AMOUNT: f32 = 128.;
-const DUE: f32 = 156.;
+const DUE: f32 = 184.;
 const STATE: f32 = 72.;
 const CHANGED: f32 = 64.;
-const DECIDES: f32 = 116.;
+const DECIDES: f32 = 156.;
+/// From the amounts to the times, and to the words of a time behind its icon.
+const APART: f32 = 40.;
+const BEHIND: f32 = 20.;
 
 impl Inbox {
     pub(super) fn draw_head(&self, cx: &mut Context<Self>) -> Div {
@@ -67,6 +71,21 @@ impl Inbox {
                     }))
                     .named("filters"),
             )
+            // Beside an open request there is no room for it, and the plus over the lists leads there as well.
+            .children((!self.records && self.open.is_none()).then(|| {
+                small_button("begin-request")
+                    // While several are chosen, what is done with them is the one thing to do.
+                    .when(!choosing, |button| button.primary())
+                    .icon(glyph("add"))
+                    .label(cx.text("approvals.nav.newRequest"))
+                    .on_click(|_, window, cx| open(place("new"), window, cx))
+                    .named("begin-request")
+            }))
+    }
+
+    /// Whether the lines differ by their state. What waits for the person is all in the same.
+    fn states(&self) -> bool {
+        self.records || self.view != "awaiting_me"
     }
 
     /// How many of each there are on this page, and how long they took.
@@ -198,10 +217,12 @@ impl Inbox {
             .child(
                 div()
                     .w(px(DUE))
-                    .pl(px(12.))
+                    .pl(px(APART + BEHIND))
                     .child(cx.text("approvals.list.due")),
             )
-            .child(div().w(px(STATE)).child(cx.text("approvals.filter.state")))
+            .when(self.states(), |head| {
+                head.child(div().w(px(STATE)).child(cx.text("approvals.filter.state")))
+            })
             .child(
                 div()
                     .w(px(CHANGED))
@@ -229,7 +250,7 @@ impl Inbox {
         )
     }
 
-    /// The two answers at the end of a line, in one column: agreeing is framed, and neither shouts.
+    /// The two answers at the end of a line, in one column: of one shape, and each in its color.
     fn draw_decides(&self, item: &HubItem, cx: &mut Context<Self>) -> Div {
         let button = |approve: bool, cx: &mut Context<Self>| {
             let (id, word) = if approve {
@@ -239,16 +260,11 @@ impl Inbox {
             };
             let item = item.clone();
             let name = format!("{id} {}", item.title);
+            let paint = cx.paint();
             small_button(id)
                 .disabled(self.busy)
                 .label(cx.text(word))
-                .map(|button| {
-                    if approve {
-                        button.text_color(cx.paint().primary)
-                    } else {
-                        button.ghost()
-                    }
-                })
+                .text_color(if approve { paint.primary } else { paint.error })
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.ask_decision(item.clone(), approve, window, cx);
@@ -259,7 +275,7 @@ impl Inbox {
             .flex_none()
             .w(px(DECIDES))
             .justify_end()
-            .gap(px(4.))
+            .gap(px(8.))
             .when(item.can_decide && self.chosen.is_none(), |acts| {
                 acts.child(button(false, cx)).child(button(true, cx))
             })
@@ -282,10 +298,7 @@ impl Inbox {
                     .rounded(px(6.))
                     .border_0()
             })
-            .when(open, |line| {
-                line.bg(paint.primary_container)
-                    .text_color(paint.on_primary_container)
-            });
+            .when(open, |line| line.bg(paint.primary_container));
         if let Some(progress) = &item.progress_only {
             // All of them have the same title, so the beginning of its number tells one from another.
             let number: String = item.id.chars().take(8).collect();
@@ -302,14 +315,15 @@ impl Inbox {
                                 .truncate()
                                 .child(ows_ui::cut::cut(format!("{} \u{b7} {number}", item.title))),
                         )
-                        .child(stages(progress, cx))
+                        .child(stages(progress, cx).max_w(px(240.)))
                         .child(quiet(cx.text("approvals.progress.private"), cx)),
                 )
                 .named(format!("private {}", item.title))
                 .into_any_element();
         }
-        let ink = if open {
-            paint.on_primary_container
+        // On the ground of the chosen line the quiet color is too weak to read.
+        let soft = if open {
+            paint.on_surface
         } else {
             paint.on_surface_variant
         };
@@ -318,7 +332,7 @@ impl Inbox {
                 .truncate()
                 .text_size(px(12.))
                 .line_height(px(18.))
-                .text_color(ink)
+                .text_color(soft)
                 .child(ows_ui::cut::cut(words))
         };
         let waits = item.due_at.filter(|_| item.status == "pending");
@@ -347,6 +361,8 @@ impl Inbox {
             .pressed(paint.focus_ring)
             .children(self.draw_tick(item, cx))
             .child(face);
+        let state = self.states().then(|| state_chip(&item.status, cx));
+        let says = state.is_some() || sum.is_some() || waits.is_some();
         let line = if narrow {
             line.child(
                 column()
@@ -355,15 +371,20 @@ impl Inbox {
                     .gap(px(2.))
                     .child(row().gap(px(8.)).child(title.flex_1()).child(changed))
                     .child(words)
-                    .child(
+                    .children(says.then(|| {
                         row()
                             .pt(px(4.))
                             .gap(px(8.))
-                            .child(state_chip(&item.status, cx))
+                            .children(state)
                             .children(sum.map(|sum| sum.text_size(px(13.))))
                             .child(div().flex_1())
-                            .children(waits.map(|at| due(at, true, cx).flex_none())),
-                    ),
+                            .children(waits.map(|at| {
+                                let late = at < cx.clock().now().timestamp().as_millisecond();
+                                due(at, true, cx)
+                                    .flex_none()
+                                    .when(open && !late, |due| due.text_color(soft))
+                            }))
+                    })),
             )
             .children((!beside && decides).then(|| self.draw_decides(item, cx)))
         } else {
@@ -380,15 +401,15 @@ impl Inbox {
                 div()
                     .w(px(DUE))
                     .flex_none()
-                    .pl(px(12.))
+                    .pl(px(APART))
                     .children(waits.map(|at| due(at, false, cx))),
             )
-            .child(
+            .children(self.states().then(|| {
                 row()
                     .w(px(STATE))
                     .flex_none()
-                    .child(state_chip(&item.status, cx)),
-            )
+                    .child(state_chip(&item.status, cx))
+            }))
             .child(changed.w(px(CHANGED)).text_right())
             .children(decides.then(|| self.draw_decides(item, cx)))
         };

@@ -466,7 +466,7 @@ impl Render for Analytics {
             Loaded::Ready(report) => self.draw_report(report, cx).into_any_element(),
         };
         self.report = report;
-        let page = page(1080.)
+        let page = page(1200.)
             .child(
                 div()
                     .text_color(cx.paint().on_surface_variant)

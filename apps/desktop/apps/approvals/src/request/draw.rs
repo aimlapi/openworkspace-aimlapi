@@ -305,21 +305,15 @@ impl RequestView {
             )
         };
         let write = request.can_comment.then(|| {
-            row()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .relative()
-                        .flex_1()
-                        .child(input(&self.comment, cx))
-                        .named("comment"),
-                )
-                .child(
-                    icon_button("post", "send", cx.text("approvals.action.postComment"))
-                        .disabled(self.busy)
-                        .on_click(cx.listener(|this, _, window, cx| this.post(window, cx)))
-                        .named("post"),
-                )
+            // The field is as wide as what was written before it, and what sends it stands at its end.
+            let post = icon_button("post", "send", cx.text("approvals.action.postComment"))
+                .disabled(self.busy)
+                .on_click(cx.listener(|this, _, window, cx| this.post(window, cx)))
+                .named("post");
+            div()
+                .relative()
+                .child(input(&self.comment, cx).pr(px(4.)).suffix(post))
+                .named("comment")
         });
         let summary = self
             .summary
@@ -334,7 +328,8 @@ impl RequestView {
         let both = row()
             .flex_wrap()
             .items_start()
-            .gap(px(24.))
+            .gap_x(px(48.))
+            .gap_y(px(24.))
             .child(
                 column()
                     .flex_grow(3.)
@@ -348,10 +343,7 @@ impl RequestView {
                 section("approvals.detail.chainHeading", route, cx)
                     .flex_grow(1.)
                     .flex_basis(px(WAY))
-                    .min_w_0()
-                    .p(px(16.))
-                    .rounded(px(8.))
-                    .bg(cx.paint().surface_container_low),
+                    .min_w_0(),
             );
         div()
             .id("request")
@@ -360,8 +352,8 @@ impl RequestView {
             .overflow_y_scroll()
             .child(
                 column()
+                    // It begins where the title does, also where the window is wider than it grows.
                     .max_w(px(960.))
-                    .mx_auto()
                     .gap(px(20.))
                     .px(px(16.))
                     .pt(px(20.))

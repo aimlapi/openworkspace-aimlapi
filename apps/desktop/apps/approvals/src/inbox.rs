@@ -100,7 +100,7 @@ pub fn stages(progress: &Progress, cx: &App) -> Div {
     });
     column()
         .gap(px(4.))
-        .child(row().gap(px(4.)).max_w(px(240.)).children(dots))
+        .child(row().gap(px(4.)).children(dots))
         .child(row().gap(px(8.)).child(quiet(stage, cx)).children(votes))
 }
 

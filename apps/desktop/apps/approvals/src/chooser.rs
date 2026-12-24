@@ -352,6 +352,6 @@ impl Render for Chooser {
                     .child(search)
                     .children(self.draw_owned(cx)),
             )
-            .child(cards("templates", page(1080.).child(body), cx))
+            .child(cards("templates", page(1200.).child(body), cx))
     }
 }

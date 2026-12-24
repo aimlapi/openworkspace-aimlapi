@@ -497,6 +497,6 @@ impl Render for Templates {
                     )
                     .children(new),
             )
-            .child(cards("templates-page", page(1080.).child(body), cx))
+            .child(cards("templates-page", page(1200.).child(body), cx))
     }
 }
