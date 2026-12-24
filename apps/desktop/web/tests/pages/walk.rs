@@ -47,7 +47,10 @@ impl Page for Beside {
 impl Render for Beside {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
-        let field = div().relative().child(input(&self.field, cx)).named("field");
+        let field = div()
+            .relative()
+            .child(input(&self.field, cx))
+            .named("field");
         div()
             .relative()
             .size_full()

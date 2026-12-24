@@ -21,8 +21,7 @@ use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
     parts::{
         Ask, avatar, button, column, confirm, count, glyph, input, menu_item, on_row, row, side,
-        side_button, side_head, side_main, side_row, side_section, symbol, toast,
-        toast_problem,
+        side_button, side_head, side_main, side_row, side_section, symbol, toast, toast_problem,
     },
     workspace::open_in_browser,
 };
