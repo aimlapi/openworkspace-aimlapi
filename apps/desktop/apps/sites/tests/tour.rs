@@ -111,10 +111,12 @@ fn walk(look: &str, language: Language, mark: &str) {
     let left = call(&mut tour, "sites.project.list", json!({}));
     assert!(!ids(&left).contains(&made));
 
-    // No administrator of the demo chose a company home.
-    tour.update(|window, cx| ows_ui::open(Route::of(["company"]), window, cx));
-    tour.wait("company-none");
-    tour.shot("company-none");
+    // No administrator of the demo chose a company home, so nothing offers one. `pages.rs` draws it with one and without.
+    let company = call(&mut tour, "sites.home.check", json!({}));
+    assert_eq!(company["open"], false);
+    tour.click("app all");
+    tour.wait("card sites");
+    assert!(!tour.sees("card company"));
 }
 
 /// Publishes the draft at an address of the tour's own.
