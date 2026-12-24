@@ -2,6 +2,7 @@
 //! several.
 
 use crate::{
+    kind::{mark, of},
     look::Paints,
     parts::{Ask, Named, column, empty, failed, input, quiet, row, symbol, waiting_rows},
     when::When,
@@ -11,27 +12,12 @@ use gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role, SharedString,
     Styled, Subscription, Window, div, prelude::*, px,
 };
-use gpui_component::input::{InputEvent, InputState};
+use gpui_component::{
+    Icon,
+    input::{InputEvent, InputState},
+};
 use ows_api::drive::{FileSearch, FileSearchInput, file_search::File};
 use std::time::Duration;
-
-/// The symbol of a kind of file.
-pub fn kind_symbol(kind: &str) -> &'static str {
-    match kind {
-        "folder" => "folder",
-        "sheet" => "table",
-        "doc" => "description",
-        "slide" => "slideshow",
-        "base" => "database",
-        "board" => "draw",
-        "form" => "ballot",
-        "image" => "image",
-        "video" => "movie",
-        "audio" => "music_note",
-        "pdf" => "picture_as_pdf",
-        _ => "draft",
-    }
-}
 
 /// The list itself, for a dialog that asks for more than files.
 pub struct Shelf {
@@ -185,7 +171,11 @@ impl Shelf {
     fn draw_file(&self, file: &File, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let paint = cx.paint();
         let on = self.chosen.iter().any(|known| known.id == file.id);
-        let icon = if on { "check" } else { kind_symbol(&file.kind) };
+        let icon = if on {
+            symbol("check").size(px(18.))
+        } else {
+            mark(of(&file.kind, &file.name), 18., cx)
+        };
         let taken = file.clone();
         row()
             .id(SharedString::from(format!("file {}", file.id)))
@@ -206,7 +196,7 @@ impl Shelf {
                     row.hover(|row| row.bg(paint.surface_container))
                 }
             })
-            .child(symbol(icon).size(px(18.)))
+            .child(icon)
             .child(
                 div()
                     .flex_1()
@@ -256,7 +246,7 @@ impl Render for Shelf {
 /// The name of a file on a line that opens it.
 pub fn file_line(
     id: impl Into<gpui::ElementId>,
-    icon: &str,
+    icon: Icon,
     name: impl Into<SharedString>,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
@@ -276,7 +266,7 @@ pub fn file_line(
         .cursor_pointer()
         .bg(paint.surface_container)
         .hover(|line| line.bg(paint.surface_container_high))
-        .child(symbol(icon).size(px(16.)))
+        .child(icon.size(px(16.)).flex_none())
         .child(
             div()
                 .min_w_0()

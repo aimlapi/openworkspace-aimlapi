@@ -270,7 +270,7 @@ impl Search {
                     files = found
                         .into_iter()
                         .map(|file| NamedFile {
-                            kind: crate::kind::of(&file.kind, &file.name),
+                            kind: ows_ui::kind::of(&file.kind, &file.name).to_owned(),
                             id: file.id,
                             name: file.name,
                             changed: file.modified_at as i64,

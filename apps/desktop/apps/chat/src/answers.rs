@@ -23,10 +23,10 @@ use ows_api::{
 use ows_client::Api;
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, Words, Workspace,
-    drive::kind_symbol,
     fields::problem,
+    kind::mark,
     open_link,
-    parts::{column, glyph, quiet, row, small_button},
+    parts::{column, quiet, row, small_button},
     route::encode,
 };
 use serde::Deserialize;
@@ -310,7 +310,6 @@ impl Answers {
         cx: &mut Context<Self>,
     ) -> Button {
         small_button(name)
-            .outline()
             .label(cx.text(label))
             .disabled(self.busy)
             .on_click(cx.listener(move |this, _, window, cx| this.act(deed(), window, cx)))
@@ -326,8 +325,7 @@ impl Answers {
         let paint = cx.paint();
         let link = self.notice.link.clone().unwrap_or_default();
         let open = small_button("open-file")
-            .outline()
-            .icon(glyph(kind_symbol(kind)))
+            .icon(mark(kind, 16., cx))
             .label(name.to_owned())
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.seen(window, cx);
@@ -360,7 +358,6 @@ impl Answers {
     fn reply_to_comment(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(field) = self.reply.clone() else {
             let reply = small_button("reply")
-                .outline()
                 .label(cx.text("chat.feed.reply"))
                 .disabled(self.busy)
                 .on_click(cx.listener(|this, _, window, cx| {

@@ -10,8 +10,8 @@ use gpui_component::{WindowExt, button::ButtonVariants};
 use ows_api::{Value, projects::project_get::Binding};
 use ows_ui::{
     Calls, Loaded, Named, Paints, Route, When, Words,
-    drive::{ask_files, kind_symbol},
-    open,
+    drive::ask_files,
+    kind, open,
     parts::{
         Ask, button, card, column, confirm, empty, field, glyph, quiet, row, small_button,
         tiny_button, waiting,
@@ -157,6 +157,7 @@ impl Materials {
             .opacity(0.)
             .group_hover("material", |acts| acts.opacity(1.))
             .children(acts);
+        let (icon, color) = kind::look(kind::of(kind, &name), cx);
         row()
             .group("material")
             .relative()
@@ -166,12 +167,7 @@ impl Materials {
             .gap(px(12.))
             .rounded(px(6.))
             .hover(|line| line.bg(paint.state_hover))
-            .child(soft_tile(
-                kind_symbol(kind),
-                ows_ui::kind::look(kind, cx).1,
-                32.,
-                cx,
-            ))
+            .child(soft_tile(icon, color, 32., cx))
             .child(
                 column()
                     .flex_1()

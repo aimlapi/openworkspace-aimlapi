@@ -1,6 +1,6 @@
 //! A file of a message, looked at in the window: a picture, a text, or a message in the message.
 
-use super::{VIEWED, Wanted};
+use super::{VIEWED, Wanted, mark};
 use crate::reading::letter::{Letter, Over, Source, draw_over};
 use crate::{body::draw, list, pages::Key};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -140,7 +140,7 @@ impl Look {
             row()
                 .relative()
                 .gap(px(8.))
-                .child(symbol(wanted.icon()).size(px(20.)))
+                .child(mark(wanted.sign(cx), 20., cx))
                 .child(
                     div()
                         .min_w_0()
@@ -235,12 +235,12 @@ impl Render for Look {
                     .label(cx.text("mail.files.view"))
                     .on_click(cx.listener(|this, _, window, cx| this.file.view(window, cx)))
                     .named("file-view");
-                nothing(self.file.icon(), "mail.files.outside", cx)
+                nothing(self.file.sign(cx).0, "mail.files.outside", cx)
                     .child(open)
                     .into_any_element()
             }
             Loaded::Ready(Content::Nothing) => {
-                nothing(self.file.icon(), "mail.files.noPreview", cx).into_any_element()
+                nothing(self.file.sign(cx).0, "mail.files.noPreview", cx).into_any_element()
             }
         };
         let button = |name, icon, text, act: fn(&Wanted, &Window, &App)| {

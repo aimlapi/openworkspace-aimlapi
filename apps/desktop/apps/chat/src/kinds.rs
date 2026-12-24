@@ -68,7 +68,6 @@ pub fn join(id: String, link: String, cx: &App) -> AnyElement {
 fn join_by(id: String, go: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> AnyElement {
     let meets = Workspace::of(cx).has("meet");
     small_button(SharedString::from(id))
-        .outline()
         .text_color(cx.paint().primary)
         .label(cx.text("chat.join"))
         .disabled(!meets)

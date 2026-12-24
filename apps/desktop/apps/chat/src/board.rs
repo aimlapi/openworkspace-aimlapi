@@ -16,7 +16,7 @@ use gpui::{
 use gpui_component::button::ButtonVariants;
 use ows_api::chat;
 use ows_ui::{
-    Calls, Named, Paints, When, Words, Workspace, open, open_link,
+    Calls, Named, Paints, When, Words, Workspace, kind, open, open_link,
     parts::{
         column, empty, glyph, icon_button, quiet, row, small_button, small_input, symbol, toast,
         toast_problem,
@@ -25,9 +25,10 @@ use ows_ui::{
 
 pub struct Board {
     pins: Vec<chat::pin_list::Pin>,
-    /// Messages with a file or a link that nobody put on the board yet, with what to call them.
-    offers: Vec<(String, String, bool)>,
+    offers: Vec<Offer>,
 }
+/// A message with a file or a link that nobody put on the board yet, what to call it, and the kind of the file.
+type Offer = (String, String, Option<String>);
 
 impl Panel {
     pub fn read_board(&self, cx: &mut Context<Self>) {
@@ -58,11 +59,14 @@ impl Panel {
                     found.results
                 };
                 let files = files.into_iter().filter(|one| one.file.state == "ok");
-                let files = files.filter_map(|one| Some((one.message, one.file.name?, true)));
+                let files = files.filter_map(|one| {
+                    let kind = one.file.kind.unwrap_or_default();
+                    Some((one.message, one.file.name?, Some(kind)))
+                });
                 let links = links
                     .into_iter()
-                    .map(|post: Post| (post.id.clone(), post.message.text, false));
-                let mut offers: Vec<(String, String, bool)> = vec![];
+                    .map(|post: Post| (post.id.clone(), post.message.text, None));
+                let mut offers: Vec<Offer> = vec![];
                 for offer in files.chain(links) {
                     let known = pins.iter().any(|pin| pin.message == offer.0);
                     let twice = offers.iter().any(|known| known.0 == offer.0);
@@ -173,20 +177,22 @@ impl Panel {
             let lead = Some(cx.text("chat.board.hint"));
             empty("keep", cx.text("chat.noPins"), lead, cx).h(px(180.))
         });
-        let offers = board.offers.iter().map(|(message, words, is_file)| {
+        let offers = board.offers.iter().map(|(message, words, kind)| {
             let message = message.clone();
-            let icon = if *is_file { "draft" } else { "link" };
+            let sign = match kind {
+                Some(kind) => kind::mark(kind::of(kind, words), 18., cx),
+                None => symbol("link")
+                    .size(px(18.))
+                    .flex_none()
+                    .text_color(paint.on_surface_variant),
+            };
             row()
                 .id(SharedString::from(format!("offer {message}")))
                 .relative()
                 .gap(px(8.))
                 .px(px(16.))
                 .py(px(6.))
-                .child(
-                    symbol(icon)
-                        .size(px(18.))
-                        .text_color(paint.on_surface_variant),
-                )
+                .child(sign)
                 .child(
                     div()
                         .flex_1()
@@ -229,7 +235,6 @@ impl Panel {
         let shares = may_pin && self.room.allows("post") && self.room.encrypted != Some(true);
         let from_drive = self.room.allows("shareFiles").then(|| {
             small_button("board-drive")
-                .outline()
                 .icon(glyph("folder_open"))
                 .label(cx.text("chat.addFromDrive"))
                 .on_click(cx.listener(|this, _, window, cx| this.ask_drive(window, cx)))
@@ -237,7 +242,6 @@ impl Panel {
         });
         let again = self.unpinned.clone().map(|message| {
             let again = small_button("board-again")
-                .outline()
                 .label(cx.text("chat.board.retry"))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.pin(message.clone(), true, window, cx);

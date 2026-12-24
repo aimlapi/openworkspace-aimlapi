@@ -16,8 +16,8 @@ use ows_client::{
     transfer::{self, Destination, media_type},
 };
 use ows_ui::{
-    Answer, Calls, Named, Paints, When, Words, Workspace, files,
-    parts::{column, icon_button, quiet, row, symbol, toast, toast_problem},
+    Answer, Calls, Named, Paints, When, Words, Workspace, files, kind,
+    parts::{column, icon_button, quiet, row, toast, toast_problem},
     when, work,
 };
 use serde_json::json;
@@ -312,7 +312,7 @@ impl Composer {
                     paint.outline_variant
                 })
                 .rounded(px(8.))
-                .child(symbol(icon_of(&name)).size(px(20.)))
+                .child(kind::mark(kind::of("", &name), 20., cx))
                 .child(words.named(format!("look {name}")))
                 .children(again)
                 .child(away)
@@ -408,13 +408,4 @@ fn discard(id: String, cx: &mut Context<Composer>) {
         move |api| api.call_value("drive.file.trash", &json!({ "id": id })),
         |_, _, _| {},
     );
-}
-
-pub fn icon_of(name: &str) -> &'static str {
-    match media_type(name).and_then(|kind| kind.split('/').next()) {
-        Some("image") => "image",
-        Some("video") => "videocam",
-        Some("audio") => "volume_up",
-        _ => "description",
-    }
 }

@@ -1,6 +1,5 @@
 //! Choosing something of Drive by its name.
 
-use crate::attach::icon_of;
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render,
     SharedString, Styled, Subscription, Window, div, prelude::*, px,
@@ -11,8 +10,8 @@ use gpui_component::{
     scroll::ScrollableElement,
 };
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Words,
-    parts::{column, empty, failed, input, row, symbol, waiting},
+    Calls, Loaded, Named, Paints, Words, kind,
+    parts::{column, empty, failed, input, row, waiting},
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -135,11 +134,6 @@ impl Render for Search {
             Loaded::Ready(hits) => {
                 let rows = hits.iter().map(|hit| {
                     let file = hit.file();
-                    let icon = match hit.kind.as_str() {
-                        "upload" => icon_of(&hit.name),
-                        "folder" => "folder",
-                        _ => "description",
-                    };
                     row()
                         .id(SharedString::from(hit.id.clone()))
                         .relative()
@@ -149,7 +143,7 @@ impl Render for Search {
                         .rounded(px(6.))
                         .cursor_pointer()
                         .hover(|line| line.bg(paint.surface_hover))
-                        .child(symbol(icon).size(px(20.)))
+                        .child(kind::mark(kind::of(&hit.kind, &hit.name), 20., cx))
                         .child(
                             div()
                                 .min_w_0()

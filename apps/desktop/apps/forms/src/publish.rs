@@ -428,8 +428,7 @@ impl Publish {
                     .named("copy"),
             );
         let close = small_button("close-form")
-            .danger()
-            .outline()
+            .text_color(cx.paint().error)
             .icon(symbol("lock").size(px(16.)))
             .label(cx.text("forms.close"))
             .on_click(cx.listener(|this, _, window, cx| this.close_form(window, cx)))

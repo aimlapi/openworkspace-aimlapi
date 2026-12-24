@@ -56,23 +56,9 @@ fn look(card: &Card, name: &str, cx: &App) -> (&'static str, Hsla) {
         "message" | "conversation" | "thread" => ("chat-fill", app_color("chat")),
         "task" | "todo" => ("task_alt-fill", app_color("tasks")),
         "event" => ("calendar_month-fill", app_color("calendar")),
-        _ if is_file(card) => uploaded(name, cx),
+        _ if is_file(card) => ows_ui::kind::look(ows_ui::kind::of("", name), cx),
         _ => ("link", app_color(module)),
     }
-}
-fn uploaded(name: &str, cx: &App) -> (&'static str, Hsla) {
-    let end = name.rsplit_once('.').map(|(_, end)| end.to_lowercase());
-    let kind = match end.as_deref().unwrap_or_default() {
-        "docx" | "doc" | "odt" | "rtf" | "txt" | "md" | "log" => "doc",
-        "xlsx" | "xls" | "ods" | "csv" | "tsv" => "sheet",
-        "pptx" | "ppt" | "odp" | "key" => "slide",
-        "pdf" => "pdf",
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "svg" | "heic" | "bmp" => "image",
-        "mp4" | "mov" | "webm" | "m4v" => "video",
-        "zip" | "gz" | "tgz" | "tar" | "rar" | "7z" => "archive",
-        _ => "file",
-    };
-    ows_ui::kind::look(kind, cx)
 }
 
 /// The frame every card has, and the room it takes among others.

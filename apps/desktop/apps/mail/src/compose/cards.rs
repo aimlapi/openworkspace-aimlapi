@@ -5,7 +5,6 @@ mod picker;
 
 use super::{Composer, attach::chip, rich::Rich};
 use crate::known::Reader;
-use crate::reading::files;
 use gpui::{AppContext, Context, Div, Render, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
     Disableable,
@@ -17,7 +16,7 @@ use ows_client::{
     transfer::{self, media_type},
 };
 use ows_ui::{
-    Answer, Calls, Named, Paints, Words,
+    Answer, Calls, Named, Paints, Words, kind,
     parts::{Ask, column, icon_button, quiet, row, small_button, symbol},
     pick::choice_button,
 };
@@ -411,10 +410,11 @@ impl Composer {
             }))
             .named(format!("take-out {name}"))
         };
-        let icon = match card.kind.as_deref() {
-            Some("upload") | None => files::icon("", &name),
-            Some(_) => "description",
-        };
+        let icon = kind::mark(
+            kind::of(card.kind.as_deref().unwrap_or_default(), &name),
+            20.,
+            cx,
+        );
         let how = if card.copying {
             "mail.compose.attaching"
         } else {

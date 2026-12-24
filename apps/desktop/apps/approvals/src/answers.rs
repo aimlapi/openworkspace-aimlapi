@@ -12,9 +12,10 @@ use ows_ui::{
     Named, Paints, Route, When, Words,
     drive::file_line,
     formatted::formatted,
+    kind::{mark, of},
     money::{money, number},
     open,
-    parts::{column, quiet, row},
+    parts::{column, quiet, row, symbol},
     people::person,
 };
 
@@ -292,7 +293,7 @@ impl Reader<'_> {
             .child(
                 file_line(
                     "reference",
-                    "approval",
+                    symbol("approval"),
                     cx.text("approvals.detail.openReference"),
                     cx,
                 )
@@ -312,6 +313,7 @@ impl Reader<'_> {
         };
         let lines = files.into_iter().enumerate().map(|(at, (id, name))| {
             let mut route = Route::of(["file", &id]);
+            let sign = mark(of("", name.as_deref().unwrap_or_default()), 16., cx);
             let mut label = name.unwrap_or_else(|| cx.text("approvals.detail.file").to_string());
             if let Some(version) = self.request.field_file_versions.get(&id) {
                 route = route
@@ -322,7 +324,7 @@ impl Reader<'_> {
                 label = format!("{label} \u{b7} {badge}");
             }
             row().child(
-                file_line(("answer-file", at), "draft", label, cx)
+                file_line(("answer-file", at), sign, label, cx)
                     .on_click(move |_, window, cx| open(route.clone(), window, cx)),
             )
         });

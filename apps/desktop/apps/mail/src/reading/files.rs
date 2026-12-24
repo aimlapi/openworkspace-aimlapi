@@ -6,9 +6,9 @@ use crate::known::{Attachment, Card, Listed};
 use crate::pages::Key;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use gpui::{
-    AnyElement, App, AppContext, Div, IntoElement, SharedString, Window, div, prelude::*, px,
+    AnyElement, App, AppContext, Div, Hsla, IntoElement, SharedString, Window, div, prelude::*, px,
 };
-use gpui_component::{WindowExt, menu::DropdownMenu};
+use gpui_component::{Icon, WindowExt, menu::DropdownMenu};
 use look::Look;
 use ows_api::mail::{AttachmentGet, AttachmentGetInput};
 use ows_client::{
@@ -16,9 +16,9 @@ use ows_client::{
     transfer::{self, Destination},
 };
 use ows_ui::{
-    Answer, Named, Paints, Route, Words, Workspace, open_link,
+    Answer, Named, Paints, Route, Words, Workspace, kind, open_link,
     parts::{column, icon_button, menu_item, quiet, row, symbol, toast, toast_problem, toast_with},
-    pieces::soft_tile,
+    pieces::{app_color, ink_of, soft_tile},
     when, work,
 };
 use std::path::{Path, PathBuf};
@@ -80,23 +80,29 @@ impl Wanted {
         self.kind.starts_with("text/") && !self.kind.starts_with("text/html")
             || WRITING.contains(&self.extension().as_str())
     }
-    pub fn icon(&self) -> &'static str {
+    /// Its icon and its color.
+    pub fn sign(&self, cx: &App) -> (&'static str, Hsla) {
         if self.is_message() {
-            "mail"
+            ("mail-fill", app_color("mail"))
         } else {
-            icon(&self.kind, &self.name)
+            sign(&self.kind, &self.name, cx)
         }
     }
 }
-pub fn icon(kind: &str, name: &str) -> &'static str {
-    let known = transfer::media_type(name).unwrap_or(kind);
-    match known.split('/').next() {
-        Some("image") => "image",
-        Some("video") => "videocam",
-        Some("audio") => "volume_up",
-        _ if name.to_lowercase().ends_with(".ics") => "event",
-        _ => "description",
+/// The icon and the color of what a letter carries, by its media type and its name.
+pub fn sign(media: &str, name: &str, cx: &App) -> (&'static str, Hsla) {
+    if name.to_lowercase().ends_with(".ics") {
+        ("calendar_month-fill", app_color("calendar"))
+    } else {
+        kind::look(kind::of_media(media, name), cx)
     }
+}
+/// The same as it stands before a name.
+pub fn mark((icon, color): (&'static str, Hsla), size: f32, cx: &App) -> Icon {
+    symbol(icon)
+        .size(px(size))
+        .flex_none()
+        .text_color(ink_of(color, cx))
 }
 /// The bytes of what an answer carries.
 pub fn bytes(content: &str) -> Answer<Vec<u8>> {
@@ -222,7 +228,7 @@ pub fn pills(message: &Listed, key: &Key, cx: &App) -> Vec<AnyElement> {
     let cards: Vec<_> = cards.iter().filter(|card| card.access == "open").collect();
     let many = files.len() + cards.len();
     let paint = cx.paint();
-    let pill = |icon: &str, name: String| {
+    let pill = |icon: Icon, name: String| {
         row()
             .id(SharedString::from(format!("file {name}")))
             .relative()
@@ -239,7 +245,7 @@ pub fn pills(message: &Listed, key: &Key, cx: &App) -> Vec<AnyElement> {
             .text_size(px(12.))
             .hover(|pill| pill.bg(paint.surface_hover))
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(symbol(icon).size(px(16.)).flex_none())
+            .child(icon)
             .child(
                 div()
                     .min_w_0()
@@ -251,7 +257,7 @@ pub fn pills(message: &Listed, key: &Key, cx: &App) -> Vec<AnyElement> {
         (Some(file), _) => {
             let wanted = Wanted::of(key, file);
             Some(
-                pill(wanted.icon(), file.name.clone())
+                pill(mark(wanted.sign(cx), 16., cx), file.name.clone())
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         look(wanted.clone(), window, cx);
@@ -262,7 +268,8 @@ pub fn pills(message: &Listed, key: &Key, cx: &App) -> Vec<AnyElement> {
         (None, Some(card)) => {
             let link = card.link.clone();
             let name = card.name.clone().unwrap_or_default();
-            Some(pill("draft", name).on_click(move |_, window, cx| {
+            let icon = kind::mark(kind::of("", &name), 16., cx);
+            Some(pill(icon, name).on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 open_link(&link, window, cx);
             }))
@@ -292,6 +299,7 @@ pub fn draw(files: &[&Attachment], key: &Key, cx: &App) -> Option<Div> {
     let cards = files.iter().map(|file| {
         let wanted = Wanted::of(key, file);
         let (looked, saved) = (wanted.clone(), wanted.clone());
+        let (icon, color) = wanted.sign(cx);
         let label = cx.text_with("mail.read.openMessage", &[("name", (&file.name).into())]);
         row()
             .id(SharedString::from(file.blob_id.clone()))
@@ -308,7 +316,7 @@ pub fn draw(files: &[&Attachment], key: &Key, cx: &App) -> Option<Div> {
             .aria_label(label)
             .hover(|card| card.bg(paint.state_hover))
             .on_click(move |_, window, cx| look(looked.clone(), window, cx))
-            .child(soft_tile(wanted.icon(), paint.primary, 36., cx))
+            .child(soft_tile(icon, color, 36., cx))
             .child(
                 column()
                     .flex_1()
@@ -482,6 +490,5 @@ mod tests {
         assert!(file("forwarded.eml", "application/octet-stream").is_message());
         assert!(file("numbers.csv", "application/vnd.ms-excel").is_text());
         assert!(!file("page.html", "text/html").is_text());
-        assert_eq!(file("photo.png", "image/png").icon(), "image");
     }
 }

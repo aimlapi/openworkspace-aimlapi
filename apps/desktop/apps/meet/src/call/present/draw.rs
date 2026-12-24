@@ -9,8 +9,8 @@ use gpui::{
 };
 use gpui_component::{Disableable, button::Button, scroll::ScrollableElement};
 use ows_ui::{
-    Named, Route, Words,
-    drive::kind_symbol,
+    Named, Route, Words, kind,
+    look::over,
     parts::{button, column, glyph, row, symbol},
     when::length,
     workspace::open_in_browser,
@@ -178,12 +178,17 @@ impl Presented {
         let (mine, hosts) = (self.is_mine(cx), self.room.read(cx).hosts());
         let opens = self.may_open(cx);
         let paint = dark(cx);
+        let (icon, color) = kind::look(kind::of(&now.file.kind, &now.file.name), cx);
         // Where a name would keep no room beside all that can be done, that goes below it.
         let title = row()
             .min_w(px(280.))
             .flex_1()
             .gap(px(8.))
-            .child(symbol(kind_symbol(&now.file.kind)).size(px(18.)))
+            .child(symbol(icon).size(px(18.)).flex_none().text_color(over(
+                gpui::white(),
+                0.5,
+                color,
+            )))
             .child(
                 div()
                     .min_w_0()

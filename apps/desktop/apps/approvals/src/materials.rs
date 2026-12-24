@@ -11,8 +11,8 @@ use gpui_component::Disableable;
 use ows_api::approvals as api;
 use ows_ui::{
     Calls, Named, Paints, Route, When, Words,
-    drive::{ask_files, kind_symbol},
-    files,
+    drive::ask_files,
+    files, kind,
     money::money,
     open,
     parts::{
@@ -208,7 +208,7 @@ impl Materials {
                 .with("viewSnapshot", "1")
                 .with("docVersion", version.to_string());
         }
-        let icon = shown.map_or("draft", |seen| kind_symbol(&seen.kind));
+        let kind = shown.map_or("file", |seen| seen.kind.as_str());
         let bytes = shown
             .and_then(|seen| seen.size)
             .map(|bytes| quiet(size(bytes), cx));
@@ -222,7 +222,7 @@ impl Materials {
             .bg(paint.surface_container)
             .pressed(paint.focus_ring)
             .hover(|line| line.bg(paint.surface_container_high))
-            .child(symbol(icon).size(px(18.)))
+            .child(kind::mark(kind::of(kind, &name), 18., cx))
             .child(
                 div()
                     .flex_1()

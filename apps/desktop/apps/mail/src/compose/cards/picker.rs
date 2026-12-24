@@ -1,7 +1,6 @@
 //! Choosing files of Drive, or putting new ones there, for a mail.
 
 use super::Hit;
-use crate::reading::files;
 use gpui::{AppContext, Context, Render, SharedString, Window, div, prelude::*, px};
 use gpui_component::{
     checkbox::Checkbox,
@@ -13,7 +12,8 @@ use ows_client::transfer::{self, Destination, media_type};
 use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Words, Workspace,
     files::choose,
-    parts::{button, column, empty, failed, input, quiet, row, symbol, waiting},
+    kind,
+    parts::{button, column, empty, failed, input, quiet, row, waiting},
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -150,10 +150,7 @@ impl Render for Picker {
             Loaded::Ready(hits) => {
                 let rows = hits.iter().map(|hit| {
                     let chosen = self.chosen.iter().any(|one| one.id == hit.id);
-                    let icon = match hit.kind.as_str() {
-                        "upload" => files::icon("", &hit.name),
-                        _ => "description",
-                    };
+                    let icon = kind::mark(kind::of(&hit.kind, &hit.name), 20., cx);
                     let this_one = hit.clone();
                     row()
                         .id(SharedString::from(hit.id.clone()))
@@ -169,7 +166,7 @@ impl Render for Picker {
                             Checkbox::new(SharedString::from(format!("tick {}", hit.id)))
                                 .checked(chosen),
                         )
-                        .child(symbol(icon).size(px(20.)))
+                        .child(icon)
                         .child(
                             div()
                                 .min_w_0()
