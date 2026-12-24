@@ -120,9 +120,21 @@ impl Passage {
             "task" => Route::of(["calendar", "tasks", "item", self.say("taskId")?])
                 .with("list", self.say("listId")?),
             "decision" => return Some(Route::of(["projects", self.say("decisionId")?])),
-            "outsideRecord" => Route::of(["flows", "external-ref"])
-                .with("connection", self.say("connectionId")?)
-                .with("record", self.say("recordId")?),
+            "outsideRecord" => {
+                let route = Route::of(["flows", "external-ref"])
+                    .with("connection", self.say("connectionId")?)
+                    .with("record", self.say("recordId")?);
+                let route = match self.say("field") {
+                    Some(field) => route.with("field", field),
+                    None => route,
+                };
+                let route = route.with("passage", &*self.id);
+                let route = match &*self.revision {
+                    "" => route,
+                    revision => route.with("revision", revision),
+                };
+                route.with("anchor", "1")
+            }
             _ if self.is_file() => {
                 Route::of(["file", &self.resource.id]).with("passage", &*self.id)
             }
@@ -362,6 +374,11 @@ mod tests {
                 json!({ "kind": "task", "taskId": "x", "listId": "l" })
             ),
             Some("#/calendar/tasks/item/x?list=l".into())
+        );
+        let record = json!({ "kind": "outsideRecord", "connectionId": "c", "recordId": "r", "field": "total" });
+        assert_eq!(
+            route("automation.connection", "r", record),
+            Some("#/flows/external-ref?connection=c&record=r&field=total&passage=p1&revision=3&anchor=1".into())
         );
         assert_eq!(
             route(
