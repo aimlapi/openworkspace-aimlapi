@@ -498,6 +498,7 @@ impl Todos {
                         .child(
                             row()
                                 .justify_between()
+                                .pt(px(8.))
                                 .pr(px(8.))
                                 .child(side_section(cx.text("todos.lists")))
                                 .child(new_list),

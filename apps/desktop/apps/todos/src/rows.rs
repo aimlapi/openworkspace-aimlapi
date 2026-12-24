@@ -31,27 +31,43 @@ const DUE: f32 = 108.;
 /// Where the titles begin: after the circle, in the list as in the line that adds.
 const TITLE: f32 = 46.;
 
+/// What is known of a to-do in the columns that all rows share, where one of them has something to say there.
+#[derive(Clone, Copy, Default)]
+struct Columns {
+    who: bool,
+    list: bool,
+}
+
+/// How a fact stands: the due date on a ground of its own, what is late in its color, and the others as words alone.
+#[derive(Clone, Copy, PartialEq)]
+enum Weight {
+    Words,
+    Date,
+    Late,
+}
+
 /// Something that is known of a to-do.
-fn fact(icon: Option<&str>, text: impl Into<SharedString>, late: bool, cx: &App) -> Div {
+fn fact(icon: &str, text: impl Into<SharedString>, weight: Weight, cx: &App) -> Div {
     let paint = cx.paint();
-    let (ground, ink) = if late {
-        (paint.error_container, paint.on_error_container)
-    } else {
-        // The same on a row that is chosen or pointed at as on one that is not.
-        (paint.on_surface.opacity(0.06), paint.on_surface_variant)
-    };
     row()
         .relative()
         .min_w_0()
         .h(px(20.))
-        .px(px(6.))
         .gap(px(4.))
-        .rounded(px(4.))
-        .bg(ground)
-        .text_color(ink)
+        .text_color(paint.on_surface_variant)
         .text_size(px(12.))
         .line_height(px(18.))
-        .children(icon.map(|icon| symbol(icon).size(px(14.))))
+        .when(weight != Weight::Words, |fact| {
+            // The same on a row that is chosen or pointed at as on one that is not.
+            fact.px(px(6.))
+                .rounded(px(4.))
+                .bg(paint.on_surface.opacity(0.06))
+        })
+        .when(weight == Weight::Late, |fact| {
+            fact.bg(paint.error_container)
+                .text_color(paint.on_error_container)
+        })
+        .child(symbol(icon).size(px(14.)).flex_none())
         .child(
             div()
                 .min_w_0()
@@ -65,17 +81,23 @@ impl Todos {
         let late = item.overdue && item.state != "done";
         let again = item.repeat.is_some();
         let again = again.then(|| symbol("repeat").size(px(14.)));
-        due_text(item, cx).map(|text| fact(Some("event"), text, late, cx).children(again))
+        let weight = if late { Weight::Late } else { Weight::Date };
+        due_text(item, cx).map(|text| fact("event", text, weight, cx).children(again))
     }
 
-    /// What is known beside the due date.
-    fn facts(&self, item: &Item, cx: &App) -> Vec<AnyElement> {
+    /// When it is planned, and how many of its steps are done.
+    fn progress(&self, item: &Item, cx: &App) -> Vec<AnyElement> {
         let mut facts: Vec<AnyElement> = vec![];
         if let Some(text) = plan_text(item, cx) {
             let late = item.planned.as_ref().is_some_and(|plan| plan.after_due);
+            let weight = if late && item.state != "done" {
+                Weight::Late
+            } else {
+                Weight::Words
+            };
             let said = cx.text_with("todos.plannedAt", &[("when", text.clone().into())]);
             facts.push(
-                fact(Some("schedule"), text, late && item.state != "done", cx)
+                fact("schedule", text, weight, cx)
                     .id("plan")
                     .aria_label(said)
                     .flex_none()
@@ -89,9 +111,14 @@ impl Todos {
                 ("total", item.steps.total.into()),
             ];
             let text = cx.text_with("todos.stepsDone", &given);
-            let steps = fact(Some("checklist"), text, false, cx);
+            let steps = fact("checklist", text, Weight::Words, cx);
             facts.push(steps.flex_none().into_any_element());
         }
+        facts
+    }
+
+    /// Whose it is, or who has it now, where that is not the person alone.
+    fn who(&self, item: &Item, cx: &App) -> Option<Div> {
         let mine = item.owner.id == Workspace::of(cx).me.user.id;
         let who = match (&item.assigned_by, &item.assigned_to) {
             (Some(by), _) if mine && by.id != item.owner.id => {
@@ -103,18 +130,19 @@ impl Todos {
             _ if !mine => item.owner.name.as_ref().map(|name| ("todos.of", name)),
             _ => None,
         };
-        if let Some((text, name)) = who {
+        who.map(|(text, name)| {
             let text = cx.text_with(text, &[("name", name.into())]);
-            facts.push(fact(Some("person"), text, false, cx).into_any_element());
-        }
+            fact("person", text, Weight::Words, cx)
+        })
+    }
+
+    /// The list it is in, where not only that is shown.
+    fn listed(&self, item: &Item, cx: &App) -> Option<Div> {
         let listed = matches!(self.place, Place::View(_))
             .then(|| self.list(&item.list))
             .flatten();
-        if let Some(list) = listed.filter(|list| !list.primary) {
-            let list = fact(Some("list_alt"), list.title.clone(), false, cx);
-            facts.push(list.into_any_element());
-        }
-        facts
+        let listed = listed.filter(|list| !list.primary);
+        listed.map(|list| fact("list_alt", list.title.clone(), Weight::Words, cx))
     }
 
     fn draw_tick(&self, item: &Item, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -193,7 +221,8 @@ impl Todos {
         &self,
         item: &Item,
         step: bool,
-        columns: bool,
+        columns: Option<Columns>,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let paint = cx.paint();
@@ -202,14 +231,15 @@ impl Todos {
         let chosen = self.open.as_ref().is_some_and(|(id, _)| *id == item.id);
         let id = item.id.clone();
         let due = self.due(item, cx);
-        let facts = self.facts(item, cx);
+        let progress = self.progress(item, cx);
+        let (who, listed) = (self.who(item, cx), self.listed(item, cx));
         let steps: Vec<_> = if step {
             vec![]
         } else {
             self.steps(&item.id)
                 .iter()
                 .filter(|step| step.state != "done")
-                .map(|step| self.draw_row(step, true, columns, cx))
+                .map(|step| self.draw_row(step, true, columns, window, cx))
                 .collect()
         };
         let notes = item
@@ -226,29 +256,34 @@ impl Todos {
             })
             .child(ows_ui::cut::cut(item.title.clone()));
         let words = column().flex_1().min_w_0().gap(px(2.));
-        let (words, beside) = if columns {
+        let is_columns = columns.is_some();
+        let (words, beside) = if let Some(columns) = columns {
+            // Whose they are and where they are is each read from top to bottom, and the dates end where the stars are.
+            let room = self.room(window);
+            let column = |shown: bool, share: f32, fact: Option<Div>| {
+                let wide = (room * share).clamp(108., 190.);
+                shown.then(|| row().flex_none().w(px(wide)).children(fact))
+            };
             let beside = row()
                 .flex_none()
-                .max_w(gpui::relative(0.56))
-                .gap(px(12.))
-                .child(
-                    row()
-                        .flex_1()
-                        .min_w_0()
-                        .gap(px(6.))
-                        .justify_end()
-                        .children(facts),
-                )
-                .child(row().flex_none().min_w(px(DUE)).children(due));
+                .gap(px(16.))
+                .children(progress)
+                .children(column(columns.who, 0.16, who))
+                .children(column(columns.list, 0.13, listed))
+                .child(row().flex_none().min_w(px(DUE)).justify_end().children(due));
             let notes = notes.map(|notes| row().w_full().child(notes));
             (words.child(title).children(notes), beside)
         } else {
-            let known = (!facts.is_empty() || notes.is_some()).then(|| {
+            let known = progress.into_iter();
+            let known = known.chain(who.map(IntoElement::into_any_element));
+            let known = known.chain(listed.map(IntoElement::into_any_element));
+            let known: Vec<_> = known.collect();
+            let known = (!known.is_empty() || notes.is_some()).then(|| {
                 row()
                     .w_full()
                     .overflow_hidden()
-                    .gap(px(6.))
-                    .children(facts)
+                    .gap(px(12.))
+                    .children(known)
                     .children(notes)
             });
             let beside = row().flex_none().children(due);
@@ -260,7 +295,9 @@ impl Todos {
             .role(Role::Button)
             .aria_label(label)
             .relative()
-            .min_h(px(44.))
+            .min_h(px(42.))
+            // The ground of a row that is pointed at does not touch that of one that is open.
+            .my(px(1.))
             .mx(px(8.))
             .pl(px(if step { 35. } else { 3. }))
             .pr(px(4.))
@@ -281,7 +318,7 @@ impl Todos {
             .children(pending.then(|| self.draw_answer(item, cx)))
             .children((!step && !pending).then(|| self.draw_star(item, cx)))
             // A step has no star, and its date stands under the others all the same.
-            .children((step && columns).then(|| div().flex_none().w(px(28.))))
+            .children((step && is_columns).then(|| div().flex_none().w(px(28.))))
             .on_click(cx.listener(move |this, _, window, cx| this.look_at(&id, window, cx)))
             .named(format!("item {}", item.title));
         let from = if step { TITLE + 32. } else { TITLE };
@@ -317,14 +354,22 @@ impl Todos {
                     if writes {
                         line.border_color(paint.focus_ring)
                     } else {
+                        // It is what is done here most: a field, though a quiet one.
                         line.border_color(gpui::transparent_black())
-                            .hover(|line| line.bg(paint.state_hover))
+                            .bg(paint.surface_container)
+                            .hover(|line| line.bg(paint.surface_container_high))
                     }
                 })
                 .child(symbol("add").size(px(20.)).text_color(paint.primary))
                 .child(field.text_size(px(14.)))
                 .named("add"),
         )
+    }
+
+    /// The room for the list beside the rail, the lists and an open to-do.
+    fn room(&self, window: &Window) -> f32 {
+        let beside = self.open.as_ref().map_or(0., |_| crate::detail::WIDE);
+        f32::from(window.viewport_size().width) - RAIL - SIDE - beside
     }
 
     pub(super) fn draw_list(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -352,9 +397,15 @@ impl Todos {
                 .named("empty")
                 .into_any_element();
         }
-        let beside = self.open.as_ref().map_or(0., |_| crate::detail::WIDE);
-        let room = f32::from(window.viewport_size().width) - RAIL - SIDE - beside;
-        let columns = room >= COLUMNS;
+        let columns = (self.room(window) >= COLUMNS).then(|| {
+            let all = open.iter().chain(&done).copied();
+            let steps: Vec<_> = all.clone().flat_map(|item| self.steps(&item.id)).collect();
+            all.chain(&steps)
+                .fold(Columns::default(), |known, item| Columns {
+                    who: known.who || self.who(item, cx).is_some(),
+                    list: known.list || self.listed(item, cx).is_some(),
+                })
+        });
         // The views across lists say which day a to-do is for; a list keeps the person's own order.
         let mut groups: BTreeMap<u8, Vec<&Item>> = BTreeMap::new();
         let today = cx.clock().now().date().to_string();
@@ -379,7 +430,7 @@ impl Todos {
                 parts.push(self.draw_group(title, items.len(), cx).into_any_element());
             }
             let rows = items.into_iter();
-            parts.extend(rows.map(|item| self.draw_row(item, false, columns, cx)));
+            parts.extend(rows.map(|item| self.draw_row(item, false, columns, window, cx)));
         }
         let only_done = self.place == Place::View("done");
         if !done.is_empty() {
@@ -421,7 +472,7 @@ impl Todos {
             }
             if shown {
                 let rows = done.into_iter();
-                parts.extend(rows.map(|item| self.draw_row(item, false, columns, cx)));
+                parts.extend(rows.map(|item| self.draw_row(item, false, columns, window, cx)));
             }
         }
         column()

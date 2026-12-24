@@ -28,7 +28,7 @@ use ows_ui::{
 /// How wide the icon and the name of a property are.
 const NAMES: f32 = 84.;
 /// How wide a date is.
-const DATE: f32 = 140.;
+const DATE: f32 = 160.;
 
 /// One property: its icon and its name, and its value, which is changed where it stands.
 fn line(icon: &str, name: SharedString, value: impl IntoElement, cx: &App) -> Div {
@@ -132,13 +132,7 @@ fn time(
 }
 
 /// The field that adds people says what it does like the other values, and is a field once it is chosen.
-fn people(
-    field: &gpui::Entity<People>,
-    says: SharedString,
-    icon: &str,
-    window: &Window,
-    cx: &App,
-) -> Div {
+fn people(field: &gpui::Entity<People>, says: SharedString, window: &Window, cx: &App) -> Div {
     let paint = cx.paint();
     let handle: FocusHandle = field.focus_handle(cx);
     let writes = handle.is_focused(window) || !field.read(cx).typed(cx).is_empty();
@@ -160,12 +154,10 @@ fn people(
                     row()
                         .h(px(28.))
                         .px(px(8.))
-                        .gap(px(6.))
                         .rounded(px(6.))
                         .cursor_text()
                         .text_color(paint.on_surface_variant)
                         .hover(|line| line.bg(paint.state_hover))
-                        .child(symbol(icon).size(px(16.)))
                         .child(says),
                 )
                 .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
@@ -190,7 +182,6 @@ impl Detail {
         row().child(
             div().relative().named("repeat").child(
                 value("repeat", label)
-                    .icon(symbol("repeat").min_size(px(16.)))
                     .disabled(!self.may_edit())
                     .dropdown_menu(move |menu, _, cx| {
                         let none = [("none", None)];
@@ -224,28 +215,23 @@ impl Detail {
             return still(text.map_or_else(|| cx.text("todos.noDate"), Into::into));
         }
         let this = cx.entity();
-        let known = self.due_date();
         let field = date(&self.due, cx.text("todos.noDate"), window, cx);
-        column()
-            .child(
-                row()
-                    .h(px(32.))
-                    .gap(px(2.))
-                    .child(field.relative().named("due"))
-                    .children(known.map(|date| {
-                        time(
-                            "due-time",
-                            self.due_time(),
-                            Some(cx.text("todos.noTime")),
-                            move |time, window, cx| {
-                                this.update(cx, |this, cx| {
-                                    this.save_due(Some(date), time, window, cx);
-                                });
-                            },
-                        )
-                    })),
-            )
-            .children(known.map(|date| self.draw_repeat(date, cx).h(px(32.))))
+        row()
+            .h(px(32.))
+            .gap(px(2.))
+            .child(field.relative().named("due"))
+            .children(self.due_date().map(|date| {
+                time(
+                    "due-time",
+                    self.due_time(),
+                    Some(cx.text("todos.noTime")),
+                    move |time, window, cx| {
+                        this.update(cx, |this, cx| {
+                            this.save_due(Some(date), time, window, cx);
+                        });
+                    },
+                )
+            }))
     }
 
     fn draw_plan(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -346,10 +332,11 @@ impl Detail {
     }
 
     fn draw_related(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let field = people(&self.related, cx.text("todos.addPeople"), "add", window, cx);
-        column().py(px(2.)).child(field.named("people")).children(
-            (!self.item.related.is_empty()).then(|| {
-                switch("members-edit", cx)
+        let field = people(&self.related, cx.text("todos.addPeople"), window, cx);
+        column()
+            .child(field.named("people"))
+            .children((!self.item.related.is_empty()).then(|| {
+                let switch = switch("members-edit", cx)
                     .checked(self.item.members_can_edit)
                     .label(cx.text("todos.membersCanEdit"))
                     .on_click(cx.listener(|this, on: &bool, window, cx| {
@@ -358,9 +345,10 @@ impl Detail {
                             ..this.changes()
                         };
                         this.update(changes, window, cx);
-                    }))
-            }),
-        )
+                    }));
+                // Clear of the field above it, and at the edge of the values.
+                div().pt(px(8.)).pb(px(4.)).pl(px(8.)).child(switch)
+            }))
     }
 
     fn draw_assign(&self, mine: bool, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
@@ -372,7 +360,7 @@ impl Detail {
         }
         (mine && self.may_edit() && self.item.parent.is_none()).then(|| {
             let says = cx.text("todos.addPeople");
-            let field = people(&self.assignee, says, "add", window, cx);
+            let field = people(&self.assignee, says, window, cx);
             field.named("assign")
         })
     }
@@ -619,11 +607,18 @@ impl Render for Detail {
         let due = self.draw_due(window, cx);
         let plan = self.draw_plan(window, cx);
         let lists = self.draw_lists(cx);
-        let mut lines: Vec<AnyElement> = vec![
-            line("event", cx.text("todos.due"), due, cx).into_any_element(),
+        let mut lines: Vec<AnyElement> =
+            vec![line("event", cx.text("todos.due"), due, cx).into_any_element()];
+        // What has no day cannot come again.
+        let repeat = self.due_date().filter(|_| edit);
+        lines.extend(repeat.map(|date| {
+            let rule = self.draw_repeat(date, cx);
+            line("repeat", cx.text("todos.repeat.other"), rule, cx).into_any_element()
+        }));
+        lines.extend([
             line("schedule", cx.text("todos.planned"), plan, cx).into_any_element(),
             line("list_alt", cx.text("todos.list"), lists, cx).into_any_element(),
-        ];
+        ]);
         let related = related.map(|value| line("group", cx.text("todos.people"), value, cx));
         lines.extend(related.map(IntoElement::into_any_element));
         let assign = assign.map(|value| line("assignment_ind", cx.text("todos.assign"), value, cx));
