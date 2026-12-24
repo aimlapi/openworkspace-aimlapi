@@ -6,7 +6,9 @@ use crate::{
     designer::Designer,
     edit::{list, text},
     form::{self, Form},
-    model::{Named as Entry, Review, Schema, TemplateGenerate, TemplateReview, TemplateSimulate},
+    model::{
+        Named as Entry, Preview, Review, Schema, TemplateGenerate, TemplateReview, TemplateSimulate,
+    },
     outline, preview,
 };
 use gpui::{
@@ -383,6 +385,19 @@ impl Trial {
         ))
     }
 }
+impl Trial {
+    /// Whose rules made the way, where a department has its own.
+    fn draw_rules(&self, found: &Preview, cx: &App) -> Option<Div> {
+        let id = found.applied_override_department_id.as_ref()?;
+        let known = self.names.departments.iter().find(|(one, _)| one == id);
+        let name = known.map_or_else(
+            || cx.text("workspace.departments.unavailable"),
+            |(_, name)| name.clone(),
+        );
+        let words = cx.text_with("approvals.author.overrideApplied", &[("name", name.into())]);
+        Some(quiet(words, cx))
+    }
+}
 impl Render for Trial {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let review = self.checked.clone();
@@ -406,6 +421,7 @@ impl Render for Trial {
                 column()
                     .gap(px(8.))
                     .child(strong(cx.text(title)))
+                    .children(self.draw_rules(found, cx))
                     .child(preview::draw(found, cx))
                     .relative()
                     .named("trial-result")

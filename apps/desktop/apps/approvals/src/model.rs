@@ -239,6 +239,7 @@ shapes! {
         warnings: Vec<String>,
         blocking_errors: Vec<String>,
         field_errors: Vec<FieldError>,
+        applied_override_department_id: Option<String>,
     }
     FieldError { field_id: String, message: String, }
     PreviewStep {
