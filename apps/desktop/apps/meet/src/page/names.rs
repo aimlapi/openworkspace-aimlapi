@@ -8,6 +8,24 @@ use std::{collections::HashMap, time::Duration};
 /// How many are asked for in one call.
 const TOGETHER: usize = 50;
 
+/// A name as it is said to the person. The server calls an agent by its name and by whose it is, in English, and that
+/// part is said in the person's language.
+pub fn said(name: &str, cx: &App) -> SharedString {
+    let agent = name.strip_suffix("'s agent");
+    match agent.and_then(|agent| agent.rsplit_once(" \u{b7} ")) {
+        Some((own, owner)) => agent_of(own, owner, cx),
+        None => name.to_owned().into(),
+    }
+}
+
+/// An agent by its name and by whose it is.
+pub fn agent_of(name: &str, owner: &str, cx: &App) -> SharedString {
+    cx.text_with(
+        "meet.agent.of",
+        &[("name", name.into()), ("owner", owner.into())],
+    )
+}
+
 #[derive(Default)]
 pub struct Names {
     /// Someone who was asked for and is not there is `None`: they left, or a guest may not see them.

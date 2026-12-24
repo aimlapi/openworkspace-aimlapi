@@ -1,15 +1,11 @@
 //! The agenda while the meeting runs: who asks to speak, the items and their time, and what the agent that hosts is told.
 //! It is kept as long as the call, since the current item stands over the stage for everyone.
 
-use super::{
-    super::{Room, stage::said},
-    Does, Doing,
-    hosting::Hosting,
-};
+use super::{super::Room, Does, Doing, hosting::Hosting};
 use crate::{
     meeting::AgendaPane,
     page::{
-        names::Names,
+        names::{Names, said},
         parts::{section, trouble},
     },
 };

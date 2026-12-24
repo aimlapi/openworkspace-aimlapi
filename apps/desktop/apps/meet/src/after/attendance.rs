@@ -1,7 +1,10 @@
 //! Who was there: for the host, once tracking was on for the call.
 
 use super::files::save_text;
-use crate::page::parts::{section, switch_line, trouble};
+use crate::page::{
+    names::said,
+    parts::{section, switch_line, trouble},
+};
 use gpui::{
     Context, Div, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px,
 };
@@ -104,7 +107,7 @@ impl Attendance {
                     .child(
                         row()
                             .gap(px(6.))
-                            .child(div().min_w_0().truncate().child(one.name.clone()))
+                            .child(div().min_w_0().truncate().child(said(&one.name, cx)))
                             .children(mark),
                     )
                     .child(quiet(format!("{joined} – {left}"), cx)),

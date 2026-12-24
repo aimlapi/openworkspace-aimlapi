@@ -1,13 +1,7 @@
 //! What people in the call write to each other and the files they send with it. It stays with the call.
 
-use super::{
-    super::{Room, stage::said},
-    attached::Attached,
-    files,
-    files::Files,
-    mark,
-};
-use crate::page::parts::link;
+use super::{super::Room, attached::Attached, files, files::Files, mark};
+use crate::page::{names::said, parts::link};
 use gpui::{
     AnyElement, App, AppContext, ClipboardEntry, ClipboardItem, Context, Entity, ExternalPaths,
     FontWeight, ListAlignment, ListState, Render, Subscription, Window, div, list, prelude::*, px,

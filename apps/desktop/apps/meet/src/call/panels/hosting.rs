@@ -1,10 +1,8 @@
 //! The agent that hosts the call for a person: who it is, what it does, what it asks its person to confirm, and what it
 //! did (docs/ui/meet.md, "The hosting agent"). What a host sets of it is in `agent`.
 
-use super::{
-    super::{Room, stage::said},
-    Does, Doing, beat,
-};
+use super::{super::Room, Does, Doing, beat};
+use crate::page::names::said;
 use gpui::{App, Context, Entity, SharedString, Subscription, Task, Window};
 use ows_api::{
     meet::{

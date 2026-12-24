@@ -8,6 +8,7 @@ use super::{
     room::{RISES, Rising, Room},
     tiles::{self, GAP},
 };
+use crate::page::names::{agent_of, said};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, Div, Entity, FontWeight, Render, Role,
     SharedString, Size, Window, canvas, div, prelude::*, px, size,
@@ -71,22 +72,6 @@ pub(super) fn called(person: &Participant, cx: &App) -> SharedString {
         Some(owner) if !name.contains(owner.as_str()) => agent_of(name, owner, cx),
         _ => said(name, cx),
     }
-}
-
-/// A name as it is said to the person. The server calls an agent by its name and by whose it is, in English, and that
-/// part is said in the person's language.
-pub(super) fn said(name: &str, cx: &App) -> SharedString {
-    let agent = name.strip_suffix("'s agent");
-    match agent.and_then(|agent| agent.rsplit_once(" \u{b7} ")) {
-        Some((own, owner)) => agent_of(own, owner, cx),
-        None => name.to_owned().into(),
-    }
-}
-fn agent_of(name: &str, owner: &str, cx: &App) -> SharedString {
-    cx.text_with(
-        "meet.agent.of",
-        &[("name", name.into()), ("owner", owner.into())],
-    )
 }
 
 impl Stage {

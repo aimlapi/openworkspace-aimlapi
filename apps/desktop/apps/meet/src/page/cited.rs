@@ -23,10 +23,18 @@ pub struct Cited {
 
 impl From<&Citation> for Cited {
     fn from(it: &Citation) -> Self {
+        // The workspace has English words for what somebody said or wrote in the call. The kind that stands before it says
+        // as much in the person's language, so the name alone is left. Of who spoke it knows no name but only the id
+        // that person had in the call, which tells nobody anything.
+        let title = match (it.kind.as_str(), &it.speaker) {
+            ("transcript", _) => String::new(),
+            (_, Some(speaker)) => speaker.clone(),
+            _ => it.title.clone(),
+        };
         Self {
             id: it.id.clone(),
             kind: it.kind.clone(),
-            title: it.title.clone(),
+            title,
             excerpt: it.excerpt.clone(),
             href: it.href.clone(),
             at: it.at,

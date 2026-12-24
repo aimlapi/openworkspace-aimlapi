@@ -5,8 +5,8 @@ use super::{
     CallView,
     look::dark,
     panels::{Panel, told},
-    stage::said,
 };
+use crate::page::names::said;
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement,
     SharedString, StatefulInteractiveElement, Styled, div, prelude::*, px,

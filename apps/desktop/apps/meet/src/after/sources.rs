@@ -88,6 +88,7 @@ impl Sources {
             .gap(px(6.))
             .child(
                 row()
+                    .flex_wrap()
                     .gap(px(8.))
                     .child(chip(
                         cx.text(&format!("meet.sources.status.{}", answer.status)),
@@ -105,6 +106,8 @@ impl Sources {
             .children(citations)
             .children(keeps)
             .children(kept)
+            .relative()
+            .named(format!("answer {}", answer.question))
             .into_any_element()
     }
 
