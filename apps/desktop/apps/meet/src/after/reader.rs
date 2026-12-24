@@ -342,11 +342,16 @@ impl Reader {
         );
     }
 
-    fn draw_head(&self, recording: Option<&Recording>, cx: &mut Context<Self>) -> Div {
+    fn draw_head(
+        &self,
+        recording: Option<&Recording>,
+        narrow: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let title = recording.and_then(|recording| recording.title.clone());
         let title = title.or(self.meeting.clone());
         let title = title.unwrap_or(cx.text("meet.recording.list").into());
-        let actions = recording.map(|recording| self.draw_actions(recording, cx));
+        let actions = recording.map(|recording| self.draw_actions(recording, narrow, cx));
         main_head(cx)
             .child(
                 icon_button("back", "arrow_back", cx.text("meet.recordingFile.back"))
@@ -357,7 +362,7 @@ impl Reader {
             .children(actions)
     }
 
-    fn draw_actions(&self, recording: &Recording, cx: &mut Context<Self>) -> Div {
+    fn draw_actions(&self, recording: &Recording, narrow: bool, cx: &mut Context<Self>) -> Div {
         let objects = playable(recording);
         let id = recording.id.clone();
         let plays = (!objects.is_empty()).then(|| {
@@ -375,10 +380,18 @@ impl Reader {
                 .iter()
                 .map(|object| (object.clone(), label_of(recording, object, cx)))
                 .collect();
+            let words = cx.text("meet.recordingFile.download");
             div().relative().named("download").child(
                 button("download")
                     .icon(glyph("download").size(px(18.)))
-                    .label(cx.text("meet.recordingFile.download"))
+                    // A narrow window has room for the title or for this word.
+                    .map(|button| {
+                        if narrow {
+                            button.accessibility_label(words.clone()).tooltip(words)
+                        } else {
+                            button.label(words)
+                        }
+                    })
                     .dropdown_caret(true)
                     .dropdown_menu(move |menu, _, _| {
                         let menu = menu.scrollable(true).max_h(px(360.));
@@ -523,7 +536,8 @@ fn find_point(
 impl Render for Reader {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let known = self.recording.ready().cloned().flatten();
-        let head = self.draw_head(known.as_ref().filter(|_| self.gone.is_none()), cx);
+        let shown = known.as_ref().filter(|_| self.gone.is_none());
+        let head = self.draw_head(shown, is_narrow(window), cx);
         let body: AnyElement = match (&self.recording, self.gone) {
             (_, Some(gone)) => empty("link_off", cx.text(gone), None, cx)
                 .relative()
