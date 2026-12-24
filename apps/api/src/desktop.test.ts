@@ -14,7 +14,7 @@ import { accountsServerOn, PAGE, type Headers } from "./testing.ts";
  * DAT-01: a computer connected from the desktop's own request acts as the person, where an app acting for them may not.
  * DAT-02: a code works once, in time, and only with the secret it was bound to; everything else gets one refusal.
  * DAT-03: a hand-over keeps the sign-in's age, end and way; an administrator's sign-out and the setting end it.
- * DAT-04: the server's half: the link names the address the person is on, and a place inside the page alone.
+ * DAT-04: the server's half: the link names the address and the account the person is on, and a place inside the page alone.
  */
 
 type Engine = "sqlite" | "postgres";
@@ -242,13 +242,15 @@ for (const engine of ["sqlite", "postgres"] as const) {
     assert.equal(await who(headers), undefined);
   });
 
-  test(`DAT-04 on ${where}: the page's link names the address the person is on, and a place inside the page`, async (context) => {
+  test(`DAT-04 on ${where}: the page's link names the address and the account, and a place inside the page`, async (context) => {
     const { person, make, codeOf, exchange } = await on(context, engine, { WORKSPACE_URL: "http://192.168.20.7:4999" });
     const ada = await person("ada", "member");
     const link = async (open?: string) => new URL((await make(ada, "ada", open === undefined ? {} : { open })).body.address);
     const placed = await link("#/file/abc123?view=1");
     assert.equal(`${placed.protocol}//${placed.host}`, "open-workspace://connect");
     assert.equal(placed.searchParams.get("server"), "http://192.168.20.7:4999");
+    // Whose account it hands over, for the client to say it and to connect no other.
+    assert.equal(placed.searchParams.get("account"), "ada@example.com");
     assert.equal(placed.searchParams.get("open"), "#/file/abc123?view=1");
     for (const outside of ["https://elsewhere.example", "//elsewhere.example", "javascript:alert(1)", "#//x y"]) {
       assert.equal((await link(outside)).searchParams.get("open"), null, outside);
