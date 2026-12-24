@@ -75,8 +75,7 @@ fn retention((look, language): (&str, Language)) {
     tour.click("tab check");
     tour.wait("resource");
     tour.fill("resource", "a-message");
-    tour.click("check");
-    tour.later("checked");
+    tour.step("check", "done", "checked");
 }
 walks!(a_retention_rule, retention);
 
@@ -98,7 +97,21 @@ fn roles((look, language): (&str, Language)) {
     tour.click("done");
     tour.go("/p/console.roles", "assign");
     tour.step("assign", "confirm", "assign");
-    tour.click("cancel");
+    tour.find("person", "Priya");
+    tour.choose("role", "prebuilt:help_desk");
+    let one = "admin.organization.adminroles.specificDepartment";
+    tour.choose("scope", one);
+    tour.wait("below");
+    let department = tour.first("department ").expect("a department");
+    tour.click(&department);
+    tour.shot("assign-filled");
+    tour.agree();
+    let holder = "Priya Nair \u{b7} Demo";
+    tour.wait(&format!("record {holder}"));
+    tour.step(&format!("record {holder}"), "revoke-one", "assigned");
+    tour.step("revoke-one", "confirm", "revoke");
+    tour.agree();
+    tour.wait_gone("revoke-one");
     tour.go("/p/console.roles/roles", &format!("menu {name}"));
     tour.click(&format!("menu {name}"));
     tour.step("delete", "confirm", "delete");
@@ -208,7 +221,9 @@ fn groups((look, language): (&str, Language)) {
     tour.later("members");
     tour.step("delete-group", "confirm", "delete");
     tour.agree();
-    tour.later("deleted");
+    tour.wait("search");
+    tour.wait_gone(&format!("record {name}"));
+    tour.shot("deleted");
     tour.go("/p/organization.groups", "create-dynamic");
     tour.click("create-dynamic");
     tour.wait("add-condition");

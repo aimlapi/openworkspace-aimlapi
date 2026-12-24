@@ -45,6 +45,8 @@ pub trait Walk {
     fn fill(&mut self, field: &str, text: &str);
     /// Chooses from a list by the value, or from a menu by the id of the choice's text.
     fn choose(&mut self, field: &str, choice: &str);
+    /// Chooses the first who is found by some words, from a list whose choices are told apart by their ids.
+    fn find(&mut self, field: &str, words: &str);
     /// A picture once what is under way has come in.
     fn later(&mut self, picture: &str);
     /// The same, and then what said that it is done is taken away, for it lies over the page.
@@ -95,12 +97,29 @@ impl Walk for Tour {
             self.write(choice);
         }
         let listed = format!("{field} {choice}");
-        if self.sees(&listed) {
-            return self.click(&listed);
+        // A list draws only what is in sight, and is as long as it is.
+        for _ in 0..12 {
+            if self.sees(&listed) {
+                return self.click(&listed);
+            }
+            let Some(first) = self.first(&format!("{field} ")) else {
+                break;
+            };
+            self.scroll(&first, 80.);
         }
         let choice = self.update(|_, cx| cx.text(choice));
         self.click(field);
         self.click(&format!("choose {choice}"));
+    }
+    fn find(&mut self, field: &str, words: &str) {
+        let search = format!("search {field}");
+        if self.sees(&search) {
+            self.fill(&search, words);
+        }
+        self.pass(Duration::from_millis(300));
+        let found = self.first(&format!("{field} "));
+        let found = found.unwrap_or_else(|| panic!("nothing in {field} has {words}"));
+        self.click(&found);
     }
     fn later(&mut self, picture: &str) {
         self.pass(Duration::from_millis(600));

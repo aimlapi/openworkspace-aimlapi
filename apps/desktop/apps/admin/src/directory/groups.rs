@@ -299,9 +299,14 @@ impl Sheet for Groups {
         if board.sheet.open.as_ref().map(|(open, _)| open) == id.as_ref() {
             return;
         }
+        // What is changed in a group is seen in the list as soon as one is back.
+        let list = cx.weak_entity();
         board.sheet.open = id.map(|id| {
-            let one =
-                cx.new(|cx| Board::new(window, cx, |window, cx| One::new(id.clone(), window, cx)));
+            let one = cx.new(|cx| {
+                let mut one = Board::new(window, cx, |window, cx| One::new(id.clone(), window, cx));
+                one.tells(list);
+                one
+            });
             (id, one)
         });
     }

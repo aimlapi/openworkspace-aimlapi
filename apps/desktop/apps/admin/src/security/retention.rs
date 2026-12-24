@@ -27,7 +27,6 @@ pub struct Retention {
     rules: Entity<Records<Rule>>,
     holds: Entity<Records<Hold>>,
     check: Entity<Form>,
-    found: Option<RetentionCheckOutput>,
 }
 
 fn app_name(app: &str, cx: &App) -> SharedString {
@@ -80,7 +79,6 @@ impl Made for Retention {
             rules,
             holds,
             check,
-            found: None,
         }
     }
 }
@@ -480,8 +478,9 @@ fn draw_check(sheet: &Retention, cx: &mut Context<Board<Retention>>) -> Parts {
                     as_of: Some(now),
                 })
             };
-            board.send(&form, window, cx, work, |board, found, _, _| {
-                board.sheet.found = Some(found);
+            board.send(&form, window, cx, work, |_, found, window, cx| {
+                let title = cx.text("admin.retention.checkHeading");
+                tell(title, 520., move |_, cx| verdict(&found, cx), window, cx);
             });
         },
     );
@@ -492,27 +491,27 @@ fn draw_check(sheet: &Retention, cx: &mut Context<Board<Retention>>) -> Parts {
         cx,
     )
     .child(sheet.check.clone())
-    .child(row().child(run))
-    .into_any_element();
-    let found = sheet.found.as_ref().map(|found| {
-        let (words, tone, icon) = match (found.allowed, found.blocked_by.as_deref()) {
-            (true, _) => ("admin.retention.verdictAllowed", Tone::Good, "check"),
-            (_, Some("hold")) => ("admin.retention.verdictBlockedByHold", Tone::Look, "lock"),
-            _ => ("admin.retention.verdictBlockedByRule", Tone::Look, "lock"),
-        };
-        let ids = [
-            ("admin.retention.holdIdLabel", &found.hold_id),
-            ("admin.retention.ruleIdLabel", &found.rule_id),
-        ];
-        let ids = ids
-            .into_iter()
-            .filter_map(|(label, id)| Some((cx.text(label), id.clone()?.into())));
-        column()
-            .gap(px(10.))
-            .child(note(icon, cx.text(words), tone, cx))
-            .children(found.reason.clone().map(|reason| quiet(reason, cx)))
-            .child(facts(ids.collect(), cx))
-            .into_any_element()
-    });
-    std::iter::once(asked).chain(found).collect()
+    .child(row().child(run));
+    vec![asked.into_any_element()]
+}
+/// Whether something may be deleted, and what keeps it.
+fn verdict(found: &RetentionCheckOutput, cx: &App) -> AnyElement {
+    let (words, tone, icon) = match (found.allowed, found.blocked_by.as_deref()) {
+        (true, _) => ("admin.retention.verdictAllowed", Tone::Good, "check"),
+        (_, Some("hold")) => ("admin.retention.verdictBlockedByHold", Tone::Look, "lock"),
+        _ => ("admin.retention.verdictBlockedByRule", Tone::Look, "lock"),
+    };
+    let ids = [
+        ("admin.retention.holdIdLabel", &found.hold_id),
+        ("admin.retention.ruleIdLabel", &found.rule_id),
+    ];
+    let ids = ids
+        .into_iter()
+        .filter_map(|(label, id)| Some((cx.text(label), id.clone()?.into())));
+    column()
+        .gap(px(10.))
+        .child(note(icon, cx.text(words), tone, cx))
+        .children(found.reason.clone().map(|reason| quiet(reason, cx)))
+        .child(facts(ids.collect(), cx))
+        .into_any_element()
 }
