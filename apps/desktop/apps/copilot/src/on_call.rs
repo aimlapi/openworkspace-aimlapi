@@ -169,7 +169,8 @@ pub struct Live {
 
 impl Live {
     pub fn new(call: &Invitation, cx: &mut Context<Self>) -> Self {
-        cx.set_global(OnCall(cx.weak_entity()));
+        let this = cx.weak_entity();
+        cx.set_global(OnCall(this));
         let changed = cx.follow(&["copilot.run.", "copilot.session."], Self::look);
         let mut this = Self {
             id: call.id.clone(),
@@ -226,11 +227,18 @@ impl Live {
                 cx,
             );
         }
+        if let Some((id, _)) = &self.follows
+            && turns.iter().all(|run| run.id != *id)
+        {
+            // It was read before that run began. Once the run ends the chat is read again.
+            return;
+        }
         let Some(run) = turns.into_iter().next_back() else {
             self.turn = None;
             return;
         };
         if ended(&run) {
+            self.follows = None;
             self.answered(run, cx);
         } else {
             self.follow(run, cx);
@@ -588,11 +596,14 @@ impl Render for Live {
             .gap(px(8.))
             .child(symbol(icon).size(px(18.)).text_color(paint.primary))
             .child(cx.text(says));
-        let closed = speaks.then(|| quiet(cx.text("copilot.call.microphoneClosed"), cx));
-        let words = (!self.words.is_empty()).then(|| {
+        // The line is there at all times: the buttons below it stay where they are when the agent has finished.
+        let below = if speaks {
+            quiet(cx.text("copilot.call.microphoneClosed"), cx).into_any_element()
+        } else {
             let words = div().relative().child(self.words.clone());
-            words.named("call-words")
-        });
+            words.named("call-words").into_any_element()
+        };
+        let below = div().min_h(px(20.)).child(below);
         let problem = self.problem.clone().map(|problem| {
             let again = self.lost.then(|| {
                 Button::new("call-again")
@@ -642,8 +653,7 @@ impl Render for Live {
         column()
             .gap(px(10.))
             .child(div().relative().child(stands).named(name))
-            .children(closed)
-            .children(words)
+            .child(below)
             .children(problem)
             .children(decides)
             .children(self.draw_draft(window, cx))

@@ -199,6 +199,8 @@ struct Ringing {
     /// The call, once the person took it here.
     live: Option<Entity<Live>>,
     busy: bool,
+    /// Counts what is asked of the workspace: what it answered to an earlier question is not how the call stands.
+    asked: usize,
     tone: Option<Task<()>>,
     /// Reads again when nobody has answered in time.
     ends: Option<Task<()>>,
@@ -213,6 +215,7 @@ pub fn ringing(_: &mut Window, cx: &mut App) -> AnyView {
             call: None,
             live: None,
             busy: false,
+            asked: 0,
             tone: None,
             ends: None,
             _changed: changed,
@@ -266,6 +269,8 @@ impl Ringing {
         }
         let tells = Workspace::of(cx).has("notifications");
         let now = cx.clock().now().timestamp().as_millisecond();
+        self.asked += 1;
+        let asked = self.asked;
         cx.work(
             move |api| {
                 let input = AgentConversationGetInput {
@@ -286,10 +291,13 @@ impl Ringing {
                 Ok(Some(Incoming {
                     call,
                     agent: api.call::<AgentGet>(&AgentGetInput::default())?,
-                    not_here: why_not(&api)?,
+                    not_here: why_not(&api).unwrap_or(Some(None)),
                 }))
             },
             move |this, answer: Answer<_>, cx| {
+                if this.asked != asked {
+                    return;
+                }
                 this.call = answer.ok().flatten();
                 let call = this.call.as_ref().map(|incoming| &incoming.call);
                 let goes_on = call.filter(|call| call.state == "accepted");
@@ -326,6 +334,7 @@ impl Ringing {
             return;
         };
         self.busy = true;
+        self.asked += 1;
         self.tone = None;
         // Who hangs up is not heard any more, whatever the workspace answers. If it could not end the call, the call can
         // be taken up again.

@@ -2,7 +2,7 @@
 
 use crate::{
     looks,
-    support::{call, go, script, stamp, start, until},
+    support::{answers, call, finds, go, script, stamp, start, tool, until},
 };
 use ows_ui::{
     Language,
@@ -86,6 +86,8 @@ fn holds(look: &str, language: Language) {
     let Some(mut tour) = start("agent-call", look, language) else {
         return;
     };
+    let sends = json!({ "use": "copilot.voice", "ending": "send", "silenceSeconds": 0 });
+    call("models.voice.set", sends);
     let state = || talk()["invitation"]["state"].as_str().map(str::to_owned);
     let hums = Arc::new(AtomicBool::new(false));
     let person = Pretended::that_hums_while(hums.clone());
@@ -132,14 +134,12 @@ fn holds(look: &str, language: Language) {
     tour.wait_gone("call-speaks");
     assert!(answered(&first));
     says(&mut tour);
-    tour.wait("call-speaks");
-    tour.shot("answers");
-    assert!(answered(&second));
-
     // Who wants to be private closes the microphone. That ends the speaking too.
+    tour.wait("call-speaks");
     tour.click("call-mute");
     tour.wait("call-muted");
     assert!(!tour.update(|_, cx| speaks(cx)));
+    assert!(answered(&second));
     tour.shot("muted");
     // What is written meanwhile is answered aloud as well.
     tour.click("field");
@@ -157,7 +157,8 @@ fn holds(look: &str, language: Language) {
     forbid();
 }
 
-/// What goes wrong in a call: no microphone, and a call that is still open when the client starts.
+/// What does not go straight on in a call: one that is still open when the client starts, no microphone, one that goes
+/// away, and a decision.
 fn goes_wrong(look: &str, language: Language) {
     let Some(mut tour) = start("agent-call-again", look, language) else {
         return;
@@ -185,6 +186,32 @@ fn goes_wrong(look: &str, language: Language) {
     tour.wait_gone("call-problem");
     tour.wait("call-problem");
     tour.shot("interrupted");
+
+    // What the agent may not do by itself waits for the person, in the chat beside. Then the call goes on.
+    let mark = stamp();
+    let made = call(
+        "todos.list.create",
+        json!({ "title": format!("Old errands {mark}") }),
+    );
+    let done = format!("The list stays, says {mark}.");
+    answers(
+        &mark,
+        [
+            finds("delete a to-do list"),
+            tool("todos_list_delete", json!({ "list": made["id"] })),
+            json!({ "text": done }),
+        ],
+    );
+    tour.click("field");
+    tour.write(&format!("Delete my old errands {mark}"));
+    tour.keys("enter");
+    tour.wait("call-approval");
+    tour.wait("deny");
+    tour.shot("decides");
+    tour.click("deny");
+    tour.wait("call-speaks");
+    tour.wait_gone("call-approval");
+    call("todos.list.delete", json!({ "list": made["id"] }));
     tour.click("decline-agent");
     tour.wait_gone("agent-rings");
     forbid();
