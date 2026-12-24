@@ -186,6 +186,8 @@ fn hosted(look: &str, language: Language) {
     let said = json!({ "call": grace.id, "text": "The numbats come on Monday." });
     grace.asks("meet.message.post", said);
     panel(&mut tour, "sources");
+    // The notices about what the agent did lie over the question until they go by themselves.
+    tour.pass(Duration::from_secs(6));
     let known = json!({ "status": "answered", "answer": "On Monday.", "used": [1] });
     stand_in::answers(json!([{ "text": known.to_string() }]));
     let when = "When do the numbats come?";
