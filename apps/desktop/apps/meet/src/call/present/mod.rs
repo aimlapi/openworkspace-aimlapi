@@ -20,6 +20,7 @@ use ows_api::{
         PresentStart, PresentStartInput, PresentStop, PresentStopInput, PresentView,
         PresentViewInput,
         present_get::{Presentation, View},
+        present_start,
     },
     office::{SlideRead, SlideReadInput},
 };
@@ -373,6 +374,7 @@ impl Presented {
         self.ask::<PresentStop>(input, cx, |_, _, _| {});
     }
 
+    /// Presents the same file in the other's place, from where they were.
     fn take_over(&mut self, cx: &mut Context<Self>) {
         let Some(file) = self.now().map(|it| it.file.id.clone()) else {
             return;
@@ -381,6 +383,10 @@ impl Presented {
             call: self.call(cx),
             file,
             takeover: Some(true),
+            view: place::best(self.view()).map(|at| present_start::View {
+                id: at.id.clone(),
+                params: at.params.clone(),
+            }),
             ..Default::default()
         };
         self.ask::<PresentStart>(input, cx, |_, _, _| {});

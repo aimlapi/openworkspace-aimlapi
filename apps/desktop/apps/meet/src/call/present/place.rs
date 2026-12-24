@@ -28,6 +28,14 @@ pub fn plays(view: Option<&View>) -> bool {
     given(view, PLAYED).is_some()
 }
 
+/// The one operation that says best where the presenter is, for whoever goes on from there.
+pub fn best(view: Option<&View>) -> Option<&Operation> {
+    let operations = &view?.operations;
+    let known = [PLAYED, SLIDE, RANGE, SCROLL, SHEET];
+    let known = known.iter().find_map(|id| operations.get(*id));
+    known.or_else(|| operations.values().next())
+}
+
 /// What of a spreadsheet is looked at.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cells {
@@ -158,6 +166,8 @@ mod tests {
         let shown = view(&[(&played.id, played.params)]);
         assert!(plays(Some(&shown)));
         assert_eq!(slide(Some(&shown)).as_deref(), Some("s3"));
+        assert_eq!(best(Some(&shown)).unwrap().id, PLAYED);
+        assert!(best(None).is_none());
     }
 
     #[test]
