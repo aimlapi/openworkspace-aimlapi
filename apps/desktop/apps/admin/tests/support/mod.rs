@@ -91,7 +91,10 @@ impl Walk for Tour {
         self.write(text);
     }
     fn choose(&mut self, field: &str, choice: &str) {
-        let search = format!("search {field}");
+        let (folded, search) = (format!("open {field}"), format!("search {field}"));
+        if self.sees(&folded) && !self.sees(&search) {
+            self.click(&folded);
+        }
         if self.sees(&search) {
             self.click(&search);
             self.write(choice);
@@ -112,7 +115,10 @@ impl Walk for Tour {
         self.click(&format!("choose {choice}"));
     }
     fn find(&mut self, field: &str, words: &str) {
-        let search = format!("search {field}");
+        let (folded, search) = (format!("open {field}"), format!("search {field}"));
+        if self.sees(&folded) && !self.sees(&search) {
+            self.click(&folded);
+        }
         if self.sees(&search) {
             self.fill(&search, words);
         }

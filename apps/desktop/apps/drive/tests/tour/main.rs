@@ -113,6 +113,8 @@ fn begin(name: &str, look: &str, language: Language) -> Option<Tour> {
         vec![ows_drive::entry(), stand_in()],
     )?;
     tour.wait("place files");
+    // The shared drives come a moment later and move what is under them.
+    tour.pass(Duration::from_millis(800));
     Some(tour)
 }
 
