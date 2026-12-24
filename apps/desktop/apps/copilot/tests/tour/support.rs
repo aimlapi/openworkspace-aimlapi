@@ -105,6 +105,20 @@ pub fn answers(mark: &str, answers: impl IntoIterator<Item = Value>) {
     script(answers.collect());
 }
 
+/// Wakes the agent until it has told of something. What was only just made may not have reached it at the first time.
+pub fn tells(what: &str, told: impl Fn() -> bool) {
+    for _ in 0..4 {
+        call("copilot.agent.wake", json!({}));
+        for _ in 0..30 {
+            if told() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+    }
+    panic!("{what}");
+}
+
 /// Waits for the server to have done something.
 pub fn until(what: &str, done: impl Fn() -> bool) {
     for _ in 0..80 {

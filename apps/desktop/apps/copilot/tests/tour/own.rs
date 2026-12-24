@@ -1,7 +1,7 @@
 //! The person's own agent: the conversation with it, and everything that says how it works. What a tour changes it
 //! changes back, since the workspace is used again.
 
-use crate::support::{answers, call, go, script, stamp, start, until};
+use crate::support::{answers, call, go, script, stamp, start, tells, until};
 use ows_ui::Language;
 use serde_json::{Value, json};
 use std::{path::PathBuf, time::Duration};
@@ -359,8 +359,7 @@ fn follows(look: &str, language: Language) {
         .to_string();
     let task = json!({ "list": project["scheduleId"], "title": late, "due": yesterday });
     call("todos.item.create", task);
-    call("copilot.agent.wake", json!({}));
-    until("the agent tells of the project", || {
+    tells("the agent tells of the project", || {
         let read = call("copilot.agent.conversation.get", json!({}));
         read["notices"].to_string().contains(&title)
     });
@@ -382,8 +381,8 @@ fn follows(look: &str, language: Language) {
     let (id, one) = told.iter().rfind(|(_, one)| one["title"] == title).unwrap();
     let reference = one["reminder"].as_str().or(id.as_str()).unwrap();
     go(&mut tour, &format!("agent/talk?notice={reference}"));
-    tour.wait("history");
     tour.wait(&report);
+    tour.bring("history");
     tour.pass(SOON);
     tour.shot("reminder");
     go(&mut tour, "agent/talk?notice=gone");
@@ -451,9 +450,8 @@ fn proposes(look: &str, language: Language) {
         call("todos.item.create", task);
         projects.push(project);
     }
-    call("copilot.agent.wake", json!({}));
     let read = || call("copilot.agent.conversation.get", json!({}));
-    until("the agent tells of both", || {
+    tells("the agent tells of both", || {
         let told = read()["notices"].to_string();
         names.iter().all(|name| told.contains(name))
     });
