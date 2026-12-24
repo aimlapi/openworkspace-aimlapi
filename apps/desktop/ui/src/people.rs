@@ -13,7 +13,8 @@ const PORTRAITS: [u32; 54] = [
     121, 122, 123, 124, 125, 126, 127, 128, 129, 130,
 ];
 
-/// Someone, as the workspace shows them: their picture, else the portrait their id leads to, else a letter.
+/// Someone, as the workspace shows them: their picture, else the portrait their id leads to, else a letter. The person
+/// at the computer has the picture their account has, also where what names them brings none.
 pub fn person(
     id: &str,
     name: impl Into<SharedString>,
@@ -21,9 +22,15 @@ pub fn person(
     size: f32,
     cx: &App,
 ) -> Avatar {
-    let portraits = Workspace::try_of(cx).is_some_and(|workspace| workspace.portraits);
+    let workspace = Workspace::try_of(cx);
+    let portraits = workspace.is_some_and(|workspace| workspace.portraits);
+    let own = || {
+        let me = &workspace?.me.user;
+        (me.id == id).then(|| me.picture.clone()).flatten()
+    };
     let picture = picture
         .filter(|path| !path.is_empty())
+        .or_else(own)
         .or_else(|| (portraits && !id.is_empty()).then(|| portrait(id)));
     avatar(name, picture, size)
 }
