@@ -3,9 +3,8 @@
 
 use crate::shell::{Appearance, palettes};
 use gpui::{
-    App, Context, ElementId, Entity, FontWeight, HighlightStyle, IntoElement, Render, Role,
-    ScrollHandle, SharedString, StyledText, Subscription, Task, Window, actions, div, prelude::*,
-    px,
+    App, Context, ElementId, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle,
+    SharedString, Subscription, Task, Window, actions, div, prelude::*, px,
 };
 use gpui_component::{
     WindowExt,
@@ -15,7 +14,9 @@ use gpui_component::{
 use ows_api::{contacts, drive, mail};
 use ows_client::Api;
 use ows_ui::{
-    Calls, Entry, Named, Paints, Route, Words, Workspace, open,
+    Calls, Entry, Named, Paints, Route, Words, Workspace,
+    cut::{self, Cut},
+    open,
     parts::{column, quiet, row, symbol},
     people::person as face,
     pieces,
@@ -419,12 +420,8 @@ fn mails(api: &Api, query: String, clock: &ows_ui::when::Clock) -> Vec<Found> {
 }
 
 /// A title with what was typed set off in it.
-fn lit(title: &SharedString, typed: &str, cx: &App) -> StyledText {
-    let style = HighlightStyle {
-        color: Some(cx.paint().primary),
-        font_weight: Some(FontWeight::BOLD),
-        ..Default::default()
-    };
+fn lit(title: &SharedString, typed: &str, cx: &App) -> Cut {
+    let ink = cx.paint().primary;
     // Letters may change their length when they are made small, and then the place is another one.
     let lower = title.to_lowercase();
     let at = (lower.len() == title.len() && !typed.is_empty())
@@ -432,7 +429,7 @@ fn lit(title: &SharedString, typed: &str, cx: &App) -> StyledText {
         .flatten()
         .map(|at| at..at + typed.len())
         .filter(|at| title.is_char_boundary(at.start) && title.is_char_boundary(at.end));
-    StyledText::new(title.clone()).with_highlights(at.map(|at| (at, style)))
+    cut::cut_lit(title, at, |found| found.ink(ink).weight(FontWeight::BOLD))
 }
 
 impl Render for Search {

@@ -24,7 +24,7 @@ use ows_client::{Api, CallError};
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, When, Words, Workspace, open,
     parts::{lifted, quiet, row, symbol, tiny_icon_button},
-    passage::{FILE, Passage, marked},
+    passage::{FILE, Passage, marked_line},
     pieces::{finder, ink_of},
 };
 use serde_json::json;
@@ -392,7 +392,7 @@ impl Finder {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .child(marked(text, &typed, cx)),
+                    .child(marked_line(text, &typed, cx)),
             )
             .children(about.map(|about| quiet(about, cx).flex_none()))
             .children(line.map(|line| {

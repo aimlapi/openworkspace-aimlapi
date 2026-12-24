@@ -3,6 +3,7 @@
 //! platform/core/src/anchors.ts.
 
 use crate::{
+    cut::{self, Cut},
     look::Paints,
     parts::{quiet, row, symbol},
     route::Route,
@@ -256,6 +257,12 @@ pub fn marked(text: impl Into<SharedString>, query: &str, cx: &App) -> impl Into
     StyledText::new(text).with_highlights(marks)
 }
 
+/// The same in one line, which ends where its room does.
+pub fn marked_line(text: impl Into<SharedString>, query: &str, cx: &App) -> Cut {
+    let (text, ground) = (text.into(), cx.paint().warning_container);
+    cut::cut_lit(&text, marks(&text, query), |found| found.ground(ground))
+}
+
 /// A source as a line that opens where it stands: what it is called, which app it is from, when it changed, and the
 /// text that was found. `number` is how the answer over it cites it.
 pub fn source_line(
@@ -313,7 +320,7 @@ pub fn source_line(
                         .min_w_0()
                         .truncate()
                         .font_weight(gpui::FontWeight::MEDIUM)
-                        .child(marked(title, query, cx)),
+                        .child(marked_line(title, query, cx)),
                 )
                 .child(quiet(about, cx).flex_none().text_size(px(12.))),
         )

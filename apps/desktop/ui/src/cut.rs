@@ -9,7 +9,7 @@ use gpui::{
     LayoutId, Pixels, ShapedLine, SharedString, Style, TextRun, TextStyle, Window, div, prelude::*,
     px, size,
 };
-use std::panic::Location;
+use std::{ops::Range, panic::Location};
 
 /// More than any window has room for in one line.
 const MOST: usize = 400;
@@ -20,6 +20,7 @@ pub struct Said {
     text: String,
     weight: Option<FontWeight>,
     ink: Option<Hsla>,
+    ground: Option<Hsla>,
 }
 impl Said {
     pub fn new(text: &str) -> Self {
@@ -29,6 +30,7 @@ impl Said {
             text: text.chars().take(MOST).collect(),
             weight: None,
             ink: None,
+            ground: None,
         }
     }
     pub fn weight(mut self, weight: FontWeight) -> Self {
@@ -37,6 +39,10 @@ impl Said {
     }
     pub fn ink(mut self, ink: Hsla) -> Self {
         self.ink = Some(ink);
+        self
+    }
+    pub fn ground(mut self, ground: Hsla) -> Self {
+        self.ground = Some(ground);
         self
     }
 }
@@ -51,6 +57,21 @@ pub fn cut_of(words: impl IntoIterator<Item = Said>) -> Cut {
     Cut(words.into_iter().collect())
 }
 
+/// The same with some places of the text set off by a look, such as the words that were searched for.
+pub fn cut_lit(
+    text: &str,
+    places: impl IntoIterator<Item = Range<usize>>,
+    look: impl Fn(Said) -> Said,
+) -> Cut {
+    let (mut words, mut from) = (vec![], 0);
+    for place in places {
+        words.push(Said::new(&text[from..place.start]));
+        words.push(look(Said::new(&text[place.clone()])));
+        from = place.end;
+    }
+    words.push(Said::new(&text[from..]));
+    cut_of(words)
+}
 /// The same as what takes the room that is left in a row.
 pub fn line(words: impl IntoIterator<Item = Said>) -> Div {
     div().flex_1().min_w_0().child(cut_of(words))
@@ -134,6 +155,7 @@ impl Element for Cut {
     ) {
         let height = style.line_height_in_pixels(window.rem_size());
         let room = Some(bounds.size.width);
+        let _ = line.paint_background(bounds.origin, height, style.text_align, room, window, cx);
         let _ = line.paint(bounds.origin, height, style.text_align, room, window, cx);
     }
 }
@@ -158,6 +180,7 @@ fn runs(words: &[Said], end: usize, after: &str, style: &TextStyle) -> Vec<TextR
         let mut run = style.to_run(long);
         run.font.weight = words.weight.unwrap_or(run.font.weight);
         run.color = words.ink.unwrap_or(run.color);
+        run.background_color = words.ground.or(run.background_color);
         runs.push(run);
     }
     match runs.last_mut() {
