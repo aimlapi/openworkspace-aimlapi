@@ -4,9 +4,10 @@ use crate::{
     call::At,
     join::join,
     page::{Go, Session, names::Names},
+    phone::Place,
 };
 use gpui::{
-    AnyElement, AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render,
+    AnyElement, AppContext, Context, Div, Entity, EventEmitter, IntoElement, ParentElement, Render,
     Role, SharedString, Styled, Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
@@ -35,6 +36,11 @@ pub struct Calls {
     names: Entity<Names>,
     people: Entity<People>,
     recent: Loaded<Vec<Call>>,
+    phone: Entity<Place>,
+    /// Whether the person has a number of the telephone.
+    telephone: bool,
+    /// What stood in the field for people when it was last looked at.
+    typed: String,
     calling: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -45,8 +51,32 @@ impl Calls {
         let search = cx.text("meet.calls.search");
         let me = Workspace::of(cx).me.user.id.clone();
         let people = cx.new(|cx| People::new(search, window, cx).without([me]));
+        let phone = cx.new(|cx| Place::new(names.clone(), window, cx));
         let subscriptions = vec![
-            cx.observe(&people, |_, _, cx| cx.notify()),
+            cx.observe_in(&people, window, |this, people, window, cx| {
+                // What is typed there may be a number.
+                let typed = people.read(cx).typed(cx);
+                if this.typed != typed {
+                    this.typed.clone_from(&typed);
+                    this.phone
+                        .update(cx, |phone, cx| phone.typed(&typed, window, cx));
+                }
+                cx.notify();
+            }),
+            cx.observe_in(&phone, window, |this, phone, window, cx| {
+                let on = phone.read(cx).is_on(cx);
+                if this.telephone != on {
+                    this.telephone = on;
+                    let says = if on {
+                        cx.text("meet.phone.search")
+                    } else {
+                        cx.text("meet.calls.search")
+                    };
+                    this.people
+                        .update(cx, |people, cx| people.say(says, window, cx));
+                }
+                cx.notify();
+            }),
             cx.observe(&names, |_, _, cx| cx.notify()),
             cx.follow(&["rtc.call."], Self::read),
         ];
@@ -54,11 +84,25 @@ impl Calls {
             names,
             people,
             recent: Loaded::Waiting,
+            phone,
+            telephone: false,
+            typed: String::new(),
             calling: false,
             _subscriptions: subscriptions,
         };
         this.read(cx);
         this
+    }
+
+    /// The person came here, perhaps with a number from another app.
+    pub fn look(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let wanted = ows_ui::telephone::wanted(cx);
+        self.phone.update(cx, |phone, cx| {
+            phone.look(cx);
+            if let Some(number) = wanted {
+                phone.put(&number, None, window, cx);
+            }
+        });
     }
 
     fn read(&mut self, cx: &mut Context<Self>) {
@@ -188,29 +232,36 @@ impl Calls {
             Loaded::Failed(error) => {
                 failed(error, cx.listener(|this, _, _, cx| this.read(cx)), cx).into_any_element()
             }
-            Loaded::Ready(calls) if calls.is_empty() => empty(
-                "call",
-                cx.text("meet.calls.heroTitle"),
-                Some(cx.text("meet.calls.noHistory")),
-                cx,
-            )
-            .into_any_element(),
             Loaded::Ready(calls) => {
-                let calls: Vec<_> = calls.iter().map(|call| self.draw_row(call, cx)).collect();
+                let mut rows: Vec<_> = calls
+                    .iter()
+                    .map(|call| (call.created_at, self.draw_row(call, cx)))
+                    .collect();
+                // Calls to a telephone stand among the others, by their time.
+                let records = self.phone.read(cx).records().to_vec();
+                self.phone.update(cx, |phone, cx| {
+                    let drawn = records.iter();
+                    rows.extend(drawn.map(|it| (it.call.at, phone.draw_record(it, cx))));
+                });
+                rows.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+                if rows.is_empty() {
+                    let lead = Some(cx.text("meet.calls.noHistory"));
+                    let title = cx.text("meet.calls.heroTitle");
+                    return empty("call", title, lead, cx).into_any_element();
+                }
                 column()
                     .size_full()
                     .overflow_y_scrollbar()
                     .px(px(8.))
                     .pb(px(16.))
-                    .children(calls)
+                    .children(rows.into_iter().map(|(_, row)| row))
                     .into_any_element()
             }
         }
     }
-}
 
-impl Render for Calls {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The field for people, what begins a call with them, and what the telephone adds.
+    fn draw_field(&self, cx: &mut Context<Self>) -> Div {
         let chosen = self.people.read(cx).chosen().len();
         let label = if chosen > 1 {
             cx.text_with("meet.calls.callGroup", &[("count", chosen.into())])
@@ -218,41 +269,75 @@ impl Render for Calls {
             cx.text("meet.calls.call")
         };
         let on = super::Home::calls_on(cx);
+        let keypad = (self.telephone && chosen == 0)
+            .then(|| self.phone.update(cx, |phone, cx| phone.draw_toggle(cx)));
+        // Who has a number types it, or opens the keys. People are called once somebody is chosen.
+        let call = (!self.telephone || chosen > 0).then(|| {
+            Button::new("call")
+                .primary()
+                .icon(symbol("call").size(px(18.)))
+                .label(label)
+                .loading(self.calling)
+                .disabled(chosen == 0 || !on)
+                .on_click(cx.listener(|this, _, window, cx| this.call(window, cx)))
+                .named("call")
+        });
+        let under = self
+            .telephone
+            .then(|| self.phone.update(cx, |phone, cx| phone.draw_under(chosen > 0, cx)));
+        let extension = self.draw_extension(cx);
         column()
-            .size_full()
-            .child(main_head(cx).child(heading(cx.text("meet.home.calls"))))
+            .flex_none()
+            .gap(px(8.))
+            .p(px(16.))
+            .child(quiet(cx.text("meet.calls.heroSubtitle"), cx))
             .child(
-                column()
-                    .flex_none()
+                row()
+                    .items_start()
                     .gap(px(8.))
-                    .p(px(16.))
-                    .child(quiet(cx.text("meet.calls.heroSubtitle"), cx))
                     .child(
-                        row()
-                            .items_start()
-                            .gap(px(8.))
-                            .child(
-                                div()
-                                    .relative()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(self.people.clone())
-                                    .named("people"),
-                            )
-                            .child(
-                                Button::new("call")
-                                    .primary()
-                                    .icon(symbol("call").size(px(18.)))
-                                    .label(label)
-                                    .loading(self.calling)
-                                    .disabled(chosen == 0 || !on)
-                                    .on_click(
-                                        cx.listener(|this, _, window, cx| this.call(window, cx)),
-                                    )
-                                    .named("call"),
-                            ),
-                    ),
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .child(self.people.clone())
+                            .named("people"),
+                    )
+                    .children(keypad)
+                    .children(extension)
+                    .children(call),
             )
+            .children(under)
+    }
+
+    /// One person can be called on their extension as well.
+    fn draw_extension(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let [one] = self.people.read(cx).chosen() else {
+            return None;
+        };
+        let number = self.phone.read(cx).extension(&one.id, cx)?;
+        let text = cx.text_with("meet.phone.extension", &[("number", number.clone().into())]);
+        let button = Button::new("extension").label(text);
+        let button = button.on_click(cx.listener(move |this, _, window, cx| {
+            this.people
+                .update(cx, |people, cx| people.clear(window, cx));
+            this.phone
+                .update(cx, |phone, cx| phone.put(&number, None, window, cx));
+        }));
+        Some(div().relative().child(button.named("extension")))
+    }
+}
+
+impl Render for Calls {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let place = column()
+            .size_full()
+            .child(main_head(cx).child(heading(cx.text("meet.home.calls"))));
+        if self.phone.read(cx).takes_all(cx) {
+            return place.child(div().flex_1().min_h_0().child(self.phone.clone()));
+        }
+        place
+            .child(self.draw_field(cx))
             .child(
                 div()
                     .px(px(20.))

@@ -8,5 +8,6 @@ mod home;
 mod join;
 mod meeting;
 mod page;
+pub mod phone;
 
 pub use page::entry;

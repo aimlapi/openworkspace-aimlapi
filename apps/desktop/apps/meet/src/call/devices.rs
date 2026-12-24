@@ -1,7 +1,7 @@
 //! The computer's microphones, cameras and speakers, as entries of a menu.
 
 use super::Desk;
-use gpui::App;
+use gpui::{App, SharedString};
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use ows_calls::engine::DeviceKind;
 use ows_ui::{Words, parts::menu_item};
@@ -40,4 +40,12 @@ pub fn list(
                     .on_click(move |_, _, cx| chosen(id.clone(), cx)),
             )
         })
+}
+
+/// What the one in use is called: the system's choice where nobody chose, or where the chosen one is gone.
+pub fn name(kind: DeviceKind, now: Option<&str>, cx: &mut App) -> SharedString {
+    let desk = Desk::of(cx);
+    let found = desk.read(cx).devices(kind).find(|it| Some(it.id.as_str()) == now);
+    let found = found.map(|it| it.name.clone().into());
+    found.unwrap_or_else(|| cx.text("meet.devices.system"))
 }

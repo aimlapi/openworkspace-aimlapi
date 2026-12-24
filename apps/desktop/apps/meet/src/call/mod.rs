@@ -9,11 +9,11 @@
 
 mod band;
 mod bar;
-mod devices;
+pub(crate) mod devices;
 mod joining;
 mod led;
 mod lobby;
-mod look;
+pub(crate) mod look;
 mod over;
 mod panels;
 mod picture;
@@ -34,6 +34,7 @@ pub use room::{Ending, Room, Stand, Wish};
 pub use view::CallView;
 pub use window::{bring_back, open_apart};
 
+use crate::phone::Phone;
 use gpui::{AnyWindowHandle, App, AppContext, Context, Entity, Global, Subscription, Task, Window};
 use ows_calls::engine::{Device, DeviceKind, Engine, Watch};
 use ows_ui::{Words, parts::confirm, work};
@@ -124,9 +125,22 @@ impl Desk {
     }
 }
 
-fn library(cx: &mut App) -> Option<Arc<dyn Engine>> {
+pub(crate) fn library(cx: &mut App) -> Option<Arc<dyn Engine>> {
     let desk = Desk::of(cx);
     desk.read(cx).engine()
+}
+
+/// Whether the person is in a call of the workspace, or about to be.
+pub(crate) fn goes_on(cx: &mut App) -> bool {
+    let room = Desk::of(cx).read(cx).room.clone();
+    room.is_some_and(|room| room.read(cx).goes_on())
+}
+
+/// Looks for the computer's devices, and tells the desk what there is.
+pub(crate) fn look_at_devices(cx: &mut App) -> Entity<Desk> {
+    let desk = Desk::of(cx);
+    desk.update(cx, Desk::look);
+    desk
 }
 
 /// Calls use this engine from now on, for tests.
@@ -153,17 +167,32 @@ pub fn go(at: At, answers: bool, window: &mut Window, cx: &mut App) {
             return;
         }
         if now.goes_on() {
-            let (title, lead) = ("meet.other.title", "meet.other.lead");
-            let (title, lead, action) =
-                (cx.text(title), cx.text(lead), cx.text("meet.other.leave"));
             let then = move |_: &mut Window, cx: &mut App| {
                 room.update(cx, |room, cx| room.leave(false, cx));
                 enter(at.clone(), answers, cx);
             };
-            return confirm(title, lead, action, false, then, window, cx);
+            return leave_first(then, window, cx);
         }
     }
+    let phone = Phone::of(cx);
+    if phone.read(cx).talks() {
+        let then = move |_: &mut Window, cx: &mut App| {
+            phone.update(cx, |phone, cx| phone.hang_up(cx));
+            enter(at.clone(), answers, cx);
+        };
+        return leave_first(then, window, cx);
+    }
     enter(at, answers, cx);
+}
+
+fn leave_first(
+    then: impl Fn(&mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (title, lead) = (cx.text("meet.other.title"), cx.text("meet.other.lead"));
+    let action = cx.text("meet.other.leave");
+    confirm(title, lead, action, false, then, window, cx);
 }
 
 fn enter(at: At, answers: bool, cx: &mut App) {

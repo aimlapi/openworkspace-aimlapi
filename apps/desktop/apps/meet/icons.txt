@@ -42,3 +42,6 @@ thumb_down
 thumb_up
 library_books
 stop_circle
+arrow_outward
+backspace
+dialpad

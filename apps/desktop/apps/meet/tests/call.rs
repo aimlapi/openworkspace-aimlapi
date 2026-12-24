@@ -19,6 +19,8 @@ use std::{
 
 #[path = "call/activities.rs"]
 mod activities;
+#[path = "call/browser.rs"]
+mod browser;
 #[path = "call/decides.rs"]
 mod decides;
 #[path = "call/hosted.rs"]
@@ -27,6 +29,8 @@ mod hosted;
 mod other;
 #[path = "call/panels.rs"]
 mod panels;
+#[path = "call/phone.rs"]
+mod phone;
 #[path = "call/spoken.rs"]
 mod spoken;
 #[path = "call/stand_in.rs"]
@@ -63,7 +67,11 @@ impl Workspace {
             std::env::set_var("OWS_TOUR", self.relay.address.at(""));
             std::env::set_var("OWS_TOUR_COOKIE", Self::cookies().join("ada.cookie"));
         }
-        let entries = vec![ows_meet::entry(), ows_todos::entry()];
+        let entries = vec![
+            ows_meet::entry(),
+            ows_todos::entry(),
+            ows_contacts::entry(),
+        ];
         let mut tour = tour(name, look, language, size, entries).unwrap();
         let ada = ows_engine::pretended([138, 180, 248], 440.);
         tour.update(|_, cx| ows_meet::call::use_engine(ada, cx));

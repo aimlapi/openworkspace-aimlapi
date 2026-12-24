@@ -13,6 +13,7 @@ use crate::{
     after::{held::Held, reader::Reader, source::Source},
     call::{self, At, CallView, Desk, Ending},
     home::{Home, calls::Calls as CallsPlace, code::code_of, notes::Notes},
+    phone::{self, Phone},
 };
 use gpui::{
     AnyView, App, AppContext, Context, Entity, EntityId, EventEmitter, IntoElement, Render,
@@ -32,6 +33,7 @@ pub fn entry() -> Entry {
         include_str!("../../texts/zh-CN.json"),
     );
     ows_ui::workspace::over(call::ringing);
+    ows_ui::workspace::over(phone::ringing);
     Entry {
         id: "meet",
         name: "meet.home.product",
@@ -253,7 +255,10 @@ impl Page for Meet {
         }
         self.look_at_call(false, cx);
         match (first, route.part(2)) {
-            ("calls", _) => self.turn(Place::Calls, window, cx),
+            ("calls", _) => {
+                self.turn(Place::Calls, window, cx);
+                self.calls.update(cx, |calls, cx| calls.look(window, cx));
+            }
             ("join", Some(id)) => self.lead(Go::Meeting(id.to_owned()), window, cx),
             _ => match Source::of(route) {
                 Some(source) => {
@@ -275,6 +280,9 @@ impl Page for Meet {
     fn shown(&mut self, shown: bool, _: &mut Window, cx: &mut Context<Self>) {
         self.here = shown;
         self.tell_desk(cx);
+        if !shown {
+            Phone::of(cx).update(cx, |phone, cx| phone.show(false, cx));
+        }
     }
 
     /// The meetings that run now and that the person is asked to.
@@ -288,7 +296,11 @@ impl Page for Meet {
 
 impl Render for Meet {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some(call) = self.draw_call(cx) {
+        let call = self.draw_call(cx);
+        let at_calls = self.place == Place::Calls && self.over.is_empty() && call.is_none();
+        let shown = self.here && at_calls;
+        Phone::of(cx).update(cx, |phone, cx| phone.show(shown, cx));
+        if let Some(call) = call {
             return call;
         }
         let part = div().flex_1().min_h_0().children(self.part_view());
@@ -326,6 +338,14 @@ mod tests {
                 include_str!("settings.rs"),
                 include_str!("side.rs"),
                 include_str!("../join.rs"),
+                include_str!("../phone/mod.rs"),
+                include_str!("../phone/active.rs"),
+                include_str!("../phone/dialer.rs"),
+                include_str!("../phone/dialer/draw.rs"),
+                include_str!("../phone/history.rs"),
+                include_str!("../phone/keypad.rs"),
+                include_str!("../phone/over.rs"),
+                include_str!("../phone/place.rs"),
                 include_str!("../call/mod.rs"),
                 include_str!("../call/band.rs"),
                 include_str!("../call/bar.rs"),
