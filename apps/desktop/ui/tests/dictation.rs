@@ -308,6 +308,7 @@ fn troubles_keep_the_words() {
     walk.tour.wait("dictate-words");
     walk.tour.click("dictate-stop");
     walk.tour.wait("add");
-    assert!(walk.text().len() > text.len());
+    let more = walk.text();
+    assert!(more.len() > text.len(), "{text:?} became {more:?}");
     walk.tour.shot("busy");
 }
