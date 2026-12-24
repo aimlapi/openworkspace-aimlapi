@@ -282,9 +282,10 @@ impl Calls {
                 .on_click(cx.listener(|this, _, window, cx| this.call(window, cx)))
                 .named("call")
         });
-        let under = self
-            .telephone
-            .then(|| self.phone.update(cx, |phone, cx| phone.draw_under(chosen > 0, cx)));
+        let under = self.telephone.then(|| {
+            self.phone
+                .update(cx, |phone, cx| phone.draw_under(chosen > 0, cx))
+        });
         let extension = self.draw_extension(cx);
         column()
             .flex_none()

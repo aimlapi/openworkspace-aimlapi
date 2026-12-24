@@ -74,16 +74,18 @@ impl Dialer {
         let empty = cx.text("meet.phone.empty");
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(empty));
         let subscriptions = vec![
-            cx.subscribe_in(&input, window, |this, input, event, window, cx| {
-                match event {
+            cx.subscribe_in(
+                &input,
+                window,
+                |this, input, event, window, cx| match event {
                     InputEvent::Change => {
                         let typed = clean(&input.read(cx).value());
                         this.change(typed, window, cx);
                     }
                     InputEvent::PressEnter { .. } => this.dial(cx),
                     _ => {}
-                }
-            }),
+                },
+            ),
             cx.observe(&phone, |this, phone, cx| {
                 let now = Self::seen(phone.read(cx));
                 if this.seen != now {
@@ -193,17 +195,17 @@ impl Dialer {
         }
         let members = status.extensions.iter().map(|one| one.user.clone());
         let members: Vec<_> = members.collect();
-        self.names
-            .update(cx, |names, cx| names.want(members, cx));
+        self.names.update(cx, |names, cx| names.want(members, cx));
         let turn = self.turn;
         let long = self.digits.len() >= LEAST[usize::from(self.digits.starts_with('+'))];
         self.looks = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SETTLED).await;
             let _ = this.update(cx, |this, cx| this.look_for_contacts(turn, cx));
-            while long {
-                if this.update(cx, |this, cx| this.prepare(turn, cx)).is_err() {
-                    return;
-                }
+            if !long {
+                return;
+            }
+            // What was prepared is good for a while only.
+            while this.update(cx, |this, cx| this.prepare(turn, cx)).is_ok() {
                 cx.background_executor().timer(RENEWED).await;
             }
         });

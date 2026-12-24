@@ -30,7 +30,10 @@ impl Dialer {
         let phone = self.phone.read(cx);
         let can = self.ready.is_some() && !phone.busy && phone.status.ready;
         let label = match &self.ready {
-            Some(ready) => cx.text_with("meet.phone.dial", &[("number", ready.number.clone().into())]),
+            Some(ready) => cx.text_with(
+                "meet.phone.dial",
+                &[("number", ready.number.clone().into())],
+            ),
             None => cx.text("meet.calls.call"),
         };
         let (ground, ink) = if can {
@@ -68,7 +71,8 @@ impl Dialer {
             .id(SharedString::from(format!("match {number}")))
             .role(Role::Button)
             .relative()
-            .max_w_full()
+            .justify_center()
+            .w_full()
             .min_h(px(36.))
             .px(px(10.))
             .gap(px(8.))
@@ -131,10 +135,13 @@ impl Dialer {
                     .children(rows),
             )
         });
+        // As wide as the keys where they are largest.
         column()
             .relative()
             .items_center()
-            .max_w_full()
+            .flex_1()
+            .min_w_0()
+            .max_w(px(292.))
             .child(self.draw_known(first, cx))
             .children(toggle)
             .children(list)
@@ -177,7 +184,11 @@ impl Dialer {
                 way.children(contact.map(strong))
                     .children(written.map(|number| quiet(number, cx).text_size(px(13.))))
                     .child(quiet(cx.text_with("meet.phone.company", &from), cx).text_size(px(13.)))
-                    .child(div().w_full().child(quiet(cx.text("meet.phone.charges"), cx)))
+                    .child(
+                        div()
+                            .w_full()
+                            .child(quiet(cx.text("meet.phone.charges"), cx)),
+                    )
             }
             _ if self.refused && contact.is_some() => way
                 .children(contact.map(strong))
@@ -200,7 +211,8 @@ impl Dialer {
         }
         let none = Offer::new("", cx.text("meet.phone.from"));
         let lines = status.lines.iter();
-        let lines = lines.map(|line| Offer::new(&line.id, format!("{} · {}", line.name, line.number)));
+        let lines =
+            lines.map(|line| Offer::new(&line.id, format!("{} · {}", line.name, line.number)));
         let now = self.way(cx).unwrap_or_default();
         let this = cx.entity().downgrade();
         let set = move |line: String, _: &mut Window, cx: &mut App| {
@@ -276,16 +288,20 @@ impl Dialer {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {
-                            let clear = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-                                this.change(String::new(), window, cx);
-                                this.focus(window, cx);
-                            };
+                            let clear =
+                                |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                                    this.change(String::new(), window, cx);
+                                    this.focus(window, cx);
+                                };
                             this.hold(clear, window, cx);
                         }),
                     )
-                    .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| {
-                        this.let_go();
-                    }))
+                    .on_mouse_up_out(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, _| {
+                            this.let_go();
+                        }),
+                    )
                     .on_click(cx.listener(|this, _, window, cx| {
                         if this.let_go() {
                             this.erase(window, cx);
@@ -326,9 +342,10 @@ impl Render for Dialer {
             button
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     let _ = down.update(cx, |this, cx| {
-                        let plus = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-                            this.change(format!("+{}", this.digits), window, cx);
-                        };
+                        let plus =
+                            |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                                this.change(format!("+{}", this.digits), window, cx);
+                            };
                         this.hold(plus, window, cx);
                     });
                 })
@@ -375,6 +392,7 @@ impl Render for Dialer {
                             .appearance(false)
                             .text_align(TextAlign::Center)
                             .text_size(px(size))
+                            .line_height(px(44.))
                             .h(px(54.)),
                     )
                     .named("number"),

@@ -94,7 +94,11 @@ impl Place {
                     dialer.failed = failed;
                     cx.notify();
                 });
-                let peers: Vec<_> = this.records.iter().filter_map(|it| it.call.peer.clone()).collect();
+                let peers: Vec<_> = this
+                    .records
+                    .iter()
+                    .filter_map(|it| it.call.peer.clone())
+                    .collect();
                 this.names.update(cx, |names, cx| names.want(peers, cx));
             },
         );
@@ -121,7 +125,13 @@ impl Place {
     }
 
     /// Puts a number in the field, from a contact or from a call that was, for the person to look at.
-    pub fn put(&mut self, number: &str, line: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn put(
+        &mut self,
+        number: &str,
+        line: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.keys = true;
         self.dialer.update(cx, |dialer, cx| {
             dialer.put(number, line, window, cx);
@@ -133,7 +143,11 @@ impl Place {
     /// Follows what is typed in the field for people: a number is looked up as one.
     pub fn typed(&mut self, typed: &str, window: &mut Window, cx: &mut Context<Self>) {
         let digits = clean(typed);
-        let number = if is_number(&digits) { digits } else { String::new() };
+        let number = if is_number(&digits) {
+            digits
+        } else {
+            String::new()
+        };
         self.dialer
             .update(cx, |dialer, cx| dialer.put(&number, None, window, cx));
     }
@@ -151,7 +165,8 @@ impl Place {
         let button = icon_button("keypad", "dialpad", cx.text("meet.phone.keypad"));
         let button = button.on_click(cx.listener(|this, _, window, cx| {
             this.keys = true;
-            this.dialer.update(cx, |dialer, cx| dialer.focus(window, cx));
+            this.dialer
+                .update(cx, |dialer, cx| dialer.focus(window, cx));
             cx.notify();
         }));
         div().relative().child(button.named("keypad"))

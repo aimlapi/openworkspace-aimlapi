@@ -45,7 +45,10 @@ pub fn list(
 /// What the one in use is called: the system's choice where nobody chose, or where the chosen one is gone.
 pub fn name(kind: DeviceKind, now: Option<&str>, cx: &mut App) -> SharedString {
     let desk = Desk::of(cx);
-    let found = desk.read(cx).devices(kind).find(|it| Some(it.id.as_str()) == now);
+    let found = desk
+        .read(cx)
+        .devices(kind)
+        .find(|it| Some(it.id.as_str()) == now);
     let found = found.map(|it| it.name.clone().into());
     found.unwrap_or_else(|| cx.text("meet.devices.system"))
 }

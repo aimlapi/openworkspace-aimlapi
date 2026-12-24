@@ -189,24 +189,41 @@ impl Active {
             (DISC, DISC),
             cx,
         );
-        let declines = declines.disabled(busy).on_click(cx.listener(|this, _, _, cx| {
-            this.phone.update(cx, |phone, cx| phone.hang_up(cx));
-        }));
-        let answers = filled(Button::new("phone-answer"), light.success, light.surface, cx)
-            .icon(symbol("call-fill").size(px(24.)))
-            .accessibility_label(cx.text("meet.phone.answer"))
-            .loading(busy)
+        let declines = declines
+            .disabled(busy)
             .on_click(cx.listener(|this, _, _, cx| {
-                this.phone.update(cx, |phone, cx| phone.answer(cx));
+                this.phone.update(cx, |phone, cx| phone.hang_up(cx));
             }));
+        let answers = filled(
+            Button::new("phone-answer"),
+            light.success,
+            light.surface,
+            cx,
+        )
+        .icon(symbol("call-fill").size(px(24.)))
+        .accessibility_label(cx.text("meet.phone.answer"))
+        .loading(busy)
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.phone.update(cx, |phone, cx| phone.answer(cx));
+        }));
         self.ground(paint.surface)
             .child(self.draw_party(call, false, cx.text("meet.phone.incoming"), cx))
             .child(
                 row()
                     .items_start()
                     .w(px(300.))
-                    .child(Self::disc("phone-decline", declines, cx.text("meet.ring.decline"), cx))
-                    .child(Self::disc("phone-answer", answers, cx.text("meet.phone.answer"), cx)),
+                    .child(Self::disc(
+                        "phone-decline",
+                        declines,
+                        cx.text("meet.ring.decline"),
+                        cx,
+                    ))
+                    .child(Self::disc(
+                        "phone-answer",
+                        answers,
+                        cx.text("meet.phone.answer"),
+                        cx,
+                    )),
             )
     }
 
@@ -220,6 +237,7 @@ impl Active {
             .px(px(16.))
             .py(px(36.))
             .gap(px(20.))
+            .rounded(px(28.))
             .bg(ground)
     }
 
@@ -228,12 +246,19 @@ impl Active {
         let (muted, keys) = (phone.muted, phone.takes_keys());
         let held = call.held;
         let size = (DISC, DISC);
-        let plain = |id, icon, name: &str, cx: &App| round(id, icon, cx.text(name), Tone::Plain, size, cx);
+        let plain =
+            |id, icon, name: &str, cx: &App| round(id, icon, cx.text(name), Tone::Plain, size, cx);
 
         let audio = plain("phone-audio", "volume_up", "meet.phone.audioDevice", cx);
         let audio = audio.on_click(cx.listener(|this, _, window, cx| {
             let view = cx.new(|cx| Sound::new(this.phone.clone(), cx));
-            panel(|cx| cx.text("meet.phone.audioDevice"), 420., view, window, cx);
+            panel(
+                |cx| cx.text("meet.phone.audioDevice"),
+                420.,
+                view,
+                window,
+                cx,
+            );
         }));
         let details = plain("phone-details", "info", "meet.phone.details", cx);
         let details = details.on_click(cx.listener(|this, _, window, cx| {
@@ -249,12 +274,17 @@ impl Active {
         let mute = mute.on_click(cx.listener(|this, _, _, cx| {
             this.phone.update(cx, |phone, cx| phone.mute(cx));
         }));
-        let small = plain("phone-minimize", "close_fullscreen", "meet.phone.minimize", cx);
+        let small = plain(
+            "phone-minimize",
+            "close_fullscreen",
+            "meet.phone.minimize",
+            cx,
+        );
         let small = small.on_click(cx.listener(|this, _, _, cx| {
             this.phone.update(cx, |phone, cx| phone.look_away(true, cx));
         }));
-        let why = (!keys && !held && call.state == "connected")
-            .then(|| cx.text("meet.phone.noKeys"));
+        let why =
+            (!keys && !held && call.state == "connected").then(|| cx.text("meet.phone.noKeys"));
         let keypad = plain("phone-keys", "dialpad", "meet.phone.keypad", cx)
             .disabled(!keys)
             .when_some(why, |keypad, why| keypad.tooltip(why))
@@ -279,18 +309,30 @@ impl Active {
                 row()
                     .items_start()
                     .child(tool("phone-minimize", small, "meet.phone.minimize", cx))
-                    .child(tool("phone-end", self.draw_end(DISC, cx), "meet.phone.end", cx))
+                    .child(tool(
+                        "phone-end",
+                        self.draw_end(DISC, cx),
+                        "meet.phone.end",
+                        cx,
+                    ))
                     .child(tool("phone-keys", keypad, "meet.phone.keypad", cx)),
             )
     }
 
     fn draw_end(&self, size: f32, cx: &mut Context<Self>) -> Button {
         let name = cx.text("meet.phone.end");
-        round("phone-end", "call_end-fill", name, Tone::Leave, (size, size), cx)
-            .disabled(self.phone.read(cx).busy)
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.phone.update(cx, |phone, cx| phone.hang_up(cx));
-            }))
+        round(
+            "phone-end",
+            "call_end-fill",
+            name,
+            Tone::Leave,
+            (size, size),
+            cx,
+        )
+        .disabled(self.phone.read(cx).busy)
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.phone.update(cx, |phone, cx| phone.hang_up(cx));
+        }))
     }
 
     /// Holding the call and giving it to somebody else, once it is answered.
@@ -303,11 +345,25 @@ impl Active {
         let (busy, others) = (phone.busy, phone.status.others(call).next().is_some());
         let paint = dark(cx);
         let (icon, name, ground, ink) = if call.mine {
-            ("play_arrow", "meet.phone.resume", paint.primary, paint.on_primary)
+            (
+                "play_arrow",
+                "meet.phone.resume",
+                paint.primary,
+                paint.on_primary,
+            )
         } else {
-            ("pause", "meet.phone.hold", paint.surface_container_high, paint.on_surface)
+            (
+                "pause",
+                "meet.phone.hold",
+                paint.surface_container_high,
+                paint.on_surface,
+            )
         };
-        let change = if call.mine { Change::Resume } else { Change::Hold };
+        let change = if call.mine {
+            Change::Resume
+        } else {
+            Change::Hold
+        };
         let second = |id, icon, name: &str, ground, ink, cx: &App| {
             filled(Button::new(id), ground, ink, cx)
                 .h(px(42.))
@@ -325,7 +381,14 @@ impl Active {
         ));
         let transfer = others.then(|| {
             let (name, ground) = ("meet.phone.transfer", paint.surface_container_high);
-            let button = second("phone-transfer", "arrow_outward", name, ground, paint.on_surface, cx);
+            let button = second(
+                "phone-transfer",
+                "arrow_outward",
+                name,
+                ground,
+                paint.on_surface,
+                cx,
+            );
             let button = button.on_click(cx.listener(|this, _, window, cx| {
                 let (phone, names) = (this.phone.clone(), this.names.clone());
                 let view = cx.new(|cx| Transfer::new(phone, names, cx));
@@ -402,7 +465,8 @@ impl Render for Active {
         let paint = dark(cx);
         let phone = self.phone.read(cx);
         let (call, trouble) = (phone.call().cloned(), phone.problem);
-        let trouble = trouble.map(|trouble| problem(cx.text(trouble.text()), cx).into_any_element());
+        let trouble =
+            trouble.map(|trouble| problem(cx.text(trouble.text()), cx).into_any_element());
         let stage = call.map(|call| {
             if call.rings() {
                 self.draw_ringing(&call, cx)
@@ -482,7 +546,8 @@ impl Sound {
 impl Render for Sound {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let trouble = self.phone.read(cx).problem;
-        let trouble = trouble.map(|trouble| problem(cx.text(trouble.text()), cx).into_any_element());
+        let trouble =
+            trouble.map(|trouble| problem(cx.text(trouble.text()), cx).into_any_element());
         column()
             .gap(px(16.))
             .child(self.draw(DeviceKind::Speaker, cx))
@@ -530,7 +595,7 @@ impl Render for Details {
             facts.extend(recipient.map(|number| ("meet.phone.recipient", number)));
             let format = phone.format().map(|format| format.to_uppercase().into());
             facts.extend(format.map(|format| ("meet.phone.encoding", format)));
-            facts.push(("meet.phone.started", cx.long(call.at).into()));
+            facts.push(("meet.phone.started", cx.long(call.at)));
         }
         let facts = facts.into_iter().map(|(label, value)| {
             row()

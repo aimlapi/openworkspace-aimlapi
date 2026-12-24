@@ -19,8 +19,9 @@ use gpui::{
 };
 use gpui_component::{Disableable, button::Button};
 use ows_ui::{
-    Named, Paints, Route, Words, open,
+    Named, Paints, Route, Words,
     fields::problem,
+    open,
     parts::{column, row, symbol},
 };
 use std::time::Duration;
@@ -106,7 +107,8 @@ impl Over {
         let phone = self.phone.read(cx);
         let busy = phone.busy;
         let trouble = phone.problem;
-        let trouble = trouble.map(|trouble| problem(cx.text(trouble.text()), cx).into_any_element());
+        let trouble =
+            trouble.map(|trouble| problem(cx.text(trouble.text()), cx).into_any_element());
         let name = title(call, self.names.read(cx), cx);
         let kind = cx.text("meet.phone.incoming");
         let lead = format!("{kind} · {}", line(call, cx));
@@ -119,20 +121,32 @@ impl Over {
                 .label(cx.text(text))
                 .disabled(busy)
         };
-        let declines = action("phone-ring-decline", "call_end-fill", "meet.ring.decline", paint.error, cx)
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.phone.update(cx, |phone, cx| phone.hang_up(cx));
-            }))
-            .named("phone-ring-decline");
-        let answers = action("phone-ring-answer", "call", "meet.phone.answer", paint.success, cx)
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.phone.update(cx, |phone, cx| phone.answer(cx));
-                // Who has another call is told here that it comes first, and stays where they are.
-                if this.phone.read(cx).busy {
-                    back(window, cx);
-                }
-            }))
-            .named("phone-ring-answer");
+        let declines = action(
+            "phone-ring-decline",
+            "call_end-fill",
+            "meet.ring.decline",
+            paint.error,
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.phone.update(cx, |phone, cx| phone.hang_up(cx));
+        }))
+        .named("phone-ring-decline");
+        let answers = action(
+            "phone-ring-answer",
+            "call",
+            "meet.phone.answer",
+            paint.success,
+            cx,
+        )
+        .on_click(cx.listener(|this, _, window, cx| {
+            this.phone.update(cx, |phone, cx| phone.answer(cx));
+            // Who has another call is told here that it comes first, and stays where they are.
+            if this.phone.read(cx).busy {
+                back(window, cx);
+            }
+        }))
+        .named("phone-ring-answer");
         column()
             .id("phone-ring")
             .role(Role::AlertDialog)
@@ -169,7 +183,12 @@ impl Over {
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(name),
                             )
-                            .child(div().truncate().text_color(paint.on_surface_variant).child(lead)),
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_color(paint.on_surface_variant)
+                                    .child(lead),
+                            ),
                     ),
             )
             .children(trouble)
@@ -192,18 +211,32 @@ impl Over {
             ("mic-fill", "meet.phone.mute", Tone::Plain)
         };
         let busy = phone.busy;
-        let mute = round("phone-strip-mute", icon, cx.text(text), tone, (40., 40.), cx)
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.phone.update(cx, |phone, cx| phone.mute(cx));
-            }))
-            .named("phone-strip-mute");
+        let mute = round(
+            "phone-strip-mute",
+            icon,
+            cx.text(text),
+            tone,
+            (40., 40.),
+            cx,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.phone.update(cx, |phone, cx| phone.mute(cx));
+        }))
+        .named("phone-strip-mute");
         let end = cx.text("meet.phone.end");
-        let ends = round("phone-strip-end", "call_end-fill", end, Tone::Leave, (56., 40.), cx)
-            .disabled(busy)
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.phone.update(cx, |phone, cx| phone.hang_up(cx));
-            }))
-            .named("phone-strip-end");
+        let ends = round(
+            "phone-strip-end",
+            "call_end-fill",
+            end,
+            Tone::Leave,
+            (56., 40.),
+            cx,
+        )
+        .disabled(busy)
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.phone.update(cx, |phone, cx| phone.hang_up(cx));
+        }))
+        .named("phone-strip-end");
         let (ground, ink) = (paint.primary_container, paint.on_primary_container);
         let leads = filled(Button::new("phone-back"), ground, ink, cx)
             .h(px(40.))
@@ -224,11 +257,17 @@ impl Over {
             .gap(px(12.))
             .bg(paint.surface_container)
             .text_color(paint.on_surface)
-            .child(div().flex_none().size(px(8.)).rounded_full().bg(if call.held {
-                paint.warning
-            } else {
-                paint.success
-            }))
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(8.))
+                    .rounded_full()
+                    .bg(if call.held {
+                        paint.warning
+                    } else {
+                        paint.success
+                    }),
+            )
             .child(
                 column()
                     .flex_1()
