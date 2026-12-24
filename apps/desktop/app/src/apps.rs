@@ -3,6 +3,8 @@
 use ows_ui::Entry;
 
 pub fn all() -> Vec<Entry> {
+    // The search with answers is a part of the assistant.
+    ows_knowledge::offer();
     vec![
         ows_workbench::entry(),
         ows_chat::entry(),
@@ -13,7 +15,6 @@ pub fn all() -> Vec<Entry> {
         ows_drive::entry(),
         ows_sync_folder::entry(),
         ows_files::entry(),
-        ows_knowledge::entry(),
         ows_contacts::entry(),
         ows_groups::entry(),
         ows_copilot::copilot(),

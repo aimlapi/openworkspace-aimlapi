@@ -88,7 +88,7 @@ impl CallView {
             "meet.agent.micNeeded"
         });
         // The call goes on beside it.
-        let route = Route::of(["knowledge", "search"]);
+        let route = Route::of(["copilot", "search"]);
         let search = button("private-search")
             .label(cx.text_with("meet.agent.search", &name))
             .on_click(cx.listener(move |view, _, window, cx| {

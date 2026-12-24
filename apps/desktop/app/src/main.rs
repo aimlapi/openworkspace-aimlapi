@@ -12,8 +12,8 @@ use first_run::Services;
 use futures_channel::mpsc;
 use futures_util::StreamExt;
 use gpui::{
-    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, TitlebarOptions, Window, WindowBounds, WindowOptions, point,
-    actions, px, size,
+    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, TitlebarOptions, Window, WindowBounds,
+    WindowOptions, actions, point, px, size,
 };
 use gpui_component::{Root, TitleBar};
 use home::Home;
@@ -415,7 +415,6 @@ mod tests {
                 "traces",
             ],
         ),
-        ("knowledge", &["notebooks", "people", "search"]),
         ("projects", &["p", "policies"]),
         ("tasks", &["item", "list"]),
     ];

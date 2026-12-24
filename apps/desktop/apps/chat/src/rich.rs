@@ -4,22 +4,24 @@
 use crate::{
     profile::open_person,
     stickers,
-    text::{Block, Color, EVERYONE, Inline, Mark},
+    text::{self, Block, Color, EVERYONE, Inline, Mark},
+    wire::Person,
 };
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, CursorStyle, DispatchPhase, Div, Element, ElementId,
-    FontStyle, FontWeight, GlobalElementId, HighlightStyle, Hitbox, HitboxBehavior, Hsla,
+    AnyElement, App, AvailableSpace, Bounds, CursorStyle, DispatchPhase, Div, Edges, Element,
+    ElementId, FontFeatures, FontStyle, FontWeight, GlobalElementId, HighlightStyle, Hitbox, HitboxBehavior, Hsla,
     InspectorElementId, IntoElement, LayoutId, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     ParentElement, Pixels, Point, SharedString, StrikethroughStyle, Styled, StyledText,
-    Subscription, UnderlineStyle, Window, div, fill, px,
+    Subscription, TextLayout, UnderlineStyle, Window, div, fill, prelude::*, px,
 };
 use gpui_base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
 use gpui_component::ActiveTheme;
 use ows_ui::{
-    Paints, Workspace,
+    Named, Paints, Words as _, Workspace,
     look::hsla,
     open_link,
     parts::{column, row},
+    people,
 };
 use std::{cell::Cell, ops::Range, rc::Rc};
 
@@ -51,20 +53,35 @@ impl Leads {
     }
 }
 
+/// A picture that stands in a line like a letter.
+enum Picture {
+    /// An emoji, by the path of its picture.
+    Emoji(String),
+    /// Whoever is named behind it.
+    Face(Person),
+}
+
 /// A run of text laid out in one piece: what it says, how each part looks, and where it leads.
 #[derive(Default)]
-struct Laid {
+struct Laid<'a> {
+    /// Whoever is known by an id: a name in a message is what they are called now, not what was typed.
+    people: &'a [Person],
     text: String,
     styles: Vec<(Range<usize>, HighlightStyle)>,
     code: Vec<Range<usize>>,
     links: Vec<(Range<usize>, Leads)>,
-    /// Where an emoji that is a picture stands, and where the picture is.
-    pictures: Vec<(usize, String)>,
+    /// The parts that lie on a ground of their own, with its color and how far it reaches beside the letters.
+    grounds: Vec<(Range<usize>, Hsla, f32)>,
+    /// Where a picture stands in the text.
+    pictures: Vec<(usize, Picture)>,
 }
-/// The room in a line that a picture is drawn over: as wide as a letter is high, and a little more.
-const ROOM: &str = "\u{2003}\u{2009}";
+/// The room in a line that an emoji's picture is drawn over, 1.35 times as wide as the letters are high.
+const ROOM: &str = "\u{2003}\u{2005}\u{200a}";
+/// The room of a face before a name: 16 pixels where the letters have 14.
+const FACE_ROOM: &str = "\u{2003}\u{2006}";
+const FACE: f32 = 16.;
 
-impl Laid {
+impl Laid<'_> {
     fn push(&mut self, words: &str, style: HighlightStyle) -> Range<usize> {
         let start = self.text.len();
         self.text.push_str(words);
@@ -77,10 +94,9 @@ impl Laid {
 
     fn add(&mut self, nodes: &[Inline], style: HighlightStyle, me: &str, cx: &App) {
         let paint = cx.paint();
-        let named = |mine: bool| HighlightStyle {
+        let named = HighlightStyle {
             color: Some(paint.primary),
             font_weight: Some(FontWeight::MEDIUM),
-            background_color: mine.then_some(paint.primary_container),
             ..style
         };
         for node in nodes {
@@ -90,18 +106,15 @@ impl Laid {
                     for (place, path) in stickers::within(words) {
                         self.push(&words[from..place.start], style);
                         let room = self.push(ROOM, style);
-                        self.pictures.push((room.start, path));
+                        self.pictures.push((room.start, Picture::Emoji(path)));
                         from = place.end;
                     }
                     self.push(&words[from..], style);
                 }
                 Inline::Code(words) => {
-                    let ground = Some(paint.surface_container);
-                    let style = HighlightStyle {
-                        background_color: ground,
-                        ..style
-                    };
                     let place = self.push(words, style);
+                    self.grounds
+                        .push((place.clone(), paint.surface_container, 3.));
                     self.code.push(place);
                 }
                 Inline::Link { href, text } => {
@@ -116,15 +129,29 @@ impl Laid {
                     let place = self.push(text, style);
                     self.links.push((place, Leads::Link(href.clone().into())));
                 }
-                Inline::Mention { kind, id, text } => {
-                    let person = kind == "person";
-                    let place = self.push(text, named(person && id == me));
-                    if person {
-                        let (id, name) = (id.clone(), text.trim_start_matches('@').to_owned());
-                        self.links.push((place, Leads::Person { id, name }));
+                Inline::Mention { kind, id, text } if kind == "person" => {
+                    let known = self.people.iter().find(|person| person.id == *id);
+                    let mut person = known.cloned().unwrap_or_else(|| Person {
+                        id: id.clone(),
+                        name: text.strip_prefix('@').unwrap_or(text).to_owned(),
+                        ..Default::default()
+                    });
+                    if person.state.as_deref() == Some("erased") {
+                        person.name = cx.text("chat.deletedUser").to_string();
                     }
+                    let room = self.push(FACE_ROOM, named);
+                    let name = self.push(&format!("@{}", person.name), named);
+                    let place = room.start..name.end;
+                    if id == me {
+                        let ground = (place.clone(), paint.secondary_container, 2.);
+                        self.grounds.push(ground);
+                    }
+                    let (id, name) = (id.clone(), person.name.clone());
+                    self.links.push((place, Leads::Person { id, name }));
+                    self.pictures.push((room.start, Picture::Face(person)));
                 }
-                Inline::Everyone => _ = self.push(EVERYONE, named(true)),
+                Inline::Mention { text, .. } => _ = self.push(text, named),
+                Inline::Everyone => _ = self.push(EVERYONE, named),
                 Inline::Marked(mark, children) => {
                     let mut style = style;
                     match mark {
@@ -151,7 +178,8 @@ impl Laid {
         }
     }
 
-    fn words(self, id: ElementId, cx: &App) -> Words {
+    fn words(self, id: impl Into<SharedString>, cx: &App) -> Words {
+        let id = ElementId::Name(id.into());
         let text = SharedString::from(self.text);
         let family = cx.theme().mono_font_family.clone();
         let code = self.code.into_iter().map(|place| (place, family.clone()));
@@ -162,25 +190,40 @@ impl Laid {
                 .with_font_family_overrides(code.collect::<Vec<_>>()),
             text,
             links: self.links.into(),
+            grounds: self.grounds,
             pictures: self.pictures,
             drawn: vec![],
         }
     }
 }
 
-/// The blocks of a message, one under the other. `id` tells one message's text from another's.
-pub fn blocks(id: &str, blocks: &[Block], cx: &App) -> Div {
+/// The blocks of a message, one under the other, by the measures of the page (`modules/chat/client/chat.css`). `id`
+/// tells one message's text from another's, and `people` are those whose names are known here.
+pub fn blocks(id: &str, blocks: &[Block], people: &[Person], window: &Window, cx: &App) -> Div {
     let paint = cx.paint();
+    let whole = column().min_w_0().line_height(px(20.));
+    if let Some(rows) = text::table(blocks) {
+        let height = window.viewport_size().height * 0.42;
+        return whole.child(table(id, &rows, height, cx));
+    }
     let me = &Workspace::of(cx).me.user.id;
     let line = |at: String, nodes: &[Inline]| {
-        let mut laid = Laid::default();
+        let mut laid = Laid {
+            people,
+            ..Default::default()
+        };
         laid.add(nodes, HighlightStyle::default(), me, cx);
-        laid.words(ElementId::Name(format!("{id} {at}").into()), cx)
+        laid.words(format!("{id} {at}"), cx)
     };
-    let whole = column().gap(px(4.)).min_w_0().line_height(px(21.));
+    let mut before = None;
     whole.children(blocks.iter().enumerate().map(|(at, block)| {
+        let follows = matches!(before.replace(block), Some(Block::Paragraph(_)));
         match block {
-            Block::Paragraph(nodes) => div().min_w_0().child(line(at.to_string(), nodes)),
+            Block::Paragraph(nodes) => div()
+                .min_w_0()
+                .when(follows, |words| words.mt(px(4.)))
+                .child(line(at.to_string(), nodes)),
+            // The lines of a quote have no space between them, so that their bars are one.
             Block::Quote(nodes) => div()
                 .min_w_0()
                 .pl(px(10.))
@@ -191,14 +234,21 @@ pub fn blocks(id: &str, blocks: &[Block], cx: &App) -> Div {
                 let mut laid = Laid::default();
                 let place = laid.push(code, HighlightStyle::default());
                 laid.code.push(place);
-                div()
-                    .min_w_0()
+                let words = laid.words(format!("{id} {at}"), cx);
+                // A line of code is never broken: a long one is scrolled.
+                let scrolled = div()
+                    .id(SharedString::from(format!("{id} {at} code")))
+                    .w_full()
                     .px(px(12.))
                     .py(px(8.))
                     .rounded(px(8.))
                     .bg(paint.surface_container)
+                    .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
+                    .whitespace_nowrap()
                     .text_size(px(13.))
-                    .child(laid.words(ElementId::Name(format!("{id} {at}").into()), cx))
+                    .child(div().flex().child(div().flex_none().child(words)));
+                div().mt(px(4.)).min_w_0().max_w_full().child(scrolled)
             }
             Block::List { ordered, items } => {
                 let items = items.iter().enumerate().map(|(number, nodes)| {
@@ -207,21 +257,69 @@ pub fn blocks(id: &str, blocks: &[Block], cx: &App) -> Div {
                     } else {
                         "\u{2022}".to_owned()
                     };
-                    row()
-                        .items_start()
-                        .gap(px(8.))
-                        .child(div().w(px(18.)).flex_none().text_right().child(sign))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .child(line(format!("{at}.{number}"), nodes)),
-                        )
+                    let sign = div()
+                        .w(px(24.))
+                        .pr(px(6.))
+                        .flex_none()
+                        .text_right()
+                        .whitespace_nowrap()
+                        .child(sign);
+                    row().items_start().child(sign).child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(line(format!("{at}.{number}"), nodes)),
+                    )
                 });
-                column().children(items.collect::<Vec<_>>())
+                column().mt(px(4.)).children(items.collect::<Vec<_>>())
             }
         }
     }))
+}
+
+/// Cells that were copied from a sheet. They are laid out by columns, each as wide as its widest cell, and all rows
+/// have one height, so that they stand in line without being measured.
+fn table(id: &str, rows: &[Vec<&str>], height: Pixels, cx: &App) -> impl IntoElement + use<> {
+    let paint = cx.paint();
+    let columns = rows.first().map_or(0, Vec::len);
+    let columns = (0..columns).map(|column_at| {
+        let cells = rows.iter().enumerate().map(|(at, row)| {
+            let mut laid = Laid::default();
+            laid.push(row[column_at], HighlightStyle::default());
+            div()
+                .h(px(33.))
+                .px(px(10.))
+                .py(px(6.))
+                .border_t_1()
+                .border_color(paint.outline_variant)
+                .when(at % 2 == 1, |cell| cell.bg(paint.state_hover))
+                .child(laid.words(format!("{id} {at}:{column_at}"), cx))
+        });
+        column()
+            .flex_none()
+            .border_l_1()
+            .border_color(paint.outline_variant)
+            .children(cells)
+    });
+    // Digits of one width stand under each other.
+    let digits = FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+    let cells = row()
+        .flex_none()
+        .border_r_1()
+        .border_b_1()
+        .border_color(paint.outline_variant)
+        .font_features(digits)
+        .whitespace_nowrap()
+        .children(columns.collect::<Vec<_>>());
+    div()
+        .id(SharedString::from(format!("{id} table")))
+        .relative()
+        .max_w_full()
+        .max_h(height)
+        .overflow_scroll()
+        .restrict_scroll_to_axis()
+        .child(div().flex().child(cells))
+        .named("table")
 }
 
 /// Text that is selected with what stands around it, and whose links open.
@@ -230,7 +328,8 @@ pub struct Words {
     text: SharedString,
     styled: StyledText,
     links: Rc<[(Range<usize>, Leads)]>,
-    pictures: Vec<(usize, String)>,
+    grounds: Vec<(Range<usize>, Hsla, f32)>,
+    pictures: Vec<(usize, Picture)>,
     drawn: Vec<AnyElement>,
 }
 
@@ -293,13 +392,22 @@ impl Element for Words {
             .prepaint(None, inspector, bounds, &mut (), window, cx);
         let layout = self.styled.layout().clone();
         let style = window.text_style();
-        let size = f32::from(style.font_size.to_pixels(window.rem_size())) * 1.2;
-        for (at, path) in &self.pictures {
+        let emoji = f32::from(style.font_size.to_pixels(window.rem_size())) * 1.35;
+        for (at, picture) in &self.pictures {
+            let (picture, size) = match picture {
+                Picture::Emoji(path) => {
+                    let picture = stickers::drawn(path, emoji, window, cx);
+                    (picture.map(IntoElement::into_any_element), emoji)
+                }
+                Picture::Face(person) => {
+                    let (name, picture) = (person.name.clone(), person.picture.clone());
+                    let face = people::person(&person.id, name, picture, FACE, cx).square();
+                    (Some(face.into_any_element()), FACE)
+                }
+            };
             let place = layout.position_for_index(*at);
-            let picture = stickers::drawn(path, size, window, cx);
-            if let (Some(mut place), Some(picture)) = (place, picture) {
+            if let (Some(mut place), Some(mut picture)) = (place, picture) {
                 place.y += (layout.line_height() - px(size)) / 2.;
-                let mut picture = picture.into_any_element();
                 picture.prepaint_as_root(place, AvailableSpace::min_size(), window, cx);
                 self.drawn.push(picture);
             }
@@ -325,6 +433,18 @@ impl Element for Words {
         let layout = self.styled.layout().clone();
         let run = TextSelectionRun::new(self.text.clone(), layout.clone(), bounds);
         let selected = kept.selection.update_runs(&[run], cx);
+        let size = window.text_style().font_size.to_pixels(window.rem_size());
+        for (place, color, beside) in &self.grounds {
+            for ground in rows_of(&layout, &self.text, place.clone(), size) {
+                let ground = ground.extend(Edges {
+                    left: px(*beside),
+                    right: px(*beside),
+                    top: px(-1.),
+                    bottom: px(-1.),
+                });
+                window.paint_quad(fill(ground, *color).corner_radii(px(4.)));
+            }
+        }
         let color = cx.paint().primary.opacity(0.22);
         for place in selected.ranges().iter().flatten() {
             let ends = (
@@ -388,6 +508,41 @@ impl Element for Words {
             }
         });
     }
+}
+
+/// Where a part of a text lies, row by row, without the empty end of a row that was broken in it.
+fn rows_of(
+    layout: &TextLayout,
+    text: &str,
+    place: Range<usize>,
+    size: Pixels,
+) -> Vec<Bounds<Pixels>> {
+    let mut rows: Vec<Bounds<Pixels>> = vec![];
+    let letters = text[place.clone()].char_indices();
+    for (at, letter) in letters.map(|(at, letter)| (place.start + at, letter)) {
+        let next = at + letter.len_utf8();
+        let (Some(from), Some(to)) = (
+            layout.position_for_index(at),
+            layout.position_for_index(next),
+        ) else {
+            continue;
+        };
+        // The last letter of a row has the next one below it: it is as wide as such a letter is.
+        let wide = if letter.is_whitespace() {
+            px(0.)
+        } else {
+            size * if letter.is_ascii() { 0.6 } else { 1. }
+        };
+        let right = if to.y == from.y { to.x } else { from.x + wide };
+        match rows.last_mut().filter(|row| row.top() == from.y) {
+            Some(row) => row.size.width = right - row.left(),
+            None => rows.push(Bounds::from_corners(
+                from,
+                Point::new(right, from.y + layout.line_height()),
+            )),
+        }
+    }
+    rows
 }
 
 /// The ground of a selection from one place to another, line by line.
