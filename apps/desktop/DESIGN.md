@@ -139,7 +139,7 @@ One arrangement (decision 0138, item 6): a bar over the whole window with back, 
 | Linux | Debian package | Through the package manager | No: Settings leads to the page's download |
 | Linux | Archive | By unpacking; the client registers the scheme and its icon at its start | Yes: the folder is replaced |
 
-A package holds the client, `ows` and the licenses of what both are made of, and no runtime. It should stay near 30 MB. That is a goal, and `scripts/desktop-package.ts` prints the size of each package it makes. Measured on 2026-12-24 with every app and with calls: 29.4 MB for macOS on Apple silicon, 32.4 MB for Windows, and for Linux 35.4 MB as a Debian package and 49.3 MB as an archive, which is compressed less so that every system can unpack it.
+A package holds the client, `ows` and the licenses of what both are made of, and no runtime. It should stay near 30 MB. That is a goal, and `scripts/desktop-package.ts` prints the size of each package it makes. Measured on 2026-12-24 with every app and with calls: 29.6 MB for macOS on Apple silicon, 32.6 MB for Windows, and for Linux 35.0 MB as a Debian package and 48.9 MB as an archive, which is compressed less so that every system can unpack it.
 
 What keeps it small:
 
