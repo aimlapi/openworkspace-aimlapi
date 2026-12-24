@@ -82,7 +82,7 @@ impl Share {
             let face = row()
                 .size(px(32.))
                 .justify_center()
-                .child(crate::file::mark("drive", 22., cx));
+                .child(ows_ui::kind::mark("drive", 22., cx));
             (name, None, face.into_any_element())
         } else {
             self.who(&owner, cx)

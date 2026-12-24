@@ -3,7 +3,6 @@
 
 use crate::{
     activity::{Bucket, Kind, Record, by_month},
-    file::look,
     metrics::Status,
     overview::Overview,
     period::Period,
@@ -19,6 +18,7 @@ use gpui_component::{
 use jiff::civil::Date;
 use ows_ui::{
     Named, Paints, When, Words, Workspace,
+    kind::look,
     parts::{column, glyph, quiet, row, small_button, symbol, tiny_button, waiting_rows},
     people::person,
     pieces::{filter, ink_of, soft_tile},

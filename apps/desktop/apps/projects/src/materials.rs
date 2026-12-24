@@ -168,7 +168,12 @@ impl Materials {
             .gap(px(12.))
             .rounded(px(6.))
             .hover(|line| line.bg(paint.state_hover))
-            .child(soft_tile(kind_symbol(kind), kind_color(kind, cx), 32., cx))
+            .child(soft_tile(
+                kind_symbol(kind),
+                ows_ui::kind::look(kind, cx).1,
+                32.,
+                cx,
+            ))
             .child(
                 column()
                     .flex_1()
@@ -242,21 +247,6 @@ impl Render for Materials {
             .child(head(title, row().children(add)))
             .children(some.then(|| quiet(cx.text("projects.head.protected"), cx)))
             .child(body)
-    }
-}
-
-/// The color a kind of file has everywhere.
-fn kind_color(kind: &str, cx: &App) -> Hsla {
-    let paint = cx.paint();
-    match kind {
-        "doc" => paint.file_icon_document,
-        "sheet" => paint.file_icon_sheet,
-        "slide" => paint.file_icon_slide,
-        "base" => hsla(AVATARS[4]),
-        "board" => hsla(AVATARS[3]),
-        "pdf" => paint.file_icon_pdf,
-        "image" | "video" | "audio" => paint.file_icon_media,
-        _ => hsla(AVATARS[7]),
     }
 }
 

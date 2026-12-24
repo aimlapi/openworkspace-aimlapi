@@ -53,16 +53,8 @@ fn look(card: &Card, name: &str, cx: &App) -> (&'static str, Hsla) {
     let module = card.r#ref.r#type.split('.').next().unwrap_or_default();
     let kind = card.kind.as_deref().unwrap_or_default();
     match kind {
-        "doc" => ("description-fill", paint.file_icon_document),
-        "smartdoc" => ("article-fill", paint.file_icon_media),
-        "sheet" => ("table-fill", paint.file_icon_sheet),
-        "slide" => ("slideshow-fill", paint.file_icon_slide),
-        "base" => ("database-fill", hsla(AVATARS[4])),
-        "board" => ("draw-fill", hsla(AVATARS[3])),
-        "pdf" => ("picture_as_pdf-fill", paint.file_icon_pdf),
-        "form" => ("ballot-fill", app_color("forms")),
-        "site" => ("web-fill", app_color("sites")),
-        "folder" => ("folder-fill", hsla(AVATARS[7])),
+        "doc" | "smartdoc" | "sheet" | "slide" | "base" | "board" | "pdf" | "form" | "site"
+        | "folder" => ows_ui::kind::look(kind, cx),
         "meeting" | "call" => ("videocam-fill", app_color("meet")),
         "message" | "conversation" | "thread" => ("chat-fill", app_color("chat")),
         "task" | "todo" => ("task_alt-fill", app_color("tasks")),
@@ -72,22 +64,18 @@ fn look(card: &Card, name: &str, cx: &App) -> (&'static str, Hsla) {
     }
 }
 fn uploaded(name: &str, cx: &App) -> (&'static str, Hsla) {
-    let paint = cx.paint();
     let end = name.rsplit_once('.').map(|(_, end)| end.to_lowercase());
-    match end.as_deref().unwrap_or_default() {
-        "docx" | "doc" | "odt" | "rtf" | "txt" | "md" | "log" => {
-            ("description-fill", paint.file_icon_document)
-        }
-        "xlsx" | "xls" | "ods" | "csv" | "tsv" => ("table-fill", paint.file_icon_sheet),
-        "pptx" | "ppt" | "odp" | "key" => ("slideshow-fill", paint.file_icon_slide),
-        "pdf" => ("picture_as_pdf-fill", paint.file_icon_pdf),
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "svg" | "heic" | "bmp" => {
-            ("image-fill", paint.file_icon_media)
-        }
-        "mp4" | "mov" | "webm" | "m4v" => ("movie-fill", paint.file_icon_media),
-        "zip" | "gz" | "tgz" | "tar" | "rar" | "7z" => ("folder_zip-fill", paint.file_icon_archive),
-        _ => ("draft-fill", hsla(AVATARS[7])),
-    }
+    let kind = match end.as_deref().unwrap_or_default() {
+        "docx" | "doc" | "odt" | "rtf" | "txt" | "md" | "log" => "doc",
+        "xlsx" | "xls" | "ods" | "csv" | "tsv" => "sheet",
+        "pptx" | "ppt" | "odp" | "key" => "slide",
+        "pdf" => "pdf",
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "svg" | "heic" | "bmp" => "image",
+        "mp4" | "mov" | "webm" | "m4v" => "video",
+        "zip" | "gz" | "tgz" | "tar" | "rar" | "7z" => "archive",
+        _ => "file",
+    };
+    ows_ui::kind::look(kind, cx)
 }
 
 /// The frame every card has, and the room it takes among others.

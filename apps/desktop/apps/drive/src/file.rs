@@ -1,15 +1,9 @@
 //! A file as Drive lists it, and the kinds of files there are. The list is the page's own route, `/workspace-api/files`:
 //! it says what the person may do to each file, which the capabilities' lists leave out.
 
-use gpui::{App, Hsla, prelude::*, px};
+use gpui::{App, Hsla};
 use gpui_component::Icon;
-use ows_ui::{
-    Paints,
-    look::{hsla, over},
-    palette::AVATARS,
-    parts::symbol,
-    pieces::{app_color, ink_of},
-};
+use ows_ui::kind::{look, mark};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -267,40 +261,6 @@ pub fn becomes(name: &str) -> Option<&'static str> {
         "pptx" | "ppt" => "slide",
         _ => return None,
     })
-}
-
-/// The icon of a kind, filled, and its color out of the packs' roles for files.
-pub fn look(kind: &str, cx: &App) -> (&'static str, Hsla) {
-    let paint = cx.paint();
-    let of = |at: usize| hsla(AVATARS[at]);
-    match kind {
-        "folder" => ("folder-fill", over(of(7), 0.8, gpui::white())),
-        "drive" => ("folder_shared-fill", paint.file_icon_document),
-        "doc" => ("description-fill", paint.file_icon_document),
-        "smartdoc" => ("article-fill", paint.file_icon_media),
-        "sheet" => ("table-fill", paint.file_icon_sheet),
-        "slide" => ("slideshow-fill", paint.file_icon_slide),
-        "base" => ("database-fill", of(4)),
-        "board" => ("draw-fill", of(3)),
-        "pdf" => ("picture_as_pdf-fill", paint.file_icon_pdf),
-        "form" => ("ballot-fill", app_color("forms")),
-        "site" => ("web-fill", app_color("sites")),
-        "flow" => ("account_tree-fill", of(5)),
-        "image" => ("image-fill", paint.file_icon_media),
-        "video" => ("movie-fill", paint.file_icon_media),
-        "recording" => ("video_file-fill", paint.error),
-        "audio" => ("music_note", paint.file_icon_media),
-        "archive" => ("folder_zip-fill", paint.file_icon_archive),
-        _ => ("draft-fill", of(7)),
-    }
-}
-/// The same icon where it stands by itself, in a color that can be told from the ground in light and dark.
-pub fn mark(kind: &str, size: f32, cx: &App) -> Icon {
-    let (icon, color) = look(kind, cx);
-    symbol(icon)
-        .size(px(size))
-        .flex_none()
-        .text_color(ink_of(color, cx))
 }
 
 #[cfg(test)]

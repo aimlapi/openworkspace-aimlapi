@@ -324,7 +324,7 @@ impl Drive {
                 Some("drive.filesOthersShareAppearHere"),
             ),
             Place::Recent => ("schedule", "drive.noRecentFiles", None),
-            Place::Kind(kind) => (crate::file::look(kind, cx).0, "drive.noFilesHereYet", None),
+            Place::Kind(kind) => (ows_ui::kind::look(kind, cx).0, "drive.noFilesHereYet", None),
             Place::Drives => (
                 "folder_shared",
                 "drive.noProjectsYet",

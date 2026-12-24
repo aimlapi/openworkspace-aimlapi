@@ -4,7 +4,7 @@ use crate::{
     activity::Kind,
     cover::drawn,
     data::Row,
-    file::{File, look, recent},
+    file::{File, recent},
     overview::{Overview, WIDE},
     report::counted,
     rows::{card, head, tone},
@@ -16,7 +16,9 @@ use gpui_component::{button::ButtonVariants, menu::DropdownMenu, popover::Popove
 use ows_api::office::{DocumentCreate, DocumentCreateInput};
 use ows_client::transfer::{self, Destination};
 use ows_ui::{
-    Calls, Loaded, Named, Paints, Route, When, Words, files, open, open_link,
+    Calls, Loaded, Named, Paints, Route, When, Words, files,
+    kind::look,
+    open, open_link,
     parts::{
         column, icon_button, lifted, menu_item, quiet, row, small_button, symbol, toast_problem,
         waiting_rows,

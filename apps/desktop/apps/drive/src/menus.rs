@@ -5,13 +5,14 @@ use crate::{
     Drive,
     convert::{ask_for_copy, edit_in},
     details::Part,
-    file::{File, MADE, editors, look},
+    file::{File, MADE, editors},
     place::Place,
 };
 use gpui::{App, Context, Entity, Hsla, SharedString, Window, prelude::*, px};
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use ows_ui::{
     Named, Words,
+    kind::look,
     parts::{menu_item, row, symbol},
     workspace::open_in_browser,
 };

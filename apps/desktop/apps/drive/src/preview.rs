@@ -247,7 +247,7 @@ impl Preview {
                                             menu.item(
                                                 ows_ui::parts::menu_item(
                                                     format!("edit-in {kind}"),
-                                                    crate::file::look(kind, cx).0,
+                                                    ows_ui::kind::look(kind, cx).0,
                                                     edit_in(kind, cx),
                                                 )
                                                 .on_click(move |_, window, cx| {

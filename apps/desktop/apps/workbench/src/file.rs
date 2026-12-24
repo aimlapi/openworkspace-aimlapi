@@ -1,7 +1,6 @@
 //! The files a person opened, as far as an overview shows them. Drive has the rest.
 
-use gpui::{App, Hsla};
-use ows_ui::{Paints, look::hsla, palette::AVATARS, pieces::app_color, route::encode};
+use ows_ui::route::encode;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
@@ -99,27 +98,6 @@ impl File {
             .is_some_and(|template| self.id == format!("sample-{template}"));
         self.opened_at == Some(self.modified_at)
             && (self.first_day_sample == Some(true) || of_template)
-    }
-}
-
-/// The icon of a sort of file, and its color.
-pub fn look(sort: &str, cx: &App) -> (&'static str, Hsla) {
-    let paint = cx.paint();
-    match sort {
-        "doc" => ("description-fill", paint.file_icon_document),
-        "smartdoc" => ("article-fill", paint.file_icon_media),
-        "sheet" => ("table-fill", paint.file_icon_sheet),
-        "slide" => ("slideshow-fill", paint.file_icon_slide),
-        "base" => ("database-fill", hsla(AVATARS[4])),
-        "board" => ("draw-fill", hsla(AVATARS[3])),
-        "pdf" => ("picture_as_pdf-fill", paint.file_icon_pdf),
-        "form" => ("ballot-fill", app_color("forms")),
-        "site" => ("web-fill", app_color("sites")),
-        "flow" => ("account_tree-fill", hsla(AVATARS[5])),
-        "image" => ("image-fill", paint.file_icon_media),
-        "video" => ("movie-fill", paint.file_icon_media),
-        "folder" => ("folder-fill", hsla(AVATARS[7])),
-        _ => ("draft-fill", hsla(AVATARS[7])),
     }
 }
 

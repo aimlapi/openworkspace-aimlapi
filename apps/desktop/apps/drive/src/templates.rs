@@ -1,7 +1,7 @@
 //! The templates the organization published: one makes a new file where the person is. The page's
 //! `OrgTemplatesModal.tsx`.
 
-use crate::{Drive, file::look};
+use crate::Drive;
 use gpui::{
     AppContext, Context, Entity, IntoElement, Render, SharedString, Window, div, prelude::*, px,
 };
@@ -16,6 +16,7 @@ use ows_api::{
 use ows_ui::{
     Calls, Loaded, Named, Route, Words,
     fields::{panel, problem},
+    kind::look,
     open,
     parts::{column, empty, failed, quiet, row, small_button, waiting_rows},
     pieces::soft_tile,

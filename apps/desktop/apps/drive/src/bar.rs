@@ -307,7 +307,7 @@ impl Drive {
                 Filter::new(
                     *kind,
                     cx.text(&format!("drive.kind.{kind}")),
-                    crate::file::look(kind, cx).0,
+                    ows_ui::kind::look(kind, cx).0,
                 )
             })
             .collect();

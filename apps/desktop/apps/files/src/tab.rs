@@ -2,7 +2,7 @@
 
 use crate::Files;
 use gpui::{App, AppContext, Context, Entity, Hsla, SharedString, Subscription, Window};
-use ows_ui::{Paints, Route, look::hsla, palette::AVATARS, pieces::app_color};
+use ows_ui::Route;
 use ows_web::{Happened, Part, WebPage};
 
 pub struct Tab {
@@ -80,20 +80,6 @@ impl Tab {
 
     /// The icon of its kind, filled, and its color, both as Drive shows them.
     pub fn look(&self, cx: &App) -> (&'static str, Hsla) {
-        let paint = cx.paint();
-        let of = |at: usize| hsla(AVATARS[at]);
-        match self.kind.as_str() {
-            "doc" => ("description-fill", paint.file_icon_document),
-            "smartdoc" => ("article-fill", paint.file_icon_media),
-            "sheet" => ("table-fill", paint.file_icon_sheet),
-            "slide" => ("slideshow-fill", paint.file_icon_slide),
-            "base" => ("database-fill", of(4)),
-            "board" => ("draw-fill", of(3)),
-            "pdf" => ("picture_as_pdf-fill", paint.file_icon_pdf),
-            "site" => ("web-fill", app_color("sites")),
-            "form" => ("ballot-fill", app_color("forms")),
-            "recording" => ("video_file-fill", paint.error),
-            _ => ("draft-fill", of(7)),
-        }
+        ows_ui::kind::look(&self.kind, cx)
     }
 }

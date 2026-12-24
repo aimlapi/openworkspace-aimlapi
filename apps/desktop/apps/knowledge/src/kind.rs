@@ -1,12 +1,7 @@
 //! What a file that was found is, by its icon, its color and its name.
 
 use gpui::{App, Hsla, SharedString};
-use ows_ui::{
-    Paints, Words,
-    look::hsla,
-    palette::AVATARS,
-    pieces::{app_color, ink_of},
-};
+use ows_ui::{Words, pieces::ink_of};
 
 /// The kinds of files that were uploaded, by how their names end.
 const UPLOADS: [(&str, &[&str]); 8] = [
@@ -43,26 +38,7 @@ pub fn of(kind: &str, name: &str) -> String {
 
 /// The icon, and its color where it stands by itself.
 pub fn look(kind: &str, cx: &App) -> (&'static str, Hsla) {
-    let paint = cx.paint();
-    let of = |at: usize| hsla(AVATARS[at]);
-    let (icon, color) = match kind {
-        "folder" | "project" => ("folder-fill", of(7)),
-        "doc" => ("description-fill", paint.file_icon_document),
-        "smartdoc" => ("article-fill", paint.file_icon_media),
-        "sheet" => ("table-fill", paint.file_icon_sheet),
-        "slide" => ("slideshow-fill", paint.file_icon_slide),
-        "base" => ("database-fill", of(4)),
-        "board" => ("draw-fill", of(3)),
-        "pdf" => ("picture_as_pdf-fill", paint.file_icon_pdf),
-        "form" => ("ballot-fill", app_color("forms")),
-        "site" => ("web-fill", app_color("sites")),
-        "flow" => ("account_tree-fill", of(5)),
-        "image" => ("image-fill", paint.file_icon_media),
-        "video" => ("movie-fill", paint.file_icon_media),
-        "audio" => ("music_note", paint.file_icon_media),
-        "archive" => ("folder_zip-fill", paint.file_icon_archive),
-        _ => ("draft-fill", of(7)),
-    };
+    let (icon, color) = ows_ui::kind::look(kind, cx);
     (icon, ink_of(color, cx))
 }
 

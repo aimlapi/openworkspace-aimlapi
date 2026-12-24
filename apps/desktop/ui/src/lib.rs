@@ -17,6 +17,7 @@ pub mod files;
 pub mod form;
 pub mod formatted;
 pub mod inside;
+pub mod kind;
 pub mod look;
 pub mod markdown;
 pub mod money;
