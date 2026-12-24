@@ -383,8 +383,9 @@ fn draw_use(
         part = part.child(
             row()
                 .gap(px(8.))
+                .items_start()
                 .child(chip(&one.availability.state, cx))
-                .child(quiet(reason, cx)),
+                .child(quiet(reason, cx).flex_1().min_w_0()),
         );
     }
     let fallbacks = one.fallbacks.iter().enumerate().map(|(at, model)| {

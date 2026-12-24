@@ -11,8 +11,8 @@ use crate::{
     settings,
 };
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, Render, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    AnyElement, App, AppContext, Context, Entity, IntoElement, KeyDownEvent, Render, SharedString,
+    Subscription, Window, div, prelude::*, px,
 };
 use gpui_component::{
     input::{Input, InputEvent, InputState},
@@ -151,6 +151,8 @@ pub struct Console {
     /// Where the person is, and the language the pages were made in.
     route: Route,
     language: Language,
+    /// The page was asked for before the names came in, which its forms offer, and is made once they have.
+    wanted: bool,
     _heard: Vec<Subscription>,
 }
 
@@ -160,8 +162,14 @@ impl Console {
         let hint = cx.text("admin.searchSettings");
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let _heard = vec![
-            cx.observe(&known, |_, _, cx| cx.notify()),
             cx.observe_global_in::<Workspace>(window, Self::translate),
+            cx.observe_in(&known, window, |this, _, window, cx| {
+                if this.wanted && Known::of(cx).has_names {
+                    let route = this.route.clone();
+                    this.go(&route, window, cx);
+                }
+                cx.notify();
+            }),
             cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
                 InputEvent::PressEnter { .. } => {
                     if let Some((route, ..)) = this.found(cx).into_iter().next() {
@@ -179,6 +187,7 @@ impl Console {
             lost: false,
             route: Route::default(),
             language: cx.language(),
+            wanted: false,
             _heard,
         }
     }
@@ -201,6 +210,11 @@ impl Console {
         self.go(&route, window, cx);
     }
 
+    /// Ends the search, and shows the page again.
+    fn forget(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.search
+            .update(cx, |search, cx| search.set_value("", window, cx));
+    }
     fn words(&self, cx: &App) -> String {
         self.search.read(cx).value().trim().to_lowercase()
     }
@@ -302,6 +316,11 @@ impl Console {
                             .cleanable(true)
                             .prefix(symbol("search").size(px(16.))),
                     )
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        if event.keystroke.key == "escape" {
+                            this.forget(window, cx);
+                        }
+                    }))
                     .named("search-console"),
             )
             .child(
@@ -378,8 +397,7 @@ impl Console {
                     .cursor_pointer()
                     .hover(|row| row.bg(cx.paint().surface_hover))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.search
-                            .update(cx, |search, cx| search.set_value("", window, cx));
+                        this.forget(window, cx);
                         open(route.clone(), window, cx);
                     }))
                     .named(format!("found {label}"))
@@ -452,6 +470,14 @@ impl Page for Console {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
         self.lost = false;
         self.route = route.clone();
+        // What was searched lies over the page that is asked for.
+        if !self.words(cx).is_empty() {
+            self.forget(window, cx);
+        }
+        self.wanted = route.part(1).is_some() && !Known::of(cx).has_names;
+        if self.wanted {
+            return cx.notify();
+        }
         let (id, rest) = match (route.part(1), route.part(2)) {
             (None, _) => {
                 self.current = None;
@@ -538,6 +564,7 @@ impl Render for Console {
                 .into_any_element()
         } else {
             match &self.current {
+                _ if self.wanted => waiting(cx).into_any_element(),
                 Some((_, page)) => page.view().into_any_element(),
                 None => self.home.clone().into_any_element(),
             }

@@ -62,6 +62,8 @@ pub struct Known {
     pub standard_groups: Vec<Choice>,
     /// Everyone in the organization, by their ids.
     pub people: Rc<BTreeMap<String, Member>>,
+    /// Whether the names were read. A page that is made before would offer nobody in its forms.
+    pub has_names: bool,
     _heard: Subscription,
 }
 struct Shared(Entity<Known>);
@@ -78,6 +80,7 @@ impl Known {
                 groups: vec![],
                 standard_groups: vec![],
                 people: Rc::default(),
+                has_names: false,
                 _heard: cx.follow(
                     &[
                         "admin.",
@@ -140,6 +143,7 @@ impl Known {
                 (departments, groups, people)
             },
             |known, (departments, groups, people), _| {
+                known.has_names = true;
                 if let Ok(people) = people {
                     let people = people.into_iter();
                     let people = people.map(|person| (person.user_id.clone(), person));
