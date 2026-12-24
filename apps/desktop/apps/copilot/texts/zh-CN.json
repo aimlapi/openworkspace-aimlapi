@@ -1,6 +1,8 @@
 {
   "copilot.ask.change": "修改…",
   "copilot.askAgain": "重新提问",
+  "copilot.call.answerInBrowser": "请在浏览器中接听，助理在那里才能听到你。",
+  "copilot.call.goesOnInBrowser": "通话正在浏览器中进行。",
   "copilot.changeHint": "说明需要改动的地方，发送后会同时拒绝当前请求",
   "copilot.copyQuestion": "复制问题",
   "copilot.daily.saved": "日报已设置。",

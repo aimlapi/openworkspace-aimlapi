@@ -2,6 +2,7 @@
 //! messages need the microphone and are in the browser.
 
 use crate::{
+    calls,
     drawn::WIDTH,
     mode::Mode,
     notices::{Noticed, Notices},
@@ -12,6 +13,7 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window,
     div, px,
 };
+use gpui_component::Disableable;
 use ows_api::copilot::{
     AgentConversationGet, AgentConversationGetInput, AgentConversationGetOutput,
     AgentHighlightsConfigure, AgentHighlightsConfigureInput, SessionRemove, SessionRemoveInput,
@@ -79,7 +81,7 @@ impl Private {
         this
     }
 
-    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = AgentConversationGetInput {
             include_notices: Some(true),
         };
@@ -217,6 +219,18 @@ impl Render for Private {
                 .on_click(cx.listener(|this, _, window, cx| this.highlights(window, cx)))
                 .named("highlights")
         });
+        let calls = icon_button(
+            "call-settings",
+            "phone_forwarded",
+            cx.text("copilot.call.settings"),
+        )
+        .disabled(self.read.ready().is_none())
+        .on_click(cx.listener(|this, _, window, cx| {
+            if let Some(read) = this.read.ready() {
+                calls::settings(read.calling.clone(), window, cx);
+            }
+        }))
+        .named("call-settings");
         let call = icon_button("call", "call", cx.text("copilot.own.call"))
             .on_click(|_, _, cx| open_in_browser(&Route::of(["chat", "agent"]), cx))
             .named("call");
@@ -253,6 +267,7 @@ impl Render for Private {
                             .flex_none()
                             .gap(px(4.))
                             .children(highlights)
+                            .child(calls)
                             .child(call)
                             .child(remove),
                     ),

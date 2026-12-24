@@ -9,6 +9,7 @@ mod attach;
 mod background;
 mod bounds;
 mod briefing;
+mod calls;
 mod change;
 mod change_details;
 mod composer;
@@ -112,6 +113,7 @@ pub fn begin(cx: &mut gpui::App) {
 /// The person's own agent. Guests have none: the page says so.
 pub fn agent() -> Entry {
     texts();
+    ows_ui::workspace::over(calls::ringing);
     Entry {
         id: "agent",
         name: "copilot.own.name",

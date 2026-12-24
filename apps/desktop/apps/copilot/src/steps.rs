@@ -3,7 +3,7 @@
 
 use crate::{
     notices::Notices,
-    scheduled::{cron, times, zone_here},
+    scheduled::{HALF, cron, times, zone_here},
 };
 use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
@@ -302,7 +302,7 @@ fn prepare(
         }
         if step == "flow" {
             let app = form.app();
-            let times = times("09:00", app);
+            let times = times("09:00", HALF, app);
             let presets = ["weekdays", "daily"];
             let presets = choices("copilot.scheduled.preset.", presets, app);
             let recurrence = "copilot.scheduled.recurrence";

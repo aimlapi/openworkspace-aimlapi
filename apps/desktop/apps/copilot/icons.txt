@@ -67,4 +67,6 @@ web
 psychology-fill
 arrow_upward
 arrow_downward
+call_end
+phone_forwarded
 create_new_folder

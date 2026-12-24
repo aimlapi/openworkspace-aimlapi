@@ -1,6 +1,8 @@
 {
   "copilot.ask.change": "Change…",
   "copilot.askAgain": "Ask again",
+  "copilot.call.answerInBrowser": "Answer in your browser, where your agent can hear you.",
+  "copilot.call.goesOnInBrowser": "The call goes on in your browser.",
   "copilot.changeHint": "Say what should be different. The request is declined with it",
   "copilot.copyQuestion": "Copy question",
   "copilot.daily.saved": "The report is set up.",

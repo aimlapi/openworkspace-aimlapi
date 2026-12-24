@@ -2,6 +2,7 @@
 //! --test tour -- --ignored`.
 
 mod beside;
+mod calls;
 mod decides;
 mod own;
 mod own_model;

@@ -83,11 +83,15 @@ fn rhythm(rule: &str, cx: &App) -> String {
     format!("{when} {}", cx.clock().time_as(time))
 }
 
-/// Every half hour of the day, and the time that is set where it is another.
-pub fn times(set: &str, cx: &App) -> Vec<Choice> {
+/// How far the times lie apart that something can be planned for, in minutes.
+pub const HALF: usize = 30;
+
+/// The times of a day that lie `step` minutes apart, and the time that is set where it is another.
+pub fn times(set: &str, step: usize, cx: &App) -> Vec<Choice> {
     let clock = cx.clock();
-    let mut times: Vec<_> = (0..48i8)
-        .map(|half| Time::constant(half / 2, half % 2 * 30, 0, 0))
+    let mut times: Vec<_> = (0..24 * 60)
+        .step_by(step)
+        .map(|at: i32| Time::constant((at / 60) as i8, (at % 60) as i8, 0, 0))
         .collect();
     if let Ok(set) = set.parse::<Time>()
         && !times.contains(&set)
@@ -356,7 +360,7 @@ fn plan(board: &mut Board<Scheduled>, window: &mut Window, cx: &mut Context<Boar
     let form = Form::new(window, cx, |form| {
         let words = form.app().language();
         let app = form.app();
-        let (times, zone) = (times("09:00", app), zone_here(app));
+        let (times, zone) = (times("09:00", HALF, app), zone_here(app));
         let presets = choices(
             "copilot.scheduled.preset.",
             ["daily", "weekdays", "weekly", "monthly", "custom"],
@@ -581,7 +585,7 @@ fn edit_report(
         let time = rule.as_ref().map_or("18:00", |rule| &rule.time).to_owned();
         let zone = rule.as_ref().map(|rule| rule.time_zone.clone());
         let zone = zone.unwrap_or_else(|| zone_here(app));
-        let (times, sources) = (times(&time, app), ["completedTasks", "calendar"]);
+        let (times, sources) = (times(&time, HALF, app), ["completedTasks", "calendar"]);
         let sources = sources.map(|one| Choice::from((one, source(one, app))));
         let often = ["daily", "workingDays"];
         let often = often.map(|one| Choice::from((one, frequency(Some(one), app))));
