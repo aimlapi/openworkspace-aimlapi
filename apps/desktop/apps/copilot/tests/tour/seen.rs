@@ -203,7 +203,7 @@ fn suggests(look: &str, language: Language) {
             .and_then(|turns| turns.last().cloned())
     };
     let is_about = |what: &str| last().is_some_and(|run| run.to_string().contains(what));
-    go(&mut tour, &format!("chat/{room}"));
+    go(&mut tour, &format!("chat/c/{room}"));
     tour.wait("a file");
     go(&mut tour, "copilot?new=1");
     tour.wait("suggest summarizeChat");

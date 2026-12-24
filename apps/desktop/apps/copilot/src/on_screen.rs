@@ -101,7 +101,7 @@ fn place(route: &Route) -> Option<Place> {
             icon: "mail",
             word: "copilot.context.mail",
         },
-        ["chat", room, ..] if !LISTS.contains(&room) => Place {
+        ["chat", "c", room, ..] => Place {
             module: "chat",
             provider: "chat.conversation".into(),
             surface: "chat:conversation".into(),
@@ -117,10 +117,6 @@ fn place(route: &Route) -> Option<Place> {
     };
     Some(place)
 }
-/// The parts of Chat that are no conversation.
-const LISTS: [&str; 8] = [
-    "home", "mentions", "starred", "browse", "threads", "search", "app", "agent",
-];
 
 /// Whether a question can be about what is at an address, as far as the address says.
 pub fn about(route: &Route) -> bool {
@@ -190,9 +186,20 @@ mod tests {
         assert!(at("#/file/a"));
         assert!(at("#/drive/preview/a"));
         assert!(at("#/projects/p/a?section=progress"));
-        assert!(at("#/chat/room"));
+        assert!(at("#/chat/c/room"));
+        assert!(at("#/chat/c/room/t/thread"));
+        assert_eq!(
+            place(&Route::of(["chat", "c", "room"])).unwrap().resource.1,
+            "room"
+        );
         assert!(at("#/mail/ada@example.com/inbox/m"));
-        for list in ["#/drive", "#/chat/mentions", "#/projects", "#/mail/a/inbox"] {
+        for list in [
+            "#/drive",
+            "#/chat/mentions",
+            "#/chat/apps/a",
+            "#/projects",
+            "#/mail/a/inbox",
+        ] {
             assert!(!at(list), "{list}");
         }
     }
