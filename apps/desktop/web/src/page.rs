@@ -80,14 +80,24 @@ enum State {
     Unsupported,
 }
 
+/// What is different about a page that stands within something else of the client, such as a file that is presented in a
+/// call.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Part {
+    /// It is there to be looked at, whatever the person may do there otherwise: it scrolls, and takes neither a press
+    /// nor a key.
+    pub still: bool,
+    /// What the client shows itself or leaves out, by the selectors of its style sheets.
+    pub hides: &'static [&'static str],
+}
+
 /// A place of the workspace, drawn by the workspace's page. It is signed in as the person is, and follows their
 /// language and mode.
 pub struct WebPage {
     route: Route,
     places: Vec<String>,
     frames: Vec<String>,
-    /// It is there to be looked at: it scrolls, and takes neither a press nor a key.
-    still: bool,
+    part: Part,
     native: Option<Native>,
     state: State,
     title: SharedString,
@@ -116,15 +126,15 @@ impl WebPage {
         Self::framing(places, route, vec![], window, cx)
     }
 
-    /// The same for a place that is only to be looked at, whatever the person may do there otherwise: it scrolls, and
-    /// takes neither a press nor a key.
-    pub fn watching(
+    /// The same for a page within something else.
+    pub fn within(
         places: &[&str],
         route: Route,
+        part: Part,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        Self::make(places, route, vec![], true, window, cx)
+        Self::make(places, route, vec![], part, window, cx)
     }
 
     /// The same for a page whose frames show other origins too, such as the one Sites are served from.
@@ -135,14 +145,14 @@ impl WebPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        Self::make(places, route, frames, false, window, cx)
+        Self::make(places, route, frames, Part::default(), window, cx)
     }
 
     fn make(
         places: &[&str],
         route: Route,
         frames: Vec<String>,
-        still: bool,
+        part: Part,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -157,7 +167,7 @@ impl WebPage {
             route,
             places: places.iter().map(|&place| place.to_owned()).collect(),
             frames,
-            still,
+            part,
             native: None,
             state: State::Waiting(false),
             title: SharedString::default(),
@@ -236,7 +246,8 @@ impl WebPage {
             "language": self.language.tag(),
             "dark": self.dark,
             "webkit": !cfg!(windows),
-            "still": self.still,
+            "still": self.part.still,
+            "hides": self.part.hides,
         });
         Script {
             text: script(&given),

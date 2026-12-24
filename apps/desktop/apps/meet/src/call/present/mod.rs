@@ -24,7 +24,7 @@ use ows_api::{
     office::{SlideRead, SlideReadInput},
 };
 use ows_ui::{Calls, Route, Words};
-use ows_web::WebPage;
+use ows_web::{Part, WebPage};
 use serde::Deserialize;
 use std::time::{Duration, Instant};
 
@@ -33,6 +33,13 @@ use std::time::{Duration, Instant};
 const BEAT: Duration = Duration::from_secs(1);
 /// And how often whether anything is presented, for when the workspace's word of it was missed.
 const SELDOM: Duration = Duration::from_secs(15);
+
+/// What the page leaves out of an editor in a call (`modules/meet/client/meet.css`): the notes, which are for the
+/// presenter alone and stand beside the deck there, and for whoever only looks, what adds slides.
+const HIDDEN: &[&str] = &[
+    "[data-u-comp=slide-speaker-notes-display]",
+    "aside:has([data-u-comp=slide-thumbnail-item]) > header",
+];
 
 /// A slide, as its presenter needs it.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -271,13 +278,11 @@ impl Presented {
             return page.clone().update(cx, |page, cx| page.go(to, window, cx));
         }
         let place = format!("file/{file}");
-        let page = cx.new(|cx| {
-            if looks {
-                WebPage::watching(&[&place], to, window, cx)
-            } else {
-                WebPage::new(&[&place], to, window, cx)
-            }
-        });
+        let part = Part {
+            still: looks,
+            hides: if looks { HIDDEN } else { &HIDDEN[..1] },
+        };
+        let page = cx.new(|cx| WebPage::within(&[&place], to, part, window, cx));
         cx.observe(&page, |_, _, cx| cx.notify()).detach();
         self.page = Some((key, page));
         cx.notify();

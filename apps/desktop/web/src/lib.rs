@@ -22,7 +22,7 @@ mod told;
 
 pub use frames::origins_of_site;
 pub use leave::{leave_all, may_close};
-pub use page::{Happened, WebPage, Zoom};
+pub use page::{Happened, Part, WebPage, Zoom};
 pub use text::{Pictures, WebText};
 
 use gpui::{App, Global};

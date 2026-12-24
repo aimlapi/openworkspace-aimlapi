@@ -84,6 +84,13 @@
     }, true);
   }
 
+  // What the client shows itself is not shown twice. A sheet of this kind is not the page's to allow.
+  if (given.hides.length) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`${given.hides.join(",")} { display: none !important; }`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }
+
   // What is only to be looked at scrolls, and hears of no press and no key. This is the first to hear them.
   if (given.still) {
     const stop = (event) => {

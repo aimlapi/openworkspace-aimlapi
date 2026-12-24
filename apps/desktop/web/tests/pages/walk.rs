@@ -8,7 +8,7 @@ use gpui_component::input::{Input, InputState};
 use ows_client::{Address, Api, Client};
 use ows_ui::{Entry, Language, Look, Named, News, Page, Paints, Route, Workspace, page};
 use ows_web::{
-    Pictures, WebPage, WebText,
+    Part, Pictures, WebPage, WebText,
     testing::{Stage, Stages, browsed, choose, play, print_into, save_in},
 };
 use serde_json::{Value, json};
@@ -275,6 +275,8 @@ async fn writing(stages: &Stages) {
     stage.close();
 }
 
+const TOOLBAR: &str = "[data-u-comp=workbench-skeleton-toolbar]";
+
 /// A page that is only to be looked at hears of no press and no key, though the person may write in the document.
 async fn watched(stages: &Stages) {
     let route = Route::of(["home"]);
@@ -283,7 +285,11 @@ async fn watched(stages: &Stages) {
     let doc = make(&api, "doc");
     let route = Route::of(["file", &doc]);
     beside(&stage, |beside, window, cx| {
-        let page = cx.new(|cx| WebPage::watching(&["file"], route, window, cx));
+        let part = Part {
+            still: true,
+            hides: &["[data-u-comp=headerbar]", TOOLBAR],
+        };
+        let page = cx.new(|cx| WebPage::within(&["file"], route, part, window, cx));
         beside.page = Some(page);
     });
     let page = stage.page().await;
@@ -293,6 +299,8 @@ async fn watched(stages: &Stages) {
     stage.write("not to be written ").await;
     stage.pass(Duration::from_millis(1500)).await;
     stage.shot("watched").await;
+    let drawn = format!("return getComputedStyle(document.querySelector('{TOOLBAR}')).display");
+    assert_eq!(page.run(&drawn).await, "none");
     assert!(!text_of(&api, &doc).contains("not to be written"));
     trash(&api, &doc);
     stage.close();
