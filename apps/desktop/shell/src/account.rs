@@ -64,8 +64,11 @@ pub fn account_button(own: &Entity<Settings>, cx: &mut App) -> impl IntoElement 
             .offset(px(AWAY))
             .p(px(0.))
             .rounded(px(10.))
+            // In the dark a shadow alone does not end it.
+            .border_1()
+            .border_color(cx.paint().outline_variant)
             .shadow(vec![
-                BoxShadow::new(px(0.), px(8.), gpui::black().opacity(0.22)).blur_radius(px(28.)),
+                BoxShadow::new(px(0.), px(8.), gpui::black().opacity(0.3)).blur_radius(px(32.)),
                 BoxShadow::new(px(0.), px(1.), gpui::black().opacity(0.18)).blur_radius(px(4.)),
             ])
             .trigger(button)
@@ -168,7 +171,8 @@ fn modes(cx: &mut App) -> impl IntoElement + use<> {
         .children(modes.map(|(label, icon, dark)| {
             let words = cx.text(label);
             pieces::segment(label, "", kept == dark, cx)
-                .flex_1()
+                // Each as wide as its words ask, with the same room around them.
+                .flex_auto()
                 .px(px(4.))
                 .justify_center()
                 .aria_label(words.clone())
@@ -279,6 +283,12 @@ fn disturb(cx: &mut App) -> gpui::Div {
             Some(until) => small(quiet::left(cx, until), cx),
             None => small(cx.text("shell.off"), cx),
         })
+        // It opens a choice of how long.
+        .child(
+            symbol("chevron_right")
+                .size(px(16.))
+                .text_color(cx.paint().on_surface_variant),
+        )
         .named(if until.is_some() {
             "account-quiet on"
         } else {

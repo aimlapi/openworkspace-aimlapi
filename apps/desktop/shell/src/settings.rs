@@ -231,19 +231,16 @@ impl Settings {
                 .p(px(16.))
                 .gap(px(12.))
                 .child(column().gap(px(2.)).child(title).children(lead))
-                .child(samples.grid().gap(px(16.)))
+                // As many in a row for both, so that every window has one size.
+                .child(samples.grid().grid_cols(5).mx(px(-5.)).gap(px(8.)))
         };
         column()
             .gap(px(16.))
-            .child(part(
-                "shell.look.mode",
-                None,
-                div().grid_cols(3).children(modes),
-            ))
+            .child(part("shell.look.mode", None, div().children(modes)))
             .child(part(
                 "shell.look.palette",
                 Some("shell.look.here"),
-                div().grid_cols(5).children(palettes),
+                div().children(palettes),
             ))
     }
 
@@ -453,7 +450,8 @@ impl Settings {
 /// How wide the lines of the settings grow, with the room around them.
 const WIDTH: f32 = 832.;
 
-/// One of several looks: a window drawn in it, and its name. The chosen one has a ring around the window.
+/// One of several looks: a window drawn in it, and its name. The chosen one has a ring around the window, with a space
+/// between: the ring's color is also that of a window.
 fn sample(
     id: &'static str,
     name: SharedString,
@@ -469,30 +467,40 @@ fn sample(
         .aria_selected(chosen)
         .relative()
         .min_w_0()
-        .gap(px(8.))
-        .rounded(px(8.))
+        .gap(px(4.))
+        .rounded(px(12.))
         .pressed(paint.focus_ring)
         .child(
             div()
-                .relative()
-                .child(window.h(px(132.)).rounded(px(8.)).overflow_hidden())
+                .p(px(3.))
+                .rounded(px(12.))
+                .border_2()
+                .border_color(if chosen {
+                    paint.primary
+                } else {
+                    gpui::transparent_black()
+                })
                 .child(
-                    // Over the window, so that the chosen one is no larger than the others.
                     div()
-                        .absolute()
-                        .inset_0()
-                        .rounded(px(8.))
-                        .border_1()
-                        .border_color(paint.outline_variant)
-                        .when(chosen, |rim| rim.border_2().border_color(paint.primary)),
+                        .relative()
+                        .child(window.h(px(132.)).rounded(px(8.)).overflow_hidden())
+                        .child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .rounded(px(8.))
+                                .border_1()
+                                .border_color(paint.outline_variant),
+                        ),
                 ),
         )
         .child(
             row()
                 .h(px(20.))
+                .px(px(5.))
                 .gap(px(6.))
                 .text_size(px(13.))
-                .when(chosen, |foot| foot.font_weight(FontWeight::MEDIUM))
+                .when(chosen, |foot| foot.font_weight(FontWeight::BOLD))
                 .child(name)
                 .when(chosen, |foot| {
                     foot.child(symbol("check").size(px(16.)).text_color(paint.primary))

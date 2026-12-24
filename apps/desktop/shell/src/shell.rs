@@ -897,8 +897,13 @@ impl Shell {
                 .collect();
             (!cards.is_empty()).then(|| {
                 column()
-                    .gap(px(8.))
-                    .child(div().font_weight(FontWeight::BOLD).child(cx.text(title)))
+                    .gap(px(10.))
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(cx.text(title)),
+                    )
                     .child(div().grid().grid_cols(columns).gap(px(12.)).children(cards))
             })
         });
@@ -916,7 +921,7 @@ impl Shell {
                     div()
                         .size_full()
                         .overflow_y_scrollbar()
-                        .child(column().p(px(16.)).gap(px(20.)).children(groups)),
+                        .child(column().p(px(16.)).gap(px(28.)).children(groups)),
                 ),
             )
     }
