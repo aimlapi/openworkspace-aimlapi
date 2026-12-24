@@ -175,7 +175,7 @@ impl Render for Wanted {
             .py(px(8.))
             .rounded(px(8.))
             .border_1()
-            .border_color(paint.outline_variant);
+            .border_color(paint.card_outline);
         let Some(prompt) = &self.prompt else {
             let thanks = quiet(cx.text("copilot.rating.thanks"), cx);
             let bar = bar.role(Role::Status).child(thanks).named("wanted-thanks");
@@ -193,7 +193,7 @@ impl Render for Wanted {
         };
         let words = div()
             .flex_1()
-            .min_w(px(220.))
+            .min_w(px(180.))
             .child(SharedString::from(format!("{who} {asked}")));
         let answers = self.wrong.is_none().then(|| {
             let useful = press("useful", "copilot.rating.useful", cx)

@@ -6,7 +6,7 @@ use crate::{
     support::{answers, call, go, script, stamp, start_with, tool, until},
 };
 use gpui::{Context, IntoElement, ParentElement, Render, Styled, Window, div};
-use ows_ui::{Entry, Language, Named, Page, Route, tour::Tour};
+use ows_ui::{Entry, Language, Named, Page, Route, inside::Inside, tour::Tour};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -26,7 +26,7 @@ impl Render for File {
 impl Page for File {
     fn go(&mut self, _: &Route, _: &mut Window, _: &mut Context<Self>) {}
 }
-fn files() -> Entry {
+pub fn files() -> Entry {
     Entry {
         id: "files",
         name: "ui.done",
@@ -39,31 +39,24 @@ fn files() -> Entry {
     }
 }
 
-/// The app that has search and notebooks: it says which place it was asked for.
-struct Knowledge(Route);
-impl Knowledge {
+/// The search another crate draws inside this app: it says what it was asked for.
+struct Search(Route);
+impl Search {
     fn new(_: &mut Window, _: &mut Context<Self>) -> Self {
         Self(Route::default())
     }
 }
-impl Render for Knowledge {
+impl Render for Search {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let at = self.0.to_string();
-        div().relative().child(at.clone()).named(format!("at {at}"))
+        let words = self.0.get("q").unwrap_or_default().to_owned();
+        let found = format!("found {words}");
+        div().relative().child(found.clone()).named(found)
     }
 }
-impl Page for Knowledge {
+impl Page for Search {
     fn go(&mut self, route: &Route, _: &mut Window, cx: &mut Context<Self>) {
         self.0 = route.clone();
         cx.notify();
-    }
-}
-fn knowledge() -> Entry {
-    Entry {
-        id: "knowledge",
-        routes: &["knowledge"],
-        page: ows_ui::page!(Knowledge),
-        ..files()
     }
 }
 
@@ -83,7 +76,12 @@ fn asked(mark: &str) -> Vec<Value> {
 }
 
 fn begins(look: &str, language: Language) {
-    let others = vec![files(), knowledge()];
+    ows_ui::inside::add(Inside {
+        app: "copilot",
+        id: "search",
+        page: ows_ui::page!(Search),
+    });
+    let others = vec![files()];
     let Some(mut tour) = start_with("copilot-begins", look, language, others) else {
         return;
     };
@@ -137,21 +135,14 @@ fn begins(look: &str, language: Language) {
     // What moved leads on, and going back does not lead there again.
     go(&mut tour, "file/sample-notes");
     go(&mut tour, "agent/search?q=line");
-    tour.wait("at #/knowledge/search?q=line");
+    tour.wait("found line");
     tour.keys("cmd-[");
     tour.wait("a file");
     tour.pass(SOON);
     assert!(tour.sees("a file"), "back stays where the person was");
-    go(&mut tour, "agent/notebooks/n1");
-    tour.wait("at #/knowledge/notebooks/n1");
-    go(&mut tour, "copilot/search?q=roof");
-    tour.wait("at #/knowledge/search?q=roof");
-    go(&mut tour, "copilot/tools");
-    tour.wait("tool notebooks");
-    tour.pass(SOON);
-    tour.shot("tools");
-    tour.click("tool notebooks");
-    tour.wait("at #/knowledge/notebooks");
+    go(&mut tour, "copilot");
+    tour.click("part search");
+    tour.wait("found ");
     // The agent's page shows its own work when it is opened next.
     go(&mut tour, "agent");
     tour.wait("agent-head");

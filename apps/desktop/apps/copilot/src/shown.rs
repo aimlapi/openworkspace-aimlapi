@@ -101,8 +101,9 @@ impl Shown {
             })
         });
         let head = row()
+            .flex_wrap()
             .justify_between()
-            .gap(px(12.))
+            .gap(px(8.))
             .child(strong(title))
             .children(picker)
             .when(series.len() == 1 && series[0].name != title, |head| {
@@ -116,26 +117,37 @@ impl Shown {
         let numbers = self.numbers.then(|| {
             let head = std::iter::once(cx.text("copilot.visual.category"))
                 .chain(series.iter().map(|row| row.name.clone().into()));
-            let cell =
-                |text: SharedString| div().flex_1().min_w_0().px(px(8.)).py(px(5.)).child(text);
-            column()
-                .text_size(px(13.))
+            let cell = |text: SharedString| {
+                let cell = div().flex_1().min_w(px(84.)).px(px(8.)).py(px(5.));
+                cell.child(text)
+            };
+            // Many rows of numbers are looked through sideways.
+            let table = column().min_w_full().flex_none().text_size(px(13.));
+            div()
+                .id("numbers-table")
+                .overflow_x_scroll()
                 .border_1()
-                .border_color(paint.outline_variant)
+                .border_color(paint.divider)
                 .rounded(px(6.))
                 .child(
-                    row()
-                        .bg(paint.surface_container)
-                        .font_weight(FontWeight::MEDIUM)
-                        .children(head.map(cell)),
+                    table
+                        .child(
+                            row()
+                                .bg(paint.surface_container)
+                                .font_weight(FontWeight::MEDIUM)
+                                .children(head.map(cell)),
+                        )
+                        .children(labels.iter().enumerate().map(|(at, label)| {
+                            let cells =
+                                series.iter().map(|row| amount(row.values[at], unit).into());
+                            row()
+                                .border_t_1()
+                                .border_color(paint.divider_soft)
+                                .children(
+                                    std::iter::once(label.clone().into()).chain(cells).map(cell),
+                                )
+                        })),
                 )
-                .children(labels.iter().enumerate().map(|(at, label)| {
-                    let cells = series.iter().map(|row| amount(row.values[at], unit).into());
-                    row()
-                        .border_t_1()
-                        .border_color(paint.outline_variant)
-                        .children(std::iter::once(label.clone().into()).chain(cells).map(cell))
-                }))
         });
         let toggle = small_button("numbers")
             .ghost()
@@ -173,8 +185,13 @@ impl Shown {
             );
             legend(label, Some(share), tones[*at])
         });
-        let legends = column().gap(px(8.)).children(legends.collect::<Vec<_>>());
+        let legends = column()
+            .flex_1()
+            .min_w(px(140.))
+            .gap(px(8.))
+            .children(legends.collect::<Vec<_>>());
         row()
+            .flex_wrap()
             .gap(px(24.))
             .child(
                 div().size(px(170.)).flex_none().child(
@@ -270,13 +287,14 @@ impl Shown {
                         .child(
                             div()
                                 .mt(px(5.))
-                                .size(px(9.))
+                                .size(px(8.))
                                 .flex_none()
                                 .rounded_full()
                                 .bg(paint.primary),
                         )
                         .child(
                             column()
+                                .flex_1()
                                 .min_w_0()
                                 .child(strong(item.label.clone()))
                                 .child(held),
@@ -293,11 +311,11 @@ impl Shown {
                     };
                     column()
                         .flex_1()
-                        .min_w(px(150.))
+                        .min_w(px(120.))
                         .gap(px(4.))
                         .p(px(12.))
                         .rounded(px(8.))
-                        .bg(paint.surface_container)
+                        .bg(paint.surface_container_low)
                         .child(label)
                         .child(held)
                 });
@@ -306,7 +324,7 @@ impl Shown {
                     row()
                         .items_stretch()
                         .flex_wrap()
-                        .gap(px(10.))
+                        .gap(px(8.))
                         .children(cells),
                 )
                 .into_any_element()
@@ -417,7 +435,7 @@ impl Render for Shown {
             Visual::Items { kind, title, items } => self.items(kind, title, items, window, cx),
             Visual::Form { title, fields } => self.form(title, fields, cx),
         };
-        card(cx).p(px(16.)).max_w(px(640.)).w_full().child(body)
+        card(cx).p(px(16.)).max_w(px(600.)).w_full().child(body)
     }
 }
 
@@ -448,9 +466,9 @@ pub fn legend(name: &str, value: Option<String>, ink: Hsla) -> gpui::Div {
     row()
         .gap(px(8.))
         .text_size(px(13.))
-        .child(div().size(px(10.)).rounded(px(3.)).bg(ink))
-        .child(name.to_owned())
-        .children(value.map(|value| div().opacity(0.8).child(value)))
+        .child(div().size(px(8.)).flex_none().rounded_full().bg(ink))
+        .child(div().min_w_0().child(name.to_owned()))
+        .children(value.map(|value| div().flex_none().opacity(0.8).child(value)))
 }
 
 /// Bars that begin at zero, wherever that stands between the lowest and the highest.
@@ -474,8 +492,9 @@ fn bars(labels: &[String], values: &[f64], unit: &str, cx: &App) -> AnyElement {
                 .child(
                     row()
                         .justify_between()
-                        .child(label.clone())
-                        .child(amount(*value, unit)),
+                        .gap(px(8.))
+                        .child(div().min_w_0().child(label.clone()))
+                        .child(div().flex_none().child(amount(*value, unit))),
                 )
                 .child(
                     div()
@@ -519,7 +538,7 @@ impl Render for Draft {
         card(cx)
             .p(px(12.))
             .gap(px(8.))
-            .max_w(px(640.))
+            .max_w(px(600.))
             .w_full()
             .child(
                 row()

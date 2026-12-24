@@ -6,14 +6,17 @@ use crate::{
     mode::Mode,
     on_screen::{self, OnScreen},
     talk::Talk,
+    who::Who,
 };
 use gpui::{
-    App, Context, Entity, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled,
-    Window, div, prelude::*, px,
+    AnyElement, App, Context, Div, ElementId, Entity, FontWeight, IntoElement, ParentElement,
+    Render, Role, SharedString, Stateful, Styled, Window, div, prelude::*, px,
 };
+use gpui_component::tooltip::Tooltip;
 use ows_ui::{
-    Named, Paints, Route, Words, Workspace, open,
+    Named, Paints, Route, Words, Workspace, beside,
     parts::{column, quiet, row, symbol},
+    pieces::tile,
 };
 use std::rc::Rc;
 
@@ -77,28 +80,53 @@ const ORGANIZE: &str = "copilot.driveOrganize.start";
 
 pub struct Welcome {
     talk: Entity<Talk>,
+    who: Entity<Who>,
 }
 
 /// Something to begin with: its icon, what it says, a word on it, and what it does.
-struct Card {
+struct Start {
     /// What a tour calls it.
     name: SharedString,
-    icon: &'static str,
+    icon: Option<&'static str>,
     words: SharedString,
     lead: SharedString,
     press: Rc<Press>,
 }
 type Press = dyn Fn(&mut Window, &mut App);
 
+/// Something that can be said without writing it: a suggestion, a reply.
+pub fn begin(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
+    let paint = cx.paint();
+    row()
+        .id(id)
+        .role(Role::Button)
+        .tab_index(0)
+        .relative()
+        .min_h(px(32.))
+        .max_w_full()
+        .px(px(14.))
+        .gap(px(8.))
+        .bg(paint.card)
+        .border_1()
+        .border_color(paint.soft_line())
+        .rounded(px(16.))
+        .cursor_pointer()
+        .hover(|start| start.bg(paint.card_hover))
+        .focus_visible(|start| start.border_color(paint.focus_ring))
+}
+
 impl Welcome {
-    pub fn new(talk: Entity<Talk>, cx: &mut Context<Self>) -> Self {
-        cx.observe(&talk, |_, _, cx| cx.notify()).detach();
+    pub fn new(talk: &Entity<Talk>, cx: &mut Context<Self>) -> Self {
+        cx.observe(talk, |_, _, cx| cx.notify()).detach();
         let composer = talk.read(cx).composer.clone();
         cx.observe(&composer, |_, _, cx| cx.notify()).detach();
-        Self { talk }
+        let who = Who::here(cx);
+        cx.observe(&who, |_, _, cx| cx.notify()).detach();
+        let talk = talk.clone();
+        Self { talk, who }
     }
 
-    fn ask(&self, id: &str, about: Option<OnScreen>, action: Option<Action>, cx: &App) -> Card {
+    fn ask(&self, id: &str, about: Option<OnScreen>, action: Option<Action>, cx: &App) -> Start {
         let words = cx.text(&format!("copilot.suggest.{id}"));
         let (talk, said) = (self.talk.clone(), words.to_string());
         let ask = move |window: &mut Window, cx: &mut App| {
@@ -106,9 +134,9 @@ impl Welcome {
                 talk.suggest(said.clone(), about.clone(), action, window, cx);
             });
         };
-        Card {
+        Start {
             name: SharedString::from(id),
-            icon: "lightbulb",
+            icon: None,
             words,
             lead: SharedString::default(),
             press: Rc::new(ask),
@@ -116,7 +144,7 @@ impl Welcome {
     }
 
     /// What can be asked first, and what the parts of Copilot do with the place the person comes from.
-    fn cards(&self, cx: &App) -> Vec<Card> {
+    fn starts(&self, cx: &App) -> Vec<Start> {
         if self.talk.read(cx).mode == Mode::SetUp {
             let all = ["setupSite", "setupGroups", "setupPolicy"];
             return all.map(|id| self.ask(id, None, None, cx)).into();
@@ -124,43 +152,52 @@ impl Welcome {
         let composer = self.talk.read(cx).composer.read(cx);
         let seen = composer.seen().cloned();
         let about = suggested(seen.as_ref()).into_iter();
-        let mut cards: Vec<_> = about
+        let mut starts: Vec<_> = about
             .map(|(id, action)| self.ask(id, seen.clone(), action, cx))
             .collect();
-        cards.extend(parts(composer).into_iter().map(|(to, icon, name)| {
+        starts.extend(parts(composer).into_iter().map(|(to, icon, name)| {
             let part = SharedString::from(to.part(1).unwrap_or_default());
-            let go = move |window: &mut Window, cx: &mut App| open(to.clone(), window, cx);
-            Card {
+            // Beside the place it stays beside it.
+            let go = move |window: &mut Window, cx: &mut App| beside::ask(to.clone(), window, cx);
+            Start {
                 name: part,
-                icon,
+                icon: Some(icon),
                 words: cx.text(name),
                 lead: SharedString::default(),
                 press: Rc::new(go),
             }
         }));
         // What can always be asked is not about what was open.
-        let general: &[&str] = match cards.is_empty() {
+        let general: &[&str] = match starts.is_empty() {
             true => &["whatCanYouDo", "recentFiles", "newSheet"],
             false => &["whatCanYouDo"],
         };
-        cards.extend(general.iter().map(|id| self.ask(id, None, None, cx)));
-        // A skill is named in the field, for the person to say what it is used on.
-        cards.extend(composer.skills().iter().take(2).map(|skill| {
-            let words = format!("@{} ", skill.name);
-            let (talk, said) = (self.talk.clone(), words.clone());
+        starts.extend(general.iter().map(|id| self.ask(id, None, None, cx)));
+        starts
+    }
+
+    /// A skill is named in the field, for the person to say what it is used on.
+    fn skills(&self, cx: &App) -> Vec<Start> {
+        let talk = self.talk.read(cx);
+        if talk.mode == Mode::SetUp {
+            return vec![];
+        }
+        let skills = talk.composer.read(cx).skills().iter().take(2);
+        let skills = skills.map(|skill| {
+            let (talk, said) = (self.talk.clone(), format!("@{} ", skill.name));
             let write = move |window: &mut Window, cx: &mut App| {
                 let composer = talk.read(cx).composer.clone();
                 composer.update(cx, |one, cx| one.write(&said, window, cx));
             };
-            Card {
+            Start {
                 name: (&skill.name).into(),
-                icon: "bolt",
-                words: words.into(),
+                icon: Some("bolt"),
+                words: (&skill.name).into(),
                 lead: (&skill.description).into(),
                 press: Rc::new(write),
             }
-        }));
-        cards
+        });
+        skills.collect()
     }
 }
 
@@ -170,81 +207,155 @@ fn greeting(cx: &App) -> SharedString {
     cx.text_with("copilot.greeting", &[("name", first.into())])
 }
 
+/// Who one talks with, and the first words.
+fn hello(face: AnyElement, title: SharedString, lead: SharedString, beside: bool, cx: &App) -> Div {
+    let (size, line) = if beside { (22., 28.) } else { (28., 36.) };
+    column()
+        .items_center()
+        .text_center()
+        .child(face)
+        .child(
+            div()
+                .pt(px(12.))
+                .text_size(px(size))
+                .line_height(px(line))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title),
+        )
+        .child(
+            div()
+                .pt(px(4.))
+                .text_color(cx.paint().on_surface_variant)
+                .child(lead),
+        )
+}
+
 /// What the conversation with one's own agent begins with, before either said anything.
-pub struct Hello;
+pub struct Hello {
+    who: Entity<Who>,
+}
+impl Hello {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let who = Who::here(cx);
+        cx.observe(&who, |_, _, cx| cx.notify()).detach();
+        Self { who }
+    }
+}
 impl Render for Hello {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let greeting = div()
-            .text_size(px(28.))
-            .font_weight(FontWeight::MEDIUM)
-            .child(greeting(cx));
-        column()
-            .relative()
-            .size_full()
-            .items_center()
-            .justify_center()
-            .gap(px(8.))
-            .child(greeting)
-            .child(quiet(cx.text("copilot.howCanIHelp"), cx))
-            .named("hello")
+        let face = self.who.read(cx).face(56., cx);
+        hello(
+            face,
+            greeting(cx),
+            cx.text("copilot.howCanIHelp"),
+            false,
+            cx,
+        )
+        .relative()
+        .named("hello")
     }
+}
+
+/// One of the things to begin with, as a button.
+fn draw(start: Start, id: SharedString, cx: &App) -> Stateful<Div> {
+    let paint = cx.paint();
+    let (press, lead) = (start.press, start.lead);
+    begin(id, cx)
+        .children(start.icon.map(|icon| {
+            symbol(icon)
+                .size(px(16.))
+                .flex_none()
+                .text_color(paint.primary)
+        }))
+        .child(div().min_w_0().child(start.words))
+        .when(!lead.is_empty(), |start| {
+            start.tooltip(move |window, cx| Tooltip::new(lead.clone()).build(window, cx))
+        })
+        .on_click(move |_, window, cx| press(window, cx))
 }
 
 impl Render for Welcome {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
-        let greeting = match self.talk.read(cx).mode {
-            Mode::SetUp => cx.text("copilot.setup.help.intro"),
-            _ => greeting(cx),
+        let talk = self.talk.read(cx);
+        let (beside, sets_up) = (talk.beside, talk.mode == Mode::SetUp);
+        let size = if beside { 44. } else { 56. };
+        let (face, title, lead) = if sets_up {
+            (
+                tile("settings", paint.primary, size).into_any_element(),
+                cx.text("copilot.setup.help.open"),
+                cx.text("copilot.setup.help.intro"),
+            )
+        } else {
+            let face = self.who.read(cx).face(size, cx);
+            (face, greeting(cx), cx.text("copilot.howCanIHelp"))
         };
-        let cards = self.cards(cx).into_iter().map(|card| {
-            let name = format!("suggest {}", card.name);
-            column()
-                .id(SharedString::from(name.clone()))
-                .relative()
-                .w(px(230.))
-                .gap(px(6.))
-                .p(px(14.))
-                .rounded(px(12.))
-                .border_1()
-                .border_color(paint.outline_variant)
-                .cursor_pointer()
-                .hover(|part| part.bg(paint.surface_hover))
-                .child(symbol(card.icon).size(px(18.)).text_color(paint.primary))
-                .child(div().child(card.words))
-                .when(!card.lead.is_empty(), |part| {
-                    part.child(quiet(card.lead, cx).line_clamp(2).text_ellipsis())
-                })
-                .on_click(move |_, window, cx| (card.press)(window, cx))
+        let named = |start: &Start| SharedString::from(format!("suggest {}", start.name));
+        let starts = self.starts(cx).into_iter().map(|start| {
+            let name = named(&start);
+            let start = draw(start, name.clone(), cx);
+            // One under the other they are as wide as the field under them.
+            let start = start.min_h(px(36.)).when(beside, |start| {
+                start.w_full().rounded(px(8.)).py(px(7.)).min_h(px(40.))
+            });
+            start
+                .when(!beside, |start| start.rounded_full())
                 .named(name)
         });
-        let cards: Vec<_> = cards.collect();
+        let starts: Vec<_> = starts.collect();
+        let starts = match beside {
+            true => column().w_full().gap(px(8.)).children(starts),
+            false => row()
+                .w_full()
+                .flex_wrap()
+                .justify_center()
+                .gap(px(8.))
+                .children(starts),
+        };
+        let skills = self.skills(cx).into_iter().map(|start| {
+            let name = named(&start);
+            draw(start, name.clone(), cx)
+                .min_h(px(28.))
+                .px(px(10.))
+                .text_size(px(13.))
+                .border_color(gpui::transparent_black())
+                .bg(paint.primary_container)
+                .text_color(paint.on_primary_container)
+                .rounded_full()
+                .named(name)
+        });
+        let skills: Vec<_> = skills.collect();
+        let skills = (!skills.is_empty()).then(|| {
+            let label = quiet(cx.text("copilot.skills.starterLabel"), cx);
+            let skills = row()
+                .flex_wrap()
+                .justify_center()
+                .gap(px(8.))
+                .children(skills);
+            column()
+                .items_center()
+                .gap(px(8.))
+                .child(label)
+                .child(skills)
+        });
+        let begins = column()
+            .relative()
+            .w_full()
+            .max_w(px(WIDTH))
+            .gap(px(20.))
+            .child(hello(face, title, lead, beside, cx))
+            .child(starts)
+            .children(skills)
+            .named("welcome");
+        // In the panel the first words stand over the field, where the eyes go next.
         column()
-            .size_full()
+            .w_full()
             .items_center()
-            .justify_center()
-            .px(px(20.))
-            .child(
-                column()
-                    .relative()
-                    .w_full()
-                    .max_w(px(WIDTH))
-                    .gap(px(24.))
-                    .child(
-                        div()
-                            .text_size(px(28.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(greeting),
-                    )
-                    .child(
-                        row()
-                            .items_stretch()
-                            .flex_wrap()
-                            .gap(px(12.))
-                            .children(cards),
-                    )
-                    .named("welcome"),
-            )
+            .px(px(if beside { 16. } else { 20. }))
+            .when(beside, |page| {
+                page.min_h_full().justify_end().pt(px(16.)).pb(px(12.))
+            })
+            .child(begins)
     }
 }
 

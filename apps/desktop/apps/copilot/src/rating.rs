@@ -5,8 +5,8 @@ use crate::{
     wrong::{Details, Said, Wrong},
 };
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, Window, px,
+    AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
+    Subscription, Window, px,
 };
 use gpui_component::button::ButtonVariants;
 use ows_api::copilot::{FeedbackDelete, FeedbackDeleteInput, FeedbackSubmit, FeedbackSubmitInput};
@@ -157,29 +157,6 @@ impl Rating {
     pub fn wrong(&self) -> Option<Entity<Wrong>> {
         self.wrong.as_ref().map(|(wrong, _)| wrong.clone())
     }
-}
-
-/// The rating under something a page shows, and the question of somebody who collects them, where the page's app asks
-/// it for that `feature`. It lasts as long as that is shown.
-pub fn under(
-    output: &str,
-    kind: &'static str,
-    feature: Option<&'static str>,
-    skill: Option<&str>,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let key = SharedString::from(format!("rating-{output}"));
-    let id = output.to_owned();
-    let rating = window.use_keyed_state(key, cx, |_, _| Rating::new(id, kind));
-    let skill = skill.map(str::to_owned);
-    let wanted = feature
-        .and_then(|feature| rating.update(cx, |rating, cx| rating.wanted(feature, skill, cx)));
-    column()
-        .gap(px(8.))
-        .child(rating)
-        .children(wanted)
-        .into_any_element()
 }
 
 /// On its own, under something that has no other actions.

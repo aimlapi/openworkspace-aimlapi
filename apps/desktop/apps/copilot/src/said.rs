@@ -2,8 +2,10 @@
 
 use crate::{sources, talk::Talk};
 use gpui::{
-    AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px,
+    AnyElement, App, Context, IntoElement, ParentElement, Role, SharedString, Styled, div,
+    prelude::*, px,
 };
+use gpui_component::tooltip::Tooltip;
 use jiff::civil::{Date, DateTime, Time, Weekday};
 use ows_api::copilot::{
     run_read::{Passage, SourceCitation, Value2},
@@ -99,20 +101,22 @@ pub fn times(run: &Run, cx: &mut Context<Talk>) -> Option<AnyElement> {
     });
     let lines: Vec<_> = lines.collect();
     (!lines.is_empty()).then(|| {
-        column()
+        let ink = paint.on_surface_variant;
+        row()
             .relative()
-            .gap(px(4.))
-            .px(px(12.))
-            .py(px(8.))
-            .rounded(px(8.))
-            .bg(paint.surface_container)
-            .text_size(px(13.))
-            .children(lines)
+            .items_start()
+            .gap(px(6.))
+            .text_size(px(12.))
+            .line_height(px(18.))
+            .text_color(ink)
+            .child(symbol("schedule").size(px(14.)).flex_none().mt(px(2.)))
             .child(
-                row()
-                    .gap(px(6.))
-                    .child(symbol("schedule").size(px(14.)))
-                    .child(quiet(cx.text_with("copilot.time.frame", &frame), cx)),
+                column()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(2.))
+                    .children(lines)
+                    .child(cx.text_with("copilot.time.frame", &frame)),
             )
             .named("times")
             .into_any_element()
@@ -152,8 +156,19 @@ fn place_of(passage: &Passage) -> Option<String> {
     })
 }
 
-/// A place to look something up: its name, and where it leads.
-pub fn place_row(
+/// What a passage is called, its icon, and what is said of it beside its name.
+fn said_of(passage: &Passage, cx: &App) -> (String, &'static str, String) {
+    let (kind, icon) = sources::name_of(&passage.resource.r#type, cx.language());
+    let first = passage.text.lines().find(|line| !line.trim().is_empty());
+    let title = first.unwrap_or(&kind).trim();
+    let title: String = title.chars().take(120).collect();
+    let when = (passage.updated_at > 0).then(|| cx.clock().short(passage.updated_at));
+    let lead: Vec<_> = std::iter::once(kind.clone()).chain(when).collect();
+    (title, icon, lead.join(" \u{b7} "))
+}
+
+/// Where an answer is from, as a small thing among others: its name, what it is on hover, and the way there.
+fn source(
     name: &str,
     icon: &str,
     lead: impl Into<SharedString>,
@@ -162,46 +177,40 @@ pub fn place_row(
 ) -> AnyElement {
     let paint = cx.paint();
     let named = format!("cited {name}");
-    let line = row()
+    let lead: SharedString = lead.into();
+    let words: SharedString = match lead.is_empty() {
+        true => name.to_owned().into(),
+        false => format!("{name}\n{lead}").into(),
+    };
+    let chip = row()
         .id(SharedString::from(named.clone()))
         .relative()
-        .gap(px(10.))
-        .px(px(10.))
-        .py(px(6.))
+        .h(px(28.))
+        .max_w(px(260.))
+        .gap(px(6.))
+        .px(px(8.))
         .rounded(px(6.))
-        .bg(paint.surface_container)
-        .child(symbol(icon).size(px(18.)))
+        .bg(paint.surface_container_low)
+        .text_size(px(13.))
+        .aria_label(words.clone())
+        .tooltip(move |window, cx| Tooltip::new(words.clone()).build(window, cx))
         .child(
-            column()
-                .flex_1()
-                .min_w_0()
-                .child(div().truncate().child(name.to_owned()))
-                .child(quiet(lead, cx).truncate()),
-        );
+            symbol(icon)
+                .size(px(16.))
+                .flex_none()
+                .text_color(paint.primary),
+        )
+        .child(div().min_w_0().truncate().child(name.to_owned()));
     match link {
-        Some(link) => line
+        Some(link) => chip
+            .role(Role::Link)
             .cursor_pointer()
-            .hover(|line| line.bg(paint.surface_hover))
+            .hover(|chip| chip.bg(paint.state_hover))
             .on_click(move |_, window, cx| open_link(&link, window, cx))
             .named(named)
             .into_any_element(),
-        None => line.named(named).into_any_element(),
+        None => chip.named(named).into_any_element(),
     }
-}
-
-/// A passage: what it says, what it is from, and the way there.
-pub fn passage_row(passage: &Passage, cx: &App) -> AnyElement {
-    named_passage(passage, None, cx)
-}
-/// The same, by the name of what holds it.
-pub fn named_passage(passage: &Passage, name: Option<&str>, cx: &App) -> AnyElement {
-    let (kind, icon) = sources::name_of(&passage.resource.r#type, cx.language());
-    let first = passage.text.lines().find(|line| !line.trim().is_empty());
-    let title = name.or(first).unwrap_or(&kind).trim();
-    let title: String = title.chars().take(120).collect();
-    let when = (passage.updated_at > 0).then(|| cx.clock().short(passage.updated_at));
-    let lead: Vec<_> = std::iter::once(kind.clone()).chain(when).collect();
-    place_row(&title, icon, lead.join(" \u{b7} "), place_of(passage), cx)
 }
 
 /// What the answer comes from.
@@ -212,13 +221,16 @@ pub fn sources_of(citations: &[SourceCitation], answer: &str, cx: &App) -> Optio
     let mut rows: Vec<AnyElement> = vec![];
     for citation in citations {
         match (citation.kind.as_str(), &citation.passage) {
-            ("workspace", Some(passage)) => rows.push(passage_row(passage, cx)),
+            ("workspace", Some(passage)) => {
+                let (title, icon, lead) = said_of(passage, cx);
+                rows.push(source(&title, icon, lead, place_of(passage), cx));
+            }
             ("project", _) => {
                 let project = citation.project_id.as_deref().map(encode);
                 let title = citation.title.clone().unwrap_or_default();
                 let link = project.map(|id| format!("#/projects/p/{id}"));
                 let word = cx.text("copilot.context.project");
-                rows.push(place_row(&title, "assignment", word, link, cx));
+                rows.push(source(&title, "assignment", word, link, cx));
                 let mut items: Vec<_> = citation.items.iter().flatten().collect();
                 // The answer names some of them by their tag: those come first.
                 let named = |tag: &Option<String>| {
@@ -230,13 +242,8 @@ pub fn sources_of(citations: &[SourceCitation], answer: &str, cx: &App) -> Optio
                     let quote = item.quotes.iter().flatten().next();
                     let lead = quote.map(|quote| quote.text.replace('\n', " "));
                     let link = Some(item.href.clone());
-                    rows.push(place_row(
-                        &item.label,
-                        "notes",
-                        lead.unwrap_or_default(),
-                        link,
-                        cx,
-                    ));
+                    let lead = lead.unwrap_or_default();
+                    rows.push(source(&item.label, "notes", lead, link, cx));
                 }
             }
             _ => {
@@ -244,7 +251,7 @@ pub fn sources_of(citations: &[SourceCitation], answer: &str, cx: &App) -> Optio
                 let lead = citation.operation.clone().unwrap_or_default();
                 let link = citation.href.clone();
                 let link = link.filter(|link| link.starts_with("https://"));
-                rows.push(place_row(&label, "link", lead, link, cx));
+                rows.push(source(&label, "link", lead, link, cx));
             }
         }
     }
@@ -252,7 +259,7 @@ pub fn sources_of(citations: &[SourceCitation], answer: &str, cx: &App) -> Optio
         column()
             .gap(px(6.))
             .child(quiet(cx.text("copilot.source.cited"), cx))
-            .children(rows)
+            .child(row().flex_wrap().gap(px(6.)).children(rows))
             .into_any_element(),
     )
 }

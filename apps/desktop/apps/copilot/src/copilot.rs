@@ -1,42 +1,46 @@
-//! The assistant's page: the conversations on the left, and beside them the one that is open or another of its tools.
+//! The assistant's page: the conversations on the left, and beside them the one that is open or another of its parts.
 
 use crate::{
-    approvals::{self, Approvals},
-    briefing::Briefing,
-    decks::Decks,
+    approvals::Approvals,
     frame::{Frame, Part, board, board_with, is_member},
-    gems::Gems,
-    images::Images,
     mailbox::Mailbox,
     mode::Mode,
     organize::Organize,
+    past::Past,
     pdf::Pdf,
-    research::Research,
     scheduled::Scheduled,
     set_up::SetUp,
-    talk::{Talk, Talked},
+    talk::Talk,
     tasks::{self, Tasks},
-    tools::Tools,
     welcome::Welcome,
+    who::Who,
 };
 use gpui::{
     AnyElement, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div, prelude::*, px, uniform_list,
 };
-use ows_api::copilot::{
-    AgentGet, AgentGetInput, AgentStatus, AgentStatusInput, AgentStatusOutput, SessionList,
-    SessionListInput, SessionRemove, SessionRemoveInput, session_list::Session,
-};
 use ows_ui::{
-    Answer, Calls, Loaded, Named, Page, Route, When, Words, open, page,
+    Loaded, Named, Page, Route, When, Words, inside, open, page,
     parts::{
-        column, confirm, row, side, side_button, side_head, side_row, side_section, toast_problem,
-        waiting_rows,
+        column, heading, main_head, row, side, side_head, side_row, side_row_button, side_section,
+        symbol, waiting_rows,
     },
+    workspace::open_in_browser,
 };
 use std::ops::Range;
 
-const PARTS: &[Part] = &[
+/// What the page still answers for old bookmarks and offers nowhere. A link to one leads to the page.
+const LEFT: [&str; 7] = [
+    "tools",
+    "gems",
+    "research",
+    "briefing",
+    "images",
+    "decks",
+    "notebooks",
+];
+
+const PARTS: [Part; 4] = [
     Part::new("tasks", "checklist", "copilot.nav.tasks", board!(Tasks)).for_members(),
     Part::new(
         "approvals",
@@ -52,36 +56,12 @@ const PARTS: &[Part] = &[
         board!(Scheduled),
     )
     .for_members(),
-    Part::new("tools", "build", "copilot.own.tools", board!(Tools)),
-    Part::new("gems", "psychology", "copilot.bp29.mode.gems", board!(Gems)).by_address(),
-    Part::new(
-        "research",
-        "description",
-        "copilot.bp29.mode.research",
-        board!(Research),
-    )
-    .by_address(),
-    Part::new(
-        "briefing",
-        "schedule",
-        "copilot.bp29.mode.briefing",
-        board!(Briefing),
-    )
-    .by_address(),
-    Part::new(
-        "images",
-        "image",
-        "copilot.bp29.mode.images",
-        board_with!(Images::new),
-    )
-    .by_address(),
-    Part::new(
-        "decks",
-        "slideshow",
-        "copilot.bp29.mode.decks",
-        board_with!(Decks::new),
-    )
-    .by_address(),
+    Part::new("setup", "settings", "copilot.setup.help.open", page!(SetUp)).by_address(),
+];
+
+/// What works with the place the person comes from: a PDF or a folder in Drive, a mailbox. A new conversation offers
+/// them there, on the page and in the panel beside the place.
+pub const PLACES: [Part; 3] = [
     Part::new(
         "pdf",
         "picture_as_pdf",
@@ -103,22 +83,23 @@ const PARTS: &[Part] = &[
         board_with!(Mailbox::new),
     )
     .by_address(),
-    Part::new("setup", "settings", "copilot.setup.help.open", page!(SetUp)).by_address(),
 ];
+
+/// The search of the workspace, where the crate that draws it is there.
+fn search() -> Option<Part> {
+    let page = inside::page("copilot", "search")?;
+    Some(Part::new("search", "search", "copilot.search.title", page))
+}
 
 pub struct Copilot {
     talk: Entity<Talk>,
-    sessions: Loaded<Vec<Session>>,
+    past: Entity<Past>,
+    who: Entity<Who>,
     /// The parts beside the conversations.
     frame: Frame,
     /// Whether a conversation is open, and none of the parts.
     talks: bool,
-    status: Option<AgentStatusOutput>,
-    waiting: usize,
-    counted: bool,
-    /// The address that brought the words in the field.
-    brought: Option<Route>,
-    _subscriptions: Vec<Subscription>,
+    _observed: [Subscription; 3],
 }
 
 /// The settings that were a part of this page before the agent had one, for the links people have kept.
@@ -139,111 +120,24 @@ fn moved(route: &Route) -> Option<Route> {
 impl Copilot {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let talk = cx.new(|cx| Talk::new(Mode::Open, window, cx));
-        let welcome = cx.new(|cx| Welcome::new(talk.clone(), cx));
+        let past = cx.new(|cx| Past::new(&talk, cx));
+        let who = Who::here(cx);
+        let welcome = cx.new(|cx| Welcome::new(&talk, cx));
         talk.update(cx, |talk, _| talk.welcome = Some(welcome.into()));
-        let told = cx.subscribe(&talk, |this, _, _: &Talked, cx| this.read(cx));
-        let changed = cx.follow(&["copilot.run.", "copilot.session."], Self::read);
-        let kinds = &["copilot.", "workspace.request."];
-        let counts = cx.follow(kinds, Self::count);
-        let mut this = Self {
+        let parts = search().into_iter().chain(PARTS).chain(PLACES);
+        Self {
+            _observed: [
+                cx.observe(&past, |_, _, cx| cx.notify()),
+                cx.observe(&who, |_, _, cx| cx.notify()),
+                // Which conversation is open shows in the list.
+                cx.observe(&talk, |_, _, cx| cx.notify()),
+            ],
             talk,
-            sessions: Loaded::Waiting,
-            frame: Frame::new("copilot", PARTS),
+            past,
+            who,
+            frame: Frame::new("copilot", parts),
             talks: true,
-            status: None,
-            waiting: 0,
-            counted: false,
-            brought: None,
-            _subscriptions: vec![told, changed, counts],
-        };
-        this.read(cx);
-        this.count(cx);
-        this
-    }
-
-    /// Reads what the agent does and what waits for the person. What happens while it is read is read once more.
-    fn count(&mut self, cx: &mut Context<Self>) {
-        if self.counted || !is_member(cx) {
-            return;
         }
-        self.counted = true;
-        cx.work(
-            |api| {
-                let agent = api.call::<AgentGet>(&AgentGetInput::default())?;
-                let status = api.call::<AgentStatus>(&AgentStatusInput::default())?;
-                Ok((status, approvals::requests(&api, &agent.id)?.len()))
-            },
-            |this, answer: Answer<_>, _| {
-                this.counted = false;
-                if let Ok((status, waiting)) = answer {
-                    (this.status, this.waiting) = (Some(status), waiting);
-                }
-            },
-        );
-    }
-
-    /// Opens the conversation an address is about, with what it brings: `conversation=<id>` or `new=1`, and what
-    /// another app asks about: `prompt=<words>`, `project=<id>`, more than once for several, and `file=<id>`. Nothing
-    /// is sent: the person changes the words, and asks.
-    fn converse(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
-        let composer = self.talk.read(cx).composer.clone();
-        let projects = route.query.iter().filter(|(name, _)| name == "project");
-        let projects: Vec<_> = projects.map(|(_, id)| id.clone()).collect();
-        let words = route.get("prompt").unwrap_or_default().to_owned();
-        let brings = !words.is_empty() || !projects.is_empty();
-        // Back at an address whose words are still in the field: the person may have changed them.
-        if brings && self.brought.as_ref() == Some(route) && !composer.read(cx).text(cx).is_empty()
-        {
-            return composer.update(cx, |composer, cx| composer.focus(window, cx));
-        }
-        self.brought = brings.then(|| route.clone());
-        if let Some(session) = route.get("conversation") {
-            let session = Some(session.to_owned());
-            self.talk
-                .update(cx, |talk, cx| talk.show(session, window, cx));
-        } else if route.get("new").is_some() || !projects.is_empty() {
-            self.talk.update(cx, |talk, cx| talk.show(None, window, cx));
-        }
-        composer.update(cx, |composer, cx| {
-            composer.begin(projects, words, window, cx);
-            if let Some(file) = route.get("file") {
-                composer.take_file(file, window, cx);
-            }
-        });
-    }
-
-    fn read(&mut self, cx: &mut Context<Self>) {
-        cx.read::<SessionList>("", SessionListInput::default(), |this, answer, _| {
-            this.sessions.take(answer);
-        });
-    }
-
-    fn remove(&mut self, session: Session, window: &mut Window, cx: &mut Context<Self>) {
-        let view = cx.entity().downgrade();
-        let named = [("title", (&session.title).into())];
-        confirm(
-            cx.text_with("copilot.deleteConversation", &named),
-            cx.text("copilot.deleteConversation.lead"),
-            cx.text("copilot.delete"),
-            true,
-            move |window, cx| {
-                let id = session.id.clone();
-                _ = view.update(cx, |_, cx| {
-                    let input = SessionRemoveInput { id: id.clone() };
-                    cx.call_in::<SessionRemove>(window, input, move |this, answer, window, cx| {
-                        if let Err(error) = answer {
-                            return toast_problem(&error, window, cx);
-                        }
-                        if this.talk.read(cx).session.as_ref() == Some(&id) {
-                            this.talk.update(cx, |talk, cx| talk.show(None, window, cx));
-                        }
-                        this.read(cx);
-                    });
-                });
-            },
-            window,
-            cx,
-        );
     }
 
     fn history(
@@ -254,18 +148,20 @@ impl Copilot {
     ) -> Vec<AnyElement> {
         let open_now = self.talks.then(|| self.talk.read(cx).session.clone());
         let open_now = open_now.flatten();
-        let sessions = self.sessions.ready().map_or(&[][..], Vec::as_slice);
-        let rows = range.filter_map(|at| {
-            let session = sessions.get(at)?.clone();
+        let sessions = self.past.read(cx).sessions.ready();
+        let sessions = sessions.map(|all| all[range.start..range.end.min(all.len())].to_vec());
+        let sessions = range.zip(sessions.into_iter().flatten());
+        let rows = sessions.map(|(at, session)| {
             let is_open = open_now.as_ref() == Some(&session.id);
             let named = [("title", (&session.title).into())];
             let label = cx.text_with("copilot.deleteConversation", &named);
             let gone = session.clone();
-            let away = side_button(("remove", at), "delete", label, cx)
+            let away = side_row_button(("remove", at), "delete", label, is_open, cx)
                 .size(px(24.))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
-                    this.remove(gone.clone(), window, cx);
+                    this.past
+                        .update(cx, |past, cx| past.remove(&gone, window, cx));
                 }));
             let title = session.title.clone();
             let line = side_row(("session", at), is_open, cx)
@@ -293,59 +189,109 @@ impl Copilot {
                     open(route, window, cx);
                 });
             let line = line.named(format!("session {title}"));
-            Some(div().w_full().child(line).into_any_element())
+            div().w_full().child(line).into_any_element()
         });
         rows.collect()
     }
 
     fn side(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let new = side_button("new", "add", cx.text("copilot.newConversation"), cx)
-            .on_click(|_, window, cx| open(Route::of(["copilot"]).with("new", "1"), window, cx));
-        let list = match &self.sessions {
+        let list = match &self.past.read(cx).sessions {
             Loaded::Waiting => waiting_rows(6).into_any_element(),
             Loaded::Failed(error) => {
-                let again = cx.listener(|this, _, _, cx| this.read(cx));
-                let retry = side_button("retry", "refresh", cx.text("ui.retry"), cx);
+                let again = cx.listener(|this, _, _, cx| this.past.update(cx, Past::read));
+                let retry = side_row_button("retry", "refresh", cx.text("ui.retry"), false, cx);
                 let line = row().items_start().gap(px(8.)).px(px(16.)).py(px(8.));
                 let problem = div().flex_1().min_w_0().text_size(px(13.));
                 line.child(problem.child(cx.problem(error)))
                     .child(retry.on_click(again).named("retry"))
                     .into_any_element()
             }
+            Loaded::Ready(sessions) if sessions.is_empty() => div()
+                .px(px(16.))
+                .py(px(4.))
+                .text_size(px(13.))
+                .opacity(0.76)
+                .child(cx.text("copilot.noConversations"))
+                .into_any_element(),
             Loaded::Ready(sessions) => {
                 uniform_list("history", sessions.len(), cx.processor(Self::history))
                     .size_full()
                     .into_any_element()
             }
         };
-        let running = self
-            .status
-            .as_ref()
-            .map_or(0, |status| status.current.len());
+        let who = self.who.read(cx);
+        let (running, waiting) = (who.working(), who.waiting);
         let parts = self.frame.rows(
             |part| match part {
                 "tasks" => running,
-                "approvals" => self.waiting,
+                "approvals" => waiting,
                 _ => 0,
             },
             cx,
         );
+        let line = |id: &'static str, icon: &str, words: &str, chosen: bool| {
+            side_row(id, chosen, cx)
+                .child(symbol(icon).size(px(18.)))
+                .child(div().flex_1().min_w_0().truncate().child(cx.text(words)))
+        };
+        let begins = self.talks && self.talk.read(cx).session.is_none();
+        let new = line("new", "edit_square", "copilot.newConversation", begins)
+            .on_click(|_, window, cx| open(Route::of(["copilot"]).with("new", "1"), window, cx));
+        // A guest has no agent whose settings these could be.
+        let to = match is_member(cx) {
+            true => Route::of(["agent", "profile"]),
+            false => Route::of(["settings", "personal"]),
+        };
+        let settings = line("agent-settings", "settings", "shell.settings", false)
+            .child(symbol("chevron_right").size(px(16.)).opacity(0.76))
+            .on_click(move |_, window, cx| open(to.clone(), window, cx));
         side(cx)
-            .child(side_head(cx.text("copilot.name"), new.named("new")))
+            .child(side_head(who.asked(cx), div()))
+            .child(new.named("new"))
             .child(column().flex_none().children(parts))
-            .child(side_section(cx.text("copilot.history")))
+            .child(side_section(cx.text("copilot.nav.history")))
             .child(div().flex_1().min_h_0().child(list))
+            .child(
+                div()
+                    .flex_none()
+                    .py(px(8.))
+                    .child(settings.named("agent-settings")),
+            )
+    }
+
+    /// The conversation, under its title. A new one has none.
+    fn conversation(&self, cx: &mut Context<Self>) -> AnyElement {
+        let session = self.talk.read(cx).session.clone();
+        let head = session.map(|id| {
+            let title = self.past.read(cx).title(&id);
+            let title = title.unwrap_or_else(|| cx.text("copilot.newConversation"));
+            main_head(cx).child(heading(title).flex_1())
+        });
+        let status = self.who.read(cx).status.as_ref();
+        let summary = status.and_then(|status| tasks::summary(status, cx));
+        column()
+            .size_full()
+            .children(head)
+            .children(summary)
+            .child(div().flex_1().min_h_0().child(self.talk.clone()))
+            .into_any_element()
     }
 }
 
 impl Page for Copilot {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(to) = crate::own::elsewhere(route).or_else(|| moved(route)) {
+        if let Some(to) = moved(route) {
             return open(to, window, cx);
+        }
+        let part = route.part(1).unwrap_or_default();
+        // Which PDF is asked about is chosen in Drive.
+        if LEFT.contains(&part) || (part == "pdf" && route.part(2).is_none()) {
+            return open_in_browser(route, cx);
         }
         self.talks = !self.frame.go(route, window, cx);
         if self.talks {
-            self.converse(route, window, cx);
+            self.talk
+                .update(cx, |talk, cx| talk.converse(route, window, cx));
         }
         cx.notify();
     }
@@ -358,15 +304,8 @@ impl Page for Copilot {
 
 impl Render for Copilot {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = self.frame.view(cx).unwrap_or_else(|| {
-            let summary = self.status.as_ref();
-            let summary = summary.and_then(|status| tasks::summary(status, cx));
-            column()
-                .size_full()
-                .children(summary)
-                .child(div().flex_1().min_h_0().child(self.talk.clone()))
-                .into_any_element()
-        });
+        let body = self.frame.view(cx);
+        let body = body.unwrap_or_else(|| self.conversation(cx));
         row()
             .size_full()
             .items_stretch()

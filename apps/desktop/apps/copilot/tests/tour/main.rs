@@ -8,12 +8,12 @@ mod decides;
 mod dictates;
 mod own;
 mod own_model;
+mod panel;
 mod parts;
 mod seen;
 mod spoken;
 mod support;
 mod talks;
-mod tools;
 
 use ows_ui::Language;
 use ows_ui::tour::Tour;

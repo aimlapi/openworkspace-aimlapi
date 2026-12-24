@@ -8,49 +8,26 @@ use crate::{
     said,
     talk::Talk,
     turn::Part,
+    welcome::begin,
 };
 use gpui::{
-    AnyElement, ClipboardItem, Context, Entity, FontWeight, IntoElement, ParentElement,
-    SharedString, Styled, Window, div, prelude::*, px,
+    AnyElement, ClipboardItem, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, prelude::*, px, relative,
 };
 use gpui_component::{Disableable, Sizable, spinner::Spinner};
-use ows_api::copilot::run_read::Step;
 use ows_ui::{
     Named, Paints, Route, Words,
     markdown::markdown,
     open,
-    parts::{banner, button, column, glyph, icon_button, quiet, row, small_button, symbol, toast},
+    parts::{
+        banner, column, glyph, icon_button, quiet, row, small_button, symbol, tiny_icon_button,
+        toast,
+    },
     workspace::open_in_browser,
 };
 
 /// How wide the conversation is at most: longer lines are hard to read.
-pub const WIDTH: f32 = 780.;
-
-/// What a step does, in the words of the page.
-fn step_title(step: &Step, variant: &str, scoped: bool, cx: &gpui::App) -> SharedString {
-    let own = match step.capability.as_str() {
-        "office.document.create" => "copilot.step.createOffice",
-        "office.document.export" => "copilot.step.exportOffice",
-        "office.doc.read" => "copilot.step.readDoc",
-        "office.doc.write" => "copilot.step.writeDoc",
-        "office.sheet.read" => "copilot.step.readSheet",
-        "office.sheet.write" => "copilot.step.writeSheet",
-        "office.slide.read" => "copilot.step.readSlides",
-        "office.slide.change" => "copilot.step.changeSlides",
-        "office.slide.add" => "copilot.step.addSlides",
-        "workspace.task.get" => "copilot.step.checkTask",
-        "sites.part.read" => "copilot.sitePart.read",
-        "sites.part.replace" => "copilot.sitePart.replace",
-        "automation.connection.read" if scoped => "copilot.source.read",
-        "knowledge.passage.search" if scoped => "copilot.source.search",
-        _ => "",
-    };
-    if own.is_empty() {
-        capability_title(&step.capability, variant, &step.title, cx)
-    } else {
-        cx.text(own)
-    }
-}
+pub const WIDTH: f32 = 720.;
 
 /// The name of a capability: the page's, else the one it came with, else its id as words.
 pub fn capability_title(id: &str, variant: &str, title: &str, cx: &gpui::App) -> SharedString {
@@ -73,7 +50,7 @@ impl Talk {
             (Some(Place::Pending), Some(pending), _) => {
                 let files = pending.files.iter();
                 let files = files.map(|file| (file.name.clone(), file.kind.clone(), None));
-                let asked = asked(&pending.prompt, files.collect(), cx);
+                let asked = asked(&pending.prompt, files.collect(), None, cx);
                 let wait = row().child(Spinner::new().small());
                 column()
                     .gap(px(12.))
@@ -88,8 +65,8 @@ impl Talk {
             .w_full()
             .flex()
             .justify_center()
-            .px(px(20.))
-            .py(px(14.))
+            .px(px(self.margin()))
+            .py(px(12.))
             .child(body)
             .into_any_element()
     }
@@ -101,25 +78,32 @@ impl Talk {
         let files = files.map(|file| (file.name.clone(), file.kind.clone(), Some(file.id.clone())));
         let said = self.recording(at, cx);
         let said = said.map(|said| row().justify_end().child(said));
+        let over = self.over_question(at, cx);
         let mut body = column()
-            .gap(px(10.))
-            .child(asked(&run.prompt, files.collect(), cx))
+            .gap(px(12.))
+            .child(asked(&run.prompt, files.collect(), Some(over), cx))
             .children(said)
-            .child(self.over_question(at, cx))
             .children(said::times(run, cx));
         let scoped = turn.scoped();
+        let mut made: Vec<usize> = vec![];
         for (place, part) in turn.parts.iter().enumerate() {
+            if let Part::Step { .. } = part {
+                made.push(place);
+                continue;
+            }
+            let steps = self.steps(at, &std::mem::take(&mut made), scoped, cx);
+            body = body.children(together(steps));
             body = match part {
                 Part::Text { message, text } => {
                     let key = format!("{}-{message}", run.id);
                     body.children(self.answer(at, &key, text, turn.ended(), window, cx))
                 }
-                Part::Step { step, variant } => {
-                    body.child(self.step(at, place, step, variant, scoped, cx))
-                }
-                Part::Said(text) => body.child(asked(text, vec![], cx)),
+                Part::Said(text) => body.child(asked(text, vec![], None, cx)),
+                Part::Step { .. } => body,
             };
         }
+        let steps = self.steps(at, &made, scoped, cx);
+        body = body.children(together(steps));
         if !turn.ended() && !turn.busy() && turn.ask.is_none() && run.answer.is_empty() {
             body = body.child(
                 row()
@@ -140,7 +124,7 @@ impl Talk {
             let link = Route::of(["flows", "f", &flow]);
             body = body.child(
                 row().child(
-                    button("flow-draft")
+                    small_button("flow-draft")
                         .icon(glyph("account_tree"))
                         .label(cx.text("copilot.flowDraft.open"))
                         .on_click(move |_, window, cx| open(link.clone(), window, cx))
@@ -159,14 +143,15 @@ impl Talk {
                 body.child(
                     row()
                         .relative()
+                        .items_start()
                         .gap(px(8.))
                         .px(px(12.))
                         .py(px(8.))
                         .rounded(px(8.))
                         .bg(paint.error_container)
                         .text_color(paint.on_error_container)
-                        .child(symbol("error").size(px(18.)))
-                        .child(div().min_w_0().child(why))
+                        .child(symbol("error").size(px(18.)).flex_none())
+                        .child(div().flex_1().min_w_0().child(why))
                         .named("run-failed"),
                 )
             }
@@ -207,37 +192,30 @@ impl Talk {
     }
 
     /// What can be done with a question that was asked: it is taken along, changed, or asked again.
-    fn over_question(&self, at: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn over_question(&self, at: usize, cx: &mut Context<Self>) -> AnyElement {
         let prompt = self.rows[at].turn.run.prompt.clone();
         let copied = prompt.clone();
-        let copy = icon_button(
+        let copy = tiny_icon_button(
             ("copy-question", at),
             "content_copy",
             cx.text("copilot.copyQuestion"),
-        );
-        let edit = icon_button(
+        )
+        .on_click(move |_, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+        });
+        let edit = tiny_icon_button(
             ("edit-question", at),
             "edit",
             cx.text("copilot.editQuestion"),
-        );
+        )
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.composer
+                .update(cx, |one, cx| one.write(&prompt, window, cx));
+        }));
         row()
-            .justify_end()
-            .gap(px(2.))
-            .child(
-                copy.xsmall()
-                    .on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
-                    })
-                    .named("copy-question"),
-            )
-            .child(
-                edit.xsmall()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.composer
-                            .update(cx, |one, cx| one.write(&prompt, window, cx));
-                    }))
-                    .named("edit-question"),
-            )
+            .child(copy.named("copy-question"))
+            .child(edit.named("edit-question"))
+            .into_any_element()
     }
 
     fn answer(
@@ -276,8 +254,10 @@ impl Talk {
     fn choices(&self, choices: Vec<String>, cx: &mut Context<Self>) -> AnyElement {
         let buttons = choices.into_iter().map(|choice| {
             let (label, name) = (choice.clone(), format!("reply {choice}"));
-            button(SharedString::from(name.clone()))
-                .label(label)
+            // A reply can be a sentence, and is read whole.
+            begin(SharedString::from(name.clone()), cx)
+                .py(px(5.))
+                .child(div().min_w_0().child(label))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.composer
                         .update(cx, |one, cx| one.write(&choice, window, cx));
@@ -321,91 +301,6 @@ impl Talk {
             .into_any_element()
     }
 
-    fn step(
-        &self,
-        at: usize,
-        place: usize,
-        step: &Step,
-        variant: &str,
-        scoped: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let paint = cx.paint();
-        let title = step_title(step, variant, scoped, cx);
-        let (icon, ink) = match step.outcome.as_str() {
-            "done" | "proposed" => ("check_circle", paint.success),
-            "waiting" => ("schedule", paint.warning),
-            "conflict" => ("warning", paint.warning),
-            _ => ("error", paint.error),
-        };
-        let mark = if step.outcome == "running" {
-            Spinner::new().small().into_any_element()
-        } else {
-            symbol(icon)
-                .size(px(16.))
-                .text_color(ink)
-                .into_any_element()
-        };
-        // What a tool that failed says is for whoever looks into it. A refusal says what to do.
-        let (reason, detail) = match (step.outcome.as_str(), &step.reason) {
-            // That one declined it is said already; the reason is for the model.
-            ("done" | "declined", _) | (_, None) => (None, None),
-            ("failed", Some(why)) => match step.capability.as_str() {
-                "automation.flow.run" => (Some(cx.text("copilot.step.flowFailed")), None),
-                "automation.flow.get" => (Some(cx.text("copilot.step.flowUnavailable")), None),
-                _ => (None, Some(why.clone())),
-            },
-            (_, Some(why)) => (Some(SharedString::from(why.clone())), None),
-        };
-        let open = self.open.contains(&step.call);
-        let call = step.call.clone();
-        let word = cx.text(&format!("copilot.step.{}", step.outcome));
-        let head = row()
-            .id(("step", place))
-            .relative()
-            .gap(px(8.))
-            .px(px(10.))
-            .py(px(6.))
-            .cursor_pointer()
-            .hover(|head| head.bg(paint.surface_hover))
-            .child(
-                symbol("build")
-                    .size(px(16.))
-                    .text_color(paint.on_surface_variant),
-            )
-            .child(div().flex_1().min_w_0().truncate().child(title.clone()))
-            .child(mark)
-            .child(quiet(word, cx))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if !this.open.remove(&call) {
-                    this.open.insert(call.clone());
-                }
-                this.grew(at, cx);
-            }))
-            .named(format!("step {}", step.capability));
-        column()
-            .border_1()
-            .border_color(paint.outline_variant)
-            .rounded(px(8.))
-            .overflow_hidden()
-            .child(head)
-            .children(reason.map(|reason| {
-                let line = div().px(px(34.)).pb(px(8.)).text_size(px(13.));
-                line.text_color(paint.on_surface_variant).child(reason)
-            }))
-            .when(open, |step_card| {
-                let lines = std::iter::once(step.capability.clone()).chain(detail);
-                step_card.child(
-                    column()
-                        .gap(px(4.))
-                        .px(px(34.))
-                        .pb(px(8.))
-                        .children(lines.map(|line| quiet(line, cx))),
-                )
-            })
-            .into_any_element()
-    }
-
     /// What can be done with an answer.
     fn after(
         &self,
@@ -423,12 +318,11 @@ impl Talk {
             let copy = icon_button(("copy", at), "content_copy", cx.text("copilot.answer.copy"));
             actions
                 .child(
-                    copy.small()
-                        .on_click(move |_, window, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                            toast(cx.text("copilot.answer.copied"), window, cx);
-                        })
-                        .named("copy-answer"),
+                    copy.on_click(move |_, window, cx| {
+                        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                        toast(cx.text("copilot.answer.copied"), window, cx);
+                    })
+                    .named("copy-answer"),
                 )
                 .children(rating.update(cx, |rating, cx| rating.thumbs(cx)))
                 .child(self.reads(at, cx))
@@ -471,10 +365,17 @@ impl Talk {
     }
 }
 
-/// The person's own words, with the files they came with.
+/// The steps between two parts of an answer, closer to each other than to the answer.
+fn together(steps: Vec<AnyElement>) -> Option<gpui::Div> {
+    (!steps.is_empty()).then(|| column().children(steps))
+}
+
+/// The person's own words, with the files they came with. `over` is what can be done with them, which stands beside
+/// them under the pointer.
 fn asked(
     prompt: &str,
     files: Vec<(String, String, Option<String>)>,
+    over: Option<AnyElement>,
     cx: &gpui::App,
 ) -> impl IntoElement + use<> {
     let paint = cx.paint();
@@ -483,43 +384,61 @@ fn asked(
         let card = row()
             .id(SharedString::from(named.clone()))
             .relative()
+            .h(px(32.))
+            .max_w_full()
             .gap(px(8.))
             .px(px(10.))
-            .py(px(6.))
+            .bg(paint.card)
             .border_1()
-            .border_color(paint.outline_variant)
+            .border_color(paint.card_outline)
             .rounded(px(8.))
-            .child(symbol(icon_of(&name, &kind)).size(px(18.)))
-            .child(div().max_w(px(260.)).truncate().child(name));
+            .child(
+                symbol(icon_of(&name, &kind))
+                    .size(px(18.))
+                    .flex_none()
+                    .text_color(paint.primary),
+            )
+            .child(div().min_w_0().max_w(px(260.)).truncate().child(name));
         let card = match id {
             Some(id) => card
                 .cursor_pointer()
-                .hover(|card| card.bg(paint.surface_hover))
+                .hover(|card| card.bg(paint.card_hover))
                 .on_click(move |_, window, cx| open(Route::of(["file", &id]), window, cx)),
             None => card,
         };
         card.named(named)
     });
     let files = files.collect::<Vec<_>>();
-    column()
+    let files = (!files.is_empty()).then(|| {
+        let files = row().justify_end().flex_wrap().gap(px(6.)).children(files);
+        files.w_full()
+    });
+    let words = div()
+        .relative()
+        .min_w_0()
+        .px(px(14.))
+        .py(px(8.))
+        .rounded(px(12.))
+        .rounded_tr(px(4.))
+        .bg(paint.primary_container)
+        .text_color(paint.on_primary_container)
+        .child(prompt.to_owned())
+        .named("asked");
+    // The left of the line stays free, so that the person's side is seen at a glance.
+    let line = row()
+        .group("asked")
+        .w_full()
+        .justify_end()
         .items_end()
-        .gap(px(6.))
-        .child(row().justify_end().flex_wrap().gap(px(6.)).children(files))
-        .child(
+        .gap(px(4.))
+        .pl(relative(0.1))
+        .children(over.map(|over| {
             div()
-                .relative()
-                .max_w(px(WIDTH * 0.8))
-                .px(px(14.))
-                .py(px(9.))
-                .rounded(px(14.))
-                .bg(paint.primary_container)
-                .text_color(paint.on_primary_container)
-                .child(prompt.to_owned())
-                .named("asked"),
-        )
-}
-
-/// A word that stands out in a line of others.
-pub fn strong(text: impl Into<SharedString>) -> gpui::Div {
-    div().font_weight(FontWeight::MEDIUM).child(text.into())
+                .flex_none()
+                .opacity(0.)
+                .group_hover("asked", |over| over.opacity(1.))
+                .child(over)
+        }))
+        .child(words);
+    column().gap(px(6.)).children(files).child(line)
 }

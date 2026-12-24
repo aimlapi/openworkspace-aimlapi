@@ -9,9 +9,10 @@ use crate::{
     sources::{self, Kept, Source},
 };
 use gpui::{
-    AnyElement, AppContext, ClipboardEntry, ClipboardItem, Context, Entity, EventEmitter,
-    ExternalPaths, FocusHandle, Focusable, IntoElement, MouseButton, ParentElement, Render,
-    SharedString, Styled, Subscription, Window, deferred, div, prelude::*, px, relative,
+    AnyElement, AppContext, BoxShadow, ClipboardEntry, ClipboardItem, Context, Entity,
+    EventEmitter, ExternalPaths, FocusHandle, Focusable, Hsla, IntoElement, MouseButton,
+    ParentElement, Render, SharedString, Styled, Subscription, Window, deferred, div, prelude::*,
+    px, relative,
 };
 use gpui_component::{
     Disableable,
@@ -26,7 +27,7 @@ use ows_api::{
 use ows_client::CallError;
 use ows_ui::{
     Answer, Calls, Named, Paints, Route, Words, Workspace,
-    parts::{column, glyph, icon_button, menu_item, quiet, row, symbol},
+    parts::{column, glyph, icon_button, lifted, menu_item, quiet, resting, row, symbol},
     voice::{Clip, Recorded, Recorder},
 };
 use std::{
@@ -107,8 +108,9 @@ pub struct Composer {
     /// The projects the last question was about, and the question after which the person left them.
     pub kept: Option<Kept>,
     pub left: Option<String>,
-    /// What the person had open before they came here, and its address.
+    /// What the person had open before they came here, and its address. Beside another app it is what they look at now.
     pub before: Option<(Route, Option<OnScreen>)>,
+    pub beside: bool,
     skills: Vec<Skill2>,
     known: Vec<Source>,
     projects: Vec<Source>,
@@ -168,6 +170,7 @@ impl Composer {
             kept: None,
             left: None,
             before: None,
+            beside: false,
             skills: vec![],
             known: vec![],
             projects: vec![],
@@ -557,14 +560,26 @@ impl Composer {
             let line = row()
                 .id(at)
                 .relative()
-                .gap(px(10.))
-                .px(px(12.))
-                .py(px(6.))
+                .gap(px(8.))
+                .mx(px(4.))
+                .px(px(8.))
+                .min_h(px(32.))
+                .rounded(px(6.))
                 .cursor_pointer()
-                .when(at == offers.chosen, |line| line.bg(paint.surface_hover))
-                .hover(|line| line.bg(paint.surface_hover))
-                .child(symbol(icon).size(px(18.)))
-                .child(div().flex_none().child(offer.name().to_owned()))
+                .when(at == offers.chosen, |line| line.bg(paint.item_highlight))
+                .hover(|line| line.bg(paint.state_hover))
+                .child(
+                    symbol(icon)
+                        .size(px(18.))
+                        .text_color(paint.on_surface_variant),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .max_w(relative(0.6))
+                        .truncate()
+                        .child(offer.name().to_owned()),
+                )
                 .child(quiet(lead.clone(), cx).min_w_0().truncate())
                 // The field keeps the focus: losing it would close the list before the click arrives.
                 .on_mouse_down(
@@ -588,7 +603,8 @@ impl Composer {
             .bottom(relative(1.))
             .left(px(0.))
             .mb(px(6.))
-            .w(px(520.))
+            .w_full()
+            .max_w(px(520.))
             .max_h(px(340.))
             .overflow_y_scroll()
             .py(px(4.))
@@ -596,7 +612,7 @@ impl Composer {
             .border_1()
             .border_color(paint.outline_variant)
             .rounded(px(8.))
-            .shadow_lg()
+            .shadow(lifted())
             .children(rows);
         Some(deferred(list).with_priority(1).into_any_element())
     }
@@ -668,6 +684,7 @@ impl Composer {
                 .primary()
                 .size(px(28.))
                 .p_0()
+                .rounded(px(14.))
                 .icon(glyph("stop"))
                 .tooltip(cx.text("copilot.stop"))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(Wish::Stop)))
@@ -677,7 +694,8 @@ impl Composer {
                 .primary()
                 .size(px(28.))
                 .p_0()
-                .icon(glyph("send"))
+                .rounded(px(14.))
+                .icon(glyph("arrow_upward"))
                 .tooltip(cx.text("copilot.send"))
                 .disabled(!ready)
                 .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
@@ -696,15 +714,23 @@ impl Composer {
     }
 }
 
+/// The field is the main thing of the page: it is lifted, with a breath of the pack's own color around it.
+fn glow(color: Hsla) -> Vec<BoxShadow> {
+    let mut shadows = resting();
+    shadows.push(BoxShadow::new(px(0.), px(6.), color.opacity(0.1)).blur_radius(px(24.)));
+    shadows
+}
+
 impl Render for Composer {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
+        let writes = self.focus_handle(cx).is_focused(window);
         if let Some(why) = &self.closed {
             return div()
                 .relative()
                 .p(px(12.))
                 .rounded(px(12.))
-                .bg(paint.surface_container)
+                .bg(paint.surface_container_low)
                 .text_color(paint.on_surface_variant)
                 .child(why.clone())
                 .named("closed")
@@ -723,10 +749,15 @@ impl Render for Composer {
             .relative()
             .p(px(8.))
             .gap(px(4.))
-            .bg(paint.surface)
+            .bg(paint.card)
             .border_1()
-            .border_color(paint.outline)
+            .border_color(if writes {
+                paint.primary
+            } else {
+                paint.soft_line()
+            })
             .rounded(px(12.))
+            .shadow(glow(paint.primary))
             .drag_over::<ExternalPaths>(move |frame, _, _, _| frame.bg(ground))
             .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
                 if !this.plain {

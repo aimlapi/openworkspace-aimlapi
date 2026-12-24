@@ -41,7 +41,7 @@ impl Private {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let talk = cx.new(|cx| Talk::new(Mode::Private, window, cx));
         let notices = cx.new(|_| Notices::new());
-        let hello = cx.new(|_| Hello);
+        let hello = cx.new(Hello::new);
         talk.update(cx, |talk, cx| {
             talk.hears(notices.clone(), cx);
             talk.welcome = Some(hello.into());

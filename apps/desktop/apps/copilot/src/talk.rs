@@ -19,7 +19,7 @@ use futures_util::StreamExt;
 use gpui::{
     AnyView, App, AppContext, Context, Entity, EventEmitter, FollowMode, IntoElement,
     ListAlignment, ListState, ParentElement, Render, SharedString, Styled, Subscription, Window,
-    div, list, prelude::*, px,
+    div, list, prelude::*, px, relative,
 };
 use gpui_component::{input::InputEvent, scroll::ScrollableElement};
 use ows_api::{
@@ -32,8 +32,8 @@ use ows_api::{
 };
 use ows_client::CallError;
 use ows_ui::{
-    Answer, Calls, Loaded, Words, Workspace,
-    parts::{column, failed, toast_problem, waiting_rows},
+    Answer, Calls, Loaded, Route, Words, Workspace,
+    parts::{column, failed, quiet, toast_problem, waiting_rows},
     work,
 };
 use std::{
@@ -95,6 +95,10 @@ pub struct Talk {
     /// Which history of the person and their agent this is. It counts on when they remove one.
     pub generation: Option<i64>,
     pub aloud: Aloud,
+    /// The address whose words and projects were taken last.
+    pub brought: Option<Route>,
+    /// Whether it stands in the panel beside another app, where there is little room.
+    pub beside: bool,
     pub subscriptions: Vec<Subscription>,
 }
 impl EventEmitter<Talked> for Talk {}
@@ -139,10 +143,24 @@ impl Talk {
             order: vec![],
             generation: None,
             aloud: Aloud::default(),
+            brought: None,
+            beside: false,
             subscriptions: vec![wished, written, changed, readers],
         };
         this.ask_who_reads(cx);
         this
+    }
+
+    /// Takes the measures of the panel, and looks at what is open beside it.
+    pub fn stand_beside(&mut self, cx: &mut Context<Self>) {
+        self.beside = true;
+        if self.mode == Mode::Open {
+            self.composer.update(cx, Composer::stand_beside);
+        }
+    }
+    /// How far the conversation stands from the edges.
+    pub fn margin(&self) -> f32 {
+        if self.beside { 16. } else { 20. }
     }
 
     /// Opens a conversation of the history, or a new one.
@@ -725,6 +743,29 @@ pub fn decide(api: &ows_client::Api, id: String, allow: bool) -> Answer<()> {
     }
 }
 
+impl Talk {
+    /// The field, with what kept the last question over it and what to keep in mind under it.
+    fn foot(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let notice = quiet(cx.text("copilot.notice"), cx).text_center();
+        column()
+            .flex_none()
+            .w_full()
+            .items_center()
+            .px(px(self.margin()))
+            .pb(px(10.))
+            .pt(px(6.))
+            .gap(px(8.))
+            .children(self.trouble(cx))
+            .child(
+                div()
+                    .w_full()
+                    .max_w(px(crate::drawn::WIDTH))
+                    .child(self.composer.clone()),
+            )
+            .child(notice)
+    }
+}
+
 impl Render for Talk {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.hint(window, cx);
@@ -738,6 +779,29 @@ impl Render for Talk {
             None if self.order.is_empty() => self.welcome.clone(),
             None => None,
         };
+        let foot = self.foot(cx);
+        // The field is the main thing of a page where nothing was said yet: it stands in the middle, under the greeting.
+        // In the panel it stays where the person will look for it.
+        let begins = matches!(self.read, Loaded::Ready(())) && reminder.is_none();
+        if begins && !self.beside && alone.is_some() {
+            let middle = column()
+                .w_full()
+                .min_h(relative(1.))
+                .items_center()
+                .justify_center()
+                .gap(px(24.))
+                .pt(px(24.))
+                .pb(px(72.))
+                .children(alone)
+                .child(foot);
+            return column().size_full().child(
+                div()
+                    .id("welcome")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .child(middle),
+            );
+        }
         let body = match &self.read {
             Loaded::Waiting => waiting_rows(4).into_any_element(),
             Loaded::Failed(error) => {
@@ -759,22 +823,6 @@ impl Render for Talk {
         column()
             .size_full()
             .child(div().flex_1().min_h_0().child(body))
-            .child(
-                column()
-                    .flex_none()
-                    .w_full()
-                    .items_center()
-                    .px(px(20.))
-                    .pb(px(16.))
-                    .pt(px(6.))
-                    .gap(px(8.))
-                    .children(self.trouble(cx))
-                    .child(
-                        div()
-                            .w_full()
-                            .max_w(px(crate::drawn::WIDTH))
-                            .child(self.composer.clone()),
-                    ),
-            )
+            .child(foot)
     }
 }

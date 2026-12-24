@@ -1,19 +1,19 @@
 //! What a run wants to do and may not without the person: what, with which words and to whom, and what it means. No
-//! button is chosen beforehand and Enter agrees to nothing.
+//! button has the focus beforehand and Enter agrees to nothing.
 
-use crate::{
-    drawn::{capability_title, strong},
-    talk::Talk,
+use crate::{drawn::capability_title, talk::Talk};
+use gpui::{
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, Styled, div, prelude::*, px,
 };
-use gpui::{AnyElement, App, Context, IntoElement, ParentElement, Styled, div, prelude::*, px};
 use gpui_component::{
-    Disableable,
+    Disableable, Sizable,
     button::{Button, ButtonVariants},
 };
 use ows_api::copilot::run_read::Ask;
 use ows_ui::{
     Named, Paints, Words, open_link,
-    parts::{button, column, quiet, row, symbol},
+    parts::{button, column, quiet, resting, row, symbol},
+    pieces::soft_tile,
 };
 use serde_json::Value;
 
@@ -85,23 +85,25 @@ fn meaning(capability: &str, effect: &str) -> &'static str {
     }
 }
 
-/// The lines of what a call is given.
+/// The lines of what a call is given. Where there is little room a value stands under its name.
 pub fn given(input: &Value, cx: &App) -> Option<AnyElement> {
     let lines = lines(input);
     let paint = cx.paint();
     (!lines.is_empty()).then(|| {
         column()
-            .gap(px(4.))
-            .p(px(10.))
+            .gap(px(6.))
+            .px(px(12.))
+            .py(px(10.))
             .rounded(px(6.))
-            .bg(paint.surface_container)
+            .bg(paint.surface_container_low)
             .text_size(px(13.))
             .children(lines.into_iter().map(|(name, value)| {
                 row()
                     .items_start()
-                    .gap(px(10.))
-                    .child(quiet(name, cx).w(px(130.)).flex_none().pt(px(1.)))
-                    .child(div().flex_1().min_w_0().child(value))
+                    .flex_wrap()
+                    .gap_x(px(12.))
+                    .child(quiet(name, cx).w(px(112.)).flex_none().pt(px(1.)))
+                    .child(div().flex_1().min_w(px(180.)).child(value))
             }))
             .into_any_element()
     })
@@ -110,6 +112,7 @@ pub fn given(input: &Value, cx: &App) -> Option<AnyElement> {
 impl Talk {
     /// What the workspace itself says of the call and of the rule that asks, for whoever wants to know exactly.
     fn details(&self, ask: &Ask, cx: &mut Context<Self>) -> AnyElement {
+        let paint = cx.paint();
         let open = self.open.contains(&ask.id);
         let id = ask.id.clone();
         let head = row()
@@ -117,11 +120,15 @@ impl Talk {
             .relative()
             .gap(px(4.))
             .cursor_pointer()
-            .child(symbol(if open {
-                "keyboard_arrow_down"
-            } else {
-                "chevron_right"
-            }))
+            .text_color(paint.on_surface_variant)
+            .child(
+                symbol(if open {
+                    "keyboard_arrow_down"
+                } else {
+                    "chevron_right"
+                })
+                .size(px(16.)),
+            )
             .child(quiet(cx.text("copilot.source.details"), cx))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if !this.open.remove(&id) {
@@ -163,45 +170,75 @@ impl Talk {
                     }
                 });
                 let button = button(id).label(cx.text(words)).disabled(going);
-                let danger = allow == Some(true) && ask_destroys;
-                let button = if danger { button.danger() } else { button };
+                let button = match allow == Some(true) {
+                    true if ask_destroys => button.danger(),
+                    true => button.primary(),
+                    false => button,
+                };
                 button.on_click(press).named(id)
             };
         let link = ask.link.clone();
         let link = link.unwrap_or_else(|| format!("#/requests/{}", ask.id));
+        let title = column()
+            .flex_1()
+            .min_w_0()
+            .child(quiet(cx.text("copilot.ask.title"), cx))
+            .child(
+                div()
+                    .text_size(px(15.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(what),
+            );
+        let elsewhere = row()
+            .flex_wrap()
+            .gap_x(px(6.))
+            .pt(px(8.))
+            .border_t_1()
+            .border_color(paint.divider_soft)
+            .child(quiet(cx.text("copilot.ask.elsewhere"), cx))
+            .child(
+                Button::new("ask-open")
+                    .link()
+                    .xsmall()
+                    .label(cx.text("copilot.ask.open"))
+                    .on_click(move |_, window, cx| open_link(&link, window, cx))
+                    .named("ask-open"),
+            );
         column()
             .relative()
-            .gap(px(10.))
+            .gap(px(12.))
             .p(px(16.))
+            .bg(paint.card)
             .border_1()
-            .border_color(paint.warning)
-            .rounded(px(10.))
+            .border_color(paint.card_outline)
+            .rounded(px(8.))
+            .shadow(resting())
             .child(
                 row()
-                    .gap(px(8.))
-                    .child(symbol("approval").size(px(18.)).text_color(paint.warning))
-                    .child(strong(cx.text("copilot.ask.title"))),
+                    .items_start()
+                    .gap(px(12.))
+                    .child(soft_tile("approval", paint.warning, 36., cx))
+                    .child(title),
             )
-            .child(div().text_size(px(15.)).child(what))
             .children(ask.input.as_ref().and_then(|input| given(input, cx)))
-            .child(quiet(cx.text(meaning(&ask.capability, &ask.effect)), cx))
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(paint.on_surface_variant)
+                    .child(cx.text(meaning(&ask.capability, &ask.effect))),
+            )
             .child(self.details(ask, cx))
             .child(
                 row()
                     .flex_wrap()
+                    .justify_end()
                     .gap(px(8.))
                     .child(button("deny", "copilot.ask.deny", Some(false), cx))
                     .child(button("change", "copilot.ask.change", None, cx))
-                    .child(button("allow", "copilot.ask.allow", Some(true), cx))
-                    .child(
-                        Button::new("ask-open")
-                            .link()
-                            .label(cx.text("copilot.ask.open"))
-                            .on_click(move |_, window, cx| open_link(&link, window, cx))
-                            .named("ask-open"),
-                    ),
+                    .child(button("allow", "copilot.ask.allow", Some(true), cx)),
             )
-            .child(quiet(cx.text("copilot.ask.elsewhere"), cx))
+            .child(elsewhere)
             .named("ask")
             .into_any_element()
     }

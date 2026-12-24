@@ -11,6 +11,7 @@ use ows_ui::{
 };
 use std::collections::HashMap;
 
+#[derive(Clone, Copy)]
 pub struct Part {
     pub name: &'static str,
     pub icon: &'static str,
@@ -78,16 +79,16 @@ pub fn is_member(cx: &App) -> bool {
 
 pub struct Frame {
     app: &'static str,
-    parts: &'static [Part],
-    open: Option<&'static Part>,
+    parts: Vec<Part>,
+    open: Option<Part>,
     pages: HashMap<&'static str, Box<dyn Opened>>,
 }
 
 impl Frame {
-    pub fn new(app: &'static str, parts: &'static [Part]) -> Self {
+    pub fn new(app: &'static str, parts: impl IntoIterator<Item = Part>) -> Self {
         Self {
             app,
-            parts,
+            parts: parts.into_iter().collect(),
             open: None,
             pages: HashMap::new(),
         }
@@ -95,7 +96,7 @@ impl Frame {
     /// Opens the part the route names, and says whether there is one.
     pub fn go(&mut self, route: &Route, window: &mut Window, cx: &mut App) -> bool {
         let asked = route.part(1).unwrap_or_default();
-        let part = self.parts.iter().find(|part| part.name == asked);
+        let part = self.parts.iter().find(|part| part.name == asked).copied();
         if part.map(|part| part.name) != self.open.map(|part| part.name) {
             self.shown(false, window, cx);
         }
@@ -120,8 +121,12 @@ impl Frame {
             page.shown(shown, window, cx);
         }
     }
-    pub fn is_open(&self) -> bool {
-        self.open.is_some()
+    pub fn is(&self, name: &str) -> bool {
+        self.open.is_some_and(|open| open.name == name)
+    }
+    /// What the part that is open is called.
+    pub fn title(&self) -> Option<&'static str> {
+        self.open.map(|part| part.title)
     }
     /// The part that is open. None where the app shows something of its own.
     pub fn view(&self, cx: &App) -> Option<AnyElement> {
@@ -133,8 +138,8 @@ impl Frame {
     }
     pub fn rows(&self, counts: impl Fn(&str) -> usize, cx: &App) -> Vec<AnyElement> {
         let listed = |part: &&Part| part.listed && (!part.members || is_member(cx));
-        let row = |part: &'static Part| {
-            let chosen = self.open.is_some_and(|open| open.name == part.name);
+        let row = |part: &Part| {
+            let chosen = self.is(part.name);
             let route = Route::of([self.app, part.name]);
             let title: SharedString = cx.text(part.title);
             side_row(part.name, chosen, cx)

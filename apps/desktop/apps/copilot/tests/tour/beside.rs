@@ -53,13 +53,7 @@ fn reads(look: &str, language: Language) {
         "Sign-off is with the plant manager.",
     ];
     let id = upload(&name, "application/pdf", &pdf(&pages));
-    go(&mut tour, "copilot/tools");
-    tour.wait("tool pdf");
-    tour.click("tool pdf");
-    tour.wait(&format!("pdf {name}"));
-    tour.pass(SOON);
-    tour.shot("list");
-    tour.click(&format!("pdf {name}"));
+    go(&mut tour, &format!("copilot/pdf/{id}"));
     tour.wait("question");
     tour.pass(SOON);
     tour.shot("open");

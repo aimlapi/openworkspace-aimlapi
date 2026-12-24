@@ -1,5 +1,5 @@
-//! What the agent keeps about the person's work: its notes, the sources that suggest them to colleagues, and the
-//! references they saved. What it keeps for a space or a series of meetings is in `places.rs`.
+//! What the agent keeps about the person's work: its notes, the references they saved, and what was learned from their
+//! work, which the knowledge app draws. What it keeps for a space or a series of meetings is in `places.rs`.
 
 use crate::{
     places::Places,
@@ -9,25 +9,20 @@ use gpui::{
     AnyElement, App, Context, IntoElement, ParentElement, SharedString, Window, prelude::*,
 };
 use gpui_component::Disableable;
-use ows_api::{
-    copilot::{
-        MemoryList, MemoryListInput, MemoryRemove, MemoryRemoveInput, MemorySave, MemorySaveInput,
-        PendingchangeReference, PendingchangeReferenceInput, PendingchangeReferences,
-        PendingchangeReferencesInput, PendingchangeReferencesOutput, memory_list::Memory,
-        policy_get::Policy,
-    },
-    knowledge::{
-        ExpertiseCorrect, ExpertiseCorrectInput, ExpertiseMine, ExpertiseMineInput,
-        ExpertiseMineOutput,
-    },
+use ows_api::copilot::{
+    MemoryList, MemoryListInput, MemoryRemove, MemoryRemoveInput, MemorySave, MemorySaveInput,
+    PendingchangeReference, PendingchangeReferenceInput, PendingchangeReferences,
+    PendingchangeReferencesInput, PendingchangeReferencesOutput, memory_list::Memory,
+    policy_get::Policy,
 };
 use ows_ui::{
     Named, Route, When, Words,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
-    cards::{Tone, block, front, line, lines, note},
+    cards::{Tone, block, line, lines, note},
     form::Form,
+    inside,
     parts::{Ask, icon_button, quiet},
-    workspace::open_link,
+    workspace::{Opened, open_link},
 };
 use serde_json::json;
 
@@ -35,11 +30,20 @@ pub struct Kept {
     rule: Option<Policy>,
     groups: Groups,
     notes: Vec<Memory>,
-    expertise: Option<ExpertiseMineOutput>,
     references: Option<PendingchangeReferencesOutput>,
 }
 
-pub struct Memories;
+pub struct Memories {
+    learned: Option<Box<dyn Opened>>,
+}
+impl Memories {
+    pub fn new(window: &mut Window, cx: &mut Context<Board<Self>>) -> Self {
+        let page = inside::page("agent", "contributions");
+        Self {
+            learned: page.map(|page| page(window, cx)),
+        }
+    }
+}
 
 impl Sheet for Memories {
     type Read = Kept;
@@ -48,27 +52,11 @@ impl Sheet for Memories {
     fn read(&self, _: &Route, _: &App) -> Reading<Kept> {
         reading(|api| {
             let rules = rules(api)?;
-            let mut expertise = api
-                .call::<ExpertiseMine>(&ExpertiseMineInput::default())
-                .ok();
-            // The page after page is read here, since what one corrects is found by looking through all of it.
-            while let Some(read) = &mut expertise {
-                let Some(cursor) = read.next_cursor.take() else {
-                    break;
-                };
-                let input = ExpertiseMineInput {
-                    cursor: Some(cursor),
-                };
-                let more = api.call::<ExpertiseMine>(&input)?;
-                read.entries.extend(more.entries);
-                read.next_cursor = more.next_cursor;
-            }
             let input = PendingchangeReferencesInput::default();
             Ok(Kept {
                 rule: rules.into_iter().find(|rule| name(rule) == MEMORY),
                 groups: groups(api),
                 notes: api.call::<MemoryList>(&MemoryListInput::default())?,
-                expertise,
                 references: api.call::<PendingchangeReferences>(&input).ok(),
             })
         })
@@ -95,6 +83,9 @@ impl Sheet for Memories {
             parts.push(note("info", text, Tone::Look, cx).into_any_element());
         }
         parts.push(notes(board, &read.notes, off, cx));
+        parts.extend(references(board, read.references.as_ref(), cx));
+        let learned = board.sheet.learned.as_ref();
+        parts.extend(learned.map(|learned| learned.view().into_any_element()));
         let places = press("place-memory", "copilot.own.openPlaces", cx).on_click(cx.listener(
             |board, _, window, cx| {
                 board.beside("places", window, cx, |_, _| Places::default());
@@ -109,9 +100,6 @@ impl Sheet for Memories {
             )
             .into_any_element(),
         );
-        let expertise = read.expertise.as_ref().filter(|read| read.enabled);
-        parts.extend(expertise.map(|read| contributions(board, read, cx)));
-        parts.extend(references(board, read.references.as_ref(), cx));
         Body::Parts(parts)
     }
 }
@@ -210,54 +198,6 @@ fn notes(
         .child(lines(rows, cx))
         .children(none)
         .into_any_element()
-}
-
-/// The sources that let colleagues find the person, each to be left out.
-fn contributions(
-    board: &Board<Memories>,
-    read: &ExpertiseMineOutput,
-    cx: &mut Context<Board<Memories>>,
-) -> AnyElement {
-    let rows = read.entries.iter().enumerate().map(|(at, entry)| {
-        let hidden = entry.hidden == Some(true);
-        let label = if hidden { "include" } else { "exclude" };
-        let relation = entry.relation.clone();
-        let change = press("contribution", &format!("copilot.knowledge.{label}"), cx)
-            .disabled(board.busy)
-            .on_click(cx.listener(move |board, _, window, cx| {
-                let input = ExpertiseCorrectInput {
-                    relation: relation.clone(),
-                    hidden: !hidden,
-                };
-                board.act("", window, cx, move |api| {
-                    api.call::<ExpertiseCorrect>(&input)
-                });
-            }));
-        let change = gpui::div().id(("contribution", at)).child(change);
-        let icon = front("school", cx);
-        let under = [SharedString::from(&entry.role)];
-        line(
-            Some(icon),
-            &entry.subject,
-            under,
-            vec![change.into_any_element()],
-            cx,
-        )
-        .into_any_element()
-    });
-    let rows: Vec<_> = rows.collect();
-    let none = rows
-        .is_empty()
-        .then(|| quiet(cx.text("copilot.knowledge.noContributions"), cx));
-    block(
-        cx.text("copilot.knowledge.contributions"),
-        Some(cx.text("copilot.knowledge.explanation")),
-        vec![],
-        cx,
-    )
-    .child(lines(rows, cx))
-    .children(none)
-    .into_any_element()
 }
 
 /// The sources the person linked to documents for their own reviews.

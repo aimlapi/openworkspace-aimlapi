@@ -2,7 +2,7 @@
 //! that says how it works.
 
 use crate::{
-    approvals::{self, Approvals},
+    approvals::Approvals,
     background::Background,
     connected::{Connected, Models},
     frame::{Frame, Part, board, board_with, is_member},
@@ -15,13 +15,13 @@ use crate::{
     skills::Skills,
     tasks::{Tasks, face, nobody},
     voice::Voice,
+    who::Who,
 };
-use gpui::{Context, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px};
-use ows_api::copilot::{
-    AgentGet, AgentGetInput, AgentStatus, AgentStatusInput, AgentStatusOutput, agent_get::Agent,
+use gpui::{
+    Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px,
 };
 use ows_ui::{
-    Answer, Calls, Named, Page, Route, Words, open, page,
+    Named, Page, Route, Words, open, page,
     parts::{column, row, side, side_section},
 };
 
@@ -55,7 +55,7 @@ const SETTINGS: &[Part] = &[
         "memory",
         "psychology",
         "copilot.memory.title",
-        board!(Memories),
+        board_with!(Memories::new),
     )
     .for_members(),
     Part::new(
@@ -104,60 +104,20 @@ const HEAD: f32 = 64.;
 pub struct Own {
     work: Frame,
     settings: Frame,
-    agent: Option<Agent>,
-    status: Option<AgentStatusOutput>,
-    waiting: usize,
-    counted: bool,
-    _changed: Subscription,
+    who: Entity<Who>,
+    _observed: Subscription,
 }
 
 impl Own {
     pub fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
-        let changed = cx.follow(&["copilot.", "workspace.request."], Self::read);
-        let mut this = Self {
-            work: Frame::new("agent", PARTS),
-            settings: Frame::new("agent", SETTINGS),
-            agent: None,
-            status: None,
-            waiting: 0,
-            counted: false,
-            _changed: changed,
-        };
-        this.read(cx);
-        this
-    }
-
-    fn read(&mut self, cx: &mut Context<Self>) {
-        if self.counted || !is_member(cx) {
-            return;
+        let who = Who::here(cx);
+        Self {
+            work: Frame::new("agent", PARTS.iter().copied()),
+            settings: Frame::new("agent", SETTINGS.iter().copied()),
+            _observed: cx.observe(&who, |_, _, cx| cx.notify()),
+            who,
         }
-        self.counted = true;
-        cx.work(
-            |api| {
-                let agent = api.call::<AgentGet>(&AgentGetInput::default())?;
-                let status = api.call::<AgentStatus>(&AgentStatusInput::default())?;
-                let waiting = approvals::requests(&api, &agent.id)?.len();
-                Ok((agent, status, waiting))
-            },
-            |this, answer: Answer<_>, _| {
-                this.counted = false;
-                if let Ok((agent, status, waiting)) = answer {
-                    (this.agent, this.status) = (Some(agent), Some(status));
-                    this.waiting = waiting;
-                }
-            },
-        );
     }
-}
-
-/// Search and notebooks are an app of their own in this client, Knowledge, with the same places in it.
-pub fn elsewhere(route: &Route) -> Option<Route> {
-    let moved = matches!(route.part(1), Some("search" | "notebooks"));
-    moved.then(|| {
-        let mut to = route.clone();
-        to.path[0] = "knowledge".into();
-        to
-    })
 }
 
 /// The address a page had before the settings were parts of one app.
@@ -172,14 +132,11 @@ fn renamed(name: &str) -> &str {
 
 impl Page for Own {
     fn go(&mut self, route: &Route, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(to) = elsewhere(route) {
-            open(to, window, cx);
-            // What was open stays for when the person comes back.
-            if self.work.is_open() || self.settings.is_open() {
-                return;
-            }
-        }
         let mut route = route.clone();
+        if route.part(1) == Some("search") {
+            route.path[0] = "copilot".into();
+            return open(route, window, cx);
+        }
         let name = renamed(route.part(1).unwrap_or_default()).to_owned();
         match route.path.get_mut(1) {
             Some(part) => *part = name,
@@ -204,8 +161,9 @@ impl Render for Own {
         if !is_member(cx) {
             return nobody(cx);
         }
-        let head = self.agent.as_ref().map(|agent| {
-            let state = self.status.as_ref().map_or("idle", |status| &status.state);
+        let who = self.who.read(cx);
+        let head = who.agent.as_ref().map(|agent| {
+            let state = who.status.as_ref().map_or("idle", |status| &status.state);
             let said = cx.text(&format!("copilot.work.state.{state}"));
             row()
                 .relative()
@@ -222,13 +180,9 @@ impl Render for Own {
                 )
                 .named("agent-head")
         });
-        let running = self
-            .status
-            .as_ref()
-            .map_or(0, |status| status.current.len());
         let counts = |part: &str| match part {
-            "tasks" => running,
-            "approvals" => self.waiting,
+            "tasks" => who.working(),
+            "approvals" => who.waiting,
             _ => 0,
         };
         let work = self.work.rows(counts, cx);

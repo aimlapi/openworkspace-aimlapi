@@ -7,16 +7,28 @@ use crate::{
     sources::{self, Source},
 };
 use gpui::{
-    AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
+    AnyElement, Context, IntoElement, ParentElement, Role, SharedString, Styled, Window, div,
+    prelude::*, px,
 };
 use gpui_component::button::ButtonVariants;
 use ows_ui::{
     Answer, Calls, Named, Paints, Words, Workspace,
-    parts::{
-        column, glyph, icon_button, quiet, row, small_button, symbol, tiny_button, toast_note,
-        toast_problem,
-    },
+    parts::{column, quiet, row, symbol, tiny_button, tiny_icon_button, toast_note, toast_problem},
 };
+
+/// Something a question is limited to, or can be: one line, however long its name is.
+fn limit(icon: &str, name: SharedString) -> gpui::Div {
+    row()
+        .relative()
+        .h(px(26.))
+        .max_w_full()
+        .gap(px(6.))
+        .pl(px(8.))
+        .rounded(px(6.))
+        .text_size(px(13.))
+        .child(symbol(icon).size(px(16.)).flex_none())
+        .child(div().min_w_0().max_w(px(320.)).truncate().child(name))
+}
 
 impl Composer {
     /// Takes what an address brings from another app: words to begin with, and the projects they are about.
@@ -106,10 +118,23 @@ impl Composer {
         self.sources.push(source);
     }
 
+    /// Beside another app, what can be asked about is what is open there, and changes as the person goes on.
+    pub fn stand_beside(&mut self, cx: &mut Context<Self>) {
+        self.beside = true;
+        self.before = None;
+        cx.observe(&Workspace::now(cx), |this, _, cx| this.look_back(cx))
+            .detach();
+        self.look_back(cx);
+    }
+
     /// Asks what the person had open before they came here, where a question can be about it.
     pub fn look_back(&mut self, cx: &mut Context<Self>) {
         let workspace = Workspace::of(cx);
-        let Some(left) = workspace.left.clone() else {
+        let left = match self.beside {
+            true => Workspace::at(cx),
+            false => workspace.left.clone(),
+        };
+        let Some(left) = left else {
             return;
         };
         let own = matches!(left.part(0), Some("copilot" | "agent"));
@@ -144,45 +169,56 @@ impl Composer {
             Err(word) => cx.text(word),
         };
         let paint = cx.paint();
-        if let Some(about) = &self.about {
+        let about = self.about.as_ref().map(|about| {
             let name = name(about, cx);
             let words = cx.text_with("copilot.source.remove", &[("name", (&*name).into())]);
-            let away = icon_button("about-away", "close", words)
+            let away = tiny_icon_button("about-away", "close", words)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.about = None;
                     cx.notify();
                 }))
                 .named("leave-out-page");
-            let chip = row()
-                .relative()
-                .gap(px(6.))
-                .pl(px(10.))
-                .rounded_full()
+            limit(about.icon, name)
                 .bg(paint.primary_container)
                 .text_color(paint.on_primary_container)
-                .child(symbol(about.icon).size(px(16.)))
-                .child(div().max_w(px(320.)).truncate().child(name))
                 .child(away)
-                .named("about-page");
-            return Some(row().p(px(4.)).child(chip).into_any_element());
-        }
-        let (_, seen) = self.before.as_ref()?;
-        let seen = seen.clone()?;
-        if self.busy || self.session.is_some() || !self.sources.is_empty() || self.kept.is_some() {
-            return None;
-        }
-        let words = [("name", (&*name(&seen, cx)).into())];
-        let ask = small_button("ask-about")
-            .ghost()
-            .icon(glyph(seen.icon))
-            .label(cx.text_with("copilot.screen.ask", &words))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.about = Some(seen.clone());
-                this.focus(window, cx);
-                cx.notify();
-            }))
-            .named("ask-about");
-        Some(row().child(ask).into_any_element())
+                .named("about-page")
+        });
+        let seen = self.before.as_ref().and_then(|(_, seen)| seen.clone());
+        // The conversation of the page began where it is about. Beside an app the person goes on while they talk.
+        let settled = !self.beside && (self.about.is_some() || self.session.is_some());
+        let known = |seen: &OnScreen| {
+            let about = self.about.as_ref();
+            about.is_some_and(|about| about.context.surface_id == seen.context.surface_id)
+        };
+        let limited = self.busy || !self.sources.is_empty() || self.kept.is_some();
+        let seen = seen.filter(|seen| !settled && !limited && !known(seen));
+        let ask = seen.map(|seen| {
+            let name = name(&seen, cx);
+            let words = [("name", (&*name).into())];
+            let words = cx.text_with("copilot.screen.ask", &words);
+            limit("add", words)
+                .id("ask-about")
+                .role(Role::Button)
+                .tab_index(0)
+                .pr(px(10.))
+                .border_1()
+                .border_dashed()
+                .border_color(paint.soft_line())
+                .text_color(paint.on_surface_variant)
+                .cursor_pointer()
+                .hover(|ask| ask.bg(paint.state_hover))
+                .focus_visible(|ask| ask.border_color(paint.focus_ring))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.about = Some(seen.clone());
+                    this.focus(window, cx);
+                    cx.notify();
+                }))
+                .named("ask-about")
+        });
+        let some = about.is_some() || ask.is_some();
+        let line = row().flex_wrap().gap(px(6.)).children(about);
+        some.then(|| line.children(ask).into_any_element())
     }
 
     /// The projects the conversation stays with, and a way to leave them.
@@ -213,7 +249,8 @@ impl Composer {
                 cx.notify();
             }))
             .named("leave-projects");
-        let scope = row().gap(px(6.)).p(px(4.)).child(quiet(words, cx));
+        let words = quiet(words, cx).min_w_0();
+        let scope = row().gap(px(6.)).px(px(4.)).child(words);
         Some(scope.children((!left).then_some(leave)).into_any_element())
     }
 
@@ -226,7 +263,7 @@ impl Composer {
         let shown = self.sources.iter().enumerate().map(|(at, source)| {
             let title = source.title();
             let named = [("name", (&title).into())];
-            let away = icon_button(
+            let away = tiny_icon_button(
                 ("source-away", at),
                 "close",
                 cx.text_with("copilot.source.remove", &named),
@@ -236,15 +273,9 @@ impl Composer {
                 cx.notify();
             }))
             .named(format!("leave-out {}", source.name));
-            row()
-                .relative()
-                .gap(px(6.))
-                .pl(px(10.))
-                .rounded_full()
+            limit(source.icon, title.into())
                 .bg(paint.primary_container)
                 .text_color(paint.on_primary_container)
-                .child(symbol(source.icon).size(px(16.)))
-                .child(div().max_w(px(240.)).truncate().child(title))
                 .child(away)
                 .named(format!("source {}", source.name))
         });
@@ -252,7 +283,6 @@ impl Composer {
         Some(
             column()
                 .gap(px(4.))
-                .p(px(4.))
                 .child(row().flex_wrap().gap(px(6.)).children(shown))
                 .child(quiet(cx.text("copilot.source.only"), cx))
                 .into_any_element(),

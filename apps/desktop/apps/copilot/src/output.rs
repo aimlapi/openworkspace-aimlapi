@@ -12,6 +12,7 @@ use ows_ui::{
     Answer, Calls, Loaded, Named, Paints, Route, Words, files, open,
     parts::{card, column, glyph, quiet, row, small_button, symbol, toast, toast_problem},
     picture::picture,
+    pieces::soft_tile,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -159,17 +160,23 @@ impl Render for Output {
         .flatten()
         .collect();
         card(cx)
+            .w_full()
             .max_w(px(420.))
             .overflow_hidden()
             .child(
                 row()
                     .id("open")
                     .relative()
-                    .gap(px(10.))
+                    .gap(px(12.))
                     .p(px(12.))
                     .cursor_pointer()
-                    .hover(|head| head.bg(paint.surface_hover))
-                    .child(symbol(icon_of(&file.name, &file.kind)).size(px(24.)))
+                    .hover(|head| head.bg(paint.state_hover))
+                    .child(soft_tile(
+                        icon_of(&file.name, &file.kind),
+                        paint.primary,
+                        36.,
+                        cx,
+                    ))
                     .child(
                         column()
                             .flex_1()
@@ -189,7 +196,7 @@ impl Render for Output {
             .children(shown.flatten().map(|shown| {
                 div()
                     .border_t_1()
-                    .border_color(paint.outline_variant)
+                    .border_color(paint.divider_soft)
                     .child(shown.w_full().max_h(px(200.)))
             }))
             .when(!actions.is_empty(), |card| {

@@ -30,6 +30,8 @@ pub struct SetUp {
     feature: Loaded<Option<Feature>>,
     talk: Option<Entity<Talk>>,
     busy: bool,
+    /// Whether it stands in the panel, which has a head of its own.
+    beside: bool,
     _changed: Subscription,
 }
 
@@ -49,9 +51,16 @@ impl SetUp {
             feature: Loaded::Waiting,
             talk: None,
             busy: false,
+            beside: false,
             _changed: changed,
         };
         this.read(cx);
+        this
+    }
+
+    pub fn beside(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut this = Self::new(window, cx);
+        this.beside = true;
         this
     }
 
@@ -100,11 +109,28 @@ impl SetUp {
     fn talk(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<Talk> {
         let talk = self.talk.get_or_insert_with(|| {
             let talk = cx.new(|cx| Talk::new(Mode::SetUp, window, cx));
-            let welcome = cx.new(|cx| Welcome::new(talk.clone(), cx));
-            talk.update(cx, |talk, _| talk.welcome = Some(welcome.into()));
+            let welcome = cx.new(|cx| Welcome::new(&talk, cx));
+            let beside = self.beside;
+            talk.update(cx, |talk, cx| {
+                talk.welcome = Some(welcome.into());
+                if beside {
+                    talk.stand_beside(cx);
+                }
+            });
             talk
         });
         talk.clone()
+    }
+
+    /// Begins another conversation.
+    fn again(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        icon_button("new-set-up", "add", cx.text("copilot.newConversation"))
+            .on_click(cx.listener(|this, _, window, cx| {
+                if let Some(talk) = this.talk.clone() {
+                    talk.update(cx, |talk, cx| talk.show(None, window, cx));
+                }
+            }))
+            .named("new-set-up")
     }
 
     /// What has to be done before the assistant can help.
@@ -141,7 +167,7 @@ impl SetUp {
             .w_full()
             .max_w(px(720.))
             .mx_auto()
-            .p(px(20.))
+            .p(px(16.))
             .child(part);
         part.into_any_element()
     }
@@ -185,22 +211,15 @@ impl Render for SetUp {
                 Loaded::Ready(feature) => self.before(feature.as_ref(), cx),
             }
         };
-        let again = begun.then(|| {
-            icon_button("new-set-up", "add", cx.text("copilot.newConversation"))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    if let Some(talk) = this.talk.clone() {
-                        talk.update(cx, |talk, cx| talk.show(None, window, cx));
-                    }
-                }))
-                .named("new-set-up")
+        let again = begun.then(|| self.again(cx));
+        let head = (!self.beside).then(|| {
+            main_head(cx)
+                .child(heading(cx.text("copilot.setup.help.open")).flex_1())
+                .children(again)
         });
         column()
             .size_full()
-            .child(
-                main_head(cx)
-                    .child(heading(cx.text("copilot.setup.help.open")).flex_1())
-                    .children(again),
-            )
+            .children(head)
             .child(div().flex_1().min_h_0().child(body))
     }
 }

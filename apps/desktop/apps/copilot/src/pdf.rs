@@ -1,43 +1,33 @@
 //! Questions to one PDF of the Drive, its summary, and the summary as speech. Every answer says which pages it is from.
-//! `#/copilot/pdf` lists the PDFs, `#/copilot/pdf/<file>` is about one of them.
+//! `#/copilot/pdf/<file>` says which one it is about.
 
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, IntoElement, ParentElement, SharedString, Styled,
-    Window, div, prelude::*, px,
+    Window, div, px,
 };
 use gpui_component::{
     Disableable,
     input::{Textarea, TextareaState},
 };
 use ows_api::drive::{
-    FileSearch, FileSearchInput, PdfAsk, PdfAskInput, PdfAskOutput, PdfSpoken, PdfSpokenInput,
-    PdfSpokenOutput, file_search::File,
+    PdfAsk, PdfAskInput, PdfAskOutput, PdfSpoken, PdfSpokenInput, PdfSpokenOutput,
 };
 use ows_client::Api;
 use ows_ui::{
-    Named, Off, Paints, Route, When, Words,
+    Named, Off, Paints, Route, Words,
     board::{Board, Body, Reading, Sheet, press, press_first, reading},
-    cards::{block, front, line, lines},
+    cards::block,
     fields::tick,
     markdown::markdown,
     open,
-    parts::{Parts, card, chip, column, empty, quiet, row},
+    parts::{Parts, card, chip, column, quiet, row},
     voice::Player,
 };
 use serde::Deserialize;
 
-/// How many of the PDFs are listed, the last changed first.
-const MANY: i64 = 100;
-
 #[derive(Deserialize)]
 struct Known {
     name: String,
-}
-
-/// What an address is about: one PDF by its name, or the PDFs one can choose from.
-pub enum Read {
-    One(String),
-    Many(Vec<File>),
 }
 
 pub struct Pdf {
@@ -139,45 +129,32 @@ fn pages<'a>(all: impl Iterator<Item = (i64, &'a str)>, cx: &App) -> Option<AnyE
 }
 
 impl Sheet for Pdf {
-    type Read = Read;
+    /// The name of the file.
+    type Read = String;
 
-    fn read(&self, at: &Route, _: &App) -> Reading<Read> {
-        let id = at.part(0).map(str::to_owned);
-        reading(move |api| match id {
-            Some(id) => {
-                let file = api.get::<Known>(&format!("/workspace-api/files/{id}"))?;
-                Ok(Read::One(file.name))
-            }
-            None => {
-                let found = api.call::<FileSearch>(&FileSearchInput {
-                    r#type: Some("pdf".into()),
-                    sort: Some("modifiedAt".into()),
-                    order: Some("desc".into()),
-                    limit: Some(MANY),
-                    ..Default::default()
-                })?;
-                Ok(Read::Many(found.files))
-            }
+    fn read(&self, at: &Route, _: &App) -> Reading<String> {
+        let id = at.part(0).unwrap_or_default().to_owned();
+        reading(move |api| {
+            let file = api.get::<Known>(&format!("/workspace-api/files/{id}"))?;
+            Ok(file.name)
         })
     }
-    fn title(&self, read: Option<&Read>, cx: &App) -> SharedString {
-        match read {
-            Some(Read::One(name)) => name.into(),
-            _ => cx.text("copilot.drivePdf.askTitle"),
+    fn title(&self, name: Option<&String>, cx: &App) -> SharedString {
+        match name {
+            Some(name) => name.into(),
+            None => cx.text("copilot.drivePdf.askTitle"),
         }
     }
     fn lead(&self, cx: &App) -> Option<SharedString> {
         Some(cx.text("copilot.pdf.lead"))
     }
-    fn actions(board: &Board<Self>, read: &Read, cx: &mut Context<Board<Self>>) -> Parts {
-        let (Read::One(_), Some(id)) = (read, board.sheet.of.clone()) else {
+    fn actions(board: &Board<Self>, _: &String, cx: &mut Context<Board<Self>>) -> Parts {
+        let Some(id) = board.sheet.of.clone() else {
             return vec![];
         };
-        let other = press("other-pdf", "copilot.pdf.other", cx)
-            .on_click(|_, window, cx| open(Route::of(["copilot", "pdf"]), window, cx));
         let file = press("open-pdf", "copilot.pdf.open", cx)
             .on_click(move |_, window, cx| open(Route::of(["drive", "preview", &id]), window, cx));
-        vec![other.into_any_element(), file.into_any_element()]
+        vec![file.into_any_element()]
     }
 
     fn went(board: &mut Board<Self>, _: &mut Window, cx: &mut Context<Board<Self>>) {
@@ -192,39 +169,12 @@ impl Sheet for Pdf {
 
     fn draw(
         board: &Board<Self>,
-        read: &Read,
+        _: &String,
         _: &mut Window,
         cx: &mut Context<Board<Self>>,
     ) -> Body {
-        let parts = match read {
-            Read::Many(files) => vec![listed(files, cx)],
-            Read::One(_) => vec![asked(board, cx), spoken(board, cx)],
-        };
-        Body::Parts(parts)
+        Body::Parts(vec![asked(board, cx), spoken(board, cx)])
     }
-}
-
-fn listed(files: &[File], cx: &mut Context<Board<Pdf>>) -> AnyElement {
-    if files.is_empty() {
-        let none = cx.text("copilot.pdf.none");
-        return empty("picture_as_pdf", none, None, cx).into_any_element();
-    }
-    let rows = files.iter().map(|file| {
-        let to = Route::of(["copilot", "pdf", &file.id]);
-        let when = quiet(cx.clock().short(file.modified_at as i64), cx);
-        let when = vec![when.into_any_element()];
-        let icon = Some(front("picture_as_pdf", cx));
-        div()
-            .id(SharedString::from(&file.id))
-            .relative()
-            .w_full()
-            .cursor_pointer()
-            .child(line(icon, &file.name, [], when, cx))
-            .on_click(move |_, window, cx| open(to.clone(), window, cx))
-            .named(format!("pdf {}", file.name))
-            .into_any_element()
-    });
-    lines(rows.collect(), cx).into_any_element()
 }
 
 fn asked(board: &Board<Pdf>, cx: &mut Context<Board<Pdf>>) -> AnyElement {

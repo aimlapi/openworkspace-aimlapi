@@ -2,25 +2,23 @@
 //! They share a crate because they share their conversations, their decisions and their skills. The page's apps are
 //! `modules/copilot/client`.
 
+mod acted;
 mod answer;
 mod approvals;
 mod ask;
 mod attach;
 mod background;
+mod beside;
 mod bounds;
-mod briefing;
 mod calls;
 mod change;
 mod change_details;
 mod composer;
 mod connected;
-mod decks;
 mod dictate;
 mod drawn;
 mod drive;
 mod frame;
-mod gems;
-mod images;
 mod instructions;
 mod lines;
 mod mailbox;
@@ -34,13 +32,13 @@ mod order;
 mod organize;
 mod output;
 mod own_model;
+mod past;
 mod pdf;
 mod places;
 mod private;
 mod profile;
 mod proposed;
 mod rating;
-mod research;
 mod reviewed;
 mod rules;
 mod said;
@@ -54,19 +52,21 @@ mod spoken;
 mod steps;
 mod talk;
 mod tasks;
-mod tools;
 mod turn;
 mod visual;
 mod voice;
 mod wanted;
 mod welcome;
+mod who;
 mod wrong;
 
 mod copilot;
 mod own;
 
 use ows_ui::{
-    Entry, Route, page,
+    Entry, Route,
+    beside::Beside,
+    page,
     setup::{Place, SetupPart, Stands},
 };
 
@@ -84,6 +84,13 @@ fn texts() {
 
 pub fn copilot() -> Entry {
     texts();
+    ows_ui::beside::add(Beside {
+        id: "copilot",
+        name: "copilot.panelTitle",
+        icon: "smart_toy",
+        module: "copilot",
+        page: page!(beside::Panel),
+    });
     Entry {
         id: "copilot",
         name: "copilot.name",
