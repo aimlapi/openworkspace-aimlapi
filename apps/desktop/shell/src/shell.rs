@@ -10,9 +10,9 @@ use crate::{
     updates::{State, Updates},
 };
 use gpui::{
-    AnyElement, AnyView, App, ClickEvent, Context, DragMoveEvent, EmptyView, Entity, EventEmitter,
-    FocusHandle, FontWeight, Pixels, Role, SharedString, Stateful, Subscription, Window, actions,
-    div, prelude::*, px,
+    AnyElement, AnyView, App, Bounds, ClickEvent, Context, DragMoveEvent, EmptyView, Entity,
+    EventEmitter, FocusHandle, FontWeight, Pixels, Role, SharedString, Stateful, Subscription,
+    Window, actions, canvas, div, prelude::*, px,
 };
 use gpui_component::{
     ActiveTheme, Disableable, TitleBar, popover::Popover, scroll::ScrollableElement,
@@ -32,8 +32,7 @@ use ows_ui::{
     offer::{Offer, asking},
     palette::PALETTES,
     parts::{
-        Pressed, bar_button, brand, card, column, count, heading, lifted, main_head, quiet, row,
-        symbol,
+        Pressed, bar_button, brand, card, column, count, heading, lifted, main_head, row, symbol,
     },
     pieces,
     quiet::Quiet,
@@ -185,6 +184,8 @@ pub struct Shell {
     /// Whether a page is being told its address now.
     telling: Rc<Cell<bool>>,
     search: Entity<Search>,
+    /// Where the bar's field stands: the search opens in its place.
+    field: Rc<Cell<Bounds<Pixels>>>,
     notices: Entity<Notices>,
     settings: Entity<Settings>,
     updates: Entity<Updates>,
@@ -319,6 +320,7 @@ impl Shell {
             step: 0,
             telling,
             search,
+            field: Rc::default(),
             notices,
             settings,
             updates,
@@ -467,7 +469,7 @@ impl Shell {
     }
 
     fn find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        Search::open(&self.search, window, cx);
+        Search::open(&self.search, self.field.get(), window, cx);
     }
 
     fn bar(&self, room: Pixels, cx: &mut Context<Self>) -> impl IntoElement {
@@ -497,6 +499,7 @@ impl Shell {
             1,
             ends,
         );
+        let field = self.field.clone();
         TitleBar::new()
             .h(px(BAR))
             .bg(paint.chrome)
@@ -530,6 +533,11 @@ impl Shell {
                     .bg(on.opacity(0.18))
                     .hover(|field| field.bg(on.opacity(0.24)))
                     .text_size(px(13.))
+                    .child(
+                        canvas(move |bounds, _, _| field.set(bounds), |_, _, _, _| {})
+                            .absolute()
+                            .inset_0(),
+                    )
                     .child(symbol("search").size(px(16.)))
                     .child(div().flex_1().child(cx.text("shell.find")))
                     .child(div().opacity(0.72).text_size(px(12.)).child(FIND))
@@ -838,51 +846,70 @@ impl Shell {
             )
     }
 
-    fn all(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// Every app, by what one does with it.
+    fn all(&self, room: Pixels, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
-        let entries = self.entries.clone();
-        let cards: Vec<_> = entries
-            .iter()
-            .enumerate()
-            .map(|(at, entry)| {
-                let name = cx.text(entry.name);
-                let ink = pieces::app_color(entry.id);
-                card(cx)
-                    .id(entry.id)
-                    .flex_row()
-                    .items_center()
-                    .role(Role::Button)
-                    .aria_label(name.clone())
-                    .relative()
-                    .w(px(268.))
-                    .min_h(px(72.))
-                    .gap(px(12.))
-                    .p(px(14.))
-                    .pressed(paint.focus_ring)
-                    .hover(|card| card.bg(paint.card_hover).shadow(lifted()))
-                    .child(pieces::tile(&format!("{}-fill", entry.icon), ink, 40.))
+        // As many columns as fit, and all of them as wide as the room gives.
+        let columns = (f32::from(room - px(32.)) / 224.).floor().clamp(1., 6.) as u16;
+        let group = |id: &str| {
+            let place = GROUPS.iter().position(|(_, apps)| apps.contains(&id));
+            place.unwrap_or(GROUPS.len() - 1)
+        };
+        let groups = GROUPS.iter().enumerate().map(|(place, (title, _))| {
+            let apps = self.entries.iter().enumerate();
+            let apps = apps.filter(|(_, entry)| group(entry.id) == place);
+            let cards: Vec<_> = apps
+                .map(|(at, entry)| {
+                    let name = cx.text(entry.name);
+                    let ink = pieces::app_color(entry.id);
+                    card(cx)
+                        .id(entry.id)
+                        .flex_row()
+                        .items_center()
+                        .role(Role::Button)
+                        .aria_label(name.clone())
+                        .relative()
+                        .min_w_0()
+                        .h(px(56.))
+                        .gap(px(12.))
+                        .px(px(12.))
+                        .pressed(paint.focus_ring)
+                        .hover(|card| card.bg(paint.card_hover).shadow(lifted()))
+                        .child(pieces::soft_tile(
+                            &format!("{}-fill", entry.icon),
+                            ink,
+                            36.,
+                            cx,
+                        ))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(ows_ui::cut::cut(name)),
+                        )
+                        .named(format!("card {}", entry.id))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open(At::App(at), None, window, cx)
+                        }))
+                })
+                .collect();
+            (!cards.is_empty()).then(|| {
+                column()
+                    .gap(px(8.))
                     .child(
-                        column()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .truncate()
-                                    .child(ows_ui::cut::cut(name)),
-                            )
-                            .children(
-                                cx.language()
-                                    .text_if(&format!("{}.lead", entry.name))
-                                    .map(|lead| quiet(lead, cx).line_clamp(2)),
-                            ),
+                        div()
+                            .text_size(px(13.))
+                            .line_height(px(20.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(paint.on_surface_variant)
+                            .child(cx.text(title)),
                     )
-                    .named(format!("card {}", entry.id))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open(At::App(at), None, window, cx)
-                    }))
+                    .child(div().grid().grid_cols(columns).gap(px(12.)).children(cards))
             })
-            .collect();
+        });
+        let groups: Vec<_> = groups.flatten().collect();
         column()
             .size_full()
             .bg(paint.content)
@@ -893,18 +920,42 @@ impl Shell {
             )
             .child(
                 div().flex_1().min_h_0().child(
-                    div().size_full().overflow_y_scrollbar().child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(px(12.))
-                            .p(px(24.))
-                            .children(cards),
-                    ),
+                    div()
+                        .size_full()
+                        .overflow_y_scrollbar()
+                        .child(column().p(px(16.)).gap(px(20.)).children(groups)),
                 ),
             )
     }
 }
+
+/// How the launcher sorts the apps. One that stands in no group is in the last.
+const GROUPS: [(&str, &[&str]); 5] = [
+    (
+        "shell.all.talk",
+        &["chat", "mail", "meet", "calendar", "contacts", "groups"],
+    ),
+    (
+        "shell.all.content",
+        &["drive", "sync", "files", "forms", "sites", "company"],
+    ),
+    (
+        "shell.all.work",
+        &[
+            "workbench",
+            "tasks",
+            "projects",
+            "approvals",
+            "flows",
+            "notifications",
+        ],
+    ),
+    (
+        "shell.all.agents",
+        &["copilot", "agent", "agents", "connect", "my-learning"],
+    ),
+    ("shell.all.manage", &["admin", "security"]),
+];
 
 impl Shell {
     /// The room under the bar, which hears how the panel in it is drawn wider.
@@ -1042,7 +1093,13 @@ impl Render for Shell {
                     .child(sheet(
                         match page {
                             Some(page) => page.into_any_element(),
-                            None => self.all(cx).into_any_element(),
+                            None => {
+                                let taken = match self.beside {
+                                    Some(_) => beside::fitting(self.width, room),
+                                    None => px(0.),
+                                };
+                                self.all(room - taken, cx).into_any_element()
+                            }
                         },
                         cx,
                     ))

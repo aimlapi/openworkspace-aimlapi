@@ -2,19 +2,22 @@
 //! signing out. The page's is `AccountPanel` of `platform/client-core`.
 
 use crate::{settings::Settings, shell::Appearance};
-use gpui::{App, Entity, FontWeight, SharedString, Window, div, prelude::*, px};
+use gpui::{App, Context, Entity, FontWeight, Role, SharedString, div, prelude::*, px};
 use gpui_component::{
     button::{Button, ButtonCustomVariant, ButtonVariants},
-    menu::{DropdownMenu, PopupMenuItem},
+    popover::{Popover, PopoverState},
 };
 use ows_ui::{
     Named, Paints, Route, When, Words, Workspace, open,
-    parts::{column, menu_item, quiet as small, row, symbol},
+    parts::{Pressed, column, quiet as small, row, symbol},
     people::person,
     pieces,
     quiet::{self, Quiet},
     workspace::open_in_browser,
 };
+
+/// How far the menu stands above the picture.
+const AWAY: f32 = 8.;
 
 /// The person's picture on the bar, with a moon on it while nothing disturbs them.
 pub fn account_button(own: &Entity<Settings>, cx: &mut App) -> impl IntoElement + use<> {
@@ -41,76 +44,128 @@ pub fn account_button(own: &Entity<Settings>, cx: &mut App) -> impl IntoElement 
             .named("quiet-moon")
     });
     let on = paint.on_chrome;
+    let keys = own.read(cx).menu.clone();
     let picture = person(&me.id, me.name, me.picture, 30., cx).square();
+    let button = Button::new("me")
+        .custom(
+            ButtonCustomVariant::new(cx)
+                .foreground(on)
+                .hover(on.opacity(0.14))
+                .active(on.opacity(0.24)),
+        )
+        .size(px(36.))
+        .p(px(3.))
+        .rounded(px(8.))
+        .accessibility_label(SharedString::from(label))
+        .child(div().relative().child(picture).children(moon));
     div().relative().named("me").child(
-        Button::new("me")
-            .custom(
-                ButtonCustomVariant::new(cx)
-                    .foreground(on)
-                    .hover(on.opacity(0.14))
-                    .active(on.opacity(0.24)),
-            )
-            .size(px(36.))
-            .p(px(3.))
-            .rounded(px(8.))
-            .accessibility_label(SharedString::from(label))
-            .child(div().relative().child(picture).children(moon))
-            .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |menu, _, cx| {
+        Popover::new("me-menu")
+            .anchor(gpui::Anchor::BottomLeft)
+            .offset(px(AWAY))
+            .p(px(0.))
+            .rounded(px(10.))
+            .trigger(button)
+            .track_focus(&keys)
+            .on_open_change(|open, _, cx| {
                 // It may have been changed on another device.
-                Quiet::of(cx).update(cx, |quiet, cx| quiet.read(cx));
-                let menu = menu
-                    .min_w(px(300.))
-                    .item(PopupMenuItem::element(|_, cx| who(cx)).on_click(settings("account")))
-                    .separator();
-                let menu = if Workspace::of(cx).has("notifications") {
-                    menu.item(
-                        PopupMenuItem::element(|_, cx| disturb(cx))
-                            .on_click(|_, window, cx| quiet::ask(window, cx)),
-                    )
-                } else {
-                    menu
-                };
-                let own = own.clone();
-                menu.item(
-                    menu_item("account-settings", "settings", cx.text("shell.settings"))
-                        .on_click(settings("look")),
-                )
-                .item(PopupMenuItem::element(|_, cx| modes(cx)))
-                .separator()
-                .item(
-                    menu_item("account-help", "help", cx.text("shell.help"))
-                        .on_click(|_, _, cx| open_in_browser(&Route::of(["help"]), cx)),
-                )
-                .separator()
-                .item(
-                    menu_item("account-leave", "logout", cx.text("shell.account.signOut"))
-                        .on_click(move |_, window, cx| {
-                            own.update(cx, |own, cx| own.sign_out(window, cx));
-                        }),
-                )
-            }),
+                if *open {
+                    Quiet::of(cx).update(cx, |quiet, cx| quiet.read(cx));
+                }
+            })
+            .content(move |_, _, cx| menu(&own, cx)),
     )
 }
 
-fn settings(part: &'static str) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static {
-    move |_, window, cx| open(Route::of(["settings", part]), window, cx)
+/// What stands in the menu. The arrows go from line to line, as in every menu.
+fn menu(own: &Entity<Settings>, cx: &mut Context<PopoverState>) -> impl IntoElement + use<> {
+    let line = |id: &'static str, content: gpui::Div, cx: &App| {
+        let paint = cx.paint();
+        content
+            .id(id)
+            .role(Role::MenuItem)
+            .relative()
+            .h(px(36.))
+            .px(px(10.))
+            .gap(px(10.))
+            .rounded(px(6.))
+            .pressed(paint.focus_ring)
+            .hover(|line| line.bg(paint.state_hover))
+    };
+    let plain = |icon: &str, label: &str, cx: &App| {
+        row()
+            .child(symbol(icon).size(px(18.)))
+            .child(div().flex_1().child(cx.text(label)))
+    };
+    let own = own.clone();
+    let keys = own.read(cx).menu.clone();
+    let person = who(cx);
+    let quiets = Workspace::of(cx).has("notifications").then(|| {
+        let shown = disturb(cx);
+        line("quiet", shown, cx).on_click(cx.listener(|menu, _, window, cx| {
+            menu.dismiss(window, cx);
+            quiet::ask(window, cx);
+        }))
+    });
+    let look = line("settings", plain("settings", "shell.settings", cx), cx)
+        .named("account-settings")
+        .on_click(cx.listener(|menu, _, window, cx| {
+            menu.dismiss(window, cx);
+            open(Route::of(["settings", "look"]), window, cx);
+        }));
+    let help = line("help", plain("help", "shell.help", cx), cx)
+        .named("account-help")
+        .on_click(cx.listener(|menu, _, window, cx| {
+            menu.dismiss(window, cx);
+            open_in_browser(&Route::of(["help"]), cx);
+        }));
+    let leave = line("leave", plain("logout", "shell.account.signOut", cx), cx)
+        .named("account-leave")
+        .on_click(cx.listener(move |menu, _, window, cx| {
+            menu.dismiss(window, cx);
+            own.update(cx, |own, cx| own.sign_out(window, cx));
+        }));
+    let apart = div()
+        .mx(px(10.))
+        .my(px(8.))
+        .h(px(1.))
+        .bg(cx.paint().outline_variant);
+    column()
+        .id("account-menu")
+        .role(Role::Menu)
+        .track_focus(&keys)
+        .w(px(300.))
+        .p(px(8.))
+        .on_key_down(|event, window, cx| match event.keystroke.key.as_str() {
+            "down" => window.focus_next(cx),
+            "up" => window.focus_prev(cx),
+            _ => {}
+        })
+        .child(person)
+        .child(div().h(px(8.)))
+        .children(quiets)
+        .child(look)
+        .child(modes(cx))
+        .child(apart)
+        .child(help)
+        .child(leave)
 }
 
 /// Light, dark, or as the system is. The menu stays open, so that both can be looked at.
 fn modes(cx: &mut App) -> impl IntoElement + use<> {
     let kept = Appearance::kept(&Workspace::of(cx).store).dark;
     let modes = [
-        ("shell.look.system", "computer", None),
+        ("shell.look.auto", "computer", None),
         ("shell.look.light", "light_mode", Some(false)),
         ("shell.look.dark", "dark_mode", Some(true)),
     ];
     pieces::segments(cx)
         .w_full()
-        .my(px(4.))
+        .mt(px(4.))
         .children(modes.map(|(label, icon, dark)| {
             let words = cx.text(label);
             pieces::segment(label, "", kept == dark, cx)
                 .flex_1()
+                .px(px(4.))
                 .justify_center()
                 .aria_label(words.clone())
                 .child(symbol(icon).size(px(16.)))
@@ -140,7 +195,7 @@ fn standing(role: &str) -> Option<&'static str> {
 }
 
 /// Who is signed in, and where, on a card of the palette's color. It leads to the account.
-fn who(cx: &mut App) -> impl IntoElement + use<> {
+fn who(cx: &mut Context<PopoverState>) -> impl IntoElement + use<> {
     let me = Workspace::of(cx).me.clone();
     let paint = cx.paint();
     let place = me.workspace.map(|here| {
@@ -167,13 +222,20 @@ fn who(cx: &mut App) -> impl IntoElement + use<> {
             .children(standing)
     });
     row()
+        .id("person")
+        .role(Role::MenuItem)
         .relative()
         .w_full()
         .gap(px(12.))
         .p(px(10.))
-        .my(px(2.))
-        .rounded(px(8.))
+        .rounded(px(6.))
         .bg(paint.primary.opacity(0.07))
+        .pressed(paint.focus_ring)
+        .hover(|card| card.bg(paint.primary.opacity(0.12)))
+        .on_click(cx.listener(|menu, _, window, cx| {
+            menu.dismiss(window, cx);
+            open(Route::of(["settings", "account"]), window, cx);
+        }))
         .child(person(
             &me.user.id,
             me.user.name.clone(),
@@ -203,7 +265,7 @@ fn who(cx: &mut App) -> impl IntoElement + use<> {
 }
 
 /// Whether anything disturbs the person now, and how long that still lasts.
-fn disturb(cx: &mut App) -> impl IntoElement + use<> {
+fn disturb(cx: &mut App) -> gpui::Div {
     let quiet = Quiet::of(cx);
     let until = quiet.read(cx).until(cx.clock());
     let label = if until.is_some() {
@@ -213,8 +275,6 @@ fn disturb(cx: &mut App) -> impl IntoElement + use<> {
     };
     row()
         .relative()
-        .w_full()
-        .gap(px(10.))
         .child(symbol("bedtime").size(px(18.)))
         .child(div().flex_1().child(cx.text(label)))
         .children(until.map(|until| small(quiet::left(cx, until), cx)))

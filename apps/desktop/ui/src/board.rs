@@ -441,7 +441,7 @@ impl<S: Sheet> Board<S> {
                 let pane = self.closed.is_some();
                 let page = match pane {
                     true => column().w_full().p(px(16.)).gap(px(16.)),
-                    false => pieces::page(self.sheet.width() + 48.),
+                    false => pieces::page(self.sheet.width() + 32.),
                 };
                 let parts = page.children(lead).children(parts);
                 let parts = div().size_full().overflow_y_scrollbar().child(parts);

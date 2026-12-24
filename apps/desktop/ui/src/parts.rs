@@ -2,7 +2,7 @@
 //! own color, and the content on the right. What `gpui-component` has is used as it is; these are what it has not.
 
 use crate::{
-    look::{Paints, hsla, over},
+    look::{Paints, of_person, over},
     palette::AVATARS,
     picture::picture,
     workspace::Words,
@@ -457,7 +457,8 @@ impl RenderOnce for Avatar {
         let hash = self.name.bytes().fold(7u32, |hash, byte| {
             hash.wrapping_mul(31).wrapping_add(byte.into())
         });
-        let ground = hsla(AVATARS[hash as usize % AVATARS.len()]);
+        let color = AVATARS[hash as usize % AVATARS.len()];
+        let (ground, ink) = of_person(color, cx.global::<crate::Look>().dark);
         let letter = self.name.chars().find(|letter| letter.is_alphanumeric());
         div()
             .size(size)
@@ -471,7 +472,7 @@ impl RenderOnce for Avatar {
                     .items_center()
                     .justify_center()
                     .bg(ground)
-                    .text_color(gpui::white())
+                    .text_color(ink)
                     .text_size(size * 0.45)
                     .font_weight(FontWeight::MEDIUM)
                     .child(letter.unwrap_or('?').to_uppercase().to_string()),

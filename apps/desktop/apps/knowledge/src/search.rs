@@ -31,7 +31,7 @@ use ows_ui::{
     parts::{button, card, column, empty, failed, input, row, symbol, waiting_rows},
     passage::FILE,
     pick::{Chosen, People},
-    pieces::{ground, page, page_title},
+    pieces::{ground, middle, page_title},
     report::SUBMIT,
 };
 use serde_json::{Value, json};
@@ -431,7 +431,7 @@ impl Render for Search {
         ground(cx).size_full().child(
             div().flex_1().min_h_0().child(
                 column().size_full().overflow_y_scrollbar().child(
-                    page(WIDE)
+                    middle(WIDE)
                         .child(page_title(cx.text("knowledge.search.title"), None, cx))
                         .child(
                             column()

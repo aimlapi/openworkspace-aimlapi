@@ -3,11 +3,12 @@
 
 use crate::shell::{Appearance, palettes};
 use gpui::{
-    App, Context, ElementId, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle,
-    SharedString, Subscription, Task, Window, actions, div, prelude::*, px,
+    App, Bounds, Context, ElementId, Entity, FontWeight, IntoElement, Pixels, Render, Role,
+    ScrollHandle, SharedString, Subscription, Task, Window, actions, div, prelude::*, px,
 };
 use gpui_component::{
     WindowExt,
+    button::ButtonVariants,
     input::{Input, InputEvent, InputState},
     spinner::Spinner,
 };
@@ -17,7 +18,7 @@ use ows_ui::{
     Calls, Entry, Named, Paints, Route, Words, Workspace,
     cut::{self, Cut},
     open,
-    parts::{column, quiet, row, symbol},
+    parts::{column, glyph, quiet, row, small_button, symbol},
     people::person as face,
     pieces,
     texts::Language,
@@ -28,7 +29,9 @@ actions!(search, [Up, Down]);
 const CONTEXT: &str = "Search";
 /// How long the person pauses before the workspace is asked.
 const PAUSE: Duration = Duration::from_millis(160);
-const EACH: usize = 6;
+const EACH: usize = 4;
+/// Where it begins. A dialog keeps 16 from the window's edge by itself.
+const TOP: f32 = 5.;
 
 pub fn keys(cx: &mut App) {
     cx.bind_keys([
@@ -58,6 +61,8 @@ enum Face {
     /// A thing of an app: the icon, and the app.
     Icon(&'static str, &'static str),
     Person(String, Option<String>),
+    /// A file, by its kind.
+    File(String),
 }
 
 /// A message as one line: what it says, without the marks it is written with.
@@ -107,7 +112,8 @@ impl Search {
         }
     }
 
-    pub fn open(this: &Entity<Self>, window: &mut Window, cx: &mut App) {
+    /// Opens it over `field`, the bar's: one goes on where one clicked.
+    pub fn open(this: &Entity<Self>, field: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         this.update(cx, |search, cx| {
             search
                 .input
@@ -115,10 +121,22 @@ impl Search {
             search.typed(cx);
         });
         let view = this.clone();
-        window.open_dialog(cx, move |dialog, _, _| {
+        window.open_dialog(cx, move |dialog, window, _| {
+            // The field stands beside the middle, since the window's own buttons do on one side alone.
+            let room = window.viewport_size().width;
+            let width = (field.size.width + px(16.))
+                .max(px(560.))
+                .min(room - px(32.));
+            let aside = field.center().x - room / 2.;
             dialog
-                .w(px(640.))
-                .margin_top(px(72.))
+                .w(width)
+                .ml(if field.size.width > px(0.) {
+                    aside
+                } else {
+                    px(0.)
+                })
+                .margin_top(px(0.))
+                .mt(px(TOP - 16.))
                 .close_button(false)
                 .p_0()
                 .child(view.clone())
@@ -265,6 +283,61 @@ impl Search {
         }
     }
 
+    /// The keys, and the way to all that the workspace holds with these words.
+    fn foot(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let paint = cx.paint();
+        let typed = self.input.read(cx).value().trim().to_owned();
+        let key = |sign: &'static str, does: &str| {
+            row()
+                .gap(px(5.))
+                .child(
+                    row()
+                        .justify_center()
+                        .min_w(px(20.))
+                        .h(px(18.))
+                        .px(px(4.))
+                        .rounded(px(4.))
+                        .border_1()
+                        .border_color(paint.outline_variant)
+                        .bg(paint.surface)
+                        .child(sign),
+                )
+                .child(cx.text(does))
+        };
+        // The search with answers is the assistant's, for who has it.
+        let all = Workspace::of(cx).has("knowledge") && !typed.is_empty();
+        let all = all.then(|| {
+            small_button("everything")
+                .ghost()
+                .icon(glyph("search"))
+                .label(cx.text("shell.find.everything"))
+                .on_click(move |_, window, cx| {
+                    window.close_dialog(cx);
+                    open(
+                        Route::of(["copilot", "search"]).with("q", &typed),
+                        window,
+                        cx,
+                    );
+                })
+        });
+        row()
+            .h(px(40.))
+            .flex_none()
+            .px(px(16.))
+            .gap(px(14.))
+            .border_t_1()
+            .border_color(paint.outline_variant)
+            .bg(paint.content)
+            .rounded_b(px(9.))
+            .text_size(px(12.))
+            .text_color(paint.on_surface_variant)
+            .child(key("\u{2191}\u{2193}", "shell.find.move"))
+            .child(key("\u{21b5}", "shell.find.open"))
+            .child(key("esc", "shell.find.close"))
+            .child(div().flex_1())
+            .children(all.map(|all| div().relative().child(all.named("find everything"))))
+    }
+
     fn choose(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(act) = self.found().nth(at).map(|found| found.act.clone()) else {
             return;
@@ -379,12 +452,7 @@ fn files(api: &Api, query: String, clock: &ows_ui::when::Clock) -> Vec<Found> {
     let found = answer.files.into_iter().map(|file| Found {
         group: "shell.find.files",
         lead: clock.long(file.modified_at as i64).into(),
-        face: match file.kind.as_str() {
-            "folder" => Face::Icon("folder", ""),
-            "sheet" | "base" => Face::Icon("table", "projects"),
-            "slide" => Face::Icon("slideshow", "sites"),
-            _ => Face::Icon("description", "drive"),
-        },
+        face: Face::File(file.kind.clone()),
         act: Act::Go(Route::of(["file", file.id.as_str()])),
         title: file.name.into(),
     });
@@ -433,7 +501,7 @@ fn lit(title: &SharedString, typed: &str, cx: &App) -> Cut {
 }
 
 impl Render for Search {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paint = cx.paint();
         let typed = self.input.read(cx).value().trim().to_lowercase();
         let mut group = "";
@@ -466,6 +534,12 @@ impl Render for Search {
                         .square()
                         .into_any_element()
                 }
+                Face::File(kind) => row()
+                    .flex_none()
+                    .size(px(28.))
+                    .justify_center()
+                    .child(ows_ui::kind::mark(kind, 22., cx))
+                    .into_any_element(),
             };
             let chosen = self.chosen == at;
             rows.push(
@@ -478,7 +552,7 @@ impl Render for Search {
                         .relative()
                         .mx(px(8.))
                         .px(px(8.))
-                        .py(px(6.))
+                        .py(px(5.))
                         .gap(px(10.))
                         .rounded(px(6.))
                         .cursor_pointer()
@@ -518,7 +592,7 @@ impl Render for Search {
             .text_color(paint.on_surface)
             .child(
                 row()
-                    .h(px(52.))
+                    .h(px(44.))
                     .px(px(16.))
                     .gap(px(10.))
                     .border_b_1()
@@ -537,7 +611,7 @@ impl Render for Search {
                 column()
                     .id("results")
                     .role(Role::ListBox)
-                    .max_h(px(480.))
+                    .max_h((window.viewport_size().height - px(160.)).min(px(560.)))
                     .pb(px(8.))
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
@@ -551,6 +625,7 @@ impl Render for Search {
                         )
                     }),
             )
+            .child(self.foot(cx))
             .named("search-all")
     }
 }

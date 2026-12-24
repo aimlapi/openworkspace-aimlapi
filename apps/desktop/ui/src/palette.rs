@@ -64,6 +64,13 @@ mod tests {
                 );
             }
         }
+        for color in AVATARS {
+            for dark in [false, true] {
+                let (ground, ink) = crate::look::of_person(color, dark);
+                let (ground, ink) = (u32::from(ground.to_rgb()), u32::from(ink.to_rgb()));
+                assert!(contrast(ink, ground) >= 4.5, "{color:08x} dark={dark}");
+            }
+        }
         let mut ids: Vec<_> = PALETTES.iter().map(|palette| palette.id).collect();
         ids.dedup();
         assert_eq!(ids.len(), PALETTES.len());

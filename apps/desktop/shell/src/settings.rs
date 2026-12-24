@@ -7,8 +7,8 @@ use crate::{
     shell::{Appearance, Ended, palettes},
 };
 use gpui::{
-    AnyElement, AnyView, App, Context, Div, Entity, EventEmitter, FontWeight, Render, Role,
-    SharedString, Window, div, prelude::*, px, rgba,
+    AnyElement, AnyView, App, BoxShadow, Context, Div, Entity, EventEmitter, FontWeight, Render,
+    Role, SharedString, Window, div, prelude::*, px, rgba,
 };
 use gpui_component::scroll::ScrollableElement;
 use ows_api::{
@@ -81,6 +81,8 @@ pub struct Settings {
     told: Loaded<Vec<Told>>,
     computer: Entity<Computer>,
     changing: bool,
+    /// The keys of the menu under the person's picture.
+    pub menu: gpui::FocusHandle,
     _subscription: gpui::Subscription,
 }
 impl EventEmitter<Ended> for Settings {}
@@ -95,6 +97,7 @@ impl Settings {
         });
         let mut this = Self {
             part: Part::Look,
+            menu: cx.focus_handle(),
             added: None,
             views: HashMap::new(),
             preferences,
@@ -190,140 +193,58 @@ impl Settings {
     }
 
     fn look_part(&self, cx: &mut Context<Self>) -> Div {
-        let paint = cx.paint();
         let kept = Appearance::kept(&Workspace::of(cx).store);
         let modes = [
-            ("shell.look.system", "computer", None),
-            ("shell.look.light", "light_mode", Some(false)),
-            ("shell.look.dark", "dark_mode", Some(true)),
+            ("shell.look.system", None),
+            ("shell.look.light", Some(false)),
+            ("shell.look.dark", Some(true)),
         ];
-        let modes: Vec<_> = modes
-            .into_iter()
-            .map(|(label, icon, dark)| {
-                pieces::segment(label, "", kept.dark == dark, cx)
-                    .aria_label(cx.text(label))
-                    .child(symbol(icon).size(px(16.)))
-                    .child(cx.text(label))
-                    .named(label)
-                    .on_click(
-                        cx.listener(move |this, _, _, cx| this.look(|look| look.dark = dark, cx)),
-                    )
-            })
-            .collect();
+        let now = PALETTES.iter().find(|palette| palette.id == kept.palette);
+        let now = now.unwrap_or(&PALETTES[0]);
+        let modes = modes.map(|(label, dark)| {
+            let window = match dark {
+                Some(dark) => row().child(miniature(now.colors(dark), true, true)),
+                // Half of each, as it is the one by day and the other by night.
+                None => row()
+                    .child(miniature(now.colors(false), true, false))
+                    .child(miniature(now.colors(true), false, true)),
+            };
+            sample(label, cx.text(label), window, kept.dark == dark, cx)
+                .named(label)
+                .on_click(cx.listener(move |this, _, _, cx| this.look(|look| look.dark = dark, cx)))
+        });
         let dark = cx.global::<ows_ui::Look>().dark;
-        let swatches: Vec<_> = palettes(cx)
-            .into_iter()
-            .zip(PALETTES)
-            .map(|((id, name), palette)| {
-                let colors = palette.colors(dark);
-                let chosen = kept.palette == id;
-                column()
-                    .id(id)
-                    .role(Role::RadioButton)
-                    .aria_label(name.clone())
-                    .aria_selected(chosen)
-                    .relative()
-                    .w(px(124.))
-                    .p(px(3.))
-                    .rounded(px(10.))
-                    .border_2()
-                    .border_color(if chosen {
-                        paint.primary
-                    } else {
-                        gpui::transparent_black()
-                    })
-                    .pressed(paint.focus_ring)
-                    .when(!chosen, |swatch| {
-                        swatch.hover(|swatch| swatch.border_color(paint.outline_variant))
-                    })
-                    .child(
-                        div()
-                            .flex()
-                            .h(px(72.))
-                            .rounded(px(6.))
-                            .overflow_hidden()
-                            .border_1()
-                            .border_color(paint.outline_variant)
-                            .bg(rgba(colors.surface))
-                            .child(
-                                div()
-                                    .w(px(18.))
-                                    .h_full()
-                                    .rounded_l(px(5.))
-                                    .bg(rgba(colors.chrome)),
-                            )
-                            .child(div().w(px(32.)).h_full().bg(rgba(colors.chrome_container)))
-                            .child(
-                                column()
-                                    .p(px(8.))
-                                    .gap(px(5.))
-                                    .child(
-                                        div()
-                                            .w(px(40.))
-                                            .h(px(6.))
-                                            .rounded_full()
-                                            .bg(rgba(colors.on_surface_variant)),
-                                    )
-                                    .child(
-                                        div()
-                                            .w(px(28.))
-                                            .h(px(6.))
-                                            .rounded_full()
-                                            .bg(rgba(colors.outline_variant)),
-                                    )
-                                    .child(
-                                        div()
-                                            .w(px(24.))
-                                            .h(px(12.))
-                                            .rounded(px(3.))
-                                            .bg(rgba(colors.primary)),
-                                    ),
-                            ),
-                    )
-                    .child(
-                        row()
-                            .h(px(28.))
-                            .px(px(6.))
-                            .justify_between()
-                            .text_size(px(13.))
-                            .when(chosen, |foot| foot.font_weight(FontWeight::MEDIUM))
-                            .child(name)
-                            .when(chosen, |foot| {
-                                foot.child(symbol("check").size(px(16.)).text_color(paint.primary))
-                            }),
-                    )
-                    .named(format!("palette {id}"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.look(|look| look.palette = id.to_owned(), cx)
-                    }))
-            })
-            .collect();
-        let modes = pieces::segments(cx).children(modes);
-        let palettes = column()
-            .py(px(12.))
-            .gap(px(10.))
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(cx.text("shell.look.palette")),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .mx(px(-5.))
-                    .children(swatches),
-            )
-            .child(quiet(cx.text("shell.look.here"), cx));
-        pieces::group(
-            None,
-            vec![
-                pieces::choice(cx.text("shell.look.mode"), None, modes, cx).into_any_element(),
-                palettes.into_any_element(),
-            ],
-            cx,
-        )
+        let palettes = palettes(cx).into_iter().zip(&PALETTES);
+        let palettes = palettes.map(|((id, name), palette)| {
+            let window = row().child(miniature(palette.colors(dark), true, true));
+            sample(id, name, window, kept.palette == id, cx)
+                .named(format!("palette {id}"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.look(|look| look.palette = id.to_owned(), cx)
+                }))
+        });
+        let palettes: Vec<_> = palettes.collect();
+        let part = |title: &str, lead: Option<&str>, samples: Div| {
+            let title = div().font_weight(FontWeight::BOLD).child(cx.text(title));
+            let lead = lead.map(|lead| quiet(cx.text(lead), cx));
+            ows_ui::parts::card(cx)
+                .p(px(16.))
+                .gap(px(12.))
+                .child(column().gap(px(2.)).child(title).children(lead))
+                .child(samples.grid().gap(px(16.)))
+        };
+        column()
+            .gap(px(16.))
+            .child(part(
+                "shell.look.mode",
+                None,
+                div().grid_cols(3).children(modes),
+            ))
+            .child(part(
+                "shell.look.palette",
+                Some("shell.look.here"),
+                div().grid_cols(5).children(palettes),
+            ))
     }
 
     fn language_part(&self, cx: &mut Context<Self>) -> Div {
@@ -526,7 +447,101 @@ impl Settings {
     }
 }
 /// How wide the lines of the settings grow, with the room around them.
-const WIDTH: f32 = 768.;
+const WIDTH: f32 = 832.;
+
+/// One of several looks: a window drawn in it, and its name. The chosen one has a ring around the window.
+fn sample(
+    id: &'static str,
+    name: SharedString,
+    window: Div,
+    chosen: bool,
+    cx: &App,
+) -> gpui::Stateful<Div> {
+    let paint = cx.paint();
+    let ring = BoxShadow::new(px(0.), px(0.), paint.primary).spread_radius(px(2.));
+    column()
+        .id(id)
+        .role(Role::RadioButton)
+        .aria_label(name.clone())
+        .aria_selected(chosen)
+        .relative()
+        .min_w_0()
+        .gap(px(8.))
+        .rounded(px(8.))
+        .pressed(paint.focus_ring)
+        .child(
+            window
+                .h(px(88.))
+                .rounded(px(8.))
+                .overflow_hidden()
+                .border_1()
+                .border_color(paint.outline_variant)
+                .when(chosen, |window| {
+                    window.border_color(paint.primary).shadow(vec![ring])
+                }),
+        )
+        .child(
+            row()
+                .h(px(20.))
+                .gap(px(6.))
+                .text_size(px(13.))
+                .when(chosen, |foot| foot.font_weight(FontWeight::MEDIUM))
+                .child(name)
+                .when(chosen, |foot| {
+                    foot.child(symbol("check").size(px(16.)).text_color(paint.primary))
+                }),
+        )
+}
+/// The client's window in a few strokes, or the part of it at one end. What lies in a round corner is round itself,
+/// since the renderer clips to rectangles alone.
+fn miniature(colors: &ows_ui::palette::Colors, begins: bool, ends: bool) -> Div {
+    let stroke = |width: f32, height: f32, color: u32| {
+        div()
+            .w(px(width))
+            .h(px(height))
+            .rounded(px(3.))
+            .bg(rgba(color))
+    };
+    row()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .items_start()
+        .overflow_hidden()
+        .when(begins, |window| window.rounded_l(px(7.)))
+        .when(ends, |window| window.rounded_r(px(7.)))
+        .bg(rgba(colors.surface))
+        .child(
+            div()
+                .flex_none()
+                .w(px(14.))
+                .h_full()
+                .when(begins, |rail| rail.rounded_l(px(7.)))
+                .bg(rgba(colors.chrome)),
+        )
+        .child(
+            column()
+                .flex_none()
+                .w(px(36.))
+                .h_full()
+                .p(px(6.))
+                .gap(px(6.))
+                .bg(rgba(colors.chrome_container))
+                .child(stroke(24., 5., colors.on_chrome).opacity(0.7))
+                .child(stroke(18., 5., colors.on_chrome).opacity(0.35))
+                .child(stroke(20., 5., colors.on_chrome).opacity(0.35)),
+        )
+        .child(
+            column()
+                .flex_none()
+                .p(px(10.))
+                .gap(px(6.))
+                .child(stroke(40., 6., colors.on_surface_variant))
+                .child(stroke(30., 6., colors.outline_variant))
+                .child(stroke(36., 6., colors.outline_variant))
+                .child(stroke(26., 13., colors.primary).mt(px(4.))),
+        )
+}
 
 impl Render for Settings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

@@ -55,6 +55,21 @@ pub fn over(color: Hsla, share: f32, ground: Hsla) -> Hsla {
     .into()
 }
 
+/// The ground and the letter of somebody without a picture, out of a color of theirs. Pale, with the letter in the
+/// color: a column of full colors would be louder than what stands beside it.
+pub fn of_person(color: u32, dark: bool) -> (Hsla, Hsla) {
+    let color = hsla(color);
+    match dark {
+        true => (
+            over(color, 0.5, gpui::black()),
+            over(gpui::white(), 0.78, color),
+        ),
+        false => (
+            over(color, 0.16, gpui::white()),
+            over(color, 0.88, gpui::black()),
+        ),
+    }
+}
 pub fn hsla(color: u32) -> Hsla {
     rgba(color).into()
 }

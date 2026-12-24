@@ -219,16 +219,19 @@ fn is_dark(cx: &App) -> bool {
 pub fn ground(cx: &App) -> Div {
     column().flex_1().min_h_0().bg(cx.paint().content)
 }
-/// What stands on it, in the middle and no wider than `width`.
+/// What stands on it, under the title in the head: both begin at the same edge. It grows no wider than `width`.
 pub fn page(width: f32) -> Div {
     column()
         .w_full()
         .max_w(px(width))
-        .mx_auto()
-        .px(px(24.))
-        .pt(px(20.))
+        .px(px(16.))
+        .pt(px(16.))
         .pb(px(32.))
         .gap(px(16.))
+}
+/// The same in the middle, for a place that has no title in a head, such as a search or a page that greets.
+pub fn middle(width: f32) -> Div {
+    page(width).mx_auto().px(px(24.)).pt(px(20.))
 }
 /// The title of a page that has one in its content: what it is, and what it is for.
 pub fn page_title(title: impl Into<SharedString>, lead: Option<SharedString>, cx: &App) -> Div {
