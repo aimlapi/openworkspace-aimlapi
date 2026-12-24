@@ -70,13 +70,14 @@ impl Native {
         let given_text = plan.script.is_none();
         let builder = match plan.script {
             Some(script) => builder
-                .with_initialization_script_for_main_only(script, true)
+                .with_initialization_script_for_main_only(script.text, true)
                 .with_initialization_script_for_main_only(NOTICES, true)
                 .with_ipc_handler({
                     let (lock, tell) = (plan.lock.clone(), tell.clone());
                     move |message: Request<String>| {
+                        // WebKitGTK gives the page's address for its frames as well: the word tells them apart.
                         if lock.is_home(&message.uri().to_string())
-                            && let Some(said) = Said::parse(message.body())
+                            && let Some(said) = Said::parse(message.body(), &script.word)
                         {
                             let _ = tell.unbounded_send(Told::Said(said));
                         }

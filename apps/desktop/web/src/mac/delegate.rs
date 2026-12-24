@@ -41,6 +41,8 @@ struct Saving {
 
 pub(super) struct State {
     lock: Lock,
+    /// What opens the messages of the client's script, where the view has one.
+    word: Option<String>,
     tell: UnboundedSender<Told>,
     saving: RefCell<Vec<Saving>>,
     printed: RefCell<Option<RcBlock<dyn Fn()>>>,
@@ -239,7 +241,8 @@ define_class!(
             }
             let said = body
                 .downcast_ref::<NSString>()
-                .and_then(|text| Said::parse(&text.to_string()));
+                .zip(self.ivars().word.as_ref())
+                .and_then(|(text, word)| Said::parse(&text.to_string(), word));
             if let Some(said) = said {
                 self.tell(Told::Said(said));
             }
@@ -278,9 +281,15 @@ define_class!(
 );
 
 impl Delegate {
-    pub fn new(lock: Lock, tell: UnboundedSender<Told>, mtm: MainThreadMarker) -> Retained<Self> {
+    pub fn new(
+        lock: Lock,
+        word: Option<String>,
+        tell: UnboundedSender<Told>,
+        mtm: MainThreadMarker,
+    ) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(State {
             lock,
+            word,
             tell,
             saving: RefCell::default(),
             printed: RefCell::default(),

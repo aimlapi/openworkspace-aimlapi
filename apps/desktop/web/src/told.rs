@@ -1,6 +1,6 @@
 //! What a view is made with, and what it tells the client: how its page is getting on, and the few messages the
-//! client's own script in the page sends. A message is checked by its form here, and by where it came from where it
-//! arrives.
+//! client's own script in the page sends. A message is checked by its word and its form here, and by where it came from
+//! where it arrives.
 
 use crate::lock::Lock;
 use serde::Deserialize;
@@ -9,8 +9,15 @@ use std::path::PathBuf;
 pub(crate) struct Plan {
     pub lock: Lock,
     /// The client's script. None for a view whose text runs none at all.
-    pub script: Option<String>,
+    pub script: Option<Script>,
     pub dark: bool,
+}
+
+/// The client's script for one view. A page's frames may reach the client as the page does, and not every engine says
+/// which of them speaks. So the script is given a word of its own, and what comes without it is passed over.
+pub(crate) struct Script {
+    pub text: String,
+    pub word: String,
 }
 
 /// How a page ended up not being shown.
@@ -65,7 +72,8 @@ pub(crate) enum Said {
 const MOST: usize = 8 * 1024;
 
 impl Said {
-    pub fn parse(message: &str) -> Option<Self> {
+    pub fn parse(message: &str, word: &str) -> Option<Self> {
+        let message = message.strip_prefix(word)?;
         (message.len() <= MOST).then(|| serde_json::from_str(message).ok())?
     }
 }
@@ -92,12 +100,15 @@ mod tests {
     #[test]
     fn only_messages_that_are_known_are_read() {
         assert_eq!(
-            Said::parse(r##"{"kind":"open","value":"#/chat/x"}"##),
+            Said::parse(r##"word{"kind":"open","value":"#/chat/x"}"##, "word"),
             Some(Said::Open {
                 value: "#/chat/x".into()
             })
         );
-        assert_eq!(Said::parse(r#"{"kind":"touched"}"#), Some(Said::Touched));
+        assert_eq!(
+            Said::parse(r#"word{"kind":"touched"}"#, "word"),
+            Some(Said::Touched)
+        );
         for message in [
             "",
             "open",
@@ -105,10 +116,18 @@ mod tests {
             r#"{"kind":"open","value":7}"#,
             r#"{"kind":"open","value":"x","more":1}"#,
         ] {
-            assert_eq!(Said::parse(message), None, "{message}");
+            let message = format!("word{message}");
+            assert_eq!(Said::parse(&message, "word"), None, "{message}");
         }
-        let long = format!(r#"{{"kind":"title","value":"{}"}}"#, "x".repeat(MOST));
-        assert_eq!(Said::parse(&long), None);
+        for message in [
+            r#"{"kind":"touched"}"#,
+            r#"other{"kind":"touched"}"#,
+            r#"{"kind":"touched"}word"#,
+        ] {
+            assert_eq!(Said::parse(message, "word"), None, "{message}");
+        }
+        let long = format!(r#"word{{"kind":"title","value":"{}"}}"#, "x".repeat(MOST));
+        assert_eq!(Said::parse(&long, "word"), None);
     }
 
     #[test]

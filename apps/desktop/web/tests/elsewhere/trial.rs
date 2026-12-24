@@ -117,7 +117,7 @@ async fn everything(server: &Server, cx: &mut AsyncApp) -> bool {
     });
     let trial = Trial::open(cx).await;
 
-    let page = trial.page();
+    let page = trial.page(server);
     trial
         .until("the page is shown", async || trial.stands("web-view").await)
         .await;
@@ -140,6 +140,30 @@ async fn everything(server: &Server, cx: &mut AsyncApp) -> bool {
         })
         .await;
     trial.picture("page").await;
+
+    for who in ["page", "frame"] {
+        trial
+            .until(&format!("the {who} speaks for itself"), async || {
+                server.spoke(who).is_some()
+            })
+            .await;
+        println!("by: {}", server.spoke(who).unwrap_or_default());
+    }
+    // What was said has long arrived by then.
+    trial.pass(1000).await;
+    let title = trial.update(|_, cx| page.read(cx).title().to_string());
+    let (what, places) = ("and is not heard", opened.borrow().clone());
+    let unheard = title == "cookie: none" && places.is_empty();
+    trial.say(what, unheard, &(title, places));
+    trial.ask(&page, "document.title = 'Another'; ''").await;
+    trial
+        .until("the client's own script still is", async || {
+            trial.update(|_, cx| page.read(cx).title() == "Another")
+        })
+        .await;
+    let learned = trial.ask(&page, "learned() ? 'yes' : 'no'").await;
+    let what = "without the page learning how it speaks";
+    trial.say(what, learned == "no", &learned);
 
     trial.ask(&page, "location.hash = '#/drive'; ''").await;
     trial
@@ -200,7 +224,7 @@ async fn everything(server: &Server, cx: &mut AsyncApp) -> bool {
     let port = nowhere.local_addr().expect("the port").port();
     drop(nowhere);
     trial.update(|_, cx| cx.global_mut::<Workspace>().api = workspace(port));
-    let missing = trial.page();
+    let missing = trial.page(server);
     trial
         .until("a page that is missing says so", async || {
             trial.stands("web-problem").await
@@ -213,7 +237,7 @@ async fn everything(server: &Server, cx: &mut AsyncApp) -> bool {
     trial.letter().await;
 
     // One page is taken away while the window stays, and one goes with its window.
-    let last = trial.page();
+    let last = trial.page(server);
     trial
         .until("another page is shown", async || {
             trial.stands("web-view").await
@@ -223,7 +247,7 @@ async fn everything(server: &Server, cx: &mut AsyncApp) -> bool {
     trial.update(|_, cx| trial.put(None, None, cx));
     trial.pass(500).await;
     trial.say("the page is taken away", true, &());
-    let last = trial.page();
+    let last = trial.page(server);
     trial
         .until("one more page is shown", async || {
             trial.stands("web-view").await
@@ -288,10 +312,11 @@ impl Trial {
         changed.expect("the window is open");
     }
     /// A new page in the room, in the place of what was there.
-    fn page(&self) -> Entity<WebPage> {
+    fn page(&self, server: &Server) -> Entity<WebPage> {
         self.update(|window, cx| {
             let route = Route::of(["file", "trial"]);
-            let page = cx.new(|cx| WebPage::new(&["file"], route, window, cx));
+            let frames = vec![format!("http://127.0.0.1:{}", server.frames)];
+            let page = cx.new(|cx| WebPage::framing(&["file"], route, frames, window, cx));
             self.put(Some(page.clone()), None, cx);
             page
         })

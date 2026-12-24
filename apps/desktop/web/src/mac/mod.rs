@@ -65,7 +65,8 @@ impl Native {
         cx: &mut App,
     ) -> Result<Self> {
         let main = MainThreadMarker::new().context("a web view needs the main thread")?;
-        let delegate = Delegate::new(plan.lock, tell.clone(), main);
+        let word = plan.script.as_ref().map(|script| script.word.clone());
+        let delegate = Delegate::new(plan.lock, word, tell.clone(), main);
         // SAFETY: WebKit's own objects, made and set up on the main thread with values of the documented kinds.
         let (view, store) = unsafe {
             let store = match &plan.script {
@@ -101,7 +102,7 @@ impl Native {
                 controller.addUserScript(
                     &WKUserScript::initWithSource_injectionTime_forMainFrameOnly_inContentWorld(
                         WKUserScript::alloc(main),
-                        &NSString::from_str(script),
+                        &NSString::from_str(&script.text),
                         WKUserScriptInjectionTime::AtDocumentStart,
                         true,
                         &world,

@@ -5,7 +5,7 @@ use crate::{
     leave::Opened,
     lock::Lock,
     native::{COVERS, Native, STAYS},
-    told::{Fault, Plan, Reply, Said, Told, color},
+    told::{Fault, Plan, Reply, Said, Script, Told, color},
 };
 use futures_channel::{mpsc, oneshot};
 use futures_util::StreamExt;
@@ -202,15 +202,20 @@ impl WebPage {
         home.address().at(&format!("/?pack=google{}", self.route))
     }
 
-    fn script(&self, cx: &App) -> String {
+    fn script(&self, cx: &App) -> Script {
+        let word = ows_client::random::<16>();
         let given = serde_json::json!({
+            "word": word,
             "origin": Workspace::of(cx).api.address().to_string(),
             "places": self.places,
             "language": self.language.tag(),
             "dark": self.dark,
             "webkit": !cfg!(windows),
         });
-        script(&given)
+        Script {
+            text: script(&given),
+            word,
+        }
     }
 
     fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {

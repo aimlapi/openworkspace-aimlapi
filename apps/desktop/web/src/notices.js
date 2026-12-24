@@ -2,6 +2,7 @@
 // is given no notice to put up as a card and no call that rings. Hiding the card would not do: the page would still tell
 // the workspace that it was shown and then left alone, which turns notices of its kind down for the person.
 (() => {
+  if (window.top !== window) return;
   const ask = window.fetch.bind(window);
   const without = {
     "/notifications.attention.nextcard": ({ item, ...rest }) => rest,
