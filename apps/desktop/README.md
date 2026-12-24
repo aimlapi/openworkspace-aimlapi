@@ -9,7 +9,7 @@ Technical design: [DESIGN.md](DESIGN.md). Implementation plan: [PLAN.md](PLAN.md
 | Work packages | DT1 to DT9, in the [roadmap](../../docs/roadmap.md#the-desktop-client) |
 | Read first | [Decision 0138](../../docs/decisions/0138-native-desktop-client.md), [Clients](../../docs/design/clients.md) |
 | Depends on | The server's published protocols at run time; the token files of `interfaces/` when it is built. No package of the page or the server |
-| Today | DT1 is done, and DT3 to DT9 are in progress. The client finds a workspace, signs the person in through their browser and keeps the session in the system's keychain. It has the shell with search, notices and settings, and every app of the workspace: Workbench, Chat, Mail, Meet, Calendar, To-dos, Drive, Knowledge, Contacts, Groups, Copilot and the Workspace Agent, Approvals, Projects, Flows, Forms, Sites, Notifications and Admin. The editors, sites and forms are shown in web views. Drive's folders can be kept as files on the computer, and calls carry sound, cameras and a shared screen. What an app cannot do here opens in the browser. Web views and calls have run on macOS alone so far. Packages can be built, installed and updated; the project publishes none before it has its signing keys |
+| Today | DT1 is done, and DT3 to DT9 are in progress. The client finds a workspace, signs the person in through their browser and keeps the session in the system's keychain. It has the shell with search, notices and settings, and every app of the workspace: Workbench, Chat, Mail, Meet, Calendar, To-dos, Drive, Knowledge, Contacts, Groups, Copilot and the Workspace Agent, Approvals, Projects, Flows, Forms, Sites, Notifications and Admin. The editors, sites and forms are shown in web views. Drive's folders can be kept as files on the computer. Calls carry sound, cameras and a shared screen, reach telephones and have breakout rooms. What an app cannot do here opens in the browser. Web views have run on the three systems, and calls on macOS alone so far, with made-up cameras and sound. Packages can be built, installed and updated; the project publishes none before it has its signing keys |
 
 ## Run it
 
@@ -38,7 +38,11 @@ pnpm desktop:package --version 1.2.3 --out <directory>
 
 It makes the package for the system it runs on, with the `ows` command line inside. The library that carries calls, 110 to 270 MB for each system, is fetched once into `~/.cache/open-workspace` by `node scripts/desktop-webrtc.ts` and compared with the checksum in that script. For a build by hand, set `LK_CUSTOM_WEBRTC` to the folder it prints. Otherwise the build fetches the library itself and checks nothing. Windows needs [NSIS](https://nsis.sourceforge.io), Linux `dpkg-deb`. Without signatures the package works, and the system warns whoever opens it.
 
-`node scripts/test-desktop-package.ts <older> <newer>` installs a package, starts it, uses its command line and lets it update itself, with two folders that `desktop:package` and `desktop:package manifest` made. On Windows and Linux it installs on the computer it runs on, so [the workflow](../../.github/workflows/desktop-package.yml) runs it there. A tour that sits in an installed client takes the pictures of an update (`an_installed_client_updates_itself`).
+`node scripts/test-desktop-package.ts <older> <newer>` installs a package, starts it, uses its command line and lets it update itself, with two folders that `desktop:package` and `desktop:package manifest` made. On Windows and Linux it installs on the computer it runs on, so [the workflow](../../.github/workflows/desktop-package.yml) runs it there.
+
+A package holds no names of functions. They are in `open-workspace-<version>-<system>-<arch>.names.gz` beside it, and `node scripts/desktop-names.ts <report> <names>` puts them into the report of a client that ended unexpectedly. Keep that file for every version people use.
+
+A tour that sits in an installed client takes the pictures of an update (`an_installed_client_updates_itself`).
 
 ## Releases
 
