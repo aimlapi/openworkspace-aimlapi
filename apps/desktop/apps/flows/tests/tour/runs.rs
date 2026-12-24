@@ -161,11 +161,14 @@ fn library(look: &str, language: Language) {
     tour.click("entry todos.item.create");
     tour.pass(Duration::from_millis(1500));
     tour.shot("entry");
-    if tour.sees("technical") {
-        tour.click("technical");
-        tour.pass(Duration::from_millis(300));
-        tour.shot("technical");
-    }
+    tour.click("technical");
+    tour.pass(Duration::from_millis(300));
+    tour.shot("technical");
+    // The server's own words about an event stand under its details, where the person reads another language.
+    tour.click("entry todos.item.created");
+    tour.pass(Duration::from_millis(600));
+    tour.shot("event");
+    tour.click("entry todos.item.create");
     tour.wait("create-with");
     tour.click("create-with");
     tour.wait("step itemCreate");
