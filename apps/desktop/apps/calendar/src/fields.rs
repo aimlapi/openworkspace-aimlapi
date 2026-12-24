@@ -153,10 +153,9 @@ impl Form {
                     this.decline = *on;
                     cx.notify();
                 }));
-            let note = self.decline.then(|| {
-                calm::text("decline-note", &self.decline_note, self.high(), window, cx)
-                    .max_w(px(480.))
-            });
+            let note = self
+                .decline
+                .then(|| calm::text("decline-note", &self.decline_note, self.high(), window, cx));
             let check = div().relative().child(check).named("decline");
             let body = column()
                 .gap(px(self.gap()))
