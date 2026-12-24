@@ -356,10 +356,14 @@ impl<S: Sheet> Board<S> {
 
     fn draw_head(&self, cx: &mut Context<Self>) -> AnyElement {
         let title = self.sheet.title(self.read.ready(), cx);
-        let actions = match self.read.ready() {
+        let mut actions = match self.read.ready() {
             Some(read) => S::actions(self, read, cx),
             None => vec![],
         };
+        // Beside details there is room for the main button, which stands last, and for the title.
+        if self.beside.is_some() {
+            actions.drain(..actions.len().saturating_sub(1));
+        }
         let close = self.closed.is_some().then(|| {
             icon_button("close-details", "close", cx.text("ui.close"))
                 .on_click(cx.listener(|board, _, window, cx| board.close(window, cx)))
