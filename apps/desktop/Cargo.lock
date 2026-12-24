@@ -6730,6 +6730,7 @@ dependencies = [
  "ows-api",
  "ows-calls",
  "ows-client",
+ "ows-contacts",
  "ows-engine",
  "ows-shell",
  "ows-todos",

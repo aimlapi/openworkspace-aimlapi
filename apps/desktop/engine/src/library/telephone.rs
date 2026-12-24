@@ -106,7 +106,12 @@ impl Telephone for Line {
     fn offer(&self) -> Later<String> {
         let peer = self.peer.clone();
         Box::pin(async move {
-            let offer = peer.create_offer(OfferOptions::default()).await;
+            // By itself the library offers to speak, and not to hear anybody.
+            let both = OfferOptions {
+                offer_to_receive_audio: None,
+                ..OfferOptions::default()
+            };
+            let offer = peer.create_offer(both).await;
             let offer = offer.map_err(failed)?;
             let (tell, told) = mpsc::channel();
             let over = tell.clone();
@@ -228,6 +233,21 @@ impl Mouth {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ows_calls::engine::Microphone;
+
+    #[test]
+    fn an_offer_is_to_speak_and_to_hear() {
+        let engine = crate::pretended([0, 0, 0], 440.);
+        let microphone = engine.microphone(Microphone::default());
+        let wish = Wish {
+            servers: vec![],
+            microphone: super::super::wait(microphone).unwrap(),
+            formats: vec!["PCMU".into()],
+        };
+        let line = engine.telephone(wish, Box::new(|_| {})).unwrap();
+        let offer = super::super::wait(line.offer()).unwrap();
+        assert!(offer.contains("a=sendrecv"), "{offer}");
+    }
 
     #[test]
     fn an_offer_names_every_way_that_was_found() {
