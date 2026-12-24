@@ -21,12 +21,25 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-const NAMES: [&str; 9] = [
-    "a.txt", "A.txt", "b.txt", "c", "d:e.txt", "x.tmp", "Team", "team", "Deep",
+const NAMES: [&str; 11] = [
+    "a.txt",
+    "A.txt",
+    "b.txt",
+    "c",
+    "d:e.txt",
+    "x.tmp",
+    "Team",
+    "team",
+    "Deep",
+    // The second is what Windows calls the first as well.
+    "Planning.txt",
+    "PLANNI~1.TXT",
 ];
 
 struct Storm {
     random: fastrand::Rng,
+    /// How many of the names are used.
+    names: usize,
     written: usize,
     /// What somebody replaced or removed who had it before them.
     over: HashSet<String>,
@@ -40,7 +53,7 @@ impl Storm {
         format!("<{}{}>", self.written, "x".repeat(more))
     }
     fn name(&mut self) -> &'static str {
-        NAMES[self.random.usize(0..NAMES.len())]
+        NAMES[self.random.usize(0..self.names)]
     }
     fn drop_all(&mut self, bytes: impl IntoIterator<Item = Vec<u8>>) {
         for bytes in bytes {
@@ -354,6 +367,8 @@ fn compare(desk: &mut Desk) -> Result<(), String> {
 /// From this seed on programs also have files open that keep their names meanwhile, as on Windows. The storms before
 /// are the ones they always were.
 const OPEN: u64 = 1_000_000;
+/// And from this one on there are names that find another file on Windows.
+const SHORT: u64 = 2_000_000;
 
 fn storm(seed: u64) -> Result<(), String> {
     let system = [System::Mac, System::Windows, System::Linux][seed as usize % 3];
@@ -366,6 +381,7 @@ fn storm(seed: u64) -> Result<(), String> {
     desk.cloud.options.lock().unwrap().no_first_hash = random.bool();
     let storm = Arc::new(Mutex::new(Storm {
         random: random.fork(),
+        names: if seed >= SHORT { 11 } else { 9 },
         written: 0,
         over: HashSet::new(),
         log: vec![],
@@ -530,8 +546,11 @@ fn nothing_is_lost_and_both_sides_agree() {
     let (first, count) = (number("STORM", 0), number("STORMS", 300));
     let mut bad = vec![];
     let found = FOUND.into_iter().filter(|_| count > 1);
-    let open = (OPEN..OPEN + count).filter(|_| first == 0 && count > 1);
-    for seed in found.chain(first..first + count).chain(open) {
+    let later = [OPEN, SHORT]
+        .into_iter()
+        .flat_map(|from| from..from + count);
+    let later = later.filter(|_| first == 0 && count > 1);
+    for seed in found.chain(first..first + count).chain(later) {
         // The last line before a panic says which one to run again.
         println!("STORM={seed} STORMS=1");
         if let Err(told) = storm(seed) {
