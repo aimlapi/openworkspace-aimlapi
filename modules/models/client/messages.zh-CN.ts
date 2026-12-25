@@ -324,6 +324,8 @@ export default {
   "models.preset.deepl.description": "通过 DeepL API 翻译文本。免费账号请使用 https://api-free.deepl.com/v2。",
   "models.preset.openrouter.name": "OpenRouter",
   "models.preset.openrouter.description": "用一个密钥访问多家服务商的模型。",
+  "models.preset.aimlapi.name": "AI/ML API",
+  "models.preset.aimlapi.description": "通过一个兼容 OpenAI 的 API 和一个密钥，使用多家服务商的模型。",
   "models.preset.grok.name": "xAI · Grok",
   "models.preset.grok.description": "使用 xAI 的 Grok 模型。",
   "models.preset.deepseek.name": "DeepSeek",

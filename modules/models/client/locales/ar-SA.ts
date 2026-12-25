@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "الاحتفاظ بآثار الاستدعاءات المنقّحة (أيام)",
   "models.policies.warn": "حدّ التنبيه (نسبة من الميزانية)",
   "models.policies.yes": "مسموح",
+  "models.preset.aimlapi.description": "مجمّع لنماذج عدة مزوّدين عبر واجهة API واحدة متوافقة مع OpenAI وبمفتاح واحد.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "نماذج Claude من Anthropic.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "ترجمة آلية عبر DeepL API. يستخدم حساب Free العنوان https://api-free.deepl.com/v2.",

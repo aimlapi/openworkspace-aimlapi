@@ -28,7 +28,13 @@ interface ListedModel {
   id: string; display_name?: string; name?: string; context_length?: number;
   architecture?: { input_modalities?: string[]; output_modalities?: string[] };
   supported_parameters?: string[];
+  /** AI/ML API: the endpoint the entry is served through, and its display name and context. */
+  type?: string; info?: { name?: string; contextLength?: number };
 }
+
+/** AI/ML API lists a model once per endpoint; a connection calls chat completions and embeddings. */
+const aimlapiTypes = new Set(["openai/chat-completions", "openai/embeddings"]);
+const positive = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 
 /** OpenRouter lists dedicated speech endpoints and chat model capabilities in the same catalog. */
 function openRouterCapabilities(entry: ListedModel): ModelCapability[] | undefined {
@@ -225,15 +231,18 @@ export function providerFor(endpoint: Endpoint): Provider {
             if (!body.data.some(entry => entry.id === id)) body.data.push({ id, name: id });
           }
         }
+        const aimlapi = endpoint.preset === "aimlapi";
+        if (aimlapi) body.data = body.data.filter(entry => entry.type !== undefined && aimlapiTypes.has(entry.type));
         const models = endpoint.family === "google"
           ? body.models.map((entry) => ({
             id: entry.name.replace(/^models\//, ""), name: entry.displayName, contextLength: entry.inputTokenLimit,
             embeds: entry.supportedGenerationMethods?.includes("embedContent") && !entry.supportedGenerationMethods.includes("generateContent"),
           }))
           : body.data.map((entry) => ({
-            id: entry.id, name: entry.display_name ?? entry.name,
+            id: entry.id, name: entry.display_name ?? entry.name ?? (aimlapi ? entry.info?.name : undefined),
             // OpenRouter reports zero when a speech model has no token context limit.
-            contextLength: openRouter && entry.context_length === 0 ? undefined : entry.context_length,
+            contextLength: openRouter && entry.context_length === 0 ? undefined
+              : aimlapi && entry.context_length === undefined ? positive(entry.info?.contextLength) : entry.context_length,
             capabilities: openRouter ? openRouterCapabilities(entry) : undefined,
           }));
         if (models.every((model) => typeof model.id === "string" && model.id.trim()

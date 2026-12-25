@@ -323,6 +323,8 @@ export default {
   "models.preset.deepl.description": "Machine translation through the DeepL API. A Free account uses https://api-free.deepl.com/v2.",
   "models.preset.openrouter.name": "OpenRouter",
   "models.preset.openrouter.description": "A relay to many providers' models, with one key.",
+  "models.preset.aimlapi.name": "AI/ML API",
+  "models.preset.aimlapi.description": "An aggregator of many providers' models through one OpenAI-compatible API, with one key.",
   "models.preset.grok.name": "xAI · Grok",
   "models.preset.grok.description": "Grok models from xAI.",
   "models.preset.deepseek.name": "DeepSeek",

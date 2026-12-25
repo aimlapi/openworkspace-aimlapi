@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "Хранение очищенных трасс вызовов (дни)",
   "models.policies.warn": "Порог предупреждения (% бюджета)",
   "models.policies.yes": "Разрешено",
+  "models.preset.aimlapi.description": "Агрегатор моделей разных поставщиков через один API, совместимый с OpenAI, с одним ключом.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Модели Claude от Anthropic.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "Машинный перевод через DeepL API. Для аккаунта Free используется https://api-free.deepl.com/v2.",

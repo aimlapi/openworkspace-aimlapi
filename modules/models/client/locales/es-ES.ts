@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "Retención de trazas de llamadas censuradas (días)",
   "models.policies.warn": "Avisar al llegar al (% del presupuesto)",
   "models.policies.yes": "Permitido",
+  "models.preset.aimlapi.description": "Un agregador de modelos de muchos proveedores a través de una sola API compatible con OpenAI, con una sola clave.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Modelos Claude de Anthropic.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "Traducción automática mediante la API de DeepL. Las cuentas Free usan https://api-free.deepl.com/v2.",

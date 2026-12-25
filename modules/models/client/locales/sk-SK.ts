@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "Uchovanie stôp volaní so skrytými údajmi (dni)",
   "models.policies.warn": "Upozorniť pri (% rozpočtu)",
   "models.policies.yes": "Povolené",
+  "models.preset.aimlapi.description": "Agregátor modelov mnohých poskytovateľov cez jedno API kompatibilné s OpenAI, s jedným kľúčom.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Modely Claude od Anthropic.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "Strojový preklad cez DeepL API. Účet Free používa https://api-free.deepl.com/v2.",

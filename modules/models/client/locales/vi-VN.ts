@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "Thời gian lưu dấu vết lệnh gọi đã che dữ liệu (ngày)",
   "models.policies.warn": "Ngưỡng cảnh báo (% ngân sách)",
   "models.policies.yes": "Được phép",
+  "models.preset.aimlapi.description": "Bộ tổng hợp mô hình của nhiều nhà cung cấp qua một API tương thích OpenAI, với một khóa.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Mô hình Claude của Anthropic.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "Dịch máy qua DeepL API. Tài khoản Free sử dụng https://api-free.deepl.com/v2.",

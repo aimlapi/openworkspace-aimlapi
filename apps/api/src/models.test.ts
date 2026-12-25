@@ -91,7 +91,7 @@ test("OpenRouter setup and refresh find voice endpoints and offer the chat featu
 test("one connection is added and tested, five defaults are chosen and proposed, and a use works once its feature is turned on; the key is never shown again (AI-01)", async (context) => {
   const { data, call, capability, seen } = await localServer(context);
   const presets = (await capability("models.preset.list")).body as { id: string; key: string }[];
-  assert.deepEqual(presets.map((preset) => preset.id), ["openai", "anthropic", "google", "deepl", "openrouter", "grok", "deepseek", "qwen", "openai-compatible", "self-hosted"]);
+  assert.deepEqual(presets.map((preset) => preset.id), ["openai", "anthropic", "google", "deepl", "openrouter", "aimlapi", "grok", "deepseek", "qwen", "openai-compatible", "self-hosted"]);
   // Before anything is connected, the fixture's feature says why it cannot run.
   const before = ((await call("GET", "/workspace-api/capabilities")).body as { id: string; availability: { state: string; reason?: string } }[]).find((entry) => entry.id === "modelsfixture.text.summarize")!;
   assert.deepEqual(before.availability, { state: "not_enabled", reason: "Test summaries is turned off for your organization. An administrator can turn it on in Admin › Apps › AI models and policies › Features." });

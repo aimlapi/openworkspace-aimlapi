@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "マスキング済み呼び出しトレースの保持期間（日）",
   "models.policies.warn": "警告のしきい値（予算の %）",
   "models.policies.yes": "許可",
+  "models.preset.aimlapi.description": "OpenAI 互換の 1 つの API と 1 つのキーで、多くのプロバイダーのモデルを利用できるアグリゲーター。",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Anthropic の Claude モデル。",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "DeepL API による機械翻訳。Free アカウントでは https://api-free.deepl.com/v2 を使用します。",

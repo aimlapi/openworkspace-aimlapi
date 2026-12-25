@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "Retensi jejak panggilan tersamarkan (hari)",
   "models.policies.warn": "Ambang peringatan (% anggaran)",
   "models.policies.yes": "Diizinkan",
+  "models.preset.aimlapi.description": "Agregator model dari banyak penyedia melalui satu API yang kompatibel dengan OpenAI, dengan satu kunci.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Model Claude dari Anthropic.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "Terjemahan mesin melalui DeepL API. Akun Free menggunakan https://api-free.deepl.com/v2.",

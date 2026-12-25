@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "已遮蔽敏感資訊的呼叫追蹤記錄保留天數",
   "models.policies.warn": "警告門檻（預算百分比）",
   "models.policies.yes": "已允許",
+  "models.preset.aimlapi.description": "透過一個相容 OpenAI 的 API 和一組金鑰，使用多家服務商的模型。",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Anthropic 的 Claude 模型。",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "透過 DeepL API 進行機器翻譯。Free 帳戶使用 https://api-free.deepl.com/v2。",

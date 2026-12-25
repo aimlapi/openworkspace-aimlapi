@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "민감정보를 가린 호출 추적 보관 기간(일)",
   "models.policies.warn": "경고 기준(예산 대비 %)",
   "models.policies.yes": "허용됨",
+  "models.preset.aimlapi.description": "OpenAI 호환 API 하나와 키 하나로 여러 제공업체의 모델을 사용할 수 있는 애그리게이터입니다.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Anthropic의 Claude 모델입니다.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "DeepL API를 통한 기계 번역입니다. Free 계정은 https://api-free.deepl.com/v2 주소를 사용합니다.",

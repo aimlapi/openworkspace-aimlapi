@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "Retenció de traces de crides amb dades ocultes (dies)",
   "models.policies.warn": "Avís en arribar al (% del pressupost)",
   "models.policies.yes": "Permès",
+  "models.preset.aimlapi.description": "Un agregador de models de molts proveïdors a través d’una sola API compatible amb OpenAI, amb una sola clau.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Models Claude d’Anthropic.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "Traducció automàtica mitjançant l’API de DeepL. Els comptes Free fan servir https://api-free.deepl.com/v2.",

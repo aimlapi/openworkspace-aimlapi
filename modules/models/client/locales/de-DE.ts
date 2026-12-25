@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "Aufbewahrung bereinigter Aufrufspuren (Tage)",
   "models.policies.warn": "Warnung bei (% des Budgets)",
   "models.policies.yes": "Zulässig",
+  "models.preset.aimlapi.description": "Ein Aggregator für Modelle vieler Anbieter über eine OpenAI-kompatible API mit einem Schlüssel.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "Claude-Modelle von Anthropic.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "Maschinelle Übersetzung über die DeepL API. Ein Free-Konto verwendet https://api-free.deepl.com/v2.",

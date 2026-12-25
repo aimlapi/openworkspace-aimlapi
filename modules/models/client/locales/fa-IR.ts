@@ -759,6 +759,8 @@ export default {
   "models.policies.traceRetentionDays": "نگهداری رد فراخوانی‌ها با داده‌های پوشیده (روز)",
   "models.policies.warn": "آستانهٔ هشدار (درصد بودجه)",
   "models.policies.yes": "مجاز",
+  "models.preset.aimlapi.description": "گردآورنده‌ای برای مدل‌های چندین ارائه‌دهنده از راه یک API سازگار با OpenAI و با یک کلید.",
+  "models.preset.aimlapi.name": "AI/ML API",
   "models.preset.anthropic.description": "مدل‌های Claude از Anthropic.",
   "models.preset.anthropic.name": "Anthropic",
   "models.preset.deepl.description": "ترجمهٔ ماشینی با DeepL API. حساب Free از https://api-free.deepl.com/v2 استفاده می‌کند.",

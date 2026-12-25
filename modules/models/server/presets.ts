@@ -80,6 +80,10 @@ export const presets: Preset[] = [
       { id: "fish-audio/s3-pro", note: "Fish Audio S3 Pro, Chinese & English" },
     ],
   },
+  {
+    id: "aimlapi", name: "AI/ML API", family: "openai-compatible", address: "https://api.aimlapi.com/v1", key: "required",
+    description: "An aggregator of many providers' models through one OpenAI-compatible API, with one key.",
+  },
   { id: "grok", name: "xAI · Grok", family: "openai-compatible", address: "https://api.grok.com/v1", key: "required", description: "Grok models from xAI." },
   { id: "deepseek", name: "DeepSeek", family: "openai-compatible", address: "https://api.deepseek.com/v1", key: "required", description: "DeepSeek's chat and reasoning models." },
   {
