@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { epochMilliseconds } from "@open-workspace/intl/time";
-import { agendaDays, agendaEvents, nextOf, ribbon } from "./agenda.ts";
+import { agendaDays, agendaEvents, daysAhead, gaps, lanes, named, nextOf, ribbon } from "./agenda.ts";
 
 const zone = "Europe/Berlin";
 const now = epochMilliseconds("2026-12-25T10:20:00Z");
@@ -38,9 +38,42 @@ test("the ribbon covers the working day and stretches for what is outside it", (
   const events = agendaEvents([item("a", "2026-12-25T08:00:00Z", "2026-12-25T10:00:00Z"), item("b", "2026-12-25T19:30:00Z", "2026-12-25T20:30:00Z")], calendars, "ada", "");
   const [today, tomorrow] = agendaDays(events, zone, now, 2);
   const { from, to, blocks, now: mark } = ribbon(today, now);
-  assert.equal((from - today.start) / 3600000, 8);
+  assert.equal((from - today.start) / 3600000, 9);
   assert.equal((to - today.start) / 3600000, 22);
-  assert.deepEqual(blocks.map(({ start, length, past }) => [Math.round(start * 14 * 100) / 100, Math.round(length * 14 * 100) / 100, past]), [[1, 2, true], [12.5, 1, false]]);
-  assert.ok(mark! > 0.2 && mark! < 0.3);
+  assert.deepEqual(blocks.map(({ start, length, past }) => [Math.round(start * 13 * 100) / 100, Math.round(length * 13 * 100) / 100, past]), [[0, 2, true], [11.5, 1, false]]);
+  assert.ok(mark! > 0.15 && mark! < 0.2);
   assert.equal(ribbon(tomorrow, now).now, undefined);
+});
+
+test("the days ahead leave out an empty weekend, and take it back when nothing else fills the row", () => {
+  const events = agendaEvents([item("trip", "2026-12-27T10:00:00Z", "2026-12-27T11:00:00Z")], calendars, "ada", "");
+  const days = agendaDays(events, zone, now, 7);
+  assert.deepEqual(daysAhead(days, 4).map(({ date }) => date), ["2026-12-25", "2026-12-27", "2026-12-28", "2026-12-29"]);
+  assert.deepEqual(daysAhead(days, 7).map(({ date }) => date), days.map(({ date }) => date));
+});
+
+test("the gaps of a day are what its events leave of the working hours, from now on", () => {
+  const events = agendaEvents([
+    item("a", "2026-12-25T10:00:00Z", "2026-12-25T11:00:00Z"), item("b", "2026-12-25T10:30:00Z", "2026-12-25T12:00:00Z"),
+    item("c", "2026-12-25T12:20:00Z", "2026-12-25T13:00:00Z"), item("d", "2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z"),
+    item("trip", "2026-12-24T23:00:00Z", "2026-12-25T23:00:00Z", { time: { kind: "allDay" } }),
+  ], calendars, "ada", "");
+  const days = agendaDays(events, zone, now, 4);
+  const hours = (index: number) => gaps(days[index], now).map(({ start, end }) => [(start - days[index].start) / 3600000, (end - days[index].start) / 3600000]);
+  assert.deepEqual(hours(0), [[14, 18]]);
+  assert.deepEqual(hours(3), [[10, 18]]);
+  assert.deepEqual(gaps(days[0], epochMilliseconds("2026-12-25T16:45:00Z")), []);
+});
+
+test("a time written before a title says when, and everything else is the title", () => {
+  assert.deepEqual(named("15:30 Contract with legal"), { minutes: 930, title: "Contract with legal" });
+  assert.deepEqual(named("9\uff1a05\uff0cStandup"), { minutes: 545, title: "Standup" });
+  assert.deepEqual(named(" 24:10 is no time "), { title: "24:10 is no time" });
+  assert.deepEqual(named("14:00"), { title: "14:00" });
+  assert.deepEqual(named("Ship 1.0"), { title: "Ship 1.0" });
+});
+
+test("events that overlap stand side by side, and only they share the width", () => {
+  const at = (start: number, end: number) => ({ start, end });
+  assert.deepEqual(lanes([at(1, 3), at(2, 4), at(3, 5), at(6, 7)]).map(({ lane, of }) => [lane, of]), [[0, 2], [1, 2], [0, 2], [0, 1]]);
 });
