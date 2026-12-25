@@ -6,6 +6,7 @@ import { connect, Socket, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { brotliCompressSync, brotliDecompressSync } from "node:zlib";
 import { readConfig } from "@open-workspace/server-core/config";
 import { ModuleError } from "@open-workspace/server-core/host";
 import { EVENTS } from "@open-workspace/server-core/events";
@@ -309,6 +310,15 @@ test("a server given the built page hands it out at /, with its API beside it", 
   const script = await server.app.inject({ method: "GET", url: "/assets/index-abc123.js" });
   assert.equal(script.statusCode, 200);
   assert.equal(script.headers["cache-control"], "public, max-age=31536000, immutable");
+  // The smaller copy of a file (scripts/compress.mjs) goes to a browser that takes it, as the same script.
+  writeFileSync(join(web, "assets", "index-abc123.js.br"), brotliCompressSync("export {};"));
+  const small = await server.app.inject({ method: "GET", url: "/assets/index-abc123.js", headers: { "accept-encoding": "gzip, deflate, br" } });
+  assert.equal(small.headers["content-encoding"], "br");
+  assert.equal(small.headers["content-type"], script.headers["content-type"]);
+  assert.equal(small.headers["cache-control"], script.headers["cache-control"]);
+  assert.match(String(small.headers.vary), /accept-encoding/i);
+  assert.equal(brotliDecompressSync(small.rawPayload).toString(), "export {};");
+  assert.equal((await server.app.inject({ method: "GET", url: "/assets/index-abc123.js" })).headers["content-encoding"], undefined);
   // Nothing outside the folder, and the API is still the API.
   assert.equal((await server.app.inject({ method: "GET", url: "/../package.json" })).statusCode, 404);
   assert.equal((await server.app.inject({ method: "GET", url: "/assets/missing.js" })).statusCode, 404);

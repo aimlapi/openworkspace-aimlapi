@@ -36,6 +36,8 @@ RUN WORKSPACE_LOCAL_RECORDER=off pnpm install --frozen-lockfile --prefer-offline
 # without it the page uses the development license that comes with the repository.
 ARG VITE_UNIVER_LICENSE
 RUN pnpm build
+# The page's files as Brotli and gzip beside themselves, which the server sends to browsers that take them.
+RUN node scripts/compress.mjs
 # Only what the server runs with, from the packages already fetched: no compilers, test tools or test databases.
 # pnpm can retain orphaned dev packages in an existing virtual store after a --prod install.
 # Start the production dependency tree empty. The external pnpm package cache serves this offline install.
