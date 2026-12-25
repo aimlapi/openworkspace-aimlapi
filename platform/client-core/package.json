@@ -36,6 +36,7 @@
     "./brand": "./src/brand.ts",
     "./capabilities": "./src/capabilities.ts",
     "./covers": "./src/covers.tsx",
+    "./desk": "./src/desk.tsx",
     "./direction": "./src/direction.ts",
     "./embed": "./src/embed/Frame.tsx",
     "./export-import": "./src/export-import/ImportWizard.tsx",

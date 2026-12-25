@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "Mostra la mia scrivania dell'area di lavoro",
+  "workspace.capability.workbench.desk.restore": "Ripristina la mia scrivania dell'area di lavoro",
+  "workspace.capability.workbench.desk.update": "Disponi la mia scrivania dell'area di lavoro",
+  "workspace.widget.failed": "Impossibile caricare questo widget.",
   "workspace.capability.organization.starterpack.share": "Condividi area di lavoro demo",
   "workspace.capability.rtc.phone.configure": "Configura la telefonia aziendale",
   "workspace.capability.rtc.phone.control": "Gestisci una telefonata",

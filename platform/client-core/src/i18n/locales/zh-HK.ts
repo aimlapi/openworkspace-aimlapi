@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "查看我的工作台佈局",
+  "workspace.capability.workbench.desk.restore": "還原我的工作台佈局",
+  "workspace.capability.workbench.desk.update": "調整我的工作台佈局",
+  "workspace.widget.failed": "無法載入此小工具。",
   "workspace.capability.organization.starterpack.share": "分享示範工作區",
   "workspace.capability.rtc.phone.configure": "設定企業電話",
   "workspace.capability.rtc.phone.control": "控制電話通話",

@@ -102,7 +102,7 @@ export const skinClasses: readonly string[] = [
   "ow-ui-tab", "ow-ui-tabs", "ow-ui-tabs-list", "ow-ui-tabs-panel", "ow-ui-textarea",
   "ow-ui-tooltip", "ow-ui-tooltip-positioner",
   "ow-voice", "ow-voice-install", "ow-voice-meter", "ow-voice-mic",
-  "ow-voice-send", "ow-voice-settings", "ow-voice-status", "ow-voice-time", "ow-voice-words", "own", "panel-button",
+  "ow-voice-send", "ow-voice-settings", "ow-voice-status", "ow-voice-time", "ow-voice-words", "ow-widget-problem", "own", "panel-button",
   "panel-expanded", "panel-open", "parts-ask", "parts-list", "parts-name",
   "pc-action", "pc-actions", "pc-bio", "pc-card", "pc-chip", "pc-chip-name", "pc-departed", "pc-detail", "pc-email", "pc-face", "pc-fact", "pc-facts", "pc-head", "pc-heading", "pc-holder", "pc-item",
   "pc-label", "pc-line", "pc-link", "pc-mark", "pc-member",

@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "Afficher mon bureau du tableau de bord",
+  "workspace.capability.workbench.desk.restore": "Restaurer mon bureau du tableau de bord",
+  "workspace.capability.workbench.desk.update": "Organiser mon bureau du tableau de bord",
+  "workspace.widget.failed": "Impossible de charger ce widget.",
   "workspace.capability.organization.starterpack.share": "Partager un espace de démonstration",
   "workspace.capability.rtc.phone.configure": "Configurer la téléphonie d’entreprise",
   "workspace.capability.rtc.phone.control": "Gérer un appel téléphonique",

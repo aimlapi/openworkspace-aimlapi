@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "Lihat meja saya di Ruang kerja",
+  "workspace.capability.workbench.desk.restore": "Pulihkan meja saya di Ruang kerja",
+  "workspace.capability.workbench.desk.update": "Atur meja saya di Ruang kerja",
+  "workspace.widget.failed": "Widget ini tidak dapat dimuat.",
   "workspace.capability.organization.starterpack.share": "Bagikan ruang kerja demo",
   "workspace.capability.rtc.phone.configure": "Konfigurasikan telepon bisnis",
   "workspace.capability.rtc.phone.control": "Kendalikan panggilan telepon",

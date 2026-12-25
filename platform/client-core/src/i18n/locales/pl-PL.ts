@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "Wyświetl moje biurko w obszarze roboczym",
+  "workspace.capability.workbench.desk.restore": "Przywróć moje biurko w obszarze roboczym",
+  "workspace.capability.workbench.desk.update": "Ułóż moje biurko w obszarze roboczym",
+  "workspace.widget.failed": "Nie udało się wczytać tego widżetu.",
   "workspace.capability.organization.starterpack.share": "Udostępnij obszar demonstracyjny",
   "workspace.capability.rtc.phone.configure": "Skonfiguruj telefonię firmową",
   "workspace.capability.rtc.phone.control": "Steruj połączeniem telefonicznym",

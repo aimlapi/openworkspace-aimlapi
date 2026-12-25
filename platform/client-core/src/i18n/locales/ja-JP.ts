@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "ワークベンチの自分のデスクを表示",
+  "workspace.capability.workbench.desk.restore": "ワークベンチの自分のデスクを復元",
+  "workspace.capability.workbench.desk.update": "ワークベンチの自分のデスクを整理",
+  "workspace.widget.failed": "このウィジェットを読み込めませんでした。",
   "workspace.capability.organization.starterpack.share": "デモ用ワークスペースを共有",
   "workspace.capability.rtc.phone.configure": "ビジネス電話を設定",
   "workspace.capability.rtc.phone.control": "電話の通話を操作",

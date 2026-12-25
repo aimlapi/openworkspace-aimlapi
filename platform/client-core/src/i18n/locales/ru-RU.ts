@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "Просмотреть мой стол в рабочей области",
+  "workspace.capability.workbench.desk.restore": "Восстановить мой стол в рабочей области",
+  "workspace.capability.workbench.desk.update": "Расположить виджеты на моём столе",
+  "workspace.widget.failed": "Не удалось загрузить этот виджет.",
   "workspace.capability.organization.starterpack.share": "Поделиться демопространством",
   "workspace.capability.rtc.phone.configure": "Настроить корпоративную телефонию",
   "workspace.capability.rtc.phone.control": "Управлять телефонным звонком",

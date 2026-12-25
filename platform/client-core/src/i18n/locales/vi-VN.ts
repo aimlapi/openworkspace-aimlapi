@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "Xem bàn làm việc của tôi",
+  "workspace.capability.workbench.desk.restore": "Khôi phục bàn làm việc của tôi",
+  "workspace.capability.workbench.desk.update": "Sắp xếp bàn làm việc của tôi",
+  "workspace.widget.failed": "Không thể tải tiện ích này.",
   "workspace.capability.organization.starterpack.share": "Chia sẻ không gian làm việc mẫu",
   "workspace.capability.rtc.phone.configure": "Định cấu hình điện thoại doanh nghiệp",
   "workspace.capability.rtc.phone.control": "Điều khiển cuộc gọi điện thoại",

@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "عرض مكتبي في لوحة العمل",
+  "workspace.capability.workbench.desk.restore": "استعادة مكتبي في لوحة العمل",
+  "workspace.capability.workbench.desk.update": "ترتيب مكتبي في لوحة العمل",
+  "workspace.widget.failed": "تعذّر تحميل هذه الأداة.",
   "workspace.capability.organization.starterpack.share": "مشاركة مساحة عمل تجريبية",
   "workspace.capability.rtc.phone.configure": "إعداد هاتف الشركة",
   "workspace.capability.rtc.phone.control": "التحكم في مكالمة هاتفية",

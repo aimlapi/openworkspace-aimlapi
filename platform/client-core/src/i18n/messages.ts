@@ -1711,4 +1711,5 @@ export default {
   "workspace.project.role.decider": "Editor",
   "workspace.project.role.contributor": "Contributor",
   "workspace.project.role.observer": "Observer",
+  "workspace.widget.failed": "This widget could not be loaded.",
 } satisfies Record<string, string>;

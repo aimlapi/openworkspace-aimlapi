@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "Ver mi escritorio del panel de trabajo",
+  "workspace.capability.workbench.desk.restore": "Restaurar mi escritorio del panel de trabajo",
+  "workspace.capability.workbench.desk.update": "Organizar mi escritorio del panel de trabajo",
+  "workspace.widget.failed": "No se ha podido cargar este widget.",
   "workspace.capability.organization.starterpack.share": "Compartir un espacio de demostración",
   "workspace.capability.rtc.phone.configure": "Configurar la telefonía de empresa",
   "workspace.capability.rtc.phone.control": "Controlar una llamada telefónica",

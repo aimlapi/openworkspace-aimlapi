@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "Zobraziť môj stôl v pracovnom priestore",
+  "workspace.capability.workbench.desk.restore": "Obnoviť môj stôl v pracovnom priestore",
+  "workspace.capability.workbench.desk.update": "Usporiadať môj stôl v pracovnom priestore",
+  "workspace.widget.failed": "Túto miniaplikáciu sa nepodarilo načítať.",
   "workspace.capability.organization.starterpack.share": "Zdieľať ukážkový priestor",
   "workspace.capability.rtc.phone.configure": "Nastaviť firemnú telefóniu",
   "workspace.capability.rtc.phone.control": "Ovládať telefonický hovor",

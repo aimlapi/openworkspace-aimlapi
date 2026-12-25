@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "업무 홈의 내 데스크 보기",
+  "workspace.capability.workbench.desk.restore": "업무 홈의 내 데스크 복원",
+  "workspace.capability.workbench.desk.update": "업무 홈의 내 데스크 정리",
+  "workspace.widget.failed": "위젯을 불러올 수 없습니다.",
   "workspace.capability.organization.starterpack.share": "데모 작업공간 공유",
   "workspace.capability.rtc.phone.configure": "기업 전화 구성",
   "workspace.capability.rtc.phone.control": "전화 통화 제어",

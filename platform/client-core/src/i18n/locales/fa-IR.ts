@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "مشاهدهٔ میز من در فضای کاری",
+  "workspace.capability.workbench.desk.restore": "بازگرداندن میز من در فضای کاری",
+  "workspace.capability.workbench.desk.update": "چیدن میز من در فضای کاری",
+  "workspace.widget.failed": "این ابزارک بارگیری نشد.",
   "workspace.capability.organization.starterpack.share": "اشتراک فضای کاری نمایشی",
   "workspace.capability.rtc.phone.configure": "پیکربندی تلفن سازمانی",
   "workspace.capability.rtc.phone.control": "کنترل تماس تلفنی",

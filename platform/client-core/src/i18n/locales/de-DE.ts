@@ -1,4 +1,8 @@
 export default {
+  "workspace.capability.workbench.desk.get": "Meinen Schreibtisch in der Arbeitsübersicht anzeigen",
+  "workspace.capability.workbench.desk.restore": "Meinen Schreibtisch in der Arbeitsübersicht wiederherstellen",
+  "workspace.capability.workbench.desk.update": "Meinen Schreibtisch in der Arbeitsübersicht anordnen",
+  "workspace.widget.failed": "Dieses Widget konnte nicht geladen werden.",
   "workspace.capability.organization.starterpack.share": "Demo-Arbeitsbereich teilen",
   "workspace.capability.rtc.phone.configure": "Unternehmenstelefonie konfigurieren",
   "workspace.capability.rtc.phone.control": "Telefonanruf steuern",
