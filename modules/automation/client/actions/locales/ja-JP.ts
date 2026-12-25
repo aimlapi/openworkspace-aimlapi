@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "指定した通知が画面右下に表示されたことを記録します。",
   "flows.actionDescription.notifications.attention.restore": "無視した通知を既読のまま受信トレイに戻します。",
   "flows.actionDescription.notifications.attention.snooze": "通知を一時的に閉じ、指定した時刻に再度知らせます。",
+  "flows.actionDescription.notifications.attention.summary": "本人の今日の通知を集計します。時間別とアプリ別の件数、そのうち作業を中断した件数が分かります。",
   "flows.actionDescription.notifications.device.list": "プッシュ通知の受信用に登録したスマートフォンを表示します。",
   "flows.actionDescription.notifications.device.register": "現在のアプリを実行している端末のプッシュ通知先を登録します。",
   "flows.actionDescription.notifications.device.revoke": "指定した端末のプッシュ通知の許可をリモートで取り消します。",

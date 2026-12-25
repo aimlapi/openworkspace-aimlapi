@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "Фиксирует показ уведомления в правом нижнем углу экрана.",
   "flows.actionDescription.notifications.attention.restore": "Возвращает скрытое уведомление во входящие, сохраняя отметку о прочтении.",
   "flows.actionDescription.notifications.attention.snooze": "Временно скрывает уведомление и снова напоминает в указанное время.",
+  "flows.actionDescription.notifications.attention.summary": "Подсчитывает ваши уведомления за сегодня: сколько пришло по часам и приложениям и сколько вас отвлекли.",
   "flows.actionDescription.notifications.device.list": "Показывает телефоны, зарегистрированные для получения ваших push-уведомлений.",
   "flows.actionDescription.notifications.device.register": "Регистрирует адрес push-уведомлений устройства, на котором работает приложение.",
   "flows.actionDescription.notifications.device.revoke": "Удалённо отзывает разрешение на push-уведомления для указанного устройства.",

@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "Registra que la notificació s’ha mostrat a l’extrem inferior dret de la pantalla.",
   "flows.actionDescription.notifications.attention.restore": "Retorna la notificació descartada a la safata d’entrada i la manté com a llegida.",
   "flows.actionDescription.notifications.attention.snooze": "Amaga temporalment la notificació i et torna a avisar a l’hora indicada.",
+  "flows.actionDescription.notifications.attention.summary": "Compta les teves notificacions d’avui: quantes n’han arribat per hora i per aplicació, i quantes t’han interromput.",
   "flows.actionDescription.notifications.device.list": "Mostra els telèfons registrats per rebre les teves notificacions automàtiques.",
   "flows.actionDescription.notifications.device.register": "Registra l’adreça de notificacions automàtiques del dispositiu on s’executa l’aplicació.",
   "flows.actionDescription.notifications.device.revoke": "Revoca a distància el permís de notificacions automàtiques del dispositiu indicat.",

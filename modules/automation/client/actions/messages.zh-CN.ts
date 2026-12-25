@@ -789,6 +789,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "记录指定事项已出现在屏幕右下角。",
   "flows.actionDescription.notifications.attention.restore": "将已忽略的事项恢复到收件箱，保留已读状态。",
   "flows.actionDescription.notifications.attention.snooze": "暂时收起提醒，到指定时间再提示。",
+  "flows.actionDescription.notifications.attention.summary": "统计本人今天收到的通知：按小时和应用各多少条，其中多少条打断了自己。",
   "flows.actionDescription.notifications.device.list": "查看已登记接收本人推送通知的手机。",
   "flows.actionDescription.notifications.device.register": "为当前应用所在设备登记推送地址。",
   "flows.actionDescription.notifications.device.revoke": "远程撤销指定设备的推送权限。",

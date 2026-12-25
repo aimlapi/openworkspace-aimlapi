@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "Registra que a notificação apareceu no canto inferior direito da tela.",
   "flows.actionDescription.notifications.attention.restore": "Restaura a notificação dispensada na caixa de entrada e a mantém como lida.",
   "flows.actionDescription.notifications.attention.snooze": "Oculta a notificação temporariamente e avisa você de novo no horário indicado.",
+  "flows.actionDescription.notifications.attention.summary": "Conta suas notificações de hoje: quantas chegaram por hora e por app e quantas interromperam você.",
   "flows.actionDescription.notifications.device.list": "Mostra os telefones registrados para receber suas notificações push.",
   "flows.actionDescription.notifications.device.register": "Registra o endereço de notificações push do dispositivo que executa o app atual.",
   "flows.actionDescription.notifications.device.revoke": "Revoga remotamente a permissão de notificações push do dispositivo indicado.",

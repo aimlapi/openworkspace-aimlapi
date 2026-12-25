@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "Rejestruje wyświetlenie powiadomienia w prawym dolnym rogu ekranu.",
   "flows.actionDescription.notifications.attention.restore": "Przywraca zignorowane powiadomienie do skrzynki odbiorczej jako przeczytane.",
   "flows.actionDescription.notifications.attention.snooze": "Tymczasowo ukrywa powiadomienie i przypomina ponownie o wskazanej godzinie.",
+  "flows.actionDescription.notifications.attention.summary": "Zlicza Twoje dzisiejsze powiadomienia: ile przyszło w każdej godzinie i z każdej aplikacji oraz ile Ci przerwało.",
   "flows.actionDescription.notifications.device.list": "Pokazuje telefony zarejestrowane do odbierania Twoich powiadomień push.",
   "flows.actionDescription.notifications.device.register": "Rejestruje adres powiadomień push urządzenia, na którym działa aplikacja.",
   "flows.actionDescription.notifications.device.revoke": "Zdalnie cofa uprawnienia do powiadomień push wskazanego urządzenia.",

@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "Mencatat bahwa notifikasi ditampilkan di sudut kanan bawah layar.",
   "flows.actionDescription.notifications.attention.restore": "Mengembalikan notifikasi yang diabaikan ke kotak masuk dengan status sudah dibaca.",
   "flows.actionDescription.notifications.attention.snooze": "Menyembunyikan notifikasi sementara dan mengingatkan lagi pada waktu yang ditentukan.",
+  "flows.actionDescription.notifications.attention.summary": "Menghitung notifikasi Anda hari ini: berapa yang masuk per jam dan per aplikasi, dan berapa yang mengganggu Anda.",
   "flows.actionDescription.notifications.device.list": "Menampilkan ponsel yang Anda daftarkan untuk menerima notifikasi push.",
   "flows.actionDescription.notifications.device.register": "Mendaftarkan alamat notifikasi push perangkat yang menjalankan aplikasi ini.",
   "flows.actionDescription.notifications.device.revoke": "Mencabut izin notifikasi push perangkat tertentu dari jarak jauh.",

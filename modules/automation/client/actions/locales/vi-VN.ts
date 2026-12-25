@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "Ghi nhận thông báo đã hiển thị ở góc dưới bên phải màn hình.",
   "flows.actionDescription.notifications.attention.restore": "Khôi phục thông báo đã bỏ qua vào hộp thư đến và giữ trạng thái đã đọc.",
   "flows.actionDescription.notifications.attention.snooze": "Tạm ẩn thông báo và nhắc lại vào thời điểm chỉ định.",
+  "flows.actionDescription.notifications.attention.summary": "Đếm thông báo hôm nay của bạn: bao nhiêu thông báo đến theo giờ và theo ứng dụng, bao nhiêu đã làm gián đoạn bạn.",
   "flows.actionDescription.notifications.device.list": "Hiển thị điện thoại bạn đã đăng ký nhận thông báo đẩy.",
   "flows.actionDescription.notifications.device.register": "Đăng ký địa chỉ nhận thông báo đẩy cho thiết bị đang chạy ứng dụng này.",
   "flows.actionDescription.notifications.device.revoke": "Thu hồi quyền nhận thông báo đẩy của thiết bị đã chỉ định từ xa.",

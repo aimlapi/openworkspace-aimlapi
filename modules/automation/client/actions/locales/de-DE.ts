@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "Vermerkt, dass die Benachrichtigung unten rechts auf dem Bildschirm angezeigt wurde.",
   "flows.actionDescription.notifications.attention.restore": "Legt die ausgeblendete Benachrichtigung als gelesen zurück in den Posteingang.",
   "flows.actionDescription.notifications.attention.snooze": "Blendet die Benachrichtigung vorübergehend aus und erinnert dich zum angegebenen Zeitpunkt erneut.",
+  "flows.actionDescription.notifications.attention.summary": "Zählt deine heutigen Benachrichtigungen: wie viele je Stunde und App eingingen und wie viele dich unterbrochen haben.",
   "flows.actionDescription.notifications.device.list": "Zeigt die für deine Push-Benachrichtigungen registrierten Telefone an.",
   "flows.actionDescription.notifications.device.register": "Registriert die Push-Adresse des Geräts, auf dem die aktuelle App läuft.",
   "flows.actionDescription.notifications.device.revoke": "Entzieht dem angegebenen Gerät aus der Ferne die Berechtigung für Push-Benachrichtigungen.",

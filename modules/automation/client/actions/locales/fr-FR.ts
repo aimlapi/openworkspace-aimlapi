@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "Enregistre l’affichage de la notification en bas à droite de l’écran.",
   "flows.actionDescription.notifications.attention.restore": "Rétablit la notification ignorée dans la boîte de réception en la laissant lue.",
   "flows.actionDescription.notifications.attention.snooze": "Masque temporairement la notification et vous avertit de nouveau à l’heure indiquée.",
+  "flows.actionDescription.notifications.attention.summary": "Compte vos notifications du jour : combien par heure et par application, et combien vous ont interrompu.",
   "flows.actionDescription.notifications.device.list": "Affiche les téléphones enregistrés pour recevoir vos notifications push.",
   "flows.actionDescription.notifications.device.register": "Enregistre l’adresse de notification push de l’appareil qui exécute l’application.",
   "flows.actionDescription.notifications.device.revoke": "Révoque à distance les notifications push de l’appareil indiqué.",

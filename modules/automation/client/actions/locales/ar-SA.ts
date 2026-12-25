@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "يسجّل ظهور الإشعار في أسفل يمين الشاشة.",
   "flows.actionDescription.notifications.attention.restore": "يعيد الإشعار المتجاهل إلى الوارد ويُبقيه مقروءًا.",
   "flows.actionDescription.notifications.attention.snooze": "يخفي الإشعار مؤقتًا ويذكّرك مجددًا في الوقت المحدّد.",
+  "flows.actionDescription.notifications.attention.summary": "تُحصي إشعاراتك اليوم: كم وصل في كل ساعة ومن كل تطبيق، وكم منها قاطعك.",
   "flows.actionDescription.notifications.device.list": "يعرض الهواتف التي سجّلتها لتلقّي الإشعارات الفورية.",
   "flows.actionDescription.notifications.device.register": "يسجّل عنوان الإشعارات الفورية للجهاز الذي يشغّل التطبيق الحالي.",
   "flows.actionDescription.notifications.device.revoke": "يلغي عن بُعد إذن الإشعارات الفورية للجهاز المحدّد.",

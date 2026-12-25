@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "Zaznamená zobrazenie oznámenia v pravom dolnom rohu obrazovky.",
   "flows.actionDescription.notifications.attention.restore": "Obnoví odmietnuté oznámenie medzi doručenými ako prečítané.",
   "flows.actionDescription.notifications.attention.snooze": "Dočasne skryje oznámenie a znova vás upozorní v zadanom čase.",
+  "flows.actionDescription.notifications.attention.summary": "Spočíta vaše dnešné upozornenia: koľko prišlo za hodinu a z ktorej aplikácie a koľko vás vyrušilo.",
   "flows.actionDescription.notifications.device.list": "Zobrazí telefóny zaregistrované na príjem vašich push oznámení.",
   "flows.actionDescription.notifications.device.register": "Zaregistruje adresu push oznámení zariadenia, na ktorom beží aplikácia.",
   "flows.actionDescription.notifications.device.revoke": "Na diaľku odoberie zadanému zariadeniu povolenie na push oznámenia.",

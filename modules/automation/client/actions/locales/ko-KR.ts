@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "지정한 알림이 화면 오른쪽 하단에 표시되었음을 기록합니다.",
   "flows.actionDescription.notifications.attention.restore": "닫은 알림을 읽음 상태로 받은편지함에 복원합니다.",
   "flows.actionDescription.notifications.attention.snooze": "알림을 잠시 숨겼다가 지정한 시간에 다시 알립니다.",
+  "flows.actionDescription.notifications.attention.summary": "본인의 오늘 알림을 집계합니다. 시간별, 앱별 건수와 그중 작업을 방해한 건수를 보여 줍니다.",
   "flows.actionDescription.notifications.device.list": "푸시 알림 수신용으로 등록한 휴대전화를 확인합니다.",
   "flows.actionDescription.notifications.device.register": "현재 앱이 실행되는 기기의 푸시 알림 주소를 등록합니다.",
   "flows.actionDescription.notifications.device.revoke": "지정한 기기의 푸시 알림 권한을 원격으로 취소합니다.",

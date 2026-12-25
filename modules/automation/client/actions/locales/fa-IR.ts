@@ -754,6 +754,7 @@ export default {
   "flows.actionDescription.notifications.attention.present": "ثبت می‌کند که اعلان در گوشهٔ پایین سمت راست صفحه نمایش داده شده است.",
   "flows.actionDescription.notifications.attention.restore": "اعلان نادیده‌گرفته‌شده را با وضعیت خوانده‌شده به صندوق ورودی برمی‌گرداند.",
   "flows.actionDescription.notifications.attention.snooze": "اعلان را موقتاً پنهان می‌کند و در زمان مشخص دوباره یادآوری می‌کند.",
+  "flows.actionDescription.notifications.attention.summary": "اعلان‌های امروز شما را می‌شمارد: در هر ساعت و از هر برنامه چند اعلان رسیده و چند مورد کار شما را قطع کرده است.",
   "flows.actionDescription.notifications.device.list": "تلفن‌هایی را که برای دریافت اعلان‌های آنی ثبت کرده‌اید نشان می‌دهد.",
   "flows.actionDescription.notifications.device.register": "نشانی اعلان آنی دستگاهی را که برنامهٔ فعلی روی آن اجرا می‌شود ثبت می‌کند.",
   "flows.actionDescription.notifications.device.revoke": "مجوز اعلان آنی دستگاه مشخص‌شده را از راه دور لغو می‌کند.",

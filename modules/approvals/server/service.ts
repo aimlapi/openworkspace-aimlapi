@@ -4,7 +4,9 @@ import { createTimeService, epochMilliseconds } from "@open-workspace/intl/time"
 import { peopleCapabilities, type PeopleSearchResult } from "@open-workspace/core/people";
 import { fileRef } from "@open-workspace/core/files";
 import { savedStarterText, starterSchema, starterText } from "@open-workspace/core/approval-starters";
+import type { AttentionFigure } from "@open-workspace/core/attention";
 import { formatMoney, formatters } from "@open-workspace/intl/format";
+import { createTextService } from "@open-workspace/intl/text";
 import { moduleMessages, productLocalization, type LocalizationService } from "@open-workspace/server-core/localization";
 import { approvalManagement } from "./management.ts";
 import { classificationOf, categoryMatches } from "./classification.ts";
@@ -1371,8 +1373,17 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       t: Awaited<ReturnType<typeof approvalMessages>>;
       label: string;
       summary: string;
+      /** The amount asked for, in the reader's format. */
+      figure?: AttentionFigure;
       users: string[];
     };
+    const { amount, currency } = request.resolvedChain;
+    // The first long answer of the form is where people write why. It stands beside the question.
+    const asked = request.templateId && request.templateVersion
+      ? await repository.getTemplateVersion(request.workspaceId, request.templateId, request.templateVersion).catch(() => undefined) : undefined;
+    const reason = asked && approvalFormFieldsOf(asked.formSchema).filter(({ type }) => type === "paragraph")
+      .map(({ id }) => request.formValues[id]).find((value): value is string => typeof value === "string" && !!value.trim());
+    const because = reason && createTextService().truncate(reason.trim().replace(/\s+/g, " "), 300);
     const deliveries = new Map<string, Delivery>();
     const byUser = new Map<string, Delivery>();
     for (const user of recipients) {
@@ -1386,6 +1397,10 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
           t: await approvalMessages({ localization }),
           label: displayStep({ localization }, request, step, templateSlug),
           summary: summaryTextOf(request, name),
+          ...(typeof amount === "number" && Number.isFinite(amount) ? { figure: {
+            value: formatMoney(formatters(localization ?? productLocalization), amount, typeof currency === "string" ? currency : "", Number.isInteger(amount) ? { maximumFractionDigits: 0 } : {}),
+            label: name || request.title,
+          } } : {}),
           users: [],
         };
         deliveries.set(locale, delivery);
@@ -1534,7 +1549,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       const dueTodayOrOverdue = typeof step.dueAt === "number" && step.dueAt <= endOfTodayUtc;
       const approveInput = { id: request.id, stepId: step.id, decision: "approved" as const };
       const rejectInput = { id: request.id, stepId: step.id, decision: "declined" as const };
-      for (const { users, t, label, summary } of deliveries.values()) {
+      for (const { users, t, label, summary, figure } of deliveries.values()) {
         await notifications.notify(context, {
           recipients: users,
           includeActor: true,
@@ -1578,6 +1593,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
             ],
             ...(step.dueAt ? { deadlineAt: step.dueAt } : {}),
             account: `${label} — ${summary}`,
+            effect: { canUndo: false, question: t("approvals.attention.question", { title: request.title }), ...(figure && { figure }), ...(because && { because }) },
             secondLevelLinks: [{ kind: "approval", label: t("approvals.attention.open"), href: link }],
             canUndo: false,
           },
@@ -1601,7 +1617,12 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     }
   }
 
-  async function completeTodosForUsers(workspaceId: string, requestId: string, userIds: string[]): Promise<void> {
+  /** The step no longer waits for these people: neither their to-do nor the decision in their notifications stays open. */
+  async function settleForUsers(workspaceId: string, requestId: string, userIds: string[]): Promise<void> {
+    const system: ExecutionContext = { workspace: workspaceId, actor: SYSTEM_ACTOR, scopes: [], channel: "automation", requestId: randomUUID() };
+    for (const uid of userIds) {
+      await notifications?.resolveDecision?.(system, uid, "approvals.request.assigned", { type: APPROVAL_REQUEST_RESOURCE, id: requestId }, "superseded").catch(() => undefined);
+    }
     const todos = options.todos?.();
     if (!todos) return;
     for (const uid of userIds) {
@@ -2506,7 +2527,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
     if (cover?.transferPending && cover.startsAt <= at && cover.endsAt >= at) {
       await refreshPending(context, request.requesterId);
     }
-    await completeTodosForUsers(context.workspace, request.id, stepDone ? activeStep.assignedUserIds : [context.actor.id]);
+    await settleForUsers(context.workspace, request.id, stepDone ? activeStep.assignedUserIds : [context.actor.id]);
 
     if (nextActiveStep) {
       await notifyStepAssigned(context, updatedRequest, nextActiveStep, versionSnap?.name ?? template?.name, template?.slug);
@@ -2629,7 +2650,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       comment,
     );
     await withdrawStepAp3Requests(context.workspace, activeStep, `Returned to submitter: ${comment}`);
-    await completeTodosForUsers(context.workspace, request.id, activeStep.assignedUserIds);
+    await settleForUsers(context.workspace, request.id, activeStep.assignedUserIds);
 
     if (notifications) {
       await notifications.notify(context, {
@@ -2917,7 +2938,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
         input.reason?.trim(),
       );
       await withdrawStepAp3Requests(context.workspace, s, "Withdrawn by submitter.");
-      await completeTodosForUsers(context.workspace, request.id, s.assignedUserIds);
+      await settleForUsers(context.workspace, request.id, s.assignedUserIds);
     }
 
     return buildRequestDetail(context, updated, steps, template);
@@ -3743,7 +3764,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
       for (const m of removed) {
         if (m.ap3RequestId) await requests?.withdraw(workspace, m.ap3RequestId, "Approval reassigned").catch(() => undefined);
       }
-      await completeTodosForUsers(workspace, request.id, removed.map(m => m.userId));
+      await settleForUsers(workspace, request.id, removed.map(m => m.userId));
       await notifyStepAssigned(context, request, updated, version.name, undefined, added);
     }
     return changed;
@@ -4065,7 +4086,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
           if (!changed) continue;
           await advanceBackingFlowStep(sysContext, req, active.id, "expired", undefined, "SLA timeout expired");
           await withdrawStepAp3Requests(workspaceId, active, "Approval request expired after SLA timeout.");
-          await completeTodosForUsers(workspaceId, req.id, active.assignedUserIds);
+          await settleForUsers(workspaceId, req.id, active.assignedUserIds);
           expired++;
         } else {
           // Escalate to active, non-submitter, non-SoD next-level manager or template admins (Finding #13)
@@ -4119,7 +4140,7 @@ export function createApprovalsService(options: ApprovalsServiceOptions) {
             });
             if (!changed) continue;
             await withdrawStepAp3Requests(workspaceId, active, `Escalated after ${tc.escalateAfterHours}h SLA timeout.`);
-            await completeTodosForUsers(workspaceId, req.id, active.assignedUserIds);
+            await settleForUsers(workspaceId, req.id, active.assignedUserIds);
             await notifyStepAssigned(sysContext, req, reassigned, ver?.name ?? tmpl?.name, tmpl?.slug);
             escalated++;
           }
