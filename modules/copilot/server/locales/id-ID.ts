@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "Saya tidak dapat memverifikasi jawaban berdasarkan sumber yang dipilih. Lihat kutipan di bawah ini.",
   "copilot.output.editNotSaved": "Saya tidak dapat memastikan apakah perubahan sudah disimpan. Periksa bagian yang dipilih dan coba lagi.",
   "copilot.output.reviewDraft": "Perubahan disimpan dalam draf. Naskah asli tidak berubah. Bandingkan versi di “Perubahan tertunda” sebelum memutuskan.",
+  "copilot.output.memoryNotSaved": "Ini tidak disimpan di memori saya, jadi tidak akan saya ikuti nanti. Anda dapat menambahkannya di “Setelan”, bagian “Memori”.",
+  "copilot.output.memoryOff": "Memori saya nonaktif, jadi ini tidak disimpan dan tidak akan saya ikuti nanti. Jika organisasi Anda mengizinkan, Anda dapat mengaktifkannya di “Setelan”, bagian “Memori”.",
   "copilot.attachment.noText": "Tidak ada teks yang terbaca dalam file ini. Periksa setelan OCR untuk pindaian atau berikan salinan dengan teks yang bisa dipilih.",
   "copilot.briefing.calendar": "Kalender",
   "copilot.briefing.clear": "Ringkasan harian {day}: tidak ada agenda atau pesan masuk ruang kerja yang perlu ditindaklanjuti.",

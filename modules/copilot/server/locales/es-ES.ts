@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "No he podido verificar la respuesta con las fuentes seleccionadas. Consulta los fragmentos que aparecen a continuación.",
   "copilot.output.editNotSaved": "No he podido comprobar si se guardó el cambio. Revisa el fragmento seleccionado y vuelve a intentarlo.",
   "copilot.output.reviewDraft": "El cambio se ha guardado en un borrador. El original sigue intacto. Compara las versiones en «Cambios pendientes» antes de decidir.",
+  "copilot.output.memoryNotSaved": "Esto no se ha guardado en mi memoria y no lo seguiré más adelante. Puedes añadirlo en «Configuración», en el apartado «Memoria».",
+  "copilot.output.memoryOff": "Mi memoria está desactivada. Esto no se ha guardado y no lo seguiré más adelante. Si tu organización lo permite, puedes activarla en «Configuración», en el apartado «Memoria».",
   "copilot.attachment.noText": "No hay texto legible en el archivo. Revisa la configuración de OCR de los escaneos o proporciona una copia con texto seleccionable.",
   "copilot.briefing.calendar": "Calendario",
   "copilot.briefing.clear": "Resumen diario del {day}: no hay nada pendiente en tu agenda ni en la bandeja de entrada del espacio de trabajo.",

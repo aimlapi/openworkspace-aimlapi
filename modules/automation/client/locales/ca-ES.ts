@@ -945,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "Calendari suprimit",
   "flows.event.calendar.calendar.updated": "Calendari actualitzat",
   "flows.event.calendar.event.created": "S’ha creat un esdeveniment del calendari",
+  "flows.event.calendar.event.invited": "S’han convidat persones a un esdeveniment",
   "flows.event.calendar.event.deleted": "S’ha suprimit un esdeveniment del calendari",
   "flows.event.calendar.event.responded": "Un convidat ha respost a una invitació",
   "flows.event.calendar.event.updated": "S’ha modificat un esdeveniment del calendari",

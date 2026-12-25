@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isInOwnConversation } from "@open-workspace/server-core/capabilities";
 import type { AgentOwnerBadge } from "@open-workspace/core/agent-face";
 import type { AgentActor, ExecutionContext } from "@open-workspace/core/context";
 import { WorkspaceError } from "@open-workspace/core/errors";
@@ -123,6 +124,15 @@ export function createAgents(options: AgentsOptions) {
     return agent;
   }
 
+  /** The agent itself, for what it keeps of its person: only while it talks with them, never at work on its own or for others. */
+  async function inConversation(context: ExecutionContext): Promise<StoredAgent> {
+    const agent = await repository.agent(context.workspace, context.actor.id);
+    if (!agent || agent.id !== context.actor.agent?.id || !isInOwnConversation(context)) {
+      throw new WorkspaceError("forbidden", "An agent adds to its memory only in a conversation with its person.");
+    }
+    return agent;
+  }
+
   /**
    * Since when the person's agent is paused, when it is (AGP-041). The pause is the account's, which the accounts
    * module keeps and the person sets in My agents; where there are no accounts, nothing pauses it.
@@ -242,7 +252,7 @@ export function createAgents(options: AgentsOptions) {
       return (await repository.notes(context.workspace, context.actor.id)).map(({ id, text, createdAt, updatedAt }) => ({ id, text, createdAt, updatedAt }));
     },
     async saveNote(context: ExecutionContext, input: { id?: string; text: string }): Promise<AgentNote> {
-      const agent = await ensure(context);
+      const agent = context.actor.agent ? await inConversation(context) : await ensure(context);
       if (!await policy.memory(context)) throw new WorkspaceError("forbidden", "The agent keeps no memory here: copilot.agentMemory is off.");
       const text = input.text.trim();
       if (!text || text.length > AGENT_NOTE_MAX) throw new WorkspaceError("invalid_input", `A note is 1 to ${AGENT_NOTE_MAX} characters.`);
@@ -266,6 +276,8 @@ export function createAgents(options: AgentsOptions) {
         return removed;
       });
     },
+    /** Whether the agent keeps notes for its person here. */
+    remembers: (context: ExecutionContext): Promise<boolean> => policy.memory(context),
     /** What the agent knows of its person, for a run's instructions; nothing when memory is off. */
     async remembered(context: ExecutionContext): Promise<string[]> {
       if (!await policy.memory(context)) return [];

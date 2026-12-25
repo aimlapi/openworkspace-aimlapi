@@ -23,6 +23,8 @@ export default {
   "copilot.source.forecast": "目前只能评估风险，实际结果尚未确定，需确认最新安排。",
   "copilot.source.delta": "按当前预测相差 {delta}。",
   "copilot.source.unverified": "未能从选定资料中核实结论，请查看下方原文。",
+  "copilot.output.memoryNotSaved": "这条内容没有保存到我的记忆中，我之后不会据此行事。你可以在“设置”的“记忆”中添加。",
+  "copilot.output.memoryOff": "我的记忆功能已关闭，这条内容没有保存，我之后不会据此行事。如果组织允许，你可以在“设置”的“记忆”中开启。",
   "copilot.highlights.name": "聊天重点 — {author}",
   "copilot.highlights.author": "发言人",
   "copilot.highlights.message": "消息",

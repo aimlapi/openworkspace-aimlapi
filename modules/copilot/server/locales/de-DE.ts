@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "Ich konnte die Antwort anhand der ausgewählten Quellen nicht bestätigen. Sehen Sie sich die folgenden Auszüge an.",
   "copilot.output.editNotSaved": "Ich konnte nicht feststellen, ob die Änderung gespeichert wurde. Prüfen Sie die ausgewählte Textstelle und versuchen Sie es erneut.",
   "copilot.output.reviewDraft": "Die Änderung wurde als Entwurf gespeichert. Das Original ist unverändert. Vergleichen Sie die Versionen unter „Ausstehende Änderungen“, bevor Sie sich entscheiden.",
+  "copilot.output.memoryNotSaved": "Das ist nicht in meinem Gedächtnis gespeichert, daher richte ich mich später nicht danach. Sie können es in den „Einstellungen“ unter „Gedächtnis“ hinzufügen.",
+  "copilot.output.memoryOff": "Mein Gedächtnis ist deaktiviert. Das ist nicht gespeichert, daher richte ich mich später nicht danach. Wenn Ihre Organisation es erlaubt, können Sie es in den „Einstellungen“ unter „Gedächtnis“ aktivieren.",
   "copilot.attachment.noText": "Keine lesbaren Texte in der Datei. Prüfen Sie die OCR-Einstellungen für Scans oder stellen Sie eine Kopie mit auswählbarem Text bereit.",
   "copilot.briefing.calendar": "Kalender",
   "copilot.briefing.clear": "Tagesüberblick für {day}: Keine offenen Punkte in Ihrem Kalender oder im Posteingang des Arbeitsbereichs.",

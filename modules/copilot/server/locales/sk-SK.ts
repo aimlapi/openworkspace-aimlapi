@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "Odpoveď sa mi nepodarilo overiť vo vybraných zdrojoch. Pozrite si úryvky nižšie.",
   "copilot.output.editNotSaved": "Nepodarilo sa mi overiť, či sa úprava uložila. Skontrolujte vybranú pasáž a skúste to znova.",
   "copilot.output.reviewDraft": "Úprava sa uložila do konceptu. Originál ostal nezmenený. Pred rozhodnutím porovnajte verzie v časti „Čakajúce zmeny“.",
+  "copilot.output.memoryNotSaved": "Toto sa neuložilo do mojej pamäte a neskôr sa tým nebudem riadiť. Môžete to pridať v časti „Nastavenia“ v položke „Pamäť“.",
+  "copilot.output.memoryOff": "Moja pamäť je vypnutá. Toto sa neuložilo a neskôr sa tým nebudem riadiť. Ak to vaša organizácia povoľuje, môžete ju zapnúť v časti „Nastavenia“ v položke „Pamäť“.",
   "copilot.attachment.noText": "Súbor neobsahuje čitateľný text. Skontrolujte nastavenia OCR pre skeny alebo poskytnite kópiu s označiteľným textom.",
   "copilot.briefing.calendar": "Kalendár",
   "copilot.briefing.clear": "Denný prehľad na {day}: v kalendári ani v doručenej pošte pracovného priestoru nič nečaká.",

@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "Não consegui verificar a resposta nas fontes selecionadas. Confira os trechos abaixo.",
   "copilot.output.editNotSaved": "Não consegui verificar se a edição foi salva. Confira o trecho selecionado e tente novamente.",
   "copilot.output.reviewDraft": "A edição foi salva em um rascunho. O original não foi alterado. Compare as versões em “Alterações pendentes” antes de decidir.",
+  "copilot.output.memoryNotSaved": "Isto não foi salvo na minha memória, então não vou seguir depois. Você pode adicionar em “Configurações”, na seção “Memória”.",
+  "copilot.output.memoryOff": "Minha memória está desativada. Isto não foi salvo, então não vou seguir depois. Se a sua organização permitir, você pode ativar em “Configurações”, na seção “Memória”.",
   "copilot.attachment.noText": "Nenhum texto legível neste arquivo. Confira as configurações de OCR das digitalizações ou forneça uma cópia com texto selecionável.",
   "copilot.briefing.calendar": "Agenda",
   "copilot.briefing.clear": "Resumo diário de {day}: nada pendente na sua agenda ou na caixa de entrada do espaço de trabalho.",

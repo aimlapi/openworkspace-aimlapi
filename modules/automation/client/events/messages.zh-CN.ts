@@ -108,6 +108,7 @@ export default {
   "flows.event.calendar.externalAccount.synced": "外部日历账号已同步",
   "flows.event.calendar.google.authorized": "Google 日历已授权",
   "flows.event.calendar.google.synced": "Google 日历已同步",
+  "flows.event.calendar.event.invited": "已邀请参会人",
   "flows.event.calendar.mail.synced": "邮件中的日程已同步到日历",
   "flows.event.calendar.provider.changed": "日历服务已更改",
   "flows.event.calendar.reminder.changed": "日程提醒已更改",

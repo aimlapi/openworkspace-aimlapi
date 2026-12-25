@@ -945,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "Calendario eliminado",
   "flows.event.calendar.calendar.updated": "Calendario actualizado",
   "flows.event.calendar.event.created": "Evento de calendario creado",
+  "flows.event.calendar.event.invited": "Se ha invitado a personas a un evento",
   "flows.event.calendar.event.deleted": "Evento de calendario eliminado",
   "flows.event.calendar.event.responded": "Un invitado ha respondido a una invitación",
   "flows.event.calendar.event.updated": "Evento de calendario modificado",

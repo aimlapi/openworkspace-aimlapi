@@ -945,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "캘린더 삭제됨",
   "flows.event.calendar.calendar.updated": "캘린더 업데이트됨",
   "flows.event.calendar.event.created": "캘린더 일정 생성됨",
+  "flows.event.calendar.event.invited": "일정에 참석자가 초대됨",
   "flows.event.calendar.event.deleted": "캘린더 일정 삭제됨",
   "flows.event.calendar.event.responded": "참석자가 초대에 응답함",
   "flows.event.calendar.event.updated": "캘린더 일정 변경됨",

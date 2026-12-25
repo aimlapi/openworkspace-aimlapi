@@ -23,6 +23,8 @@ export default {
   "copilot.source.forecast": "The outcome is still uncertain. The estimate needs confirmation.",
   "copilot.source.delta": " The projected difference is {delta}.",
   "copilot.source.unverified": "I could not verify the answer against the selected sources. See the excerpts below.",
+  "copilot.output.memoryNotSaved": "This is not saved in my memory, so I will not follow it later. You can add it in Settings, under Memory.",
+  "copilot.output.memoryOff": "My memory is turned off, so this is not saved and I will not follow it later. Where your organization allows it, you can turn memory on in Settings, under Memory.",
   "copilot.highlights.name": "Chat highlights — {author}",
   "copilot.highlights.author": "Sender",
   "copilot.highlights.message": "Message",

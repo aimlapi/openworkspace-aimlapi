@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "我未能根據所選來源核實答案。請參閱下方的原文節錄。",
   "copilot.output.editNotSaved": "我未能確認修改是否已儲存。請檢查所選段落後再試一次。",
   "copilot.output.reviewDraft": "修改已儲存為草稿，原文未有更改。請在「待處理的更改」中比較版本，再決定是否採用。",
+  "copilot.output.memoryNotSaved": "這項內容未有儲存到我的記憶，我之後不會據此行事。你可以在「設定」的「記憶」中加入。",
+  "copilot.output.memoryOff": "我的記憶功能已關閉，這項內容未有儲存，我之後不會據此行事。如機構允許，你可以在「設定」的「記憶」中開啟。",
   "copilot.attachment.noText": "此檔案中找不到可讀取的文字。如屬掃描檔，請檢查 OCR 設定，或提供可選取文字的副本。",
   "copilot.briefing.calendar": "日曆",
   "copilot.briefing.clear": "{day} 每日簡報：你的日曆及工作區收件箱暫無待辦事項。",

@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "No he pogut verificar la resposta amb les fonts seleccionades. Consulteu els fragments següents.",
   "copilot.output.editNotSaved": "No he pogut comprovar si s’ha desat el canvi. Reviseu el fragment seleccionat i torneu-ho a provar.",
   "copilot.output.reviewDraft": "El canvi s’ha desat en un esborrany. L’original es manté intacte. Compareu les versions a «Canvis pendents» abans de decidir.",
+  "copilot.output.memoryNotSaved": "Això no s’ha desat a la meva memòria i no ho seguiré més endavant. Ho podeu afegir a «Configuració», a l’apartat «Memòria».",
+  "copilot.output.memoryOff": "La meva memòria està desactivada. Això no s’ha desat i no ho seguiré més endavant. Si la vostra organització ho permet, podeu activar-la a «Configuració», a l’apartat «Memòria».",
   "copilot.attachment.noText": "No hi ha text llegible al fitxer. Revisa la configuració d’OCR dels escanejos o proporciona una còpia amb text seleccionable.",
   "copilot.briefing.calendar": "Calendari",
   "copilot.briefing.clear": "Resum diari del {day}: no hi ha res pendent a l’agenda ni a la safata d’entrada de l’espai de treball.",

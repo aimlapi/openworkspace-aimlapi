@@ -108,6 +108,7 @@ export default {
   "flows.event.calendar.externalAccount.synced": "External calendar account synced",
   "flows.event.calendar.google.authorized": "Google Calendar authorized",
   "flows.event.calendar.google.synced": "Google Calendar synced",
+  "flows.event.calendar.event.invited": "People invited to an event",
   "flows.event.calendar.mail.synced": "Events from email synced to calendar",
   "flows.event.calendar.provider.changed": "Calendar provider changed",
   "flows.event.calendar.reminder.changed": "Event reminder changed",

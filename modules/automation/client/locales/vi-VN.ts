@@ -945,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "Đã xoá lịch",
   "flows.event.calendar.calendar.updated": "Đã cập nhật lịch",
   "flows.event.calendar.event.created": "Đã tạo sự kiện trên lịch",
+  "flows.event.calendar.event.invited": "Đã mời người tham gia sự kiện",
   "flows.event.calendar.event.deleted": "Đã xoá sự kiện trên lịch",
   "flows.event.calendar.event.responded": "Khách đã phản hồi lời mời",
   "flows.event.calendar.event.updated": "Đã thay đổi sự kiện trên lịch",

@@ -317,6 +317,8 @@ An Admin page that supplies its own editor for registered settings can declare t
 
 A product can declare `attention` on an event with a resource. For example, `todos.item.assigned` names `people: ["to"]` and `read: { capability: "todos.item.get", argument: "item", people: ["assignedTo"] }`. The event subject identifies the source. The named fields hold member IDs, person objects or lists of either. Admission and delivery each reopen the subject through the product's query as the recipient's own secretary. Optional `read.people` fields identify the current recipients in that result. A shared list can remain readable after reassignment while the original employee's reminder is dropped. The queue stores the event and resource references.
 
+Write the event's `description` for a reader who sees nothing else: the agent's sorting step compares it with the person's standing rules ("when someone assigns me a task, ..."). Say what happened and to whom. When the people named should not be shown to everyone who reads the resource, declare the event with `audience: "actor"` and `flowSubjectRead: true`, as `calendar.event.invited` does.
+
 ### What a module knows for the knowledge graph
 
 A module that knows facts for certain, who wrote a message, who owns a to-do, which meeting made which minutes, declares them in its manifest, in `knowledge` ([platform/core/src/ontology.ts](../../platform/core/src/ontology.ts), KNO-011). It does not write to the graph: the knowledge module reads the declaration and the module's events.

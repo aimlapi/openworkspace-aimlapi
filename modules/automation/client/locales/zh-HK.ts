@@ -945,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "日曆已刪除",
   "flows.event.calendar.calendar.updated": "日曆已更新",
   "flows.event.calendar.event.created": "已建立日曆活動",
+  "flows.event.calendar.event.invited": "已邀請參加者",
   "flows.event.calendar.event.deleted": "日曆活動已刪除",
   "flows.event.calendar.event.responded": "受邀者已回覆邀請",
   "flows.event.calendar.event.updated": "日曆活動已更改",

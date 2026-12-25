@@ -945,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "Kalendár bol odstránený",
   "flows.event.calendar.calendar.updated": "Kalendár bol aktualizovaný",
   "flows.event.calendar.event.created": "Vytvorila sa udalosť v kalendári",
+  "flows.event.calendar.event.invited": "Ľudia boli pozvaní na udalosť",
   "flows.event.calendar.event.deleted": "Udalosť v kalendári sa odstránila",
   "flows.event.calendar.event.responded": "Hosť odpovedal na pozvánku",
   "flows.event.calendar.event.updated": "Udalosť v kalendári sa zmenila",

@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "Nie udało mi się potwierdzić odpowiedzi na podstawie wybranych źródeł. Zobacz poniższe fragmenty.",
   "copilot.output.editNotSaved": "Nie udało mi się sprawdzić, czy zmiana została zapisana. Sprawdź zaznaczony fragment i spróbuj ponownie.",
   "copilot.output.reviewDraft": "Zmiana została zapisana w wersji roboczej. Oryginał pozostał bez zmian. Przed podjęciem decyzji porównaj wersje w sekcji „Oczekujące zmiany”.",
+  "copilot.output.memoryNotSaved": "To nie zostało zapisane w mojej pamięci i nie będę się tym później kierować. Możesz to dodać w sekcji „Ustawienia”, w części „Pamięć”.",
+  "copilot.output.memoryOff": "Moja pamięć jest wyłączona. To nie zostało zapisane i nie będę się tym później kierować. Jeśli Twoja organizacja na to pozwala, możesz ją włączyć w sekcji „Ustawienia”, w części „Pamięć”.",
   "copilot.attachment.noText": "W pliku nie ma czytelnego tekstu. Sprawdź ustawienia OCR dla skanów lub podaj kopię z tekstem, który można zaznaczyć.",
   "copilot.briefing.calendar": "Kalendarz",
   "copilot.briefing.clear": "Podsumowanie dnia {day}: brak zaległości w kalendarzu i skrzynce odbiorczej obszaru roboczego.",

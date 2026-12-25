@@ -323,7 +323,7 @@ export const copilot: ServerModule = {
       id: AUTONOMOUS_USE, kind: "chat", needs: ["tools"], priority: "batch", label: "Workspace Agent on its own", sends: ["typed", "documents", "messages"],
       description: "Acts for a person as their Workspace Agent on its own, on a schedule within their working hours and when something concerns them, through the workspace's capabilities and within the agent's rules.",
     }, {
-      id: TRIAGE_USE, kind: "fast", needs: ["structured-output"], priority: "batch", label: "Workspace Agent sorting what changed", sends: ["documents", "messages"],
+      id: TRIAGE_USE, kind: "fast", needs: ["structured-output"], priority: "batch", label: "Workspace Agent sorting what changed", sends: ["typed", "documents", "messages"],
       description: "Sorts what changed for a person since their agent last looked, and says whether any of it needs the agent to act, so that the main model is asked only when it does.",
     }, {
       id: CALL_TURN_USE, kind: "fast", needs: ["structured-output"], priority: "interactive", label: "Call hosting turn decision", sends: ["typed", "messages"],

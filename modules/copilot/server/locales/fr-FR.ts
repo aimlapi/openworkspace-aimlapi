@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "Je n’ai pas pu vérifier la réponse à partir des sources sélectionnées. Consultez les extraits ci-dessous.",
   "copilot.output.editNotSaved": "Je n’ai pas pu vérifier si la modification a été enregistrée. Vérifiez le passage sélectionné et réessayez.",
   "copilot.output.reviewDraft": "La modification est enregistrée dans un brouillon. L’original est intact. Comparez les versions dans « Modifications en attente » avant de vous décider.",
+  "copilot.output.memoryNotSaved": "Ceci n’est pas enregistré dans ma mémoire et je ne le suivrai pas par la suite. Vous pouvez l’ajouter dans « Paramètres », sous « Mémoire ».",
+  "copilot.output.memoryOff": "Ma mémoire est désactivée. Ceci n’est pas enregistré et je ne le suivrai pas par la suite. Si votre organisation le permet, vous pouvez l’activer dans « Paramètres », sous « Mémoire ».",
   "copilot.attachment.noText": "Aucun texte lisible dans ce fichier. Vérifiez les paramètres OCR des scans ou fournissez une copie dont le texte est sélectionnable.",
   "copilot.briefing.calendar": "Agenda",
   "copilot.briefing.clear": "Point du {day} : aucun élément en attente dans votre agenda ou votre boîte de réception.",

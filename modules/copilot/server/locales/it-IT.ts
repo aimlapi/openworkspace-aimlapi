@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "Non ho potuto verificare la risposta in base alle fonti selezionate. Consulta gli estratti qui sotto.",
   "copilot.output.editNotSaved": "Non ho potuto verificare se la modifica è stata salvata. Controlla il passaggio selezionato e riprova.",
   "copilot.output.reviewDraft": "La modifica è stata salvata in una bozza. L’originale è invariato. Confronta le versioni in «Modifiche in sospeso» prima di decidere.",
+  "copilot.output.memoryNotSaved": "Questo non è stato salvato nella mia memoria e non lo seguirò in futuro. Puoi aggiungerlo in «Impostazioni», alla voce «Memoria».",
+  "copilot.output.memoryOff": "La mia memoria è disattivata. Questo non è stato salvato e non lo seguirò in futuro. Se la tua organizzazione lo consente, puoi attivarla in «Impostazioni», alla voce «Memoria».",
   "copilot.attachment.noText": "Il file non contiene testo leggibile. Verifica le impostazioni OCR delle scansioni o fornisci una copia con testo selezionabile.",
   "copilot.briefing.calendar": "Calendario",
   "copilot.briefing.clear": "Riepilogo del {day}: non ci sono elementi in sospeso nell’agenda o nella posta in arrivo dell’area di lavoro.",

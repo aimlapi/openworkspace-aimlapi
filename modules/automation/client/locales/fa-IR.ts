@@ -945,6 +945,7 @@ export default {
   "flows.event.calendar.calendar.deleted": "تقویم حذف شد",
   "flows.event.calendar.calendar.updated": "تقویم به‌روز شد",
   "flows.event.calendar.event.created": "رویدادی در تقویم ایجاد شد",
+  "flows.event.calendar.event.invited": "افرادی به رویداد دعوت شدند",
   "flows.event.calendar.event.deleted": "رویداد تقویم حذف شد",
   "flows.event.calendar.event.responded": "مهمان به دعوت‌نامه پاسخ داد",
   "flows.event.calendar.event.updated": "رویداد تقویم تغییر کرد",

@@ -25,6 +25,8 @@ export default {
   "copilot.source.unverified": "Tôi không thể xác minh câu trả lời dựa trên các nguồn đã chọn. Hãy xem các đoạn trích bên dưới.",
   "copilot.output.editNotSaved": "Tôi không thể xác minh nội dung chỉnh sửa đã được lưu hay chưa. Hãy kiểm tra đoạn đã chọn rồi thử lại.",
   "copilot.output.reviewDraft": "Nội dung chỉnh sửa đã được lưu vào bản nháp. Bản gốc không thay đổi. Hãy so sánh các phiên bản trong mục “Thay đổi đang chờ xử lý” trước khi quyết định.",
+  "copilot.output.memoryNotSaved": "Nội dung này chưa được lưu vào bộ nhớ của tôi, nên sau này tôi sẽ không làm theo. Bạn có thể thêm trong “Cài đặt”, mục “Bộ nhớ”.",
+  "copilot.output.memoryOff": "Bộ nhớ của tôi đang tắt, nên nội dung này chưa được lưu và sau này tôi sẽ không làm theo. Nếu tổ chức cho phép, bạn có thể bật trong “Cài đặt”, mục “Bộ nhớ”.",
   "copilot.attachment.noText": "Không có văn bản đọc được trong tệp này. Kiểm tra cài đặt OCR cho bản quét hoặc cung cấp bản sao có thể chọn văn bản.",
   "copilot.briefing.calendar": "Lịch",
   "copilot.briefing.clear": "Bản tin ngày {day}: lịch và hộp thư đến trong không gian làm việc không có mục nào cần xử lý.",
