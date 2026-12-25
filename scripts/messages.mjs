@@ -143,7 +143,7 @@ for (const path of client.filter((path) => !isCatalog(path))) {
   // `capability(...)`, `callCapability(...)` or to the hooks that call one, `useAnswer(...)`, possibly under a condition.
   // Catalog namespaces such as office.menu, Admin page ids, widgets and the types of resources are declarations, too.
   const messages = text.replace(/\b(registerMessages|capability|capabilityAvailability|callCapability|useAnswer|modelFeature|useModelFeature)(<[^>]*(?:<[^>]*>[^>]*)?>)?\(\s*(?:[\w.!]+\s*\?\s*)?"[^"]*"/g, "$1(")
-    .replace(/\b(capability|type)\s*===\s*"[^"]*"/g, "$1 ===")
+    .replace(/\b(capability|type|kind)\s*(?:[!=]==\s*"[^"]*"|:\s*"\w+\.\w+")/g, "$1 ===")
     .replace(/"[^"]*"(?=:\s*\{\s*View:)/g, "id")
     .replace(/\bid: "[^"]*"(?=, section: )/g, "id: ");
   for (const match of messages.matchAll(id)) {

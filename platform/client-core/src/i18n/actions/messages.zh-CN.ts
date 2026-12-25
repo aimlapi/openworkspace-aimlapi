@@ -1292,6 +1292,7 @@ export default {
   "workspace.capability.notifications.attention.kinds": "列出通知类型",
   "workspace.capability.notifications.attention.list": "列出通知",
   "workspace.capability.notifications.attention.metrics": "查看通知指标",
+  "workspace.capability.notifications.attention.summary": "查看通知统计",
   "workspace.capability.notifications.attention.mutekind": "停止提醒此类通知",
   "workspace.capability.notifications.attention.nextcard": "获取下一张通知卡片",
   "workspace.capability.notifications.attention.open": "打开通知",

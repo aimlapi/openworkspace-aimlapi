@@ -1292,6 +1292,7 @@ export default {
   "workspace.capability.notifications.attention.kinds": "List notification types",
   "workspace.capability.notifications.attention.list": "List notifications",
   "workspace.capability.notifications.attention.metrics": "View metrics for notification",
+  "workspace.capability.notifications.attention.summary": "View the day’s notification summary",
   "workspace.capability.notifications.attention.mutekind": "Mute this type of notification",
   "workspace.capability.notifications.attention.nextcard": "Get the next notification card",
   "workspace.capability.notifications.attention.open": "Open notification",

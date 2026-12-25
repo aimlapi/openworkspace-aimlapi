@@ -1,6 +1,7 @@
 import type { WidgetDeclaration, WidgetSize } from "@open-workspace/core/desk";
-import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { apps, messagesOf } from "./apps";
+import { CapabilityRefusal } from "./capabilities";
 import { translateText, useT, type Locale } from "./i18n";
 import { useLiveEvents } from "./live";
 import { Button } from "./ui/Button";
@@ -34,24 +35,94 @@ export function useMinute() {
   return now;
 }
 
+/** What a widget tells the desk around it. */
+export interface WidgetReport {
+  /** Nothing to show, and nothing to do here either: the next widget takes the place, except while the desk is arranged. */
+  empty?: boolean;
+  /** One short sentence for the top of the page. The first widget that has one says it. */
+  headline?: string;
+}
+export interface WidgetNote { text: string; undo?: () => Promise<unknown> }
+export interface WidgetHost {
+  /** Says at the foot of the page what was done, with a way back where there is one. */
+  say(note: WidgetNote): void;
+  report(report: WidgetReport): void;
+}
+const nobody: WidgetHost = { say() {}, report() {} };
+export const WidgetHostContext = createContext<WidgetHost>(nobody);
+
+export function useWidgetReport({ empty, headline }: WidgetReport) {
+  const host = useContext(WidgetHostContext);
+  useEffect(() => host.report({ empty, headline }), [host, empty, headline]);
+}
+
+/**
+ * Does something in place. While it runs, `busy` names it and nothing else starts; when it fails, the desk says so and
+ * the widget stays as it was. Answers whether it was done.
+ */
+export function useWidgetAction() {
+  const t = useT();
+  const { say } = useContext(WidgetHostContext);
+  const [busy, setBusy] = useState<string>();
+  const running = useRef(false);
+  const run = useCallback(async (name: string, work: () => Promise<unknown>, done?: WidgetNote | (() => WidgetNote)) => {
+    if (running.current) return false;
+    running.current = true;
+    setBusy(name);
+    try {
+      await work();
+      if (done) say(typeof done === "function" ? done() : done);
+      return true;
+    } catch (error) {
+      say({ text: error instanceof CapabilityRefusal && error.message ? error.message : t("workspace.widget.undone") });
+      return false;
+    } finally {
+      running.current = false;
+      setBusy(undefined);
+    }
+  }, [say, t]);
+  return useMemo(() => ({ busy, run }), [busy, run]);
+}
+
+const none: readonly string[] = [];
 const OLD = 120000;
+/** A desk asks for at most this many first answers at once, so that a full one does not hold up the page around it. */
+const AT_ONCE = 4;
+let asking = 0;
+const line: (() => void)[] = [];
+async function inTurn<T>(work: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  if (asking >= AT_ONCE) await new Promise<void>(go => line.push(go));
+  else asking++;
+  try {
+    signal.throwIfAborted();
+    return await work();
+  } finally {
+    const next = line.shift();
+    if (next) next(); else asking--;
+  }
+}
 
 /**
  * What a widget shows, read again when `load` changes, when one of the events comes, and when the person returns to a
  * page left for two minutes. The last answer stays while a newer one is on its way, and when it does not come.
  * With `sample`, as in the dialog for adding, nothing is asked.
  */
-export function useWidgetData<T>(load: (signal: AbortSignal) => Promise<T>, { events = [], sample }: { events?: string[]; sample?: T } = {}) {
+export function useWidgetData<T>(load: (signal: AbortSignal) => Promise<T>, { events = none, sample }: { events?: readonly string[]; sample?: T } = {}) {
   const [state, setState] = useState<{ data?: T; failed?: boolean }>({});
   const [turn, setTurn] = useState(0);
   const read = useRef(0);
+  const known = useRef(false);
   const again = useCallback(() => setTurn(value => value + 1), []);
+  /** Shows at once what an action will have done; the next answer replaces it. */
+  const change = useCallback((next: (data: T) => T) => setState(current => current.data === undefined ? current : { data: next(current.data) }), []);
   const still = sample !== undefined;
   useEffect(() => {
     if (still) return;
     const controller = new AbortController();
     read.current = Date.now();
-    load(controller.signal).then(data => {
+    const answer = known.current ? load(controller.signal) : inTurn(() => load(controller.signal), controller.signal);
+    answer.then(data => {
+      known.current = true;
       if (!controller.signal.aborted) setState({ data });
     }, () => {
       if (!controller.signal.aborted) setState(current => ({ ...current, failed: true }));
@@ -59,7 +130,7 @@ export function useWidgetData<T>(load: (signal: AbortSignal) => Promise<T>, { ev
     return () => controller.abort();
   }, [load, turn, still]);
   const soon = useRef<number>(undefined);
-  useLiveEvents(still ? [] : events, () => {
+  useLiveEvents(still ? none : events, () => {
     window.clearTimeout(soon.current);
     soon.current = window.setTimeout(again, 200);
   }, again);
@@ -72,6 +143,7 @@ export function useWidgetData<T>(load: (signal: AbortSignal) => Promise<T>, { ev
     data: still ? sample : state.data,
     failed: !still && state.data === undefined && !!state.failed,
     retry: () => { setState({}); again(); },
+    again, change,
   };
 }
 

@@ -39,6 +39,20 @@ export interface DeskWidget {
 /** The most widgets one desk holds. */
 export const MAX_DESK_WIDGETS = 40;
 
+/** What a desk stands on. `calm` is the quiet wash of the interface; the others are pictures the client ships. */
+export const deskBackdrops = ["calm", "alps", "dusk", "fjord", "lake", "peak", "sea", "dunes"] as const;
+export type DeskBackdrop = typeof deskBackdrops[number];
+
+/** A desk someone can start from. Taking one is an ordinary change of the desk. */
+export interface DeskTemplate {
+  id: string;
+  /** English, for programs. The page says both in the Workbench's messages, `workbench.template.<id>`. */
+  label: string;
+  /** Whose day it suits, in one sentence. */
+  description: string;
+  widgets: DeskWidget[];
+}
+
 /** A person's desk, as `workbench.desk.get` answers it. */
 export interface Desk {
   /** In the person's order. One whose app is off or gone stays here and is not in `available`. */
@@ -47,6 +61,11 @@ export interface Desk {
   version: number;
   /** Whether the person has not arranged it yet, or went back to the default. */
   isDefault: boolean;
+  backdrop: DeskBackdrop;
+  /** Whether the cards let a picture behind them shine through, blurred. On the calm backdrop there is nothing to see. */
+  glass: boolean;
   /** The widgets that can be on the desk now. */
   available: WidgetDeclaration[];
+  /** The desks to start from. The first is the one everyone has until they arrange their own. */
+  templates: DeskTemplate[];
 }

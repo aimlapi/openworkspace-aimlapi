@@ -359,6 +359,8 @@ export interface WidgetView {
   View: ComponentType<WidgetProps>;
   /** Left out: the app's own. */
   icon?: IconComponent;
+  /** The color its inks and tints come from. Left out: the app's own. */
+  color?: string;
 }
 
 export interface AppManifest {

@@ -1712,4 +1712,6 @@ export default {
   "workspace.project.role.contributor": "Contributor",
   "workspace.project.role.observer": "Observer",
   "workspace.widget.failed": "This widget could not be loaded.",
+  "workspace.widget.save": "Save",
+  "workspace.widget.undone": "That did not work. Try again.",
 } satisfies Record<string, string>;

@@ -1714,4 +1714,6 @@ export default {
   "workspace.project.role.contributor": "协作人",
   "workspace.project.role.observer": "观察者",
   "workspace.widget.failed": "挂件加载失败。",
+  "workspace.widget.save": "保存",
+  "workspace.widget.undone": "没有成功，请重试。",
 } satisfies Record<string, string>;
