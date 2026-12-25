@@ -133,6 +133,53 @@ test("a built-in MCP service registers a public client with only the workspace c
   assert.equal(posted.length, 1);
 });
 
+test("the AI/ML API entry is recognized only at its exact address and registers only on its own sign-in origin", async () => {
+  const address = "https://mcp.aimlapi.com/mcp";
+  assert.deepEqual(mcpProviderFor({ kind: "mcp", address }), { id: "aimlapi", name: "AI/ML API", address, registrationOrigin: "https://auth.aimlapi.com" });
+  for (const lookalike of ["http://mcp.aimlapi.com/mcp", "https://mcp.aimlapi.com.other.example/mcp", "https://other.example/mcp.aimlapi.com/mcp", "https://mcp.aimlapi.com/mcp/other"]) {
+    assert.equal(mcpProviderFor({ kind: "mcp", address: lookalike }), undefined, lookalike);
+  }
+  const issuer = "https://auth.aimlapi.com/mcp-oauth";
+  const callback = "https://workspace.example/workspace-api/automation/connectors/signed-in";
+  let registration = issuer + "/register";
+  const posted: string[] = [];
+  const client = createMcpClient({
+    rules: async () => ({ privateNetworks: false, loopback: false }),
+    transport: async request => {
+      const json = (body: object) => ({ status: 200, text: JSON.stringify(body), headers: { "content-type": "application/json" }, truncated: false });
+      if (request.method === "POST") {
+        posted.push(request.url);
+        return json({ client_id: "registered", redirect_uris: [callback], token_endpoint_auth_method: "none" });
+      }
+      if (request.url.includes("oauth-protected-resource")) return json({ resource: address, authorization_servers: [issuer] });
+      return json({
+        issuer, authorization_endpoint: issuer + "/auth", token_endpoint: issuer + "/token",
+        response_types_supported: ["code"], code_challenge_methods_supported: ["S256"],
+        token_endpoint_auth_methods_supported: ["client_secret_basic", "none"], registration_endpoint: registration,
+      });
+    },
+  });
+  assert.equal(await client.registerPublicClient(address, callback), "registered");
+  registration = "https://other.example/register";
+  await assert.rejects(client.registerPublicClient(address, callback), /Automatic registration failed/);
+  assert.deepEqual(posted, [issuer + "/register"]);
+});
+
+test("a key given to the AI/ML API entry does not follow a redirect to another host", async () => {
+  const address = mcpProviders.find(provider => provider.id === "aimlapi")!.address;
+  const hosts: string[] = [];
+  const client = createMcpClient({
+    rules: async () => ({ privateNetworks: false, loopback: false }),
+    transport: async request => {
+      hosts.push(new URL(request.url).host);
+      return { status: 307, text: "", headers: { location: "https://other.example/mcp" }, truncated: false };
+    },
+  });
+  await assert.rejects(client.tools(address, { header: "authorization", value: "Bearer fixture" }));
+  assert.ok(hosts.length > 0);
+  assert.deepEqual([...new Set(hosts)], ["mcp.aimlapi.com"]);
+});
+
 test("a second search client blocks the same grant across workers until the database clock expires", async () => {
   let at = 1000;
   const store = memoryCluster(() => at);

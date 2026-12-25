@@ -20,6 +20,8 @@ import {
 
 /** Only these exact MCP addresses may request a public client from the listed registration origin. */
 export const mcpProviders: readonly { id: string; name: string; address: string; registrationOrigin?: string }[] = [
+  /* Model lookups and account checks are free; generation, chat, embeddings and tool runs bill the person's AI/ML API account. */
+  { id: "aimlapi", name: "AI/ML API", address: "https://mcp.aimlapi.com/mcp", registrationOrigin: "https://auth.aimlapi.com" },
   { id: "asana", name: "Asana", address: "https://mcp.asana.com/v2" },
   { id: "atlassian", name: "Atlassian (Jira, Confluence)", address: "https://mcp.atlassian.com/v2/mcp", registrationOrigin: "https://auth.atlassian.com" },
   { id: "github", name: "GitHub", address: "https://api.githubcopilot.com/mcp/" },
