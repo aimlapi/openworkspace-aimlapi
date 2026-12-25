@@ -1,7 +1,7 @@
 import type { AppManifest } from "@open-workspace/client-core/apps";
 import { lazy } from "react";
 import { registerMessages } from "@open-workspace/client-core/i18n";
-import { LayoutTemplate } from "@open-workspace/client-core/ui/icons";
+import { ChartColumn, LayoutTemplate } from "@open-workspace/client-core/ui/icons";
 
 registerMessages("workbench", { "en-US": () => import("./messages"), "zh-CN": () => import("./messages.zh-CN") },
   locale => import(`./locales/${locale}.ts`));
@@ -17,4 +17,7 @@ export const workbench: AppManifest = {
   launcherGroup: "footer",
   startPage: true,
   Page: lazy(() => import("./Workbench")),
+  widgets: {
+    "workbench.rhythm": { View: lazy(() => import("./desk/RhythmWidget")), icon: ChartColumn },
+  },
 };

@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "Hiển thị các tiện ích trên bàn làm việc của bạn, thứ tự và kích thước của chúng, cùng các tiện ích có thể thêm.",
+  "flows.actionDescription.workbench.desk.restore": "Đưa bàn làm việc của bạn về phiên bản trước hoặc bố cục mặc định.",
+  "flows.actionDescription.workbench.desk.update": "Thêm hoặc bớt tiện ích, hoặc thay đổi thứ tự và kích thước, không động đến nội dung trong ứng dụng.",
   "flows.actionDescription.rtc.phone.history": "Liệt kê các cuộc gọi điện thoại gần đây mà bạn được phép xem trước mốc thời gian đã chỉ định.",
   "flows.actionDescription.rtc.phone.prepare": "Hiển thị trước số đích được phép gọi và số của người gọi mà không thực hiện cuộc gọi.",
   "flows.actionDescription.rtc.phone.status": "Hiển thị số máy lẻ của bạn, các đường dây khả dụng, cuộc gọi đang đổ chuông và cuộc gọi đang diễn ra.",

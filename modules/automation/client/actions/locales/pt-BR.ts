@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "Mostra os widgets do seu painel de trabalho, a ordem e o tamanho deles e os que você pode adicionar.",
+  "flows.actionDescription.workbench.desk.restore": "Volta seu painel de trabalho para uma versão anterior ou para o layout padrão.",
+  "flows.actionDescription.workbench.desk.update": "Adiciona ou remove widgets, ou muda a ordem e o tamanho deles, sem mexer no conteúdo dos apps.",
   "flows.actionDescription.rtc.phone.history": "Lista as chamadas telefônicas recentes que você pode ver e que ocorreram antes da data e hora indicadas.",
   "flows.actionDescription.rtc.phone.prepare": "Mostra uma prévia do número de destino permitido e do número de quem liga, sem fazer a chamada.",
   "flows.actionDescription.rtc.phone.status": "Mostra seu ramal, as linhas disponíveis e as chamadas que estão tocando ou em andamento.",

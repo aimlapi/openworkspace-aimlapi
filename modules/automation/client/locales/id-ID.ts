@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "Meja saya di Ruang kerja berubah",
   "flows.event.organization.starterpack.sharing": "Setelan berbagi demo berubah",
   "flows.event.rtc.phone.configured": "Setelan telepon bisnis diubah",
   "flows.event.rtc.phone.ended": "Panggilan bisnis berakhir",

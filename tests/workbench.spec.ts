@@ -409,7 +409,7 @@ test("Workbench retains local title search without Knowledge and isolates a fail
   const project = await tool(request, "projects_project_create", { title: projectTitle });
   const task = await tool(request, "todos_item_create", { title: taskTitle, due: "2001-01-01" });
   await openProduct(page, "Workbench");
-  await expect(page.getByRole("heading", { name: "My work", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Statistics", level: 1 })).toBeVisible();
   const taskLink = page.getByRole("link", { name: new RegExp(taskTitle) });
   await expect(taskLink).toHaveAttribute("href", "#/tasks/item/" + task.id);
   const projectLink = page.getByRole("link", { name: new RegExp(projectTitle) });

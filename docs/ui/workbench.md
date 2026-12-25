@@ -6,7 +6,7 @@ Both packs use the interface language for labels and plural forms and the format
 
 ## Workbench
 
-The management link sits beside the overview controls, with a 7 px indicator for an actionable access request. Management reuses the shell, search, heading, side panel and surface colors. The primary list uses 18 px symbols and rows at least 64 px high. At a container width of 720 px or less the side panel stacks above the list. A single app selector shows the count for each available source. Its minimum height increases from 36 px to 40 px on narrow screens. Roles stay visible. The two packs use their own navigation and semantic color tokens. [Management browser scenarios](../../tests/management.spec.ts) exercise 1440 × 900 and 390 × 844 layouts, including the Admin member view and app destinations.
+The management link sits in the header of **Statistics** and **My work**, with a 7 px indicator for an actionable access request or a group that waits for its manager. Management reuses the shell, search, heading, side panel and surface colors. The primary list uses 18 px symbols and rows at least 64 px high. At a container width of 720 px or less the side panel stacks above the list. A single app selector shows the count for each available source. Its minimum height increases from 36 px to 40 px on narrow screens. Roles stay visible. The two packs use their own navigation and semantic color tokens. [Management browser scenarios](../../tests/management.spec.ts) exercise 1440 × 900 and 390 × 844 layouts, including the Admin member view and app destinations.
 
 Select Workbench under Admin → Account → Start page. In the Slack pack the optional Workbench entry precedes Chat in the rail. Installing the entry leaves the configured landing route intact. The Google pack places the search box next to the app title. Slack hosts it in the top bar.
 
@@ -25,6 +25,20 @@ In Chrome on 2026-12-22, at 1440 × 900 and 390 × 844 in Google and Slack, the 
 The arc shows the count of personal tasks due in the selected calendar dates. Select a state to inspect the tasks. Completion actions remain in the separate history strip. The board also shows active projects, up to three recent Drive covers, pending work, the next seven days, communication and active processes. The history section below retains the optional secretary draft field, the selected period’s scheduled time and groups. At 390 px six metrics occupy two rows of three, with 22 px values and no miniature graphs. Project shortcuts wrap. Slack scrolls its own sheet when the dashboard exceeds the viewport height. The feed retains its date and category controls.
 
 The overview search uses the same workspace sources as Drive’s **Search workspace content** action. A separate list keeps name matches from the Drive catalog and workbench items such as groups and approvals. Files with a matching passage appear in the sources only. Name matches respect the app and date filters and are omitted when filtering by person or passage field. Typing or editing an advanced filter starts a search after 300 ms. Enter and app or date shortcuts submit immediately and cancel the pending search. The filters apply independently of the overview period. Clearing the field restores that period. Without workspace search, the field offers local title matching. The responsibilities page has its own filter. App links lead to complete lists. There is no global creation strip. Section headers show a plus with a label when empty and a compact named control once populated. File, calendar and communication alternatives use the shared anchored menu.
+
+### The desk
+
+**My work** is the [widget desk](../../modules/workbench/DESIGN.md#widget-desk). Its header has the title at 26 px, the date, and three actions: the links to **Statistics** and **My responsibilities** as text buttons in the secondary text color, and **Edit layout** as the one tonal button. The title keeps its place when one changes between the two pages. At 520 px and below the links show their symbols alone, 40 px square, and the date gives way. While the layout is edited the links are gone. It follows the Home Screen of iOS and iPadOS in how it is arranged: a few fixed sizes, everything else makes room, a round button to remove at the upper corner and a curved handle at the lower one. Google Workspace and Slack have no such page, so the cards take the colors, type and buttons of the pack.
+
+| Measure | Wide | Phone |
+| --- | --- | --- |
+| Columns and gap | 6 and 14 px, 4 below 940 px | 4 and 10 px, below 560 px |
+| Row | 92 px | as high as a column is wide |
+| Card | corners 24 px, inside 16 × 18 px | corners 20 px, inside 13 × 14 px |
+| Remove, menu | 24 and 30 px round, 40 px to press | the same |
+| Corner handle | 44 px to press | the same |
+
+The background is the pack's surface with one wash of 9% of the brand color from the upper corner. Cards are opaque, with a 1 px edge and one soft shadow. In the dark theme they are 8% lighter than the page. Moving takes 340 ms and none of it plays with reduced motion. [Desk scenarios](../../tests/workbench-desk.spec.ts) check contrast and sideways overflow at 1440, 720 and 390 px, in both packs, themes and in English and Simplified Chinese.
 
 ## Projects
 

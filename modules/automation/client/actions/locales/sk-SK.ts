@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "Zobrazí miniaplikácie vo vašom pracovnom priestore, ich poradie a veľkosť a tie, ktoré môžete pridať.",
+  "flows.actionDescription.workbench.desk.restore": "Vráti váš pracovný priestor na skoršiu verziu alebo na predvolené rozloženie.",
+  "flows.actionDescription.workbench.desk.update": "Pridá alebo odoberie miniaplikácie alebo zmení ich poradie a veľkosť bez zásahu do obsahu aplikácií.",
   "flows.actionDescription.rtc.phone.history": "Zobrazí vám dostupné nedávne telefonické hovory pred zadaným časom.",
   "flows.actionDescription.rtc.phone.prepare": "Zobrazí povolené cieľové číslo a číslo volajúceho na kontrolu bez uskutočnenia hovoru.",
   "flows.actionDescription.rtc.phone.status": "Zobrazí vašu klapku, dostupné linky a prichádzajúce alebo prebiehajúce hovory.",

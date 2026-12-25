@@ -1,0 +1,34 @@
+# 0141 Workbench becomes a desk of widgets
+
+Date: 2026-12-25. Status: accepted. Decision stages **notice** and **decide**.
+
+## Context
+
+HOME-001 to HOME-004 let an organization or a person start the day in Workbench. Today's page reports a period: six metrics, a chart, history and lists. Someone who opens it in the morning first needs what is waiting for them, and people in different roles need different things. Every person gets the same arrangement.
+
+[Decision 0107](0107-interface-packs-slack-and-organization-choice.md) lets the organization choose the interface pack and leaves comfort settings to the person. A start page a person can arrange has to fit that split. Modules may not depend on each other, so Workbench cannot draw the insides of Calendar or Mail itself.
+
+## Decision
+
+1. **A grid of six columns.** Widgets come in five sizes: icon 1×1, small 2×2, medium 4×2, large 4×4 and extra large 6×4. Narrow windows and phones use four columns. A widget offers only the sizes in which it has something useful to show.
+2. **Each size is designed on its own.** Changing the size changes the main drawing and the actions, for example from the next event to the week's timetable. Enlarging one card would waste the space and make every app look alike.
+3. **The app that owns the data draws the widget.** It declares them in its server manifest, where `workbench.desk.get` finds what can be added and `update` checks what is asked for, and draws them through its `AppManifest`, as it already does for `count`, `header` and `panel`. Workbench owns the grid, the arrangement and the background. Refused: widgets written in Workbench, which would tie it to every module and repeat their permission checks.
+4. **Some widgets are tied to no single app.** Notification statistics, focus time, work rhythm and colleagues' time are listed apart from the apps in the dialog for adding widgets. The module that has the data still contributes them.
+5. **Decisions come first and leave when they are done.** The tile takes the caller's pending decisions from `notifications.attention.list` and acts through `notifications.attention.act`. When nothing is pending the tile gives up its space.
+6. **Quiet by default, a picture by choice.** The background takes a light tint from the brand color and the cards are opaque. A person can choose a wallpaper or their own picture, and the cards then become translucent. The frame around the page never changes with a personal choice: the organization controls the mark and brand color, the pack controls the top bar and the rail, and the person controls the content area.
+7. **One saved arrangement for each person.** It is an ordered list, so the same arrangement fits six and four columns. `workbench.desk.{get,update,restore}` serve the page, MCP, the command line and flows. The personal secretary uses the same capabilities under the person's rights, which makes its changes visible and reversible. Refused: extending `admin.appearance.update`, because the content of one page belongs to its module.
+8. **Translucency uses one picture blurred in advance.** Every card shows its part of that picture. A prototype was measured on 2026-12-24 in Chrome on an Apple M3 Pro while dragging a widget. With the GPU, both methods held 60 frames a second. With software rendering, the prepared picture held 60 and `backdrop-filter` fell to 51. Older computers and phones have not been measured.
+9. **A person can say what to watch.** "Keep an eye on the Globex deal" becomes a widget about that one concern, put together from data of several apps. It leaves when the concern is settled. The secretary chooses among a closed set of parts and says which source fills each of them. It writes no markup and no code, and it never writes a figure: figures are read from their source with the person's rights each time the widget is shown. Refused: letting the model draw the widget, because its look, accessibility and safety could then not be tested.
+10. **The parts need not cover everything.** Twelve kinds fitted 22 of 24 requests written for a trial. The trial list is our own and not taken from use. A request that fits no part becomes a list with links, or a page in Sites with an entry on the desk, and is counted so that a missing part can be added.
+11. **Only the first tile changes by itself.** It shows the pending decision, the papers shortly before a meeting, or the to-dos right after one. Fixed rules choose, and the reason is shown. The order of all other widgets belongs to the person. Refused: a desk that rearranges itself, because people find things by their place.
+12. **An empty widget says which kind of empty it is**, and never draws a chart of zeros or sample data. **Without a model** the desk works in full, except for the secretary's own parts, which are absent without a notice. A concern can still be watched by choosing a project, file or person.
+
+## Consequences
+
+- `ModuleManifest` and `AppManifest` each gain an optional field. Apps without widgets keep working and need no change.
+- The arrangement uses the settings store and needs no schema migration. Notification statistics need one new query over the caller's own items. `notifications.attention.metrics` stays an aggregate for administrators.
+- Drawing each size separately costs more design and testing than one responsive card. Every size is checked in both languages, both themes, both packs and three widths.
+- The parts extend the data contract that Copilot's answers already use, `modules/copilot/contracts/visual.ts`. Two modules need it then, so the contract moves to `platform/core` and its renderer to `platform/client-core`.
+- Watching costs model calls only when something changed, under the budget of the proactive agent (WSA-010, WSA-011).
+- Text over a picture needs a veil whose strength follows the picture. The tests cover every built-in wallpaper at the 4.5:1 contrast required by [accessibility](../ui/accessibility.md).
+- The [design](../../modules/workbench/DESIGN.md#widget-desk) describes the contracts and lists the open choices, among them where today's statistics go. The [plan](../../modules/workbench/PLAN.md#widget-desk) has the steps, HP2 to HP8 in the [roadmap](../roadmap.md#business-plus-parity).

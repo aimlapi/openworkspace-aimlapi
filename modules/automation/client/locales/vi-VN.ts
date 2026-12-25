@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "Bàn làm việc của tôi đã thay đổi",
   "flows.event.organization.starterpack.sharing": "Đã đổi cài đặt chia sẻ bản mẫu",
   "flows.event.rtc.phone.configured": "Đã thay đổi cài đặt điện thoại doanh nghiệp",
   "flows.event.rtc.phone.ended": "Đã kết thúc cuộc gọi công việc",

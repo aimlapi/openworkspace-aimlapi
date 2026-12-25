@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "Affiche les widgets de votre tableau de bord, leur ordre et leur taille, ainsi que ceux que vous pouvez ajouter.",
+  "flows.actionDescription.workbench.desk.restore": "Ramène votre tableau de bord à une version précédente ou à la disposition par défaut.",
+  "flows.actionDescription.workbench.desk.update": "Ajoute ou retire des widgets, ou change leur ordre et leur taille, sans toucher au contenu des applications.",
   "flows.actionDescription.rtc.phone.history": "Liste les appels téléphoniques récents que vous pouvez consulter et qui précèdent la date et l’heure indiquées.",
   "flows.actionDescription.rtc.phone.prepare": "Affiche le numéro de destination autorisé et le numéro de l’appelant pour vérification, sans passer d’appel.",
   "flows.actionDescription.rtc.phone.status": "Affiche votre poste, les lignes disponibles et les appels qui sonnent ou sont en cours.",

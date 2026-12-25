@@ -4,9 +4,13 @@
 
 **Management responsibilities** opens `#/workbench?view=management`. Filter the resources you manage and follow a link to the original app. The side panel shows requests awaiting your response, group moderation and shared agents whose responsible member is inactive. Only callers with administrative access get a link to Admin.
 
+The Workbench has three pages, each with quiet links to the others in its header. **My work**, `#/workbench?view=desk`, is a page of widgets each person arranges for themselves ([decision 0141](../../docs/decisions/0141-workbench-desk.md)). Choose **Edit layout** to drag widgets, pull a corner to change the size, add or remove them. Each widget's menu does the same without dragging. Programs and the personal secretary use `workbench.desk.get`, `workbench.desk.update` and `workbench.desk.restore`. [How a module adds a widget](../../docs/guides/extending.md#a-widget-on-the-workbench-desk).
+
 Workbench is an optional start page at `#/workbench`. An administrator can select it in Account → Start page for the organization or a group. Members can choose it in Settings when personal selection is allowed. Installing the module leaves current defaults and saved links intact.
 
-The page opens on this week. Switch to today, this month, the previous week or month, a rolling period or a custom range. Admin → Server → Work activity retention sets the available history for each organization. The default is 90 days. The other choices are 30, 180 and 365 days. Only periods that fit appear as options. Select a month on a longer chart to inspect individual dates. The six personal metrics cover completed tasks, scheduled starts, file activity, incoming and outgoing mail, conversations posted in and approval actions. Choose a category, a date or a linked project to inspect the records behind the numbers. Incomplete sources show a lower bound or an unavailable value.
+**Statistics**, `#/workbench?view=statistics`, looks back and is the page `#/workbench` opens on until **My work** has the widgets that replace it. **My responsibilities**, `#/workbench?view=management`, lists what a person manages.
+
+Statistics opens on this week. Switch to today, this month, the previous week or month, a rolling period or a custom range. Admin → Server → Work activity retention sets the available history for each organization. The default is 90 days. The other choices are 30, 180 and 365 days. Only periods that fit appear as options. Select a month on a longer chart to inspect individual dates. The six personal metrics cover completed tasks, scheduled starts, file activity, incoming and outgoing mail, conversations posted in and approval actions. Choose a category, a date or a linked project to inspect the records behind the numbers. Incomplete sources show a lower bound or an unavailable value.
 
 Select a metric, an individual count or a date in a miniature chart to inspect its records in a side panel. Switch between counts in the panel or follow a record to the original app. If there are no completions, scheduled starts or posts in the period, the panel can still show up to three open tasks, upcoming events or unread conversations. Escape closes the panel and keeps your place.
 
@@ -20,4 +24,5 @@ Open tasks, approval requests, upcoming events, running flows, groups and recent
 | --- | --- |
 | Requirements | HOME-001 to HOME-004, MOD-01, GLB-021 |
 | Depends on | Core, client-core, server-core and intl |
-| Today | The app and its start page registration are available. A card is omitted if the corresponding app is absent or disabled. |
+| Today | The app and its start page registration are available. A card is omitted if the corresponding app is absent or disabled. **My work** has its grid, its saved arrangement and two widgets, Calendar and work rhythm. |
+| Next | More widgets for the desk, one app at a time, and the desk as the first view: [steps](PLAN.md#widget-desk). |

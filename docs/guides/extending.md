@@ -192,6 +192,32 @@ surface: () => ({
 
 A reader reads the description with `describeSurface()` and is told when it changes with `watchSurface()`. Content is pointed at, never copied: the reader asks for it through the capability, with its own permission.
 
+### A widget on the Workbench desk
+
+A module can put widgets on the desk people arrange for themselves in Workbench ([decision 0141](../decisions/0141-workbench-desk.md)). The server side declares each widget, so that programs find it and an arrangement can be checked:
+
+```ts
+// modules/calendar/server/index.ts, in the manifest
+widgets: [{
+  id: "calendar.agenda", label: "Calendar", sizes: ["icon", "small", "medium"], first: "small",
+  description: "Today's date and how much is left of the day, the next event with the time until it starts, or the days ahead.",
+}],
+```
+
+The client side draws it, in a chunk of its own:
+
+```tsx
+// modules/calendar/client/manifest.tsx
+widgets: { "calendar.agenda": { View: lazy(() => import("./AgendaWidget")) } },   // View receives { size, columns, compact, preview }
+```
+
+- Offer only sizes in which the main drawing or the actions differ ([what each size shows](../../modules/workbench/DESIGN.md#what-each-size-shows)). The desk owns the card, its menu and its handles; the widget fills the inside.
+- Read with `useWidgetData(load, { events, sample })` from the client core's `desk`: it reads again on the live events named, keeps the last answer meanwhile, and answers with `sample` in the dialog for adding, where nothing may be requested. Return `<WidgetWaiting/>` until there is data. `useMinute()` keeps what is said about the time true.
+- Say what an empty widget means, and draw no chart of zeros.
+- The name and the description are English in the declaration. Their translations are `<namespace>.widget.<name>.label` and `.description` in the app's catalogs, in every language ([test](../../apps/api/src/desk-widgets.test.ts)).
+
+Turning the app off takes its widgets off the desk, and turning it on puts them back in their places.
+
 ## A server module
 
 A module is an object with a manifest and a `start` function ([platform/server-core/src/module.ts](../../platform/server-core/src/module.ts)). The manifest says what the module is and what it needs: its id, its version, the version of the module contract it was built for (`PLATFORM_API`), and the services it requires, uses when they are there, and provides, each named by a token. `start` is handed a context (the settings, the Fastify application, the HTTP server for WebSocket upgrades, who is calling, a guard for routes, and a data folder of its own) and the services its manifest names. It has two kinds of caller, the page through routes and programs through capabilities, and serves both from the same code. Both are told who is calling, as a `Principal`.

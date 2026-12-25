@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "업무 홈에 있는 위젯과 순서, 크기, 추가할 수 있는 위젯을 보여 줍니다.",
+  "flows.actionDescription.workbench.desk.restore": "업무 홈을 이전 버전이나 기본 배치로 되돌립니다.",
+  "flows.actionDescription.workbench.desk.update": "앱 내용은 건드리지 않고 위젯을 추가하거나 제거하고 순서와 크기를 바꿉니다.",
   "flows.actionDescription.rtc.phone.history": "지정한 시각 이전의 최근 전화 통화 중 내가 볼 수 있는 기록을 표시합니다.",
   "flows.actionDescription.rtc.phone.prepare": "전화를 걸지 않고 허용된 수신 번호와 발신자 번호를 미리 보여 줍니다.",
   "flows.actionDescription.rtc.phone.status": "내 내선 번호, 사용 가능한 회선, 수신 중인 전화와 진행 중인 통화를 표시합니다.",

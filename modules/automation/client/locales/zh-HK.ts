@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "我的工作台佈局已調整",
   "flows.event.organization.starterpack.sharing": "示範分享設定已變更",
   "flows.event.rtc.phone.configured": "商務電話設定已變更",
   "flows.event.rtc.phone.ended": "商務通話已結束",

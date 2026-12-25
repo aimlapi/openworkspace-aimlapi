@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "Mostra i widget della tua area di lavoro, il loro ordine e le dimensioni, e quelli che puoi aggiungere.",
+  "flows.actionDescription.workbench.desk.restore": "Riporta la tua area di lavoro a una versione precedente o alla disposizione predefinita.",
+  "flows.actionDescription.workbench.desk.update": "Aggiunge o rimuove widget, o ne cambia ordine e dimensioni, senza toccare i contenuti delle app.",
   "flows.actionDescription.rtc.phone.history": "Elenca le telefonate recenti che puoi visualizzare e che precedono la data e l’ora indicate.",
   "flows.actionDescription.rtc.phone.prepare": "Mostra in anteprima il numero di destinazione consentito e quello del chiamante senza effettuare la chiamata.",
   "flows.actionDescription.rtc.phone.status": "Mostra il tuo interno, le linee disponibili e le chiamate in arrivo o in corso.",

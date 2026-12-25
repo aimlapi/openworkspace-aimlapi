@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "ワークベンチの自分のデスクが変更されました",
   "flows.event.organization.starterpack.sharing": "デモの共有設定を変更しました",
   "flows.event.rtc.phone.configured": "ビジネス電話の設定が変更されました",
   "flows.event.rtc.phone.ended": "ビジネス電話の通話が終了しました",

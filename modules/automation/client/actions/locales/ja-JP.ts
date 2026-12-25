@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "ワークベンチにあるウィジェットの順序とサイズ、追加できるウィジェットを表示します。",
+  "flows.actionDescription.workbench.desk.restore": "ワークベンチを以前のバージョンまたは既定の配置に戻します。",
+  "flows.actionDescription.workbench.desk.update": "ウィジェットを追加、削除したり、順序やサイズを変更したりします。アプリの内容には影響しません。",
   "flows.actionDescription.rtc.phone.history": "指定した日時より前の最近の通話履歴のうち、自分が閲覧できるものを表示します。",
   "flows.actionDescription.rtc.phone.prepare": "発信可能な宛先番号と発信者番号をプレビューします。実際には発信しません。",
   "flows.actionDescription.rtc.phone.status": "自分の内線番号、利用可能な回線、着信中および通話中の電話を表示します。",

@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "Pokazuje widżety w Twoim obszarze roboczym, ich kolejność i rozmiar oraz te, które możesz dodać.",
+  "flows.actionDescription.workbench.desk.restore": "Przywraca Twój obszar roboczy do wcześniejszej wersji lub do układu domyślnego.",
+  "flows.actionDescription.workbench.desk.update": "Dodaje lub usuwa widżety albo zmienia ich kolejność i rozmiar, nie ruszając treści aplikacji.",
   "flows.actionDescription.rtc.phone.history": "Wyświetla widoczne dla Ciebie ostatnie połączenia telefoniczne sprzed wskazanego momentu.",
   "flows.actionDescription.rtc.phone.prepare": "Pokazuje do sprawdzenia dozwolony numer docelowy i numer dzwoniącego bez nawiązywania połączenia.",
   "flows.actionDescription.rtc.phone.status": "Wyświetla Twój numer wewnętrzny, dostępne linie oraz połączenia przychodzące i trwające.",

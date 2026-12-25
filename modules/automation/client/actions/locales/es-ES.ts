@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "Muestra los widgets de tu panel de trabajo, su orden y tamaño, y los que puedes añadir.",
+  "flows.actionDescription.workbench.desk.restore": "Devuelve tu panel de trabajo a una versión anterior o a la disposición predeterminada.",
+  "flows.actionDescription.workbench.desk.update": "Añade o quita widgets, o cambia su orden y tamaño, sin tocar el contenido de las aplicaciones.",
   "flows.actionDescription.rtc.phone.history": "Enumera las llamadas telefónicas recientes que puedes ver y que se hicieron antes de la fecha y hora indicadas.",
   "flows.actionDescription.rtc.phone.prepare": "Muestra el número de destino permitido y el del llamante para revisarlos sin realizar la llamada.",
   "flows.actionDescription.rtc.phone.status": "Muestra tu extensión, las líneas disponibles y las llamadas entrantes o en curso.",

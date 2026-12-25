@@ -1,5 +1,18 @@
 // English comes from the registry. Specific fields can override shared labels and choices.
 export default {
+  "flows.actionInput.workbench.desk.restore.expectedVersion.hint": "填写读取桌面时得到的版本。",
+  "flows.actionInput.workbench.desk.restore.version.hint": "填写要恢复的版本，0 表示默认桌面。",
+  "flows.actionInput.workbench.desk.update.expectedVersion.hint": "填写读取桌面时得到的版本。",
+  "flows.actionInput.workbench.desk.update.widgets.hint": "按顺序填写桌面上的全部挂件，每个依次占用网格中第一个放得下的位置。",
+  "flows.actionInput.workbench.desk.update.widgets.item.size.hint": "按六列网格计算：图标 1×1，小 2×2，中 4×2，大 4×4，特大 6×4。",
+  "flows.actionInput.workbench.desk.update.widgets.item.size.option.icon": "图标",
+  "flows.actionInput.workbench.desk.update.widgets.item.size.option.large": "大",
+  "flows.actionInput.workbench.desk.update.widgets.item.size.option.medium": "中",
+  "flows.actionInput.workbench.desk.update.widgets.item.size.option.small": "小",
+  "flows.actionInput.workbench.desk.update.widgets.item.size.option.xlarge": "特大",
+  "flows.actionInput.workbench.desk.update.widgets.item.widget.hint": "填写可添加挂件列表里的挂件标识。",
+  "flows.actionInput.workbench.desk.update.widgets.item.widget.label": "挂件",
+  "flows.actionInput.workbench.desk.update.widgets.label": "挂件列表",
   "flows.actionInput.calendar.event.list.ids.hint": "按标识读取最多 100 条可见日程的摘要。不能同时指定其他筛选条件。",
   "flows.actionInput.calendar.event.list.ids.itemHint": "填写日程标识。",
   "flows.actionInput.todos.item.list.ids.hint": "按标识读取最多 1000 项有权查看的任务，可同时指定时区。",

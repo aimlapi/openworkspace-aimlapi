@@ -75,7 +75,7 @@ test("HP1 Admin Start page, Settings personal choice, root landing, and deep-lin
     await ada.goto("about:blank");
     await ada.goto(`${PAGE}/#/`);
     await expect(ada).toHaveURL(/#\/workbench$/);
-    await expect(ada.getByRole("heading", { name: "My work", level: 1 })).toBeVisible();
+    await expect(ada.getByRole("heading", { name: "Statistics", level: 1 })).toBeVisible();
     await expect(ada.getByRole("region", { name: "Work history" }).getByText(taskTitle)).toBeVisible();
     await grace.goto("about:blank");
     await grace.goto(`${PAGE}/#/`);

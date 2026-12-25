@@ -1,4 +1,5 @@
 export default {
+  "flows.event.workbench.desk.changed": "میز من در فضای کاری تغییر کرد",
   "flows.event.organization.starterpack.sharing": "تنظیمات اشتراک نسخه نمایشی تغییر کرد",
   "flows.event.rtc.phone.configured": "تنظیمات تلفن سازمانی تغییر کرد",
   "flows.event.rtc.phone.ended": "تماس سازمانی پایان یافت",

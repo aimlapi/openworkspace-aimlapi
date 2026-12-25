@@ -1,9 +1,9 @@
 import { useAssistantAvailable } from "@open-workspace/client-core/panels";
 import { PersonChip } from "@open-workspace/client-core/people/PersonCard";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AgentEntryMark } from "@open-workspace/client-core/AgentEntryMark";
-import { isSuiteEnabled, sessionScope, useSession } from "@open-workspace/client-core/account";
-import { appById, turnedOff, type AppPageProps } from "@open-workspace/client-core/apps";
+import { sessionScope, useSession } from "@open-workspace/client-core/account";
+import { appById, type AppPageProps } from "@open-workspace/client-core/apps";
 import { capabilityAvailability } from "@open-workspace/client-core/capabilities";
 import { CatalogThumbnail, coverMargins } from "@open-workspace/client-core/covers";
 import { PageSurface, SurfaceSearchBox } from "@open-workspace/client-core/frames/PageSurface";
@@ -25,8 +25,10 @@ import { ActivityFeed, Communications, eventWhen, ProjectWork, TimeSummary, useO
 import { PeriodControl } from "./Periods";
 import { ContactMenu, NewEvent, NewFile, NewGroup, NewLink, NewProject, NewTask, Reports } from "./Actions";
 import { readers, fileActivity, matchingNames, recordedActivity, type Row, type Source, type Results } from "./sources";
+import { Entry } from "./Entry";
 import { Management } from "./Management";
 import { managementSources } from "./responsibilities";
+import { areaOffered } from "./offered";
 import { Distribution, CreatedFiles, ApprovedRequests } from "./Highlights";
 import type { TaskState } from "./activity";
 import "./workbench.css";
@@ -36,15 +38,26 @@ const links = {
   mail: "#/mail", chat: "#/chat", projects: "#/projects", flows: "#/flows", groups: "#/groups",
 };
 type Area = keyof typeof links;
+type View = "statistics" | "management" | "desk";
+const Desk = lazy(() => import("./desk/Desk"));
 
 export default function Workbench(props: AppPageProps) {
   const session = useSession();
-  const manage = new URLSearchParams(props.route.split("?")[1]).get("view") === "management";
-  return <WorkbenchPage key={JSON.stringify([sessionScope(session), manage])} {...props} session={session} manage={manage}/>;
+  const query = new URLSearchParams(props.route.split("?")[1]);
+  const asked = query.get("view");
+  // Without a view the page opens on the statistics, until the desk has the widgets that replace them (HP5).
+  const view: View = asked === "management" ? "management" : asked === "desk" && hasDesk(session) ? "desk" : "statistics";
+  return <WorkbenchPage key={JSON.stringify([sessionScope(session), view])} {...props} session={session} view={view}
+    back={query.get("from") === "desk" && hasDesk(session) ? "desk" : "statistics"}/>;
 }
 
-function WorkbenchPage({ app, files, session, manage }: AppPageProps & { session: ReturnType<typeof useSession>; manage: boolean }) {
+type Who = ReturnType<typeof useSession>;
+/** A desk is a person's own. A program that signed in as a service has none. */
+const hasDesk = (session: Who) => session?.principal?.kind === "person";
+
+function WorkbenchPage({ app, files, session, view, back }: AppPageProps & { session: Who; view: View; back: "desk" | "statistics" }) {
   const t = useT();
+  const manage = view === "management";
   const [query, setQuery] = useState("");
   const [advanced, setAdvanced] = useState(false);
   const [explore, setExplore] = useState(false);
@@ -65,11 +78,7 @@ function WorkbenchPage({ app, files, session, manage }: AppPageProps & { session
   }, [checkSearch]);
   const assistant = useAssistantAvailable();
   const enabled = useMemo(() => {
-    function available(id: string) {
-      const entry = appById(id);
-      return entry && entry.state !== "planned" && !turnedOff(entry, session?.servicesOff)
-        && (!entry.requiresSuite || isSuiteEnabled(session, entry.requiresSuite));
-    }
+    const available = (id: string) => areaOffered(session, id);
     const management = managementSources.filter(id => available(id) && (id !== "agents" && id !== "groups" ||
       session?.principal?.workspace?.role !== "guest" && session?.principal?.kind === "person" && !session.principal.via));
     return { areas: (Object.keys(links) as Area[]).filter(available), management };
@@ -86,11 +95,13 @@ function WorkbenchPage({ app, files, session, manage }: AppPageProps & { session
         if (!value) { setExplore(false); setAdvanced(false); }
       }} onSearch={() => searchForm.current?.requestSubmit()}/>}>
     {manage && session?.principal ? <Management key={JSON.stringify(enabled.management)}
-      me={session.principal.user.id} files={files} sources={enabled.management} query={query} clearQuery={() => setQuery("")}/> :
+      me={session.principal.user.id} files={files} sources={enabled.management} back={back} query={query} clearQuery={() => setQuery("")}/> :
+      view === "desk" && !query.trim() && !explore ? <Suspense fallback={<LoadingBar label={t("workbench.loading")}/>}><Desk
+        requests={enabled.management.includes("requests")} groups={enabled.areas.includes("groups")}/></Suspense> :
       <Dashboard key={JSON.stringify(enabled.areas)} areas={enabled.areas} files={files}
         query={query} searchForm={searchable ? searchForm : undefined} searchInput={searchInput}
         advanced={advanced} setAdvanced={setAdvanced} explore={explore}
-        secretary={assistant} requests={enabled.management.includes("requests")}/>}
+        secretary={assistant} desk={hasDesk(session)} requests={enabled.management.includes("requests")}/>}
   </PageSurface>;
 }
 
@@ -192,10 +203,11 @@ interface Props {
   setAdvanced(open: boolean): void;
   explore: boolean;
   secretary: boolean;
+  desk: boolean;
   requests: boolean;
 }
 
-function Dashboard({ areas, files, query, searchForm, searchInput, advanced, setAdvanced, explore, secretary, requests }: Props) {
+function Dashboard({ areas, files, query, searchForm, searchInput, advanced, setAdvanced, explore, secretary, desk, requests }: Props) {
   const t = useT();
   const locale = useLocale();
   const [period, setPeriod] = useState<Period>("week");
@@ -295,13 +307,10 @@ function Dashboard({ areas, files, query, searchForm, searchInput, advanced, set
   }
   return <main className="wb-main" aria-label={t("workbench.title")}>
     <header className="wb-heading">
-      <h1>{t("workbench.overview")}</h1>
+      <h1>{t("workbench.statistics")}</h1>
       <time>{displayDate(range.now, locale, { month: "long", day: "numeric", weekday: "long" })}</time>
-      <a className="wb-management-link" href="#/workbench?view=management">
-        <Users size={16} aria-hidden/>{t("workbench.manage.title")}
-        {(data.requests?.pendingReview || data.groups?.pendingReview) &&
-          <span className="wb-duty-indicator" role="img" aria-label={t("workbench.manage.pending")}/>}
-      </a>
+      {desk && <Entry to="desk"/>}
+      <Entry to="management" waiting={data.requests?.pendingReview || data.groups?.pendingReview}/>
       <PeriodControl days={retention} value={period} range={range} select={changePeriod}/>
       <button type="button" className="wb-refresh" disabled={refreshing} onClick={refresh}>
         <RefreshCw size={16} aria-hidden/>{t("workbench.refresh")}

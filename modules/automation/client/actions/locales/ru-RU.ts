@@ -1,4 +1,7 @@
 export default {
+  "flows.actionDescription.workbench.desk.get": "Показывает виджеты в вашей рабочей области, их порядок и размер, а также виджеты, которые можно добавить.",
+  "flows.actionDescription.workbench.desk.restore": "Возвращает рабочую область к более ранней версии или к расположению по умолчанию.",
+  "flows.actionDescription.workbench.desk.update": "Добавляет и убирает виджеты, меняет их порядок и размер, не затрагивая содержимое приложений.",
   "flows.actionDescription.rtc.phone.history": "Показывает доступные вам недавние телефонные звонки до указанного момента.",
   "flows.actionDescription.rtc.phone.prepare": "Показывает разрешённый номер назначения и номер звонящего для проверки, не совершая звонок.",
   "flows.actionDescription.rtc.phone.status": "Показывает ваш добавочный номер, доступные линии, входящие и текущие телефонные звонки.",
