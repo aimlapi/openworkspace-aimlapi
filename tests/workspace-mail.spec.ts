@@ -123,7 +123,14 @@ test("Directory › Notices: a notice to a group reaches each member under the b
     await expect(form.getByRole("checkbox", { name: "In notifications" })).toBeChecked();
     await form.getByRole("checkbox", { name: "By mail" }).check();
     await expect(form.getByRole("link", { name: "Workspace mail" })).toHaveAttribute("href", "#/admin/p/outbound.settings");
-    await form.getByRole("button", { name: "Send notice" }).click();
+    await form.getByRole("button", { name: "Review notice" }).click();
+    const preview = hedy.getByRole("dialog");
+    await expect(preview).toContainText("Recipients: 2");
+    await expect(preview.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await preview.getByRole("button", { name: "Cancel" }).click();
+    await expect(form.getByRole("checkbox", { name: "By mail" })).toBeChecked();
+    await form.getByRole("button", { name: "Review notice" }).click();
+    await preview.getByRole("button", { name: /Send to Engineering/ }).click();
     await expect(form.getByRole("status")).toHaveText("The notice is on its way.");
     const sent = hedy.getByRole("table", { name: "Notices sent" }).getByRole("row").filter({ hasText: `Server maintenance ${stamp}` });
     await expect(sent).toContainText(`Group: Engineering ${stamp}`);
