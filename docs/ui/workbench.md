@@ -34,11 +34,13 @@ The overview search uses the same workspace sources as Drive’s **Search worksp
 | --- | --- | --- |
 | Columns and gap | 6 and 14 px, 4 below 940 px | 4 and 10 px, below 560 px |
 | Row | 92 px | as high as a column is wide |
-| Card | corners 24 px, inside 16 × 18 px | corners 20 px, inside 13 × 14 px |
+| Card | corners 16 px, inside 18 × 20 px | corners 14 px, inside 13 × 14 px |
+| Small line, text | 13 px on 18, 14 px on 20 | the same |
+| Title, figure | 20 px on 28, up to 48 px | 16 px on 22, up to 34 px |
 | Remove, menu | 24 and 30 px round, 40 px to press | the same |
 | Corner handle | 44 px to press | the same |
 
-The background is the pack's surface with one wash of 9% of the brand color from the upper corner. Cards are opaque, with a 1 px edge and one soft shadow. In the dark theme they are 8% lighter than the page. Moving takes 340 ms and none of it plays with reduced motion. [Desk scenarios](../../tests/workbench-desk.spec.ts) check contrast and sideways overflow at 1440, 720 and 390 px, in both packs, themes and in English and Simplified Chinese.
+A drawing never carries the desk alone: each widget says its state in words, and its actions are buttons, menus and fields. What a person does in a widget names the result in a snackbar with **Undo**. The four sizes of type are all a widget uses, and weight does the rest ([check](../../apps/api/src/desk-widgets.test.ts)). Color stands for a state, an app or data. A card has one flat color, its parts are divided by 1 px lines, and a line of text that carries no information is left out. The background is one flat color, 60% of the pack's container surface in its surface. A person can choose one of seven pale pictures instead ([sources](../licenses.md)). It stays in place while the page scrolls, under a veil of 72% of the surface behind the header that thins to 22% at 240 px, and of 86% and 72% in the dark theme. **Templates and background** is a dialog of up to 1180 px with the templates in a 316 px column, each beside a 104 px plan with the icons of its apps, and a desk of sample content on the chosen picture. The switch **Frosted glass** below the pictures works once a picture is chosen: cards then cover the blurred picture with 74% of their own surface, 84% in the dark theme, with the same 1 px edge as other cards. Measured on the painted page on 2026-12-25 with the glass on, the lowest contrast of the header's and the cards' own text over the seven pictures is 5.8:1 in the light theme and 4.9:1 in the dark one. Below 860 px the templates and the pictures are two rows that scroll sideways. Cards are opaque, with a 1 px edge and no shadow. In the dark theme the page is the pack's surface and the cards are 8% lighter. Moving takes 340 ms and none of it plays with reduced motion. [Desk scenarios](../../tests/workbench-desk.spec.ts) check contrast and sideways overflow at 1440, 720 and 390 px, in both packs, themes and in English and Simplified Chinese.
 
 ## Projects
 

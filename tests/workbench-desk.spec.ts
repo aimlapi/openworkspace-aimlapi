@@ -12,12 +12,18 @@ async function arrange(request: APIRequestContext, widgets: DeskWidget[]) {
   expect((await capability(request, "workbench.desk.update", { widgets, expectedVersion })).ok()).toBeTruthy();
 }
 const order = async (request: APIRequestContext) => (await desk(request)).widgets.map(({ widget, size }) => `${widget}:${size}`);
-const standard = ["calendar.agenda:small", "workbench.rhythm:medium"];
+/** Two widgets that fill one row: what most tests arrange. The desk everyone starts with has a test of its own. */
+const pair: DeskWidget[] = [{ widget: "calendar.agenda", size: "small" }, { widget: "workbench.rhythm", size: "medium" }];
+const standard = pair.map(({ widget, size }) => `${widget}:${size}`);
+async function clear(request: APIRequestContext) {
+  const { version: expectedVersion, isDefault } = await desk(request);
+  if (!isDefault) await capability(request, "workbench.desk.restore", { version: 0, expectedVersion });
+}
 
 test.beforeEach(async ({ request }) => {
   await startEmpty({ request });
-  const { version: expectedVersion, isDefault } = await desk(request);
-  if (!isDefault) await capability(request, "workbench.desk.restore", { version: 0, expectedVersion });
+  await clear(request);
+  await arrange(request, pair);
 });
 test.afterEach(resetPreferences);
 
@@ -98,10 +104,78 @@ test("a person arranges the desk with the mouse, and it is the same after a relo
   expect(seen.widgets.map(({ widget, size }) => `${widget}:${size}`)).toEqual(wanted);
   expect(seen).toEqual(await desk(request));
 
-  await page.getByRole("button", { name: "Edit layout", exact: true }).click();
-  await page.getByRole("button", { name: "Restore default", exact: true }).click();
-  await expect.poll(() => order(request)).toEqual(standard);
-  await expect(page.getByRole("button", { name: "Restore default", exact: true })).toBeDisabled();
+});
+
+test("a person takes a template and a background after seeing both, and takes them back", async ({ page, request }) => {
+  await clear(request);
+  const { templates, widgets, backdrop, isDefault } = await desk(request);
+  expect([backdrop, isDefault, templates[0].widgets]).toEqual(["calm", true, widgets]);
+  await open(page);
+  await expect(page.locator(".wd-tile")).toHaveCount(widgets.length);
+  const looks = async () => {
+    await page.getByRole("button", { name: "Edit layout", exact: true }).click();
+    await page.getByRole("button", { name: "Templates and background", exact: true }).click();
+    return page.getByRole("dialog", { name: "Templates and background" });
+  };
+  const dialog = await looks();
+  await expect(dialog.getByRole("radio", { name: /^Everyday/ })).toBeChecked();
+  await expect(dialog.getByRole("button", { name: "In use" })).toBeDisabled();
+  // Each is shown whole, with the widgets the person would get, and none of them fails on its sample.
+  for (const template of templates) {
+    await dialog.getByRole("radio", { name: new RegExp("^" + template.label) }).check();
+    const scene = dialog.getByRole("img", { name: new RegExp(`^Preview of ${template.label} `) });
+    await expect(scene.locator(".wd-tile")).toHaveCount(template.widgets.length);
+    await expect(scene.locator(".wd-body > .wk, .wd-body > *").first()).toBeVisible();
+    await expect(scene.locator(".ow-widget-problem")).toHaveCount(0);
+  }
+  const people = templates.find(({ id }) => id === "people")!;
+  await dialog.getByRole("radio", { name: new RegExp("^" + people.label) }).check();
+  await dialog.getByRole("radio", { name: "Still lake" }).check();
+  expect((await desk(request)).isDefault, "nothing is saved while one looks").toBe(true);
+  await dialog.getByRole("button", { name: "Use this" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".wd-picture > i")).toHaveCSS("background-image", /lake/);
+  await expect.poll(async () => { const { widgets, backdrop } = await desk(request); return { widgets, backdrop }; }).toEqual({ widgets: people.widgets, backdrop: "lake" });
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator(".wd-picture")).toHaveCount(0);
+  await expect.poll(async () => (await desk(request)).widgets).toEqual(widgets);
+
+  // Only the background: the widgets stay where the person put them. A program can do the same.
+  await arrange(request, pair);
+  await expect(page.locator(".wd-tile")).toHaveCount(2);
+  const again = await looks();
+  await expect(again.getByRole("radio", { name: /^As it is now/ })).toBeChecked();
+  // Glass needs a picture to show, and one switch turns it on for every card.
+  await expect(again.getByRole("switch", { name: "Frosted glass" })).toBeDisabled();
+  await again.getByRole("radio", { name: "Dunes" }).check();
+  await again.getByRole("switch", { name: "Frosted glass" }).click();
+  await again.getByRole("button", { name: "Use this" }).click();
+  await expect.poll(async () => (await desk(request)).backdrop).toBe("dunes");
+  expect((await desk(request)).glass).toBe(true);
+  await expect(page.locator(".wd-glass > img")).toHaveCount(2);
+  // The picture in a card lies exactly where the background has it, whatever is scrolled or moved.
+  const apart = () => page.locator(".wd-glass > img").evaluateAll(images => {
+    const under = document.querySelector(".wd-picture > i")!.getBoundingClientRect();
+    return Math.max(...images.map(image => { const { left, top } = image.getBoundingClientRect(); return Math.max(Math.abs(left - under.left), Math.abs(top - under.top)); }));
+  });
+  await expect.poll(apart).toBeLessThan(1);
+  await page.setViewportSize({ width: 1000, height: 420 });
+  await page.locator(".wd").evaluate(node => { for (let at: Element | null = node; at; at = at.parentElement) at.scrollTop = 120; });
+  await expect.poll(apart).toBeLessThan(1);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect(await order(request)).toEqual(standard);
+  const { version: expectedVersion } = await desk(request);
+  await tool(request, "workbench_desk_update", { widgets: pair, backdrop: "sea", glass: false, expectedVersion });
+  await expect(page.locator(".wd-picture > i")).toHaveCSS("background-image", /sea/);
+  await expect(page.locator(".wd-glass")).toHaveCount(0);
+  // The words of the header stand on the picture.
+  for (const text of await page.locator(".wd h1, .wd-head time:visible, .wb-entry").all()) await expectContrast(text);
+  // The first template on the clean background is what everyone starts with.
+  const last = await looks();
+  await last.getByRole("radio", { name: /^Everyday/ }).check();
+  await last.getByRole("radio", { name: "Clean" }).check();
+  await last.getByRole("button", { name: "Use this" }).click();
+  await expect.poll(async () => (await desk(request)).isDefault).toBe(true);
 });
 
 test("the desk is arranged from the keyboard, with each step announced", async ({ page, request }) => {
@@ -139,7 +213,7 @@ test("a removed widget is put back from the dialog, and an empty desk says how t
   for (const { label, sizes } of available) {
     await dialog.getByRole("radio", { name: label, exact: true }).check();
     for (const size of sizes) {
-      const word = size[0].toUpperCase() + size.slice(1);
+      const word = size === "xlarge" ? "Extra large" : size[0].toUpperCase() + size.slice(1);
       await dialog.getByRole("radio", { name: word, exact: true }).check();
       const model = dialog.getByRole("img", { name: `${label}, ${word}, with sample content` });
       await expect(model.locator(".wd-body")).toBeVisible();
@@ -198,7 +272,9 @@ test("a widget of an app that is turned off leaves the desk and returns to its p
   try {
     await open(page);
     await expect(tile(page, "calendar.agenda")).toHaveCount(0);
-    expect((await desk(request)).available.map(({ id }) => id)).toEqual(["workbench.rhythm"]);
+    const { available, templates } = await desk(request);
+    expect(available.map(({ id }) => id)).toContain("workbench.rhythm");
+    for (const id of [...available.map(({ id }) => id), ...templates.flatMap(({ widgets }) => widgets.map(({ widget }) => widget))]) expect(id).not.toMatch(/^calendar\./);
     await tile(page, "workbench.rhythm").hover();
     await page.getByRole("button", { name: "Options for Work rhythm" }).click();
     await page.getByRole("menuitemcheckbox", { name: "Small" }).click();
@@ -399,8 +475,8 @@ test("each person has a desk of their own, and an open page follows a change mad
   const [hedy, grace] = pages;
   try {
     for (const page of pages) {
-      const { version, isDefault } = await call<Desk>(page, "workbench.desk.get");
-      if (!isDefault) await call(page, "workbench.desk.restore", { version: 0, expectedVersion: version });
+      const { version } = await call<Desk>(page, "workbench.desk.get");
+      await call(page, "workbench.desk.update", { widgets: pair, backdrop: "calm", expectedVersion: version });
     }
     await visit(grace, "#/workbench?view=desk");
     await expect(tile(grace, "workbench.rhythm")).toBeVisible();

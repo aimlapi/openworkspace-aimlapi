@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ExecutionContext } from "@open-workspace/core/context";
-import { MAX_DESK_WIDGETS, type Desk, type WidgetDeclaration } from "@open-workspace/core/desk";
+import { deskBackdrops, MAX_DESK_WIDGETS, widgetSizes, type Desk, type WidgetDeclaration } from "@open-workspace/core/desk";
 import type { WorkspaceError } from "@open-workspace/core/errors";
 import { memoryConfig } from "@open-workspace/server-core/config/memory";
 import { organizationSettings } from "@open-workspace/server-core/config/platform";
 import { sealedSecrets } from "@open-workspace/server-core/config/secrets";
 import { createConfiguration } from "@open-workspace/server-core/config/service";
 import { deskCapabilities, deskChanged, deskSetting, defaultDesk } from "./desk.ts";
+import { deskTemplates } from "./desk-templates.ts";
 
 const ada: ExecutionContext = {
   workspace: "acme", role: "member", actor: { id: "ada", kind: "person", name: "Ada" }, scopes: ["read", "write"], channel: "http", requestId: "one",
@@ -32,11 +33,16 @@ function fixture() {
   const both = [{ module: "workbench", widget: rhythm }, { module: "calendar", widget: agenda }];
   return { call: server(both), server, both, published, configuration };
 }
+/** Of the default desk, what this server has. */
+const start = defaultDesk.filter(({ widget }) => widget === "calendar.agenda");
 const refused = (code: string, pattern?: RegExp) => (error: WorkspaceError) => error.code === code && (!pattern || pattern.test(error.message));
 
 test("everyone begins with the default desk and sees what can be added", async () => {
   const { call, published } = fixture();
-  assert.deepEqual(await call("get"), { widgets: defaultDesk, version: 0, isDefault: true, available: [rhythm, agenda] });
+  const { templates, ...desk } = await call("get");
+  assert.deepEqual(desk, { widgets: start, version: 0, isDefault: true, backdrop: "calm", glass: false, available: [rhythm, agenda] });
+  assert.deepEqual(templates[0].widgets, start);
+  assert.ok(templates.every(({ widgets }) => widgets.length && widgets.every(({ widget }) => widget === "calendar.agenda")), "a template offers only what this server has");
   assert.deepEqual(published, []);
 });
 
@@ -54,7 +60,7 @@ test("an arrangement keeps its order and sizes, and tells the person's other pag
 
 test("arranging the default desk as it is makes it the person's own", async () => {
   const { call } = fixture();
-  const saved = await call("update", { widgets: defaultDesk, expectedVersion: 0 });
+  const saved = await call("update", { widgets: start, expectedVersion: 0 });
   assert.deepEqual([saved.version, saved.isDefault], [1, false]);
 });
 
@@ -89,7 +95,7 @@ test("a restore returns to an earlier desk or to the default, and can itself be 
   const back = await call("restore", { version: 1, expectedVersion: 2 });
   assert.deepEqual([back.widgets, back.version], [first, 3]);
   const cleared = await call("restore", { version: 0, expectedVersion: 3 });
-  assert.deepEqual([cleared.widgets, cleared.version, cleared.isDefault], [defaultDesk, 4, true]);
+  assert.deepEqual([cleared.widgets, cleared.version, cleared.isDefault], [start, 4, true]);
   assert.deepEqual((await call("restore", { version: 3, expectedVersion: 4 })).widgets, first);
   // The default is itself a version one can go back to.
   assert.equal((await call("restore", { version: 4, expectedVersion: 5 })).isDefault, true);
@@ -105,6 +111,7 @@ test("a widget keeps its place while its app is off or gone", async () => {
   await configuration.change("workspace.servicesOff", "organization", { organization: "acme" }, { value: ["calendar"], expectedVersion: 0, actor: "ada" });
   const off = await call("get");
   assert.deepEqual([off.widgets, off.available], [widgets, [rhythm]]);
+  assert.ok(!off.templates.some(template => template.widgets.some(({ widget }) => widget === "calendar.agenda")), "nor does a template offer it");
   // Moving the others keeps it, on a server that has the module and on one that does not.
   const without = server(both.slice(0, 1));
   const moved = [widgets[1], widgets[0]];
@@ -135,4 +142,39 @@ test("a desk that is not one is refused", async () => {
   await assert.rejects(update(null), refused("invalid_input"));
   await assert.rejects(update(...Array.from({ length: MAX_DESK_WIDGETS + 1 }, (_, i) => ({ widget: "app.w" + i, size: "small" }))), refused("invalid_input", /at most 40/));
   assert.equal((await call("get")).version, 0);
+});
+
+test("a backdrop and its glass stay with the desk through changes, restores and a template taken without one", async () => {
+  const { call } = fixture();
+  const widgets = [{ widget: "calendar.agenda", size: "small" }];
+  assert.equal((await call("update", { widgets, backdrop: "lake", glass: true, expectedVersion: 0 })).backdrop, "lake");
+  assert.equal((await call("update", { widgets: [], expectedVersion: 1 })).backdrop, "lake");
+  assert.equal((await call("update", { widgets: [], backdrop: "calm", expectedVersion: 2 })).backdrop, "calm");
+  const back = await call("restore", { version: 1, expectedVersion: 3 });
+  assert.deepEqual([back.widgets, back.backdrop, back.glass], [widgets, "lake", true]);
+  assert.equal((await call("update", { widgets, glass: false, expectedVersion: 4 })).glass, false);
+  assert.equal((await call("restore", { version: 0, expectedVersion: 5 })).backdrop, "calm");
+  await assert.rejects(call("update", { widgets, backdrop: "https://example.com/a.jpg", expectedVersion: 6 }), refused("invalid_input", /backdrop/));
+});
+
+test("a desk saved as a list alone, before there were backdrops, is read as it was", async () => {
+  const { call, configuration } = fixture();
+  const widgets = [{ widget: "calendar.agenda", size: "large" }];
+  await configuration.change(deskSetting.key, "user", { organization: "acme", user: JSON.stringify(["acme", "ada"]) }, { value: JSON.stringify(widgets), expectedVersion: 0, actor: "ada" }, ada);
+  const desk = await call("get");
+  assert.deepEqual([desk.widgets, desk.backdrop, desk.isDefault], [widgets, "calm", false]);
+});
+
+test("every template names each widget once, and fills its rows, with a mailbox and a model or without", () => {
+  const cells = { icon: 1, small: 4, medium: 8, large: 16, xlarge: 24 };
+  assert.equal(new Set(deskTemplates.map(({ id }) => id)).size, deskTemplates.length);
+  for (const { id, widgets } of deskTemplates) {
+    assert.equal(new Set(widgets.map(({ widget }) => widget)).size, widgets.length, id);
+    assert.ok(widgets.every(({ size }) => widgetSizes.includes(size)), id);
+    const filled = (rows: typeof widgets) => rows.reduce((sum, { size }) => sum + cells[size], 0) % 12;
+    if (id === "quiet") continue;
+    assert.equal(filled(widgets), 0, id + " leaves a hole");
+    assert.equal(filled(widgets.filter(({ widget }) => !["mail.inbox", "copilot.secretary"].includes(widget))), 0, id + " leaves a hole without a mailbox and a model");
+  }
+  assert.equal(deskBackdrops[0], "calm");
 });

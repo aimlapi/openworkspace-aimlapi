@@ -22,9 +22,8 @@
 .wr-week dl { margin: 0; display: grid; }
 .wr-week dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 5px; }
 .wr-week dl > div + div { border-block-start: 1px solid var(--ow-color-divider-soft); }
-.wr-week dt { min-width: 0; font-size: var(--ow-font-size-14); line-height: var(--ow-font-line-18); }
-.wr-week dd { margin: 0; font: var(--ow-font-weight-medium) var(--ow-font-size-28)/var(--ow-font-line-32) var(--ow-font-family-display); font-variant-numeric: tabular-nums; }
-.wr-wide[data-compact] .wr-week dd { font-size: var(--ow-font-size-20); line-height: var(--ow-font-line-24); }
+.wr-week dt { min-width: 0; font-size: var(--ow-font-size-14); line-height: var(--ow-font-line-20); }
+.wr-week dd { margin: 0; font: var(--ow-font-weight-medium) var(--wk-title); font-variant-numeric: tabular-nums; }
 /* Close enough for three labels of two lines each, which some languages need. */
 .wr-wide[data-compact] .wr-week { gap: 2px; }
 .wr-wide[data-compact] .wr-week dl > div { padding-block: 3px; }
@@ -32,5 +31,5 @@
 @container (max-width: 345px) {
   .wr-wide[data-compact] { gap: 12px; }
   .wr-wide[data-compact] .wr-map { width: 53%; }
-  .wr-wide[data-compact] .wr-week :is(dt, .wr-total) { font-size: var(--ow-font-size-12); line-height: 14px; }
+  .wr-wide[data-compact] .wr-week :is(dt, .wr-total) { font-size: var(--ow-font-size-13); line-height: 15px; }
 }

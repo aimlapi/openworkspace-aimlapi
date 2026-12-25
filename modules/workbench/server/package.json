@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Workbench on the server",
   "exports": {
-    ".": "./index.ts"
+    ".": "./index.ts",
+    "./desk-templates": "./desk-templates.ts"
   },
   "dependencies": {
     "@open-workspace/core": "workspace:*",

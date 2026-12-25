@@ -5,7 +5,7 @@ import { Dialog } from "@open-workspace/client-core/ui/Dialog";
 import type { DeskWidget, WidgetDeclaration, WidgetSize } from "@open-workspace/core/desk";
 import { useLayoutEffect, useState, type CSSProperties } from "react";
 import { spanOf } from "./layout";
-import { Shape, spanStyle, WidgetBody } from "./Tile";
+import { appColor, Shape, spanStyle, WidgetBody } from "./Tile";
 import type { Grid } from "./useDrag";
 
 /** Every widget there is, in every size it offers, drawn as it will stand on the desk with sample content. */
@@ -57,7 +57,7 @@ export function AddWidget({ desk, widgets, grid, close, choose }: {
     </div>
     <div ref={setStage} className="wd-stage" data-compact={grid.compact || undefined} role="img" aria-label={t("workbench.desk.sample", { widget: widgetText(chosen, "label", locale), size: t(`workbench.desk.size.${size}`) })}>
       {room && <div className="wd-model" inert style={{ width: width * scale, height: height * scale }}>
-        <div className="wd-tile" data-size={size} style={{ ...spanStyle({ x: 0, y: 0, w, h }), width, height, scale } as CSSProperties}>
+        <div className="wd-tile" data-size={size} style={{ ...appColor(chosen.id), ...spanStyle({ x: 0, y: 0, w, h }), width, height, scale } as CSSProperties}>
           <div className="wd-body"><WidgetBody key={chosen.id + size} id={chosen.id} size={size} columns={grid.columns} compact={grid.compact} preview/></div>
         </div>
       </div>}

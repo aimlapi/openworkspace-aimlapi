@@ -4,7 +4,7 @@
 
 **Management responsibilities** opens `#/workbench?view=management`. Filter the resources you manage and follow a link to the original app. The side panel shows requests awaiting your response, group moderation and shared agents whose responsible member is inactive. Only callers with administrative access get a link to Admin.
 
-The Workbench has three pages, each with quiet links to the others in its header. **My work**, `#/workbench?view=desk`, is a page of widgets each person arranges for themselves ([decision 0141](../../docs/decisions/0141-workbench-desk.md)). Choose **Edit layout** to drag widgets, pull a corner to change the size, add or remove them. Each widget's menu does the same without dragging. Programs and the personal secretary use `workbench.desk.get`, `workbench.desk.update` and `workbench.desk.restore`. [How a module adds a widget](../../docs/guides/extending.md#a-widget-on-the-workbench-desk).
+The Workbench has three pages, each with quiet links to the others in its header. **My work**, `#/workbench?view=desk`, is a page of widgets each person arranges for themselves ([decision 0141](../../docs/decisions/0141-workbench-desk.md)). Choose **Edit layout** to drag widgets, pull a corner to change the size, add or remove them. Each widget's menu does the same without dragging. **Templates and background** offers seven desks to start from and eight backgrounds, shown on a whole desk before anything changes. Widgets are for working in: approve, reply, move a meeting or finish a to-do where it stands, with undo. Programs and the personal secretary use `workbench.desk.get`, `workbench.desk.update` and `workbench.desk.restore`. [How a module adds a widget](../../docs/guides/extending.md#a-widget-on-the-workbench-desk).
 
 Workbench is an optional start page at `#/workbench`. An administrator can select it in Account → Start page for the organization or a group. Members can choose it in Settings when personal selection is allowed. Installing the module leaves current defaults and saved links intact.
 
@@ -24,5 +24,5 @@ Open tasks, approval requests, upcoming events, running flows, groups and recent
 | --- | --- |
 | Requirements | HOME-001 to HOME-004, MOD-01, GLB-021 |
 | Depends on | Core, client-core, server-core and intl |
-| Today | The app and its start page registration are available. A card is omitted if the corresponding app is absent or disabled. **My work** has its grid, its saved arrangement and two widgets, Calendar and work rhythm. |
-| Next | More widgets for the desk, one app at a time, and the desk as the first view: [steps](PLAN.md#widget-desk). |
+| Today | The app and its start page registration are available. A card is omitted if the corresponding app is absent or disabled. **My work** has its grid, its saved arrangement, seven templates, seven pictures and the widgets of Notifications (decisions, statistics), Calendar (agenda, to-dos, focus time), Chat, Mail, the secretary, Drive, Projects and work rhythm, each used where it stands. |
+| Next | Widgets for Meet and Flows, colleagues' time, a person's own picture, and the desk as the first view: [steps](PLAN.md#widget-desk). |

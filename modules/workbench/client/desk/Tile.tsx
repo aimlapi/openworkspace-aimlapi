@@ -14,6 +14,12 @@ export const WidgetBody = memo(function WidgetBody({ id, size, columns, compact,
   </WidgetBoundary>;
 });
 
+/** The app's color, from which the widget kit takes every ink and tint of the tile. */
+export function appColor(id: string) {
+  const app = widgetSource(id)!;
+  return { "--wk-app": app.widgets![id].color ?? app.color } as CSSProperties;
+}
+
 export const spanStyle = ({ x, y, w, h }: Place) => ({ "--x": x, "--y": y, "--w": w, "--h": h }) as CSSProperties;
 
 /** The outline of a size on the grid it will stand on. */

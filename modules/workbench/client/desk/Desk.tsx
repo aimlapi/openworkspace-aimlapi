@@ -1,17 +1,19 @@
-import { widgetSource, widgetText } from "@open-workspace/client-core/desk";
-import { useLocale, useT } from "@open-workspace/client-core/i18n";
+import { widgetSource, widgetText, WidgetHostContext, type WidgetHost, type WidgetReport } from "@open-workspace/client-core/desk";
+import { translateText, useLocale, useT } from "@open-workspace/client-core/i18n";
 import { displayDate } from "@open-workspace/client-core/model";
 import { Button } from "@open-workspace/client-core/ui/Button";
-import { ArrowDown, ArrowUp, Check, Ellipsis, History, LayoutGrid, Pencil, Plus, X } from "@open-workspace/client-core/ui/icons";
+import { ArrowDown, ArrowUp, Check, Ellipsis, LayoutGrid, LayoutTemplate, Pencil, Plus, X } from "@open-workspace/client-core/ui/icons";
 import { LoadingBar } from "@open-workspace/client-core/ui/LoadingBar";
 import { Menu, type MenuEntry } from "@open-workspace/client-core/ui/Menu";
 import { Snackbar } from "@open-workspace/client-core/ui/Snackbar";
-import type { DeskWidget, WidgetDeclaration, WidgetSize } from "@open-workspace/core/desk";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
+import type { Desk as DeskState, DeskBackdrop, DeskTemplate, DeskWidget, WidgetDeclaration, WidgetSize } from "@open-workspace/core/desk";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { Entry, useWaitingForMe } from "../Entry";
 import { AddWidget } from "./AddWidget";
+import { Backdrop, Glass, picture, useGlass } from "./Backdrop";
 import { moved, place, resized, withHidden } from "./layout";
-import { Shape, spanStyle, WidgetBody } from "./Tile";
+import { Looks } from "./Looks";
+import { appColor, Shape, spanStyle, WidgetBody } from "./Tile";
 import { useDesk } from "./useDesk";
 import { useDrag, type Grid } from "./useDrag";
 import "./desk.css";
@@ -43,7 +45,8 @@ export default function Desk({ requests, groups }: { requests: boolean; groups: 
   const locale = useLocale();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [note, setNote] = useState<{ text: string; undo?: DeskWidget[] }>();
+  const [looking, setLooking] = useState(false);
+  const [note, setNote] = useState<{ text: string; undo?: () => void }>();
   const [spoken, setSpoken] = useState("");
   const board = useRef<HTMLDivElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -51,18 +54,39 @@ export default function Desk({ requests, groups }: { requests: boolean; groups: 
   const { desk, set, reset, hold, retry } = useDesk(problem => setNote({ text: t(problem === "changed" ? "workbench.desk.changed" : "workbench.desk.unsaved") }));
   const grid = useGrid(board);
 
+  /* What the widgets say about themselves: that they have nothing to show, or the line for the top of the page. */
+  const [reports, setReports] = useState<ReadonlyMap<string, WidgetReport>>(new Map());
+  const hosts = useRef(new Map<string, WidgetHost>());
+  const hostOf = useCallback((id: string) => {
+    let host = hosts.current.get(id);
+    if (!host) {
+      hosts.current.set(id, host = {
+        say: ({ text, undo }) => setNote({
+          text, undo: undo && (() => void undo().catch(() => setNote({ text: t("workspace.widget.undone") }))),
+        }),
+        report: next => setReports(now => {
+          const before = now.get(id);
+          return before?.empty === next.empty && before?.headline === next.headline ? now : new Map(now).set(id, next);
+        }),
+      });
+    }
+    return host;
+  }, [t]);
+
   const known = useMemo(() => new Map((desk?.available ?? []).filter(({ id }) => widgetSource(id)).map(widget => [widget.id, widget])), [desk?.available]);
   const isShown = (id: string) => known.has(id);
   const shown = useMemo(() => (desk?.widgets ?? []).filter(({ widget }) => known.has(widget)), [desk?.widgets, known]);
   const name = (id: string) => widgetText(known.get(id)!, "label", locale);
   // An older offer to undo would take this change back too, so it goes.
-  const change = (widgets: DeskWidget[]) => { setNote(undefined); set(withHidden(desk!.widgets, widgets, isShown)); };
+  const change = (widgets: DeskWidget[]) => { setNote(undefined); set({ ...desk!, widgets: withHidden(desk!.widgets, widgets, isShown) }); };
 
   const { held, start } = useDrag({ board, editing, grid, widgets: shown, hold, drop: change, sizesOf: id => known.get(id)!.sizes });
   const current = held?.widgets ?? shown;
   const plus = { widget: "+", size: "small" as const };
   const columns = grid?.columns ?? 6;
-  const { places, rows } = place(editing ? [...current, plus] : current, columns);
+  const resting = editing ? [...current, plus] : current.filter(({ widget }) => !reports.get(widget)?.empty);
+  const { places, rows } = place(resting, columns);
+  const headline = shown.map(({ widget }) => reports.get(widget)?.headline).find(Boolean);
 
   useEffect(() => {
     if (!note) return;
@@ -76,6 +100,10 @@ export default function Desk({ requests, groups }: { requests: boolean; groups: 
     (board.current?.querySelector<HTMLElement>(`[data-widget="${id}"]`) ?? editButton.current)?.focus();
   });
 
+  const backTo = (before: DeskState) => () => {
+    set(before);
+    editButton.current?.focus();
+  };
   function moveTo(id: string, index: number) {
     if (index < 0 || index >= shown.length) return;
     change(moved(shown, id, index));
@@ -87,15 +115,19 @@ export default function Desk({ requests, groups }: { requests: boolean; groups: 
   }
   function remove(id: string) {
     const index = shown.findIndex(({ widget }) => widget === id);
-    const before = desk!.widgets;
+    const before = desk!;
     change(shown.filter(({ widget }) => widget !== id));
     focusNext.current = editing ? (shown[index + 1] ?? shown[index - 1])?.widget ?? "" : "";
-    setNote({ text: t("workbench.desk.removed", { widget: name(id) }), undo: before });
+    setNote({ text: t("workbench.desk.removed", { widget: name(id) }), undo: backTo(before) });
   }
-  function restoreDefault() {
-    const before = desk!.widgets;
-    reset();
-    setNote({ text: t("workbench.desk.restored"), undo: before });
+  /** A template takes the place of the whole arrangement; the first, on the quiet backdrop, is what everyone starts with. */
+  function look({ template, backdrop, glass }: { template?: DeskTemplate; backdrop: DeskBackdrop; glass: boolean }) {
+    const before = desk!;
+    if (template && template === before.templates[0] && backdrop === "calm" && !glass) reset();
+    else set({ widgets: template?.widgets ?? before.widgets, backdrop, glass });
+    setLooking(false);
+    setEditing(false);
+    setNote({ text: t(template ? "workbench.desk.taken" : "workbench.desk.painted", { template: template ? translateText(`workbench.template.${template.id}.label`, template.label, locale) : "" }), undo: backTo(before) });
   }
   function keys(event: KeyboardEvent, { widget, size: now }: DeskWidget) {
     if (!editing || event.target !== event.currentTarget || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -128,22 +160,27 @@ export default function Desk({ requests, groups }: { requests: boolean; groups: 
     ];
   }
 
-  return <main className="wd" aria-label={t("workbench.desk.title")} onKeyDown={event => {
+  const painted = desk && picture(desk.backdrop) ? "" : undefined;
+  const frosted = painted !== undefined && desk!.glass;
+  useGlass(board, frosted);
+  return <main className="wd" data-picture={painted} aria-label={t("workbench.desk.title")} onKeyDown={event => {
     if (event.key === "Escape" && editing && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
       setEditing(false);
       editButton.current?.focus();
     }
   }}>
+    {desk && <Backdrop backdrop={desk.backdrop}/>}
     <header className="wd-head">
       <h1>{t("workbench.desk.title")}</h1>
       <time>{displayDate(Date.now(), locale, { month: "long", day: "numeric", weekday: "long" })}</time>
+      {!editing && headline && <p className="wd-now">{headline}</p>}
       <div className="wd-actions">
         {!editing && <>
           <Entry to="statistics"/>
           <Entry to="management" from="desk" waiting={waiting}/>
         </>}
         {desk && editing && <>
-          <Button icon={History} disabled={desk.isDefault} onClick={restoreDefault}>{t("workbench.desk.reset")}</Button>
+          <Button icon={LayoutTemplate} variant="tonal" onClick={() => setLooking(true)}>{t("workbench.desk.looks")}</Button>
           <Button icon={Plus} variant="tonal" className="wd-add" onClick={() => setAdding(true)}>{t("workbench.desk.add")}</Button>
         </>}
         {desk && <Button ref={editButton} icon={editing ? Check : LayoutGrid} variant={editing ? "filled" : "tonal"}
@@ -156,7 +193,7 @@ export default function Desk({ requests, groups }: { requests: boolean; groups: 
       <Button variant="tonal" onClick={retry}>{t("workspace.tryAgain")}</Button>
     </div>}
     <p id="wd-help" hidden>{t("workbench.desk.help")}</p>
-    <div ref={board} className="wd-board" data-compact={grid?.compact || undefined} data-editing={editing || undefined} data-holding={held?.mode}
+    <div ref={board} className="wd-board" data-picture={painted} data-compact={grid?.compact || undefined} data-editing={editing || undefined} data-holding={held?.mode}
       style={{ "--columns": columns, "--rows": rows, "--gap": (grid?.gap ?? 14) + "px" } as CSSProperties}>
       {grid && desk && <>
         {editing && <div className="wd-lanes" aria-hidden>{Array.from({ length: columns }, (_, index) => <i key={index}/>)}</div>}
@@ -165,14 +202,16 @@ export default function Desk({ requests, groups }: { requests: boolean; groups: 
           const at = current.find(item => item.widget === widget)!;
           const mine = held?.id === widget;
           const label = name(widget);
-          return <article key={widget} className="wd-tile" data-widget={widget} data-size={at.size} data-held={mine ? held.mode : undefined}
+          const spot = places.get(widget);
+          return <article key={widget} className="wd-tile" data-widget={widget} data-size={at.size} hidden={!spot} data-held={mine ? held.mode : undefined}
             aria-label={label} aria-describedby={editing ? "wd-help" : undefined} tabIndex={editing ? 0 : undefined}
-            style={{ ...spanStyle(places.get(widget)!), ...(mine && held.at && { "--px": held.at.x + "px", "--py": held.at.y + "px" }) } as CSSProperties}
+            style={{ ...appColor(widget), ...(spot && spanStyle(spot)), ...(mine && held.at && { "--px": held.at.x + "px", "--py": held.at.y + "px" }) } as CSSProperties}
             onKeyDown={event => keys(event, entry)}
             onPointerDown={event => { if (editing && !(event.target as Element).closest("button")) start(event, widget, "move"); }}
             onContextMenu={event => { if (editing) event.preventDefault(); }}>
             <div className="wd-body" inert={editing}>
-              <WidgetBody id={widget} size={at.size} columns={columns} compact={grid.compact}/>
+              {frosted && <Glass backdrop={desk.backdrop}/>}
+              <WidgetHostContext value={hostOf(widget)}><WidgetBody id={widget} size={at.size} columns={columns} compact={grid.compact}/></WidgetHostContext>
             </div>
             {editing && <button type="button" className="wd-remove" onClick={() => remove(widget)}
               aria-label={t("workbench.desk.removeOne", { widget: label })} title={t("workbench.desk.remove")}><i><X size={16} aria-hidden/></i></button>}
@@ -188,8 +227,10 @@ export default function Desk({ requests, groups }: { requests: boolean; groups: 
         </button>}
         {!editing && !shown.length && <div className="wd-empty">
           <p>{t("workbench.desk.empty")}</p>
+          <Button variant="filled" icon={LayoutTemplate} onClick={() => setLooking(true)}>{t("workbench.desk.looks")}</Button>
           <Button variant="tonal" icon={Plus} onClick={() => setAdding(true)}>{t("workbench.desk.add")}</Button>
         </div>}
+        {!editing && shown.length > 0 && !resting.length && <div className="wd-empty"><p>{t("workbench.desk.quiet")}</p></div>}
       </>}
     </div>
     {desk && grid && adding && <AddWidget desk={shown} widgets={[...known.values()]} grid={grid} close={() => setAdding(false)} choose={(id, next) => {
@@ -200,11 +241,11 @@ export default function Desk({ requests, groups }: { requests: boolean; groups: 
       setNote({ text: t(already ? "workbench.desk.sized" : "workbench.desk.added", { widget: name(id), size: t(`workbench.desk.size.${next}`) }) });
       requestAnimationFrame(() => board.current?.querySelector(`[data-widget="${id}"]`)?.scrollIntoView({ block: "nearest" }));
     }}/>}
+    {desk && grid && looking && <Looks now={{ ...desk, widgets: shown }} templates={desk.templates} known={known} grid={grid} close={() => setLooking(false)} choose={look}/>}
     <span className="sr-only" role="status" aria-live="polite">{spoken}</span>
     {note && <Snackbar className="wd-note" message={note.text} actionLabel={note.undo && t("workbench.desk.undo")} onAction={note.undo && (() => {
-      set(note.undo!);
       setNote(undefined);
-      editButton.current?.focus();
+      note.undo!();
     })}/>}
   </main>;
 }

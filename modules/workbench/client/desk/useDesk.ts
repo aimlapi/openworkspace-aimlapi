@@ -1,8 +1,10 @@
 import { callCapability, CapabilityRefusal } from "@open-workspace/client-core/capabilities";
 import { useLiveEvents } from "@open-workspace/client-core/live";
-import type { Desk, DeskWidget } from "@open-workspace/core/desk";
+import type { Desk } from "@open-workspace/core/desk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+/** What a person decides about their desk, saved together. */
+export type DeskLook = Pick<Desk, "widgets" | "backdrop" | "glass">;
 /** `changed`: another window or the person's agent was first, and the desk now shows theirs. */
 export type DeskProblem = "changed" | "failed";
 
@@ -13,7 +15,7 @@ export type DeskProblem = "changed" | "failed";
 export function useDesk(report: (problem: DeskProblem) => void) {
   const [desk, setDesk] = useState<Desk | null>();
   const [holding, setHolding] = useState(false);
-  const now = useRef<{ saved?: Desk; want?: DeskWidget[] | "default"; saving: boolean; held: boolean; seen: number; gone: boolean }>(
+  const now = useRef<{ saved?: Desk; want?: DeskLook | "default"; saving: boolean; held: boolean; seen: number; gone: boolean }>(
     { saving: false, held: false, seen: 0, gone: false });
   const tell = useRef(report);
   tell.current = report;
@@ -43,7 +45,7 @@ export function useDesk(report: (problem: DeskProblem) => void) {
       try {
         at.saved = want === "default"
           ? await callCapability<Desk>("workbench.desk.restore", { version: 0, expectedVersion })
-          : await callCapability<Desk>("workbench.desk.update", { widgets: want, expectedVersion });
+          : await callCapability<Desk>("workbench.desk.update", { ...want, expectedVersion });
       } catch (error) {
         at.want = undefined;
         problem = error instanceof CapabilityRefusal && error.code === "conflict" ? "changed" : "failed";
@@ -75,9 +77,9 @@ export function useDesk(report: (problem: DeskProblem) => void) {
 
   return useMemo(() => ({
     desk, holding, retry: () => { setDesk(undefined); void read(); },
-    set(widgets: DeskWidget[]) {
-      now.current.want = widgets;
-      setDesk(current => current && { ...current, widgets, isDefault: false });
+    set({ widgets, backdrop, glass }: DeskLook) {
+      now.current.want = { widgets, backdrop, glass };
+      setDesk(current => current && { ...current, widgets, backdrop, glass, isDefault: false });
       void save();
     },
     reset() {

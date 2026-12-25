@@ -55,7 +55,7 @@ Switching workspace, principal or available sections replaces the view and cance
 
 ## Widget desk
 
-The desk of [decision 0141](../../docs/decisions/0141-workbench-desk.md), at `#/workbench?view=desk`, called **My work** in the interface. The grid, the saved arrangement and changing it are built, with two widgets: Calendar and work rhythm. The rest of this section says which [step](PLAN.md#widget-desk) brings it. The sections above describe Statistics, at `#/workbench?view=statistics`, which `#/workbench` opens on until HP5. The choice of a period stays there: each widget brings its own dates. The desk serves **notice** and **decide**.
+The desk of [decision 0141](../../docs/decisions/0141-workbench-desk.md), at `#/workbench?view=desk`, called **My work** in the interface. The grid, the saved arrangement, templates, backgrounds and the widgets of Notifications, Calendar, Tasks, Chat, Mail, Drive, Projects and the secretary are built. The rest of this section says which [step](PLAN.md#widget-desk) brings it. The sections above describe Statistics, at `#/workbench?view=statistics`, which `#/workbench` opens on until HP5. The choice of a period stays there: each widget brings its own dates. The desk serves **notice** and **decide**.
 
 ### Grid and sizes
 
@@ -81,18 +81,28 @@ Two sizes of one widget must differ in the main drawing or in the actions. A siz
 | Calendar | Date and how full the day is | Next event and a ribbon of the day | The next five days | Month, with today's free time between events | Week timetable |
 | Chat | Who wrote | The latest message, reply | One message from each person | One conversation, reply | Conversations, messages and shared files |
 | Tasks | Share done | The task to do now | Today, next week, later | Progress and the full list | |
-| Mail | Unread count | The latest message in its envelope | One postcard for each message | List, message and drafted replies | |
+| Mail | Unread count | The latest message, with reply, archive and mark as read | The latest three side by side | List and message | |
 | Secretary | | One result to accept or redo | The running task and what waits | Today's actions with undo, and the draft | |
 | Drive | | The file to continue | Recent files as pages | A wall of files | |
 | Meet | Time of the next meeting | Time until it starts, who comes, join | | | |
 | Flows | How many run | One flow and its current step | Several flows as lines with stops | | |
 | Projects | The most urgent one | Progress of three | Where each stands between open questions and delivery | | Three months on a timeline |
-| Notification statistics | Interruptions today | The day as a dial of 24 hours | By hour and by app | The dial, the apps and one suggestion | |
-| Focus time | | Uninterrupted time left today | Focus and meetings through the week | | |
+| Notification statistics | Interruptions today | The day by hour | By hour and by app | By hour, by app and one suggestion | |
+| Focus time | | Uninterrupted time left today, kept with one press | The working days ahead, each kept with one press | | |
 | Work rhythm | | Twelve weeks as a heat map | The map and three totals; before anything is recorded, a sentence in their place | | |
 | Colleagues' time | One clock | One colleague, awake or not | Four places | | |
 
 The secretary and Drive have no icon size, because a count of finished work or files does not help anyone decide.
+
+### Acting in a widget
+
+A widget is where the work is finished when that takes one step. Three kinds of action follow the same rules everywhere:
+
+- **Go to it.** A title opens the item itself, at its place in its app.
+- **Settle it.** A decision, a reply to an invitation or a finished to-do is one press. The next one takes its place.
+- **Adjust it.** A date, a time or a title is changed where it stands: from a menu, by typing over it, or by dragging in the timetable, which the menu also does without a pointer.
+
+Every change calls the app's own capability with the person's rights, shows at once, names what happened and offers undo where the capability has a reversal. A refusal puts the widget back and gives the reason. `useWidgetAction` in `platform/client-core/src/desk.tsx` holds these rules, and the shared parts are in `widget-kit.tsx`. A reminder of one's own to-do belongs to Tasks and never counts as a decision.
 
 ### Contract
 
@@ -134,13 +144,29 @@ A widget reads through its module's client with the caller's rights and shows it
 
 ### Saved arrangement
 
-`workbench.desk.get` returns the arrangement, its version, whether it is the default, and in `available` the widgets that can be added now. `workbench.desk.update` replaces the arrangement and takes the version it was based on. A stale version is refused as a conflict that names the current one, so that two windows do not overwrite each other. `workbench.desk.restore` returns to an earlier version, or to the default with version 0, and is the capability that reverses `update`. Each change publishes `workbench.desk.changed` with the new version, to the person alone. An open page follows it, except while a widget is held.
+`workbench.desk.get` returns the arrangement, its background, its version, whether it is the default, in `available` the widgets that can be added now, and in `templates` the arrangements to start from. `workbench.desk.update` replaces the arrangement and takes the version it was based on. A stale version is refused as a conflict that names the current one, so that two windows do not overwrite each other. `workbench.desk.restore` returns to an earlier version, or to the default with version 0, and is the capability that reverses `update`. Each change publishes `workbench.desk.changed` with the new version, to the person alone. An open page follows it, except while a widget is held.
 
-The value is the user-scope setting `workbench.desk.widgets`, kept for each organization a person belongs to. It holds the widgets in order, each with its id and size, at most 40, each once. A widget whose app is missing, turned off or not offered stays in the list without being drawn, and returns with the app to its place. A size the widget no longer offers falls back to its first size. Colors and the background join by addition in HP6.
+The value is the user-scope setting `workbench.desk.widgets`, kept for each organization a person belongs to. It holds the widgets in order, each with its id and size, at most 40, each once, the name of the background and whether the cards are frosted. A value saved as a list alone, before there were backgrounds, stands on the clean one. An `update` without `backdrop` or `glass` keeps them. A widget whose app is missing, turned off or not offered stays in the list without being drawn, and returns with the app to its place. A size the widget no longer offers falls back to its first size. Colors join by addition in HP6.
 
 The person's agent works with these capabilities as that person, so the secretary can already arrange the desk, and `restore` takes it back.
 
-Every person begins with the same default. Today it is Calendar and work rhythm. HP5 completes it: decisions, Calendar, Chat, secretary, Tasks, Mail, notification statistics, Drive and Projects. Adding an app later does not change a saved arrangement.
+Every person begins with the first template on the clean background. Adding an app later does not change a saved arrangement.
+
+### Templates
+
+| Template | For | First in it |
+| --- | --- | --- |
+| Everyday | Anyone; the default | Decisions, the next event, the secretary and mail, tasks, projects, messages, a file |
+| Lead | People many others wait for | The large decision with its evidence, then the projects |
+| Project | Product and project work | Every project on a timeline |
+| People | Sales, support and people teams | A conversation in full beside the next meeting |
+| Full calendar | Days of meetings | The week's timetable and the time left around it |
+| Maker | Design and engineering | Uninterrupted time and one's own list |
+| Quiet | Those who want little | A list, the next event and numbers |
+
+A template is a list of widgets like any arrangement, in [desk-templates.ts](server/desk-templates.ts). Its sizes fill whole rows, so that no desk starts with a hole. The secretary, which needs a model, and mail, which needs a mailbox, share a row, so that a desk without both is as whole. The server leaves out widgets of apps that are off. Taking a template is one `update`, and undo brings back what was there. The template is a start and leaves no mark: later changes to it reach nobody's desk.
+
+**Templates and background** in edit mode opens both choices beside a whole desk drawn from the widgets' own sample content, on the background it will have. Nothing is saved before **Use this**. The first template on the clean background is the default itself, so choosing it restores the default.
 
 ### Changing the arrangement
 
@@ -152,7 +178,7 @@ A change shows at once and is saved behind it. When the save is refused because 
 
 ### Background and color
 
-The quiet background is built. Wallpapers, a person's own picture and widget colors are HP6.
+The quiet background, called **Clean**, and seven built-in pictures are built. A person's own picture and widget colors are HP6.
 
 | Who | Controls | Reaches |
 | --- | --- | --- |
@@ -160,9 +186,11 @@ The quiet background is built. Wallpapers, a person's own picture and widget col
 | Interface pack | Style and place of the top bar and the rail | Everyone who uses the pack |
 | Person | Background, light or dark, widget colors and arrangement | Only their own page |
 
-The quiet background mixes a small share of the brand color into the surface, and the cards are opaque. Colors come from app icons, events, people, files and progress, so each one says something. Widget colors follow the app, or are taken from the wallpaper, or are left out, or are chosen for one widget.
+The quiet background is one flat color between the pack's surface and its container surface, and the cards are opaque. Widgets keep to four sizes of type and flat colors, without gradients, glows or tilted pages, and leave out lines that say nothing about the work. Colors come from app icons, events, people, files and progress, so each one says something. Widget colors follow the app, or are taken from the wallpaper, or are left out, or are chosen for one widget.
 
-A wallpaper is painted inside the content area. Built-in pictures are CC0, are listed in [licenses](../../docs/licenses.md) and are fetched only when chosen or previewed. A person's own picture is a raster image of up to 2 MiB, handled like an avatar and readable only by its owner. The browser prepares one blurred copy. A card shows the matching part of it under a tint, and a veil over the picture keeps text at 4.5:1. Its strength is computed from the picture's brightness. A wallpaper can change every day. With reduced transparency or forced colors the page uses the quiet background.
+A picture is painted inside the content area and stays in place while the page scrolls. The built-in ones are wide scenes toned pale, so that color still comes from the widgets. They are CC0, are listed in [licenses](../../docs/licenses.md) and are fetched only when chosen or previewed. The arrangement stores a name from `deskBackdrops`, never an address. A veil in the surface color, strongest behind the header and stronger throughout in the dark theme, keeps text readable. Forced colors and a request for more contrast show the quiet background.
+
+Cards are opaque. **Frosted glass** lets them show a little of the picture, 26% in the light theme and 16% in the dark one, and is off until the person turns it on. It is one switch for the whole desk, stored beside the background. Each card holds a picture of about 2 KB that was blurred when it was made, standing still where the background has it, so nothing is blurred while a widget moves. Dragging in the built-in Chrome of an Apple M3 Pro on 2026-12-25 held 60 frames a second with the GPU and 59.8 with software rendering. Older computers and phones have not been measured. Solid cards stay solid, and reduced transparency turns the glass off. A person's own picture is a raster image of up to 2 MiB, handled like an avatar and readable only by its owner. The strength of its veil has to be computed from the picture's brightness. A wallpaper can change every day.
 
 Packs gain two groups of tokens: the quiet tint, and the fill, edge, highlight and shadow of translucent cards. The contrast check of the packs covers both.
 
@@ -170,10 +198,10 @@ Packs gain two groups of tokens: the quiet tint, and the fill, edge, highlight a
 
 | Widget | Source | Missing today |
 | --- | --- | --- |
-| Decisions | `notifications.attention.list` and `notifications.attention.act`. Items that require detail open in the Detail Panel instead | An optional `figure` on the item, an amount or a time, for the large type |
-| Notification statistics | The caller's own attention items: app, time, `presentedAt`, `popupSuppressed`, `openedAt` | `notifications.attention.summary`: counts by hour and app for up to 31 days, only for the caller |
+| Decisions | `notifications.attention.list` and `notifications.attention.act`. Items that require detail open in the Detail Panel instead. The item's `question`, `figure` and `because` fill the large type | |
+| Notification statistics | The caller's own attention items: app, time, `presentedAt`, `popupSuppressed`, `openedAt`, with `notifications.attention.summary`: counts by hour and app for up to 31 days, only for the caller | |
 | Suggestion in notification statistics | `notifications.attention.mutekind`, which can be undone in the preferences | |
-| Focus time | `calendar.insights.get` | |
+| Focus time | The events of the days ahead against the working hours. Keeping time makes a `focusTime` event | |
 | Work rhythm | `workbench.activity.list` within the retention period. Days beyond it stay empty and are named as such | |
 | Colleagues' time | The directory's `timeZone`, and working hours from free and busy where the calendar is shared | |
 | Other widgets | The module's existing queries | |
@@ -183,7 +211,7 @@ Packs gain two groups of tokens: the quiet tint, and the fill, edge, highlight a
 
 ### The secretary
 
-The secretary reads and changes the desk through the three capabilities, as the person's agent. It can arrange widgets and sizes, and with HP6 colors and the background. Brand and pack stay out of its reach. It says what it changed and offers undo. Arranging a person's own desk affects only that person, so the default autonomy level "For me" (WSA-011) allows it.
+The secretary reads and changes the desk through the three capabilities, as the person's agent. It can arrange widgets and sizes, take a template and choose a built-in background and the glass, and with HP6 colors. Brand and pack stay out of its reach. It says what it changed and offers undo. Arranging a person's own desk affects only that person, so the default autonomy level "For me" (WSA-011) allows it.
 
 ### Watching a concern
 

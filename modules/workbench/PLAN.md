@@ -29,9 +29,9 @@ Steps for [decision 0141](../../docs/decisions/0141-workbench-desk.md) and the [
 
 - [x] **HP2 Contracts and grid.** `ModuleManifest.widgets` with the declaration, `AppManifest.widgets` with the drawing, the arrangement's schema in core, `workbench.desk.{get,update,restore}` with their event, and the grid with the quiet background and Workbench's own widget, work rhythm. Calendar's widget in its first three sizes proves the contract across modules.
 - [x] **HP3 Arranging.** Drag, resize, the menu, the dialog for adding, undo, and the phone layout.
-- [ ] **HP4 App widgets.** Decisions, Calendar's month and week, Chat, Tasks, Mail, secretary, Drive, Projects, Meet and Flows, each in its own module and pull request.
-- [ ] **HP5 General widgets.** Notification statistics with `notifications.attention.summary`, focus time and colleagues' time. The desk becomes the first view.
-- [ ] **HP6 Background and color.** Wallpapers, own picture, color modes, and the secretary's use of the desk.
+- [ ] **HP4 App widgets.** Decisions, Calendar's month and week, Chat, Tasks, Mail, secretary, Drive, Projects, Meet and Flows, each in its own module. Done: all but Meet and Flows.
+- [ ] **HP5 General widgets.** Notification statistics with `notifications.attention.summary`, focus time and colleagues' time. The desk becomes the first view. Done: notification statistics and focus time.
+- [ ] **HP6 Background and color.** Own picture, color modes, and the secretary's use of the desk. Done: seven built-in backgrounds, frosted glass and seven templates, chosen on a preview of the whole desk.
 - [ ] **HP7 Parts and watches.** The part contract in core and its renderer in client-core, taken over by Copilot's answers. `workbench.watch.*`, the recipes for a project, a file and a person, and the condition that ends a watch. Works without a model.
 - [ ] **HP8 The secretary's share.** A watch from a sentence, the written conclusion with its sources, and the first tile that follows the day.
 
@@ -49,6 +49,7 @@ HP2 and HP3 run in [workbench-desk.spec.ts](../../tests/workbench-desk.spec.ts) 
 | HP4 | Without a model there is no secretary widget, drafted reply or notice, and the other widgets move up. With a model they return in their places. |
 | HP5 | Two people receive different notifications. Each sees only their own counts, by their own time zone, and the counts match the list. An administrator gets no figures about one person. |
 | HP5 | Accept the suggestion for a kind of notification: the next one goes to the list without interrupting. Undo it in the preferences. |
+| HP6 | Take a template and a background after seeing both, then undo. A program changes only the background, and the widgets stay. |
 | HP6 | Every built-in wallpaper and an unusually bright, dark and busy picture keep text at 4.5:1. Reduced transparency and forced colors show the quiet background. |
 | HP6 | Dragging holds 60 frames a second on the reference machine with software rendering. An older computer and a phone are measured and recorded. |
 | HP6 | Give one widget another color with the keyboard, then undo it. |
