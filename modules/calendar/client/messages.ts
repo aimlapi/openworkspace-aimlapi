@@ -809,4 +809,11 @@ export default {
   "calendar.coex.admin.created": "Calendar provider added",
   "calendar.coex.admin.updated": "Calendar provider updated",
   "calendar.coex.admin.deleted": "Calendar provider deleted",
+  "calendar.desk.left": "{date}. {count, plural, =0 {Nothing left today} one {# event left today} other {# events left today}}",
+  "calendar.desk.none": "Nothing planned for the next seven days",
+  "calendar.desk.more": "{count} more",
+  "calendar.desk.free": "Free",
+  "calendar.desk.sample.review": "Design review",
+  "calendar.desk.sample.lunch": "Team lunch",
+  "calendar.desk.sample.call": "Customer call",
 } satisfies Record<string, string>;

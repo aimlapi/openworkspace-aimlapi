@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "Rảnh",
+  "calendar.desk.left": "{date}. {count, plural, =0 {Hôm nay không còn sự kiện nào} other {Hôm nay còn # sự kiện}}",
+  "calendar.desk.more": "Thêm {count}",
+  "calendar.desk.none": "Không có kế hoạch nào trong bảy ngày tới",
+  "calendar.desk.sample.call": "Gọi cho khách hàng",
+  "calendar.desk.sample.lunch": "Ăn trưa cùng nhóm",
+  "calendar.desk.sample.review": "Duyệt thiết kế",
+  "calendar.widget.agenda.description": "Ngày hôm nay và phần còn lại trong ngày, sự kiện tiếp theo cùng thời gian còn lại, hoặc những ngày sắp tới.",
+  "calendar.widget.agenda.label": "Lịch",
   "calendar.addDescription": "Thêm mô tả",
   "calendar.addGuests": "Thêm khách",
   "calendar.addLocation": "Thêm vị trí",

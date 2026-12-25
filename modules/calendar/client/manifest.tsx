@@ -38,6 +38,7 @@ export const calendar: AppManifest = {
   icon: CalendarDays,
   description: "Calendars, events, availability and invitations.",
   startPage: true,
+  widgets: { "calendar.agenda": { View: lazy(() => import("./AgendaWidget")) } },
   Page: CalendarPage,
   Schedule: lazy(() => import("./Calendar").then(module => ({ default: module.InlineSchedule }))),
   meetingScheduler: { requires: ["meet"], Dialog: lazy(() => import("./MeetingScheduler")) },

@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "Libero",
+  "calendar.desk.left": "{date}. {count, plural, =0 {Per oggi non resta altro} one {Oggi resta # evento} other {Oggi restano # eventi}}",
+  "calendar.desk.more": "Altri {count}",
+  "calendar.desk.none": "Nessun impegno per i prossimi sette giorni",
+  "calendar.desk.sample.call": "Chiamata con un cliente",
+  "calendar.desk.sample.lunch": "Pranzo di squadra",
+  "calendar.desk.sample.review": "Revisione del design",
+  "calendar.widget.agenda.description": "La data di oggi e cosa resta della giornata, il prossimo evento con il tempo che manca, o i giorni a venire.",
+  "calendar.widget.agenda.label": "Calendario",
   "calendar.addDescription": "Aggiungi descrizione",
   "calendar.addGuests": "Aggiungi invitati",
   "calendar.addLocation": "Aggiungi luogo",

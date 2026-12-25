@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "آزاد",
+  "calendar.desk.left": "{date}. {count, plural, =0 {امروز رویداد دیگری نیست} one {امروز # رویداد مانده است} other {امروز # رویداد مانده است}}",
+  "calendar.desk.more": "{count} مورد دیگر",
+  "calendar.desk.none": "برای هفت روز آینده برنامه‌ای نیست",
+  "calendar.desk.sample.call": "تماس با مشتری",
+  "calendar.desk.sample.lunch": "ناهار تیم",
+  "calendar.desk.sample.review": "بررسی طراحی",
+  "calendar.widget.agenda.description": "تاریخ امروز و آنچه از روز مانده، رویداد بعدی با زمان باقی‌مانده تا شروع، یا روزهای پیش رو.",
+  "calendar.widget.agenda.label": "تقویم",
   "calendar.addDescription": "افزودن توضیحات",
   "calendar.addGuests": "افزودن مهمان",
   "calendar.addLocation": "افزودن مکان",

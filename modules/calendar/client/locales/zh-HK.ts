@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "有空",
+  "calendar.desk.left": "{date}，{count, plural, =0 {今天沒有其他活動} other {今天還有 # 個活動}}",
+  "calendar.desk.more": "還有 {count} 個",
+  "calendar.desk.none": "未來七天沒有安排",
+  "calendar.desk.sample.call": "客戶通話",
+  "calendar.desk.sample.lunch": "團隊午餐",
+  "calendar.desk.sample.review": "設計評審",
+  "calendar.widget.agenda.description": "今天的日期和餘下活動、下一個活動和倒數時間，或未來幾天的安排。",
+  "calendar.widget.agenda.label": "日曆",
   "calendar.addDescription": "加入說明",
   "calendar.addGuests": "新增受邀者",
   "calendar.addLocation": "加入地點",

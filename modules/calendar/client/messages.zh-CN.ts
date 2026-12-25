@@ -815,4 +815,13 @@ export default {
   "calendar.coex.admin.created": "已添加日历服务商",
   "calendar.coex.admin.updated": "已更新日历服务商",
   "calendar.coex.admin.deleted": "已删除日历服务商",
+  "calendar.desk.left": "{date}，{count, plural, =0 {今天没有其他日程} other {今天还有 # 场日程}}",
+  "calendar.desk.none": "接下来七天没有安排",
+  "calendar.desk.more": "还有 {count} 场",
+  "calendar.desk.free": "空闲",
+  "calendar.desk.sample.review": "设计评审",
+  "calendar.desk.sample.lunch": "团队午餐",
+  "calendar.desk.sample.call": "客户沟通",
+  "calendar.widget.agenda.label": "日历",
+  "calendar.widget.agenda.description": "今天的日期和剩余日程、下一场日程和倒计时，或接下来几天的安排。",
 } satisfies Record<string, string>;

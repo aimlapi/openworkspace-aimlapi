@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "空き",
+  "calendar.desk.left": "{date}。{count, plural, =0 {今日の残りの予定はありません} other {今日の残りの予定は # 件です}}",
+  "calendar.desk.more": "他 {count} 件",
+  "calendar.desk.none": "今後 7 日間の予定はありません",
+  "calendar.desk.sample.call": "顧客との通話",
+  "calendar.desk.sample.lunch": "チームランチ",
+  "calendar.desk.sample.review": "デザインレビュー",
+  "calendar.widget.agenda.description": "今日の日付と残りの予定、次の予定と開始までの時間、またはこれからの数日間。",
+  "calendar.widget.agenda.label": "カレンダー",
   "calendar.addDescription": "説明を追加",
   "calendar.addGuests": "ゲストを追加",
   "calendar.addLocation": "場所を追加",

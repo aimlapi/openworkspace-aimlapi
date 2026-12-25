@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "Свободно",
+  "calendar.desk.left": "{date}. {count, plural, =0 {На сегодня больше ничего нет} one {Сегодня осталось # событие} few {Сегодня осталось # события} many {Сегодня осталось # событий} other {Сегодня осталось # события}}",
+  "calendar.desk.more": "Ещё {count}",
+  "calendar.desk.none": "На ближайшие семь дней ничего не запланировано",
+  "calendar.desk.sample.call": "Звонок клиенту",
+  "calendar.desk.sample.lunch": "Обед с командой",
+  "calendar.desk.sample.review": "Обсуждение дизайна",
+  "calendar.widget.agenda.description": "Сегодняшняя дата и оставшиеся дела, следующее событие и время до его начала или ближайшие дни.",
+  "calendar.widget.agenda.label": "Календарь",
   "calendar.addDescription": "Добавить описание",
   "calendar.addGuests": "Добавить гостей",
   "calendar.addLocation": "Добавить место",

@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "한가함",
+  "calendar.desk.left": "{date}. {count, plural, =0 {오늘 남은 일정이 없습니다} other {오늘 남은 일정 #개}}",
+  "calendar.desk.more": "{count}개 더 있음",
+  "calendar.desk.none": "앞으로 7일 동안 일정이 없습니다",
+  "calendar.desk.sample.call": "고객 통화",
+  "calendar.desk.sample.lunch": "팀 점심",
+  "calendar.desk.sample.review": "디자인 리뷰",
+  "calendar.widget.agenda.description": "오늘 날짜와 남은 일정, 다음 일정과 시작까지 남은 시간, 또는 앞으로 며칠간의 일정.",
+  "calendar.widget.agenda.label": "캘린더",
   "calendar.addDescription": "설명 추가",
   "calendar.addGuests": "참석자 추가",
   "calendar.addLocation": "장소 추가",

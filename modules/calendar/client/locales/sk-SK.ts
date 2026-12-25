@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "Voľno",
+  "calendar.desk.left": "{date}. {count, plural, =0 {Na dnes už nič nezostáva} one {Dnes ešte # udalosť} few {Dnes ešte # udalosti} many {Dnes ešte # udalosti} other {Dnes ešte # udalostí}}",
+  "calendar.desk.more": "Ďalšie: {count}",
+  "calendar.desk.none": "Na najbližších sedem dní nie je nič naplánované",
+  "calendar.desk.sample.call": "Hovor so zákazníkom",
+  "calendar.desk.sample.lunch": "Tímový obed",
+  "calendar.desk.sample.review": "Posúdenie dizajnu",
+  "calendar.widget.agenda.description": "Dnešný dátum a čo z dňa zostáva, ďalšia udalosť s časom do začiatku alebo najbližšie dni.",
+  "calendar.widget.agenda.label": "Kalendár",
   "calendar.addDescription": "Pridať popis",
   "calendar.addGuests": "Pridať hostí",
   "calendar.addLocation": "Pridať miesto",

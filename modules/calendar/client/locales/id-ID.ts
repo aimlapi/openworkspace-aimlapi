@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "Kosong",
+  "calendar.desk.left": "{date}. {count, plural, =0 {Tidak ada acara lagi hari ini} other {# acara lagi hari ini}}",
+  "calendar.desk.more": "{count} lagi",
+  "calendar.desk.none": "Tidak ada rencana untuk tujuh hari ke depan",
+  "calendar.desk.sample.call": "Panggilan pelanggan",
+  "calendar.desk.sample.lunch": "Makan siang tim",
+  "calendar.desk.sample.review": "Tinjauan desain",
+  "calendar.widget.agenda.description": "Tanggal hari ini dan sisa acaranya, acara berikutnya beserta waktu menuju mulainya, atau hari-hari mendatang.",
+  "calendar.widget.agenda.label": "Kalender",
   "calendar.addDescription": "Tambahkan deskripsi",
   "calendar.addGuests": "Tambahkan tamu",
   "calendar.addLocation": "Tambahkan lokasi",

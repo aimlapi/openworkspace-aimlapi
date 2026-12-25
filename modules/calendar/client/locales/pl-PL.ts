@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "Wolne",
+  "calendar.desk.left": "{date}. {count, plural, =0 {Na dziś to już wszystko} one {Dziś jeszcze # wydarzenie} few {Dziś jeszcze # wydarzenia} many {Dziś jeszcze # wydarzeń} other {Dziś jeszcze # wydarzenia}}",
+  "calendar.desk.more": "Jeszcze {count}",
+  "calendar.desk.none": "Nic nie zaplanowano na najbliższe siedem dni",
+  "calendar.desk.sample.call": "Rozmowa z klientem",
+  "calendar.desk.sample.lunch": "Obiad zespołu",
+  "calendar.desk.sample.review": "Przegląd projektu graficznego",
+  "calendar.widget.agenda.description": "Dzisiejsza data i to, co zostało z dnia, następne wydarzenie z czasem do rozpoczęcia albo najbliższe dni.",
+  "calendar.widget.agenda.label": "Kalendarz",
   "calendar.addDescription": "Dodaj opis",
   "calendar.addGuests": "Dodaj gości",
   "calendar.addLocation": "Dodaj lokalizację",

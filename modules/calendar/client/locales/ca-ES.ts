@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "Lliure",
+  "calendar.desk.left": "{date}. {count, plural, =0 {No queda res per avui} one {Queda # esdeveniment avui} other {Queden # esdeveniments avui}}",
+  "calendar.desk.more": "{count} més",
+  "calendar.desk.none": "No hi ha res previst per als pròxims set dies",
+  "calendar.desk.sample.call": "Trucada amb un client",
+  "calendar.desk.sample.lunch": "Dinar d'equip",
+  "calendar.desk.sample.review": "Revisió del disseny",
+  "calendar.widget.agenda.description": "La data d'avui i què en queda, el pròxim esdeveniment amb el temps que falta, o els dies que venen.",
+  "calendar.widget.agenda.label": "Calendari",
   "calendar.addDescription": "Afegeix una descripció",
   "calendar.addGuests": "Afegeix convidats",
   "calendar.addLocation": "Afegeix una ubicació",

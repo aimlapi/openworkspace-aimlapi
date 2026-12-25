@@ -1,4 +1,13 @@
 export default {
+  "calendar.desk.free": "متفرغ",
+  "calendar.desk.left": "{date}. {count, plural, =0 {لا أحداث متبقية اليوم} one {بقي حدث واحد اليوم} two {بقي حدثان اليوم} few {بقيت # أحداث اليوم} many {بقي # حدثًا اليوم} other {بقي # حدث اليوم}}",
+  "calendar.desk.more": "{count} أخرى",
+  "calendar.desk.none": "لا شيء مخطط للأيام السبعة القادمة",
+  "calendar.desk.sample.call": "مكالمة مع عميل",
+  "calendar.desk.sample.lunch": "غداء الفريق",
+  "calendar.desk.sample.review": "مراجعة التصميم",
+  "calendar.widget.agenda.description": "تاريخ اليوم وما تبقى منه، والحدث التالي والوقت المتبقي لبدئه، أو الأيام القادمة.",
+  "calendar.widget.agenda.label": "التقويم",
   "calendar.addDescription": "إضافة وصف",
   "calendar.addGuests": "إضافة ضيوف",
   "calendar.addLocation": "إضافة موقع",
