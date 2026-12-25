@@ -101,6 +101,8 @@ export interface RequestDraft {
    * however soon it follows: a request taken back and asked anew in the same millisecond is still found as the new one.
    */
   after?: number;
+  /** Replaying an older invitation cannot reopen a request already resolved since the invitation was issued. */
+  reuseSince?: number;
 }
 
 /** Module-registered hook invoked before committing a matching AP3 decision or cancellation. */
@@ -119,7 +121,7 @@ export function inPlaceReview(request: Pick<RequestRecord, "kind" | "payload">):
 }
 
 /** The resource owns the transaction. Finish the single approval inside it, so withdrawal or a competing decision rolls back the write. */
-export type RequestApplication = (request: RequestRecord, context: ExecutionContext, input: Record<string, unknown>, finish: () => Promise<void>) => Promise<void>;
+export type RequestApplication = (request: RequestRecord, context: ExecutionContext, input: Record<string, unknown>, finish: () => Promise<void>, resultRef?: string) => Promise<void>;
 
 export interface Requests {
   registerApplication?(capability: string, apply: RequestApplication): void;
@@ -187,7 +189,7 @@ export interface Requests {
   fromPersonalAgent(workspace: string, person: string, agent: string, ids: string[]): Promise<string[]>;
   get(context: ExecutionContext, id: string): Promise<WorkspaceRequest>;
   list(context: ExecutionContext, input: { role?: "asker" | "decider" | "decided"; inPlace?: boolean; states?: RequestState[]; limit?: number }): Promise<WorkspaceRequest[]>;
-  decide(context: ExecutionContext, id: string, decision: "approve" | "decline", reason?: string): Promise<WorkspaceRequest>;
+  decide(context: ExecutionContext, id: string, decision: "approve" | "decline", reason?: string, resultRef?: string): Promise<WorkspaceRequest>;
   cancel(context: ExecutionContext, id: string): Promise<WorkspaceRequest>;
   /**
    * Takes a waiting request back as the workspace, with the reason, where what it asks can no longer happen: an act
@@ -520,7 +522,7 @@ export function createRequests(options: RequestsOptions): Requests {
     listen(listener) { listeners.push(listener); },
 
     async ask(context, draft) {
-      const { route, after, reviewInput, expiresAt, escalateToAdministrators, requiredApprovals, ...rest } = draft;
+      const { route, after, reuseSince, reviewInput, expiresAt, escalateToAdministrators, requiredApprovals, ...rest } = draft;
       const needed = requiredApprovals ?? 1;
       if (!Number.isInteger(needed) || needed < 1 || needed > 20) {
         throw new WorkspaceError("invalid_input", "requiredApprovals must be an integer between 1 and 20.");
@@ -537,6 +539,10 @@ export function createRequests(options: RequestsOptions): Requests {
         ...(needed > 1 ? { requiredApprovals: needed, approvals: [] } : {}),
       };
       const kept = await repository.atomically(async (store) => {
+        if (reuseSince !== undefined) {
+          const prior = await store.latest(context.workspace, record.key);
+          if (prior && (prior.state === "waiting" || (prior.decidedAt ?? prior.createdAt) >= reuseSince)) return prior;
+        }
         const added = await store.add(record, reviewInput);
         if (added.id === record.id) await publish(context, "created", added);
         return added;
@@ -768,7 +774,7 @@ export function createRequests(options: RequestsOptions): Requests {
       }));
     },
 
-    async decide(context, id, decision, reason) {
+    async decide(context, id, decision, reason, resultRef) {
       const { request, keys } = await visible(context, id);
       const wanted = decision === "approve" ? "approved" : "declined";
       // Approving twice is one approval: the request answers as it stands (AGP-031).
@@ -913,7 +919,7 @@ export function createRequests(options: RequestsOptions): Requests {
         await application(request, context, input, async () => {
           ended = await commit();
           if (!ended) throw new WorkspaceError("conflict", "This request is no longer waiting.");
-        });
+        }, resultRef);
       } else {
         ended = access?.withDecision ? await access.withDecision(request, context, decision, commit) : await commit();
       }
